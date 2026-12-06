@@ -153,3 +153,30 @@ describe('cookies', () => {
     expect(cookie('m3-viewport')).toBeUndefined()
   })
 })
+
+describe('MNavigationSuite on a guessed viewport', () => {
+  it('hydrates the server\'s every-navigation HTML without a mismatch, then keeps only the measured one', async () => {
+    const lib = await load()
+    const { renderToString } = await import('vue/server-renderer')
+    const items = [{ value: 'a', label: 'A', icon: 'home' }]
+    const viewport = { width: 1280, height: 800, guessed: true }
+    const make = () => createSSRApp({ render: () => h(lib.MNavigationSuite, { modelValue: 'a', items }, { default: () => 'content' }) })
+    // happy-dom has a window: render the server's HTML the way the server does, through the hydrating path
+    const html = await renderToString(make().use(lib.createM3UI({ initialState: { viewport }, isHydrating: () => true })))
+    expect(html).toContain('m3-suite-guess')
+
+    const container = document.createElement('div')
+    container.innerHTML = html
+    document.body.appendChild(container)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    let hydrating = true
+    make().use(lib.createM3UI({ initialState: { viewport }, isHydrating: () => hydrating })).mount(container)
+    hydrating = false
+    await nextTick()
+
+    expect(warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('Hydration'))).toEqual([])
+    expect(container.innerHTML).not.toContain('m3-suite-guess')
+    // happy-dom lays nothing out: measured at 0×0, compact, one bar
+    expect(container.querySelectorAll('nav')).toHaveLength(1)
+  })
+})

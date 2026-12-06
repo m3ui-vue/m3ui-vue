@@ -13,10 +13,12 @@
  * @event update:expanded Emitted when the rail expands or collapses (v-model:expanded): its modal panel closing
  *   on the scrim, Escape or a pick, or the rail giving way to the bar
  */
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import MNavigationRail from './MNavigationRail.vue'
 import MShortNavigationBar from './MShortNavigationBar.vue'
 import { useWindowSizeClass } from '../composables/useWindowSizeClass'
+import { isHydrating } from '../composables/_hydration'
+import { initialState } from '../composables/_ssrState'
 import type { ItemLink } from '../composables/_useItemLink'
 
 export interface NavigationSuiteItem {
@@ -85,6 +87,16 @@ const resolved = computed<NavigationSuiteLayout>(() => {
 const isRail = computed(() => resolved.value === 'rail' || resolved.value === 'rail-expanded')
 const isBar = computed(() => resolved.value === 'bar' || resolved.value === 'bar-medium')
 
+// Server rendering (and hydrating it) at a size the server only guessed (a first visit without the cookie or the
+// client hints: Safari, Firefox) or doesn't know at all: render every navigation 'auto' could pick and let media
+// queries show the right one from the first paint. Once mounted it has measured itself and keeps only that one; it
+// used to render the guess and jump on hydration when the window wasn't what the user agent suggested (a narrow
+// desktop window, a phone held sideways, an iPad passing for a Mac)
+const viewport = typeof window === 'undefined' || isHydrating() ? initialState()?.viewport : null
+const guessing = ref(viewport !== null && (!viewport || !!viewport.guessed))
+onMounted(() => { guessing.value = false })
+const allLayouts = computed(() => guessing.value && props.layout === 'auto')
+
 // layout 'rail-expanded' forces the in-layout expanded rail; a modal rail only expands from v-model:expanded
 const railExpanded = computed(() => props.expanded || (!props.modal && resolved.value === 'rail-expanded'))
 // The rail giving way to the bar (the window narrowing) closes it, so it doesn't reopen by surprise later
@@ -92,16 +104,17 @@ watch(isRail, (rail) => { if (!rail && props.expanded) emit('update:expanded', f
 </script>
 
 <template>
-  <div ref="root" class="flex overflow-hidden bg-surface" :class="isBar ? 'flex-col' : 'flex-row'">
+  <div ref="root" class="flex overflow-hidden bg-surface" :class="allLayouts ? 'm3-suite-guess' : isBar ? 'flex-col' : 'flex-row'">
     <!-- No default size: give it the app's height (e.g. h-dvh) so the bar sits at the bottom. -->
     <MNavigationRail
-      v-if="isRail"
+      v-if="allLayouts || isRail"
       :model-value="modelValue"
       :items="items"
       :expanded="railExpanded"
       :modal="modal"
       :divider="railDivider"
       class="shrink-0"
+      :class="allLayouts && 'm3-suite-rail'"
       @update:model-value="emit('update:modelValue', $event)"
       @update:expanded="emit('update:expanded', $event)"
     >
@@ -114,13 +127,26 @@ watch(isRail, (rail) => { if (!rail && props.expanded) emit('update:expanded', f
       <div class="min-h-0 flex-1 overflow-auto">
         <slot :layout="resolved" />
       </div>
-      <div v-if="!isRail && $slots.fab" class="absolute end-4 bottom-4">
+      <div v-if="(allLayouts || !isRail) && $slots.fab" class="absolute end-4 bottom-4" :class="allLayouts && 'm3-suite-float'">
         <slot name="fab" :expanded="false" />
       </div>
     </div>
 
+    <template v-if="allLayouts">
+      <MShortNavigationBar
+        v-for="medium in [false, true]"
+        :key="String(medium)"
+        :model-value="modelValue"
+        :items="items"
+        :arrangement="medium ? 'centered' : 'equal'"
+        :icon-position="medium ? 'start' : 'top'"
+        class="shrink-0"
+        :class="medium ? 'm3-suite-bar-medium' : 'm3-suite-bar'"
+        @update:model-value="emit('update:modelValue', $event)"
+      />
+    </template>
     <MShortNavigationBar
-      v-if="isBar"
+      v-else-if="isBar"
       :model-value="modelValue"
       :items="items"
       :arrangement="resolved === 'bar-medium' ? 'centered' : 'equal'"
@@ -130,3 +156,37 @@ watch(isRail, (rail) => { if (!rail && props.expanded) emit('update:expanded', f
     />
   </div>
 </template>
+
+<style>
+/* Only while the server's size was a guess (see `guessing`): the size classes of useWindowSizeClass as media
+   queries on the window, compact width (< 600px) → bar, else compact height (< 480px) → bar with icons beside the
+   labels, else the rail */
+.m3-suite-guess {
+  flex-direction: row;
+}
+@media (min-width: 600px) and (min-height: 480px) {
+  .m3-suite-guess > .m3-suite-bar,
+  .m3-suite-guess > .m3-suite-bar-medium,
+  .m3-suite-guess .m3-suite-float {
+    display: none !important;
+  }
+}
+@media (max-width: 599.98px) {
+  .m3-suite-guess {
+    flex-direction: column;
+  }
+  .m3-suite-guess > .m3-suite-rail,
+  .m3-suite-guess > .m3-suite-bar-medium {
+    display: none !important;
+  }
+}
+@media (min-width: 600px) and (max-height: 479.98px) {
+  .m3-suite-guess {
+    flex-direction: column;
+  }
+  .m3-suite-guess > .m3-suite-rail,
+  .m3-suite-guess > .m3-suite-bar {
+    display: none !important;
+  }
+}
+</style>

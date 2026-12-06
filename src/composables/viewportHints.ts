@@ -7,6 +7,8 @@ export type RequestHeaders = Headers | Record<string, string | string[] | undefi
 export interface ViewportSize {
   width: number
   height: number
+  /** A guess from the kind of device, not the window's real size (see `M3InitialState['viewport']`) */
+  guessed?: boolean
 }
 
 /**
@@ -48,11 +50,11 @@ function guess(headers: RequestHeaders): ViewportSize | undefined {
   const mobileHint = header(headers, 'sec-ch-ua-mobile')
   // Chromium on an Android tablet says ?0 and leaves "Mobile" out of its user agent, so the hint goes first only for
   // phones
-  if (mobileHint === '?1') return { ...GUESSES.phone }
-  if (/iPad|Tablet|PlayBook|Silk|Kindle|Android(?!.*Mobile)/i.test(ua)) return { ...GUESSES.tablet }
-  if (mobileHint === '?0') return { ...GUESSES.desktop }
-  if (/Mobi|iPhone|iPod|Android|BlackBerry|Opera Mini|IEMobile/i.test(ua)) return { ...GUESSES.phone }
-  if (ua) return { ...GUESSES.desktop }
+  if (mobileHint === '?1') return { ...GUESSES.phone, guessed: true }
+  if (/iPad|Tablet|PlayBook|Silk|Kindle|Android(?!.*Mobile)/i.test(ua)) return { ...GUESSES.tablet, guessed: true }
+  if (mobileHint === '?0') return { ...GUESSES.desktop, guessed: true }
+  if (/Mobi|iPhone|iPod|Android|BlackBerry|Opera Mini|IEMobile/i.test(ua)) return { ...GUESSES.phone, guessed: true }
+  if (ua) return { ...GUESSES.desktop, guessed: true }
   return undefined
 }
 

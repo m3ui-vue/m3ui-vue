@@ -42,7 +42,9 @@ afterEach(() => {
 async function hydrate(name: keyof Lib, props: Record<string, unknown>, slots: Record<string, () => unknown>) {
   // What a server renders: no window to measure, so width 0
   const server = await load(0)
-  const html = await renderToString(createSSRApp({ render: () => h(server[name] as Component, props, slots) }).use(server.createM3UI()))
+  // Under happy-dom there is a window: the flag stands in for the server's (MNavigationSuite renders every navigation
+  // there when it doesn't know the size, which it tells from having no window)
+  const html = await renderToString(createSSRApp({ render: () => h(server[name] as Component, props, slots) }).use(server.createM3UI({ isHydrating: () => true })))
 
   const lib = await load(1024)
 

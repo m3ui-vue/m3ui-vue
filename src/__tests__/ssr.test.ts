@@ -166,10 +166,31 @@ describe('SSR', () => {
 
     it('renders the adaptive layouts for the given viewport', async () => {
       const suite = (options: object) => render(lib.MNavigationSuite, { modelValue: 'a', items: [{ value: 'a', label: 'A', icon: 'home' }] }, options)
-      // A desktop window: a rail beside the content (a row); none known: compact, a bar under it (a column)
-      expect(await suite({ initialState: { viewport: { width: 1280, height: 800 } } })).toMatch(/^<div class="[^"]*flex-row/)
-      expect(await suite({ initialState: {} })).toMatch(/^<div class="[^"]*flex-col/)
-      expect(await suite({ initialState: { viewport: { width: -1, height: 800 } } })).toMatch(/^<div class="[^"]*flex-col/)
+      // A desktop window: a rail beside the content (a row), and nothing else
+      const desktop = await suite({ initialState: { viewport: { width: 1280, height: 800 } } })
+      expect(desktop).toMatch(/^<div class="[^"]*flex-row/)
+      expect(desktop).not.toContain('m3-suite-bar')
+      // None known (or an invalid one): every navigation 'auto' could pick, for CSS to choose before hydration
+      for (const options of [{ initialState: {} }, { initialState: { viewport: { width: -1, height: 800 } } }]) {
+        const html = await suite(options)
+        expect(html).toMatch(/^<div class="[^"]*m3-suite-guess/)
+        expect(html).toContain('m3-suite-rail')
+        expect(html).toContain('m3-suite-bar-medium')
+      }
+    })
+
+    it('renders every navigation when the viewport is only a guess (first visit in Safari, Firefox)', async () => {
+      const items = [{ value: 'a', label: 'A', icon: 'home' }]
+      const guessed = lib.viewportFromHeaders({ 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15' })
+      expect(guessed).toMatchObject({ width: 1280, guessed: true })
+      const html = await render(lib.MNavigationSuite, { modelValue: 'a', items }, { initialState: { viewport: guessed } })
+      expect(html).toMatch(/^<div class="[^"]*m3-suite-guess/)
+      for (const cls of ['m3-suite-rail', 'm3-suite-bar"', 'm3-suite-bar-medium']) expect(html).toContain(cls)
+      // A forced layout doesn't depend on the size: just that one
+      const forced = await render(lib.MNavigationSuite, { modelValue: 'a', items, layout: 'rail' }, { initialState: { viewport: guessed } })
+      expect(forced).not.toContain('m3-suite-guess')
+      // The cookie (a real size) isn't a guess
+      expect(lib.viewportFromHeaders({ cookie: 'm3-viewport=500x900' })).toEqual({ width: 500, height: 900 })
     })
 
     it('reports the viewport through useWindowSizeClass()', async () => {

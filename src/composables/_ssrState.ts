@@ -10,7 +10,16 @@ export interface M3InitialState {
   palette?: string
   contrast?: ContrastLevel
   /** The browser window's size: the adaptive layouts and `useWindowSizeClass()` render for it instead of compact. */
-  viewport?: { width: number; height: number }
+  viewport?: {
+    width: number
+    height: number
+    /**
+     * The size is a guess from the kind of device (a first visit without the cookie or the client hints: Safari,
+     * Firefox). MNavigationSuite then server-renders every navigation it could pick and lets CSS show the right one
+     * until it measures itself, so it doesn't jump on hydration
+     */
+    guessed?: boolean
+  }
   /**
    * The site's host as the request names it (`example.com`, `localhost:3000`), so `MLink` tells absolute links to
    * the site itself from external ones on the server as it does in the browser.

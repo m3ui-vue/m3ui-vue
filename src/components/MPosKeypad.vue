@@ -16,6 +16,7 @@
  * @event submit Emitted by the action button or Enter, with the value
  * @event key Emitted on every key press, with the key (`'0'`–`'9'`, `'00'`, `'.'`, `'backspace'`, `'clear'`)
  */
+import { haptic } from '../composables/haptics'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import MIcon from './MIcon.vue'
 import { vTooltip } from '../directives/vTooltip'
@@ -158,7 +159,7 @@ function apply(key: Key): string {
 function press(key: Key) {
   if (props.disabled) return
   emit('key', key)
-  if (props.haptics) navigator.vibrate?.(8)
+  if (props.haptics) haptic('keyboardTap')
   const next = apply(key)
   if (next === props.modelValue) return
   if (key !== 'backspace' && key !== 'clear' && !withinLimits(next)) return

@@ -1,4 +1,5 @@
 import type { Directive } from 'vue'
+import { haptic as playHaptic } from '../composables/haptics'
 
 /** Options for `v-long-press`. */
 export interface LongPressOptions {
@@ -82,7 +83,7 @@ export const vLongPress: Directive<HTMLElement, LongPressValue> = {
             }
             window.addEventListener('pointerup', release)
             window.addEventListener('pointercancel', release)
-            if (haptic) navigator.vibrate?.(10)
+            if (haptic) playHaptic('longPress')
             state.options.handler?.(e)
           }, duration),
         }

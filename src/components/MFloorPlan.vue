@@ -113,6 +113,7 @@ export interface FloorStatus {
  * @event table-click A table was clicked or opened with Enter (not after a drag)
  * @event move Tables moved by a drag or the arrows, with their new positions (`{ id, x, y }[]`), to save them
  */
+import { haptic } from '../composables/haptics'
 import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useLocale, formatMessage } from '../composables/useLocale'
 import { FLOOR_PLAN_KEY, type FloorItemKind, type FloorPlanContext } from '../composables/useFloorPlan'
@@ -714,7 +715,7 @@ function onDown(e: PointerEvent, t: FloorTable) {
       if (!drag || drag.moved) return
       longPressed = true
       selection.value = selection.value.includes(t.id) ? selection.value.filter((x) => x !== t.id) : [...selection.value, t.id]
-      navigator.vibrate?.(10)
+      haptic('longPress')
     }, LONG_PRESS)
   } else if (!selection.value.includes(t.id) && !toggling.value) selection.value = e.shiftKey || e.ctrlKey || e.metaKey ? [...selection.value, t.id] : [t.id]
   // A touch picks the table once it moves (or on release), so a long press can add to what's picked. With
@@ -799,7 +800,7 @@ function wouldOverlap(changed: Map<string | number, { x?: number; y?: number; w?
 }
 function commitMoves(next: Map<string | number, { x: number; y: number }>) {
   // Refused: the tables go back where they were
-  if (wouldOverlap(next)) return navigator.vibrate?.(30)
+  if (wouldOverlap(next)) return haptic('reject')
   record()
   tables.value = tables.value.map((t) => (next.has(t.id) ? { ...t, ...next.get(t.id)! } : t))
   emit('move', [...next].map(([id, p]) => ({ id, ...toOuterXY(tables.value.find((t) => t.id === id)!, p.x, p.y) })))
@@ -877,7 +878,7 @@ function startTransfer(e: PointerEvent, t: FloorTable) {
   const begin = (ev: PointerEvent) => {
     active = true
     document.body.style.userSelect = 'none'
-    navigator.vibrate?.(10)
+    haptic('longPress')
     at(ev)
   }
   // A finger holds the table down first, so a swipe still scrolls the page

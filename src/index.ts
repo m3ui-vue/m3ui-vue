@@ -5,6 +5,8 @@ export type { M3InitialState } from './composables/_ssrState'
 
 // Composables
 export { useTheme } from './composables/useTheme'
+export { haptic, setHapticHandler } from './composables/haptics'
+export type { HapticType, HapticHandler } from './composables/haptics'
 export type { Theme } from './composables/useTheme'
 export { useColorPalette, palettes } from './composables/useColorPalette'
 export { useConfetti, fireConfetti } from './composables/useConfetti'

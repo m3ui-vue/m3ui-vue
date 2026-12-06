@@ -32,6 +32,8 @@ export { default as MPortal } from './components/_MPortal.vue'
 export { useFieldBg } from './composables/useFieldBg'
 export { useSplitAttrs } from './composables/_splitAttrs'
 export { TOUCH_TARGET } from './composables/_touchTarget'
+export { haptic, setHapticHandler } from './composables/haptics'
+export type { HapticType, HapticHandler } from './composables/haptics'
 export { isHydrating } from './composables/_hydration'
 export { storageKey } from './composables/_storageKeys'
 

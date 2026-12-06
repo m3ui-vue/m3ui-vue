@@ -65,6 +65,7 @@ const emptySelection = (): FlowSelection => ({ nodes: [], edges: [] })
  * @event delete Nodes and edges were deleted: `{ nodes, edges }`
  * @event init The canvas measured its nodes (and laid out / fitted them): the flow context
  */
+import { haptic } from '../composables/haptics'
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, shallowReactive, shallowRef, toRaw, useSlots, watch } from 'vue'
 import {
   FLOW_KEY,
@@ -1244,7 +1245,7 @@ function startPan(e: PointerEvent) {
       const y = g.sy - r.top
       gesture = { kind: 'marquee', id: g.id, sx: x, sy: y, x, y, additive: [...selLocal.value.nodes], moved: true }
       marquee.value = { x, y, width: 0, height: 0 }
-      navigator.vibrate?.(10)
+      haptic('longPress')
     }, LONG_PRESS)
   }
 }

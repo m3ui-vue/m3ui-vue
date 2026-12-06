@@ -35,6 +35,7 @@
  * @event change A drag or a key changed tasks: `{ tasks, kind }` with the changed tasks and `'move' | 'resize' | 'progress' | 'reorder' | 'rename'`
  * @event delete Tasks were deleted: `{ tasks }`
  */
+import { haptic } from '../composables/haptics'
 import MPortal from './_MPortal.vue'
 import { computed, nextTick, onBeforeUnmount, onBeforeUpdate, onMounted, onUpdated, provide, ref, shallowRef, toRaw, useSlots, watch } from 'vue'
 import { GANTT_KEY, TIMELINE_CONTROLS_KEY, type GanttColumn, type GanttContext, type GanttScale } from '../composables/useGantt'
@@ -730,7 +731,7 @@ function activate(e: PointerEvent) {
     g.active = true
     dragging.value = { taskId: t.id, part: 'body' }
   }
-  if (g.touch) navigator.vibrate?.(10)
+  if (g.touch) haptic('longPress')
   const part = dragging.value!.part
   holdDragCursor(part === 'body' ? 'grabbing' : part.startsWith('link') ? 'crosshair' : 'ew-resize')
   startAutoScroll()

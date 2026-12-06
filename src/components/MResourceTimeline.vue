@@ -27,6 +27,7 @@
  * @event conflict A drop was refused (`overlap="prevent"`): `{ event, with }`
  * @event delete Bookings were deleted: `{ events }`
  */
+import { haptic } from '../composables/haptics'
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, toRaw, watch } from 'vue'
 import { RESOURCE_TIMELINE_KEY, type ResourceTimelineContext, type TimelineEvent, type TimelineResource } from '../composables/useResourceTimeline'
 import { TIMELINE_CONTROLS_KEY, type GanttScale } from '../composables/useGantt'
@@ -514,7 +515,7 @@ function activate() {
     const s = snapTime(g.t0, snapStep(false))
     draft.value = { resourceId: g.resourceId, start: s, end: s + Math.max(step, HOUR) }
   }
-  if (g.touch) navigator.vibrate?.(10)
+  if (g.touch) haptic('longPress')
   holdDragCursor(g.kind === 'event' && g.part !== 'body' ? 'ew-resize' : g.kind === 'event' ? 'grabbing' : 'crosshair')
   startAutoScroll()
 }

@@ -1041,6 +1041,11 @@ export interface M3Locale {
   floorReserved: string
   /** MRating's value for screen readers: `{value}`, `{max}` */
   ratingValue: string
+  /** Shares something to another app (@m3ui-vue/capacitor's MShareButton) */
+  share: string
+  /** The device lost its connection, and got it back (@m3ui-vue/capacitor's MOfflineBanner) */
+  offline: string
+  backOnline: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -1910,6 +1915,9 @@ export const defaultLocale: M3Locale = {
   floorBillRequested: 'Bill requested',
   floorReserved: 'Reserved',
   ratingValue: '{value} of {max}',
+  share: 'Share',
+  offline: "You're offline",
+  backOnline: 'Back online',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

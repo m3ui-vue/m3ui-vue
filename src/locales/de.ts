@@ -879,4 +879,7 @@ export const deLocale: M3Locale = {
   floorBillRequested: 'Rechnung angefordert',
   floorReserved: 'Reserviert',
   ratingValue: '{value} von {max}',
+  share: 'Teilen',
+  offline: 'Du bist offline',
+  backOnline: 'Wieder online',
 }

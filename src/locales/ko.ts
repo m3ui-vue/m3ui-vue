@@ -879,4 +879,7 @@ export const koLocale: M3Locale = {
   floorBillRequested: '계산 요청',
   floorReserved: '예약됨',
   ratingValue: '{max}점 중 {value}점',
+  share: '공유',
+  offline: '오프라인 상태입니다',
+  backOnline: '다시 온라인 상태입니다',
 }

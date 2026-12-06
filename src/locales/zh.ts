@@ -879,4 +879,7 @@ export const zhLocale: M3Locale = {
   floorBillRequested: '已请求结账',
   floorReserved: '已预订',
   ratingValue: '{value}/{max}',
+  share: '分享',
+  offline: '您已离线',
+  backOnline: '已恢复连接',
 }

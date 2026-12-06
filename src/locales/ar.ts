@@ -884,4 +884,7 @@ export const arLocale: M3Locale = {
   floorBillRequested: 'طُلب الحساب',
   floorReserved: 'محجوزة',
   ratingValue: '{value} من {max}',
+  share: 'مشاركة',
+  offline: 'أنت غير متصل',
+  backOnline: 'عاد الاتصال',
 }

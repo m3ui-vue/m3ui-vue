@@ -870,4 +870,7 @@ export const plLocale: M3Locale = {
   floorBillRequested: 'Prośba o rachunek',
   floorReserved: 'Zarezerwowany',
   ratingValue: '{value} z {max}',
+  share: 'Udostępnij',
+  offline: 'Jesteś offline',
+  backOnline: 'Znowu online',
 }

@@ -879,4 +879,7 @@ export const jaLocale: M3Locale = {
   floorBillRequested: '会計待ち',
   floorReserved: '予約済み',
   ratingValue: '{max}中{value}',
+  share: '共有',
+  offline: 'オフラインです',
+  backOnline: 'オンラインに戻りました',
 }

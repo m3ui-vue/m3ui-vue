@@ -879,4 +879,7 @@ export const ptLocale: M3Locale = {
   floorBillRequested: 'Conta pedida',
   floorReserved: 'Reservada',
   ratingValue: '{value} de {max}',
+  share: 'Compartilhar',
+  offline: 'Você está offline',
+  backOnline: 'Conexão restabelecida',
 }

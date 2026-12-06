@@ -879,4 +879,7 @@ export const frLocale: M3Locale = {
   floorBillRequested: 'Addition demandée',
   floorReserved: 'Réservée',
   ratingValue: '{value} sur {max}',
+  share: 'Partager',
+  offline: 'Vous êtes hors ligne',
+  backOnline: 'De nouveau en ligne',
 }

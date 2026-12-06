@@ -5,6 +5,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.17.0] - Unreleased
+
+### Fixed
+- **Icons take a square of their size before the icon font loads**: the glyph's name in plain text (`barcode_scanner`) no longer widens MFab, nav items and buttons or truncates their labels
+- Icons no longer vanish when the browser translates the page: `MIcon` (and every built-in icon) carries `translate="no"`, so the glyph's name isn't translated away
+- Built-in icons in MGantt, MResourceTimeline, MFlow, the drawing toolbar/layers and MCommentThread drawn at their intended 16–20px (the icon font's own CSS kept them at 24px); MResourceTimeline's conflict icon is announced
+
 ## [1.16.0] - 2026-12-06
 
 ### Added

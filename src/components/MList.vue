@@ -38,8 +38,13 @@ const props = withDefaults(
     checked?: (string | number)[]
     /** With `multiSelect`: whether it's in selection mode (v-model:selectionMode). Leave unset to let the list manage it; `true` keeps it there */
     selectionMode?: boolean
+    /**
+     * No padding around the items (the plain list's 8dp top and bottom, the segmented list's 8dp all round, the nav
+     * list's 12dp sides): rows reach the list's edges, to line up with form fields above or below it
+     */
+    flush?: boolean
   }>(),
-  { dense: false, dividers: false, nav: false, segmented: false, selectable: false, selectionMode: undefined },
+  { dense: false, dividers: false, nav: false, segmented: false, selectable: false, selectionMode: undefined, flush: false },
 )
 
 const emit = defineEmits<{
@@ -227,8 +232,9 @@ onUpdated(() => nextTick(keepTabStop))
 const classes = computed(() => [
   'flex flex-col',
   // ListTokens.SegmentedGap = 2dp
-  props.segmented ? 'gap-0.5 p-2' : 'py-2',
-  props.nav && !props.segmented && 'gap-0.5 px-3',
+  props.segmented && 'gap-0.5',
+  props.nav && !props.segmented && 'gap-0.5',
+  !props.flush && (props.segmented ? 'p-2' : props.nav ? 'px-3 py-2' : 'py-2'),
 ])
 </script>
 

@@ -25,12 +25,14 @@ import MSegmentedButton from '../components/MSegmentedButton.vue'
 import MSignaturePad from '../components/MSignaturePad.vue'
 import MRichTextEditor from '../components/MRichTextEditor.vue'
 import MCodeEditor from '../components/MCodeEditor.vue'
+import MSplash from '../components/MSplash.vue'
 
 // These components render more than one root node (an element plus a Teleport, a v-if/v-show
 // pair, a comment before the root...), which makes Vue drop a consumer's class/attrs silently.
 // Each case names the element that should receive them.
 const cases: [name: string, component: Component, props: Record<string, unknown>, tag: string][] = [
   ['MMenu', MMenu, {}, 'DIV'],
+  ['MSplash', MSplash, { modelValue: true, icon: 'bolt' }, 'DIV'],
   ['MAddressField', MAddressField, {}, 'DIV'],
   ['MMentionField', MMentionField, { modelValue: '', label: 'L', sources: [] }, 'DIV'],
   ['MContextMenu', MContextMenu, {}, 'DIV'],

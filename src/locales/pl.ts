@@ -873,4 +873,7 @@ export const plLocale: M3Locale = {
   share: 'Udostępnij',
   offline: 'Jesteś offline',
   backOnline: 'Znowu online',
+  permissionAllow: 'Dalej',
+  permissionNotNow: 'Nie teraz',
+  openSettings: 'Otwórz ustawienia',
 }

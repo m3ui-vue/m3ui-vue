@@ -882,4 +882,7 @@ export const jaLocale: M3Locale = {
   share: '共有',
   offline: 'オフラインです',
   backOnline: 'オンラインに戻りました',
+  permissionAllow: '続行',
+  permissionNotNow: '後で',
+  openSettings: '設定を開く',
 }

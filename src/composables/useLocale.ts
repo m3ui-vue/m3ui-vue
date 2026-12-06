@@ -1046,6 +1046,10 @@ export interface M3Locale {
   /** The device lost its connection, and got it back (@m3ui-vue/capacitor's MOfflineBanner) */
   offline: string
   backOnline: string
+  /** MPermissionPrompt's buttons */
+  permissionAllow: string
+  permissionNotNow: string
+  openSettings: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -1918,6 +1922,9 @@ export const defaultLocale: M3Locale = {
   share: 'Share',
   offline: "You're offline",
   backOnline: 'Back online',
+  permissionAllow: 'Continue',
+  permissionNotNow: 'Not now',
+  openSettings: 'Open settings',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

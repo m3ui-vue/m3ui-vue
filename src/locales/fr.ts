@@ -882,4 +882,7 @@ export const frLocale: M3Locale = {
   share: 'Partager',
   offline: 'Vous êtes hors ligne',
   backOnline: 'De nouveau en ligne',
+  permissionAllow: 'Continuer',
+  permissionNotNow: 'Pas maintenant',
+  openSettings: 'Ouvrir les paramètres',
 }

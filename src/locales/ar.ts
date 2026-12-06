@@ -887,4 +887,7 @@ export const arLocale: M3Locale = {
   share: 'مشاركة',
   offline: 'أنت غير متصل',
   backOnline: 'عاد الاتصال',
+  permissionAllow: 'متابعة',
+  permissionNotNow: 'ليس الآن',
+  openSettings: 'فتح الإعدادات',
 }

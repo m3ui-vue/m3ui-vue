@@ -882,4 +882,7 @@ export const koLocale: M3Locale = {
   share: '공유',
   offline: '오프라인 상태입니다',
   backOnline: '다시 온라인 상태입니다',
+  permissionAllow: '계속',
+  permissionNotNow: '나중에',
+  openSettings: '설정 열기',
 }

@@ -882,4 +882,7 @@ export const zhLocale: M3Locale = {
   share: '分享',
   offline: '您已离线',
   backOnline: '已恢复连接',
+  permissionAllow: '继续',
+  permissionNotNow: '以后再说',
+  openSettings: '打开设置',
 }

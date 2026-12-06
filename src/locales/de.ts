@@ -882,4 +882,7 @@ export const deLocale: M3Locale = {
   share: 'Teilen',
   offline: 'Du bist offline',
   backOnline: 'Wieder online',
+  permissionAllow: 'Weiter',
+  permissionNotNow: 'Nicht jetzt',
+  openSettings: 'Einstellungen öffnen',
 }

@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import MDialog from '../components/MDialog.vue'
@@ -87,5 +87,35 @@ describe('every modal surface keeps the wheel inside', () => {
     const ev = new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })
     root.dispatchEvent(ev)
     expect(ev.defaultPrevented).toBe(true)
+  })
+})
+
+describe('modal layers while hydrating', () => {
+  it('match the server (every layer first) until mounted, then take their opening order', async () => {
+    vi.resetModules()
+    const { createSSRApp, defineComponent, h, nextTick } = await import('vue')
+    const { useModalLayer } = await import('../composables/_useModalLayer')
+    const { createM3UI } = await import('../plugin')
+    const Layer = defineComponent({
+      setup() {
+        const z = useModalLayer(() => true)
+        return () => h('div', { class: 'layer', style: { zIndex: z.value } })
+      },
+    })
+    const container = document.createElement('div')
+    // What the server rendered: it doesn't count, so both are the first layer
+    container.innerHTML = '<div><div class="layer" style="z-index:201;"></div><div class="layer" style="z-index:201;"></div></div>'
+    document.body.appendChild(container)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    let hydrating = true
+    createSSRApp({ render: () => h('div', [h(Layer), h(Layer)]) })
+      .use(createM3UI({ isHydrating: () => hydrating }))
+      .mount(container)
+    hydrating = false
+    await nextTick()
+    expect(warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('Hydration'))).toEqual([])
+    expect([...container.querySelectorAll<HTMLElement>('.layer')].map((e) => e.style.zIndex)).toEqual(['201', '202'])
+    warn.mockRestore()
+    container.remove()
   })
 })

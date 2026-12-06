@@ -1,4 +1,5 @@
-import { getCurrentInstance, onBeforeUnmount, ref, watch, type Ref, type WatchSource } from 'vue'
+import { getCurrentInstance, onBeforeUnmount, onMounted, ref, watch, type Ref, type WatchSource } from 'vue'
+import { isHydrating } from './_hydration'
 
 /*
  * Internal (not exported from index.ts): the z-index of a modal surface (dialog, sheet, modal drawer/rail, lightbox,
@@ -21,6 +22,11 @@ let seq = 0
 export function useModalLayer(active: WatchSource<unknown>): Ref<number> {
   const z = ref(MODAL_LAYER_BASE + 1)
   let on = false
+  // Hydrating a server render (where every layer is the first one, see below): match the server's value until
+  // mounted, then take the place it was given, or two surfaces open on load mismatch
+  let held = getCurrentInstance() !== null && isHydrating()
+  let place = z.value
+  if (held) onMounted(() => { held = false; z.value = place })
   function set(value: boolean) {
     if (value === on) return
     on = value
@@ -29,7 +35,8 @@ export function useModalLayer(active: WatchSource<unknown>): Ref<number> {
     if (value) {
       if (openCount === 0) seq = 0
       openCount++
-      z.value = MODAL_LAYER_BASE + ++seq
+      place = MODAL_LAYER_BASE + ++seq
+      if (!held) z.value = place
     } else {
       openCount--
     }

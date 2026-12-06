@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MIcon from './MIcon.vue'
 /**
  * A resource timeline: one row per person, table, room or machine, with their bookings (shifts, reservations,
  * jobs) along a timeline you zoom from hours to months. Not an M3 spec component: MGantt's timeline, for planning
@@ -922,7 +923,7 @@ defineExpose(context)
                 :aria-expanded="!foldedSet.has(r.group)"
                 @click="toggleGroup(r.group)"
               >
-                <span class="material-symbols-outlined text-[20px] text-on-surface-variant transition-transform duration-200" :class="foldedSet.has(r.group) ? '-rotate-90' : ''">expand_more</span>
+                <MIcon name="expand_more" :size="20" class="text-on-surface-variant transition-transform duration-200" :class="foldedSet.has(r.group) ? '-rotate-90' : ''" />
                 <slot name="group" :group="r.group" :resources="r.resources" :collapsed="foldedSet.has(r.group)">
                   <span class="truncate">{{ r.group }}</span>
                   <span class="ml-auto pr-2 text-label-medium text-on-surface-variant">{{ r.resources.length }}</span>
@@ -941,7 +942,7 @@ defineExpose(context)
                     class="flex size-9 shrink-0 items-center justify-center rounded-full text-label-large"
                     :class="TONES[r.resource.color ?? 'neutral']"
                   >
-                    <span v-if="r.resource.icon" class="material-symbols-outlined text-[20px]">{{ r.resource.icon }}</span>
+                    <MIcon v-if="r.resource.icon" :name="r.resource.icon" :size="20" />
                     <template v-else>{{ initials(r.resource.name) }}</template>
                   </span>
                   <span class="min-w-0">
@@ -1024,7 +1025,7 @@ defineExpose(context)
                       <span class="block truncate text-label-large">{{ ev.title }}</span>
                       <span v-if="blockH >= 30" class="block truncate text-label-small opacity-80">{{ ev.subtitle ?? timeRange(ev) }}</span>
                     </span>
-                    <span v-if="conflicts.has(ev.id) && (geometry.get(ev.id)?.w ?? 0) > 72" class="material-symbols-outlined shrink-0 text-[18px] text-error" :title="locale.timelineConflict">warning</span>
+                    <MIcon v-if="conflicts.has(ev.id) && (geometry.get(ev.id)?.w ?? 0) > 72" name="warning" :size="18" class="shrink-0 text-error" :label="locale.timelineConflict" :title="locale.timelineConflict" />
                   </slot>
                 </span>
               </div>

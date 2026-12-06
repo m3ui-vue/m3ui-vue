@@ -85,6 +85,7 @@ export function fireReaction(origin: ReactionOrigin | undefined, content: Reacti
     if (typeof content === 'string') el.textContent = content
     else {
       el.className = 'material-symbols-outlined'
+      el.setAttribute('translate', 'no')
       el.textContent = content.icon
       el.style.color = iconColor!
       if (content.filled !== false) el.style.fontVariationSettings = "'FILL' 1"

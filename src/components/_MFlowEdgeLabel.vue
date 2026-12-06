@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MIcon from './MIcon.vue'
 // An edge's label, in an HTML layer over the edges: a small chip at the path's middle (or MFlow's #edge-label)
 import { computed, inject, type Slot } from 'vue'
 import { FLOW_KEY, type FlowEdge } from '../composables/useFlow'
@@ -49,7 +50,7 @@ const TONES = {
         :aria-label="locale.flowDeleteEdge"
         @click="onClick"
       >
-        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+        <MIcon name="close" :size="16" />
       </button>
     </div>
   </div>

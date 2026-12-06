@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MIcon from './MIcon.vue'
 // One node on MFlow's canvas: positions it, reports its size, and draws it (a `#node-<type>` slot, a group box or
 // an MFlowNode). Pointer gestures are MFlow's, found through `data-flow-node`.
 import { computed, inject, onBeforeUnmount, onMounted, provide, ref, type Slot } from 'vue'
@@ -88,7 +89,7 @@ onBeforeUnmount(() => flow.registerNodeEl(id, null))
       :class="selected ? 'border-primary' : 'border-outline-variant'"
     >
       <div v-if="data.label" class="flex h-9 items-center gap-2 px-3 text-label-large text-on-surface-variant">
-        <span v-if="data.icon" class="material-symbols-outlined text-[18px]">{{ data.icon }}</span>
+        <MIcon v-if="data.icon" :name="data.icon" :size="18" />
         {{ data.label }}
       </div>
     </div>

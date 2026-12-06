@@ -420,6 +420,18 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* An icon is a square of its size. Until the icon font loads, the glyph is its name in plain text
+   ("barcode_scanner"), which would otherwise widen buttons and nav items and truncate their labels. In the base
+   layer so a size utility on the icon still wins */
+@layer base {
+  .material-symbols-outlined {
+    width: 1em;
+    height: 1em;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+}
+
 /* Display and headline styles in the brand typeface (M3 typography: brand for the expressive, large styles, plain
    for the rest). In the components layer so a font utility on the same element (font-mono, font-sans) still wins */
 @layer components {

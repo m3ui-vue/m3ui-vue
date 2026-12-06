@@ -16,4 +16,9 @@ describe('MIcon', () => {
     expect(w.attributes('aria-label')).toBe('Up 4%')
     expect(w.attributes('aria-hidden')).toBeUndefined()
   })
+
+  it('is never translated by a browser page translation (the glyph is its name)', () => {
+    const w = mount(MIcon, { props: { name: 'home' } })
+    expect(w.attributes('translate')).toBe('no')
+  })
 })

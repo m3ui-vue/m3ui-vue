@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MIcon from './MIcon.vue'
 /**
  * MFlow's default node, also for `#node-<type>` slots of your own: an M3 card with an icon, a label and a
  * subtitle, and a handle on each side edges run through (target where they arrive, source where they leave; the
@@ -67,7 +68,7 @@ const ICON = {
     <div class="flex items-center gap-3 p-3">
       <slot name="icon">
         <span v-if="icon" class="flex size-10 shrink-0 items-center justify-center rounded-sm" :class="ICON[color]">
-          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">{{ icon }}</span>
+          <MIcon :name="icon" :size="24" />
         </span>
       </slot>
       <div class="min-w-0 flex-1">

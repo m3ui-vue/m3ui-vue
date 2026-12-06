@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MIcon from './MIcon.vue'
 // Internal (MCommentThread): one comment and, below it, its replies (recursively).
 import { computed, inject, ref } from 'vue'
 import MIconButton from './MIconButton.vue'
@@ -131,7 +132,7 @@ function startReply() {
           :aria-expanded="expanded"
           @click="expanded = !expanded"
         >
-          <span class="material-symbols-outlined text-[18px] transition-transform" :class="expanded && 'rotate-180'" aria-hidden="true">expand_more</span>
+          <MIcon name="expand_more" :size="18" class="transition-transform" :class="expanded && 'rotate-180'" />
           {{ expanded ? t.commentHideReplies : showRepliesLabel }}
         </button>
         <div v-if="expanded" class="mt-3 flex flex-col gap-4" :class="!nests && '-ms-11'">

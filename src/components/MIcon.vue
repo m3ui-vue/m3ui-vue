@@ -7,6 +7,9 @@
  * In a right-to-left layout (`dir="rtl"` on the page or any ancestor), icons that point along the reading
  * direction (`arrow_back`, `chevron_right`, `send`, `undo`…, see `MIRRORED_ICONS`) are drawn mirrored, as
  * Android's auto-mirrored icons are; `mirror` forces it on or off for one icon.
+ *
+ * The icon always takes a square of `size`, also before the icon font has loaded (when the glyph is still its
+ * name in plain text), and carries `translate="no"` so a browser's page translation can't rename the glyph away.
  */
 import { computed } from 'vue'
 import { MIRRORED_ICONS } from '../composables/_rtl'
@@ -47,6 +50,7 @@ const variation = computed(() => {
   <span
     class="material-symbols-outlined leading-none"
     :class="mirrored && 'm3-rtl:-scale-x-100'"
+    translate="no"
     :role="label ? 'img' : undefined"
     :aria-label="label"
     :aria-hidden="label ? undefined : 'true'"

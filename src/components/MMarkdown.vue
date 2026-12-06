@@ -87,7 +87,7 @@ onMounted(async () => {
     }
 
     const copyBtn = copy
-      ? `<button class="m3-code-copy" type="button" title="${esc(locale.codeCopy)}"><span class="material-symbols-outlined" style="font-size:18px">content_copy</span></button>`
+      ? `<button class="m3-code-copy" type="button" title="${esc(locale.codeCopy)}"><span class="material-symbols-outlined" translate="no" aria-hidden="true" style="font-size:18px">content_copy</span></button>`
       : ''
 
     return `<div class="m3-code-block">${copyBtn}<pre><code${lang ? ` class="language-${esc(lang)}"` : ''}>${highlighted}</code></pre></div>\n`

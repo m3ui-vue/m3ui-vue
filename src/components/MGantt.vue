@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MIcon from './MIcon.vue'
 /**
  * A Gantt chart: a task list (a tree, with columns) beside a timeline of bars you drag to move, pull at the ends to
  * resize, and join with dependencies. Not an M3 spec component: M3 parts (containers, state layers, motion) on the
@@ -1413,7 +1414,7 @@ defineExpose(context)
                     :aria-label="foldedSet.has(r.task.id) ? locale.ganttExpand : locale.ganttCollapse"
                     @click.stop="toggle(r.task.id)"
                   >
-                    <span class="material-symbols-outlined text-[20px] transition-transform duration-200" :class="foldedSet.has(r.task.id) ? '-rotate-90' : ''">expand_more</span>
+                    <MIcon name="expand_more" :size="20" class="transition-transform duration-200" :class="foldedSet.has(r.task.id) ? '-rotate-90' : ''" />
                   </button>
                   <span v-else class="w-6 shrink-0" />
                   <span v-if="isMilestone(r.task)" class="mr-1 size-2 shrink-0 rotate-45 rounded-[1px] bg-tertiary" />
@@ -1514,7 +1515,7 @@ defineExpose(context)
               @pointerdown.stop
               @click.stop="unlink(selectedLink.split('>')[0]!, selectedLink.split('>')[1]!)"
             >
-              <span class="material-symbols-outlined text-[16px]">close</span>
+              <MIcon name="close" :size="16" />
             </button>
 
             <!-- Bars -->

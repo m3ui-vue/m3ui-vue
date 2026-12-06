@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MIcon from './MIcon.vue'
 /**
  * A floating toolbar for an MDrawCanvas (put it in its default slot): select and pan, the pens, the erasers, shapes
  * (with fill), text, colors, sizes, undo and redo. Pens, erasers and shapes are each one button that remembers the
@@ -95,7 +96,7 @@ const isCustom = computed(() => !props.colors.some((c) => c.toLowerCase() === d.
         <MMenu>
           <template #trigger>
             <button type="button" class="flex h-10 w-4 items-center justify-center rounded-full text-on-surface-variant hover:bg-on-surface/8" :aria-label="locale.drawMore">
-              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_drop_down</span>
+              <MIcon name="arrow_drop_down" :size="18" />
             </button>
           </template>
           <MMenuItem v-for="t in g" :key="t" :icon="INFO[t].icon" :selected="d.tool.value === t" @click="d.tool.value = t">{{ label(t) }}</MMenuItem>
@@ -132,7 +133,7 @@ const isCustom = computed(() => !props.colors.some((c) => c.toLowerCase() === d.
         :aria-pressed="isCustom"
         @click="picking = true"
       >
-        <span v-if="!isCustom" class="material-symbols-outlined text-[16px] text-white drop-shadow" aria-hidden="true">add</span>
+        <MIcon v-if="!isCustom" name="add" :size="16" class="text-white drop-shadow" />
       </button>
     </MTooltip>
     <MColorPickerModal v-if="customColor" v-model="d.color.value" v-model:show="picking" />

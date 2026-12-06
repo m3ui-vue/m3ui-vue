@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MIcon from './MIcon.vue'
 /**
  * The layers of an MDrawCanvas (put it in its default slot, or anywhere inside it): pick the one you draw on, show or
  * hide, lock, rename (double-click), reorder, add and delete. Top layer first, as drawing apps list them. Deleting a
@@ -95,8 +96,8 @@ function rename(id: string, name: string) {
       <MTooltip :text="l.visible === false ? locale.drawShowLayer : locale.drawHideLayer" placement="left"><MIconButton :icon="l.visible === false ? 'visibility_off' : 'visibility'" size="xs" :label="l.visible === false ? locale.drawShowLayer : locale.drawHideLayer" @click="patch(l.id, { visible: l.visible === false })" /></MTooltip>
       <MTooltip :text="l.locked ? locale.drawUnlockLayer : locale.drawLockLayer" placement="left"><MIconButton :icon="l.locked ? 'lock' : 'lock_open'" size="xs" :label="l.locked ? locale.drawUnlockLayer : locale.drawLockLayer" @click="patch(l.id, { locked: !l.locked })" /></MTooltip>
       <div class="hidden flex-col group-hover:flex group-focus-within:flex">
-        <button type="button" class="h-4 leading-none text-on-surface-variant" :aria-label="locale.drawLayerUp" @click="move(l.id, 1)"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_drop_up</span></button>
-        <button type="button" class="h-4 leading-none text-on-surface-variant" :aria-label="locale.drawLayerDown" @click="move(l.id, -1)"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_drop_down</span></button>
+        <button type="button" class="h-4 leading-none text-on-surface-variant" :aria-label="locale.drawLayerUp" @click="move(l.id, 1)"><MIcon name="arrow_drop_up" :size="16" /></button>
+        <button type="button" class="h-4 leading-none text-on-surface-variant" :aria-label="locale.drawLayerDown" @click="move(l.id, -1)"><MIcon name="arrow_drop_down" :size="16" /></button>
       </div>
       <MIconButton v-if="list.length > 1" icon="delete" size="xs" :label="locale.drawDeleteLayer" @click="remove(l.id)" />
     </div>

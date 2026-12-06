@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.17.1] - 2026-12-06
+
+### Fixed
+- MSegmentedButton no longer runs past its container when its labels don't fit: the segments share the width and cut their labels with an ellipsis, and a cut label shows whole in a tooltip
+
 ## [1.17.0] - 2026-12-06
 
 ### Added

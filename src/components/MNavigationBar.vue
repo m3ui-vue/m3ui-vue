@@ -20,13 +20,22 @@ withDefaults(defineProps<{
   modelValue: string | number
   /** Array of nav bar items (see `NavBarItem`) */
   items: NavBarItem[]
-}>(), {})
+  /**
+   * Pads the bar by the bottom and side safe areas (gesture bar, notch), as Compose's `windowInsets` does, when the
+   * page draws under them (viewport-fit=cover, Capacitor). Turn it off for a bar that doesn't sit at the bottom of the screen
+   */
+  safeArea?: boolean
+}>(), { safeArea: true })
 
 defineEmits<{ 'update:modelValue': [string | number] }>()
 </script>
 
 <template>
-  <nav class="flex h-20 w-full items-center justify-around border-t border-outline-variant bg-surface-container shadow-elevation-2">
+  <!-- The safe area adds to the 80dp height: the items keep their size above it -->
+  <nav
+    class="flex w-full items-center justify-around border-t border-outline-variant bg-surface-container shadow-elevation-2"
+    :class="safeArea ? 'h-[calc(5rem+var(--m3-safe-bottom))] pb-(--m3-safe-bottom) ps-(--m3-safe-start) pe-(--m3-safe-end)' : 'h-20'"
+  >
     <button
       v-for="item in items"
       :key="item.value"

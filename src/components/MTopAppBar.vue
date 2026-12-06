@@ -55,7 +55,12 @@ const props = withDefaults(defineProps<{
   scrollBehavior?: 'pinned' | 'enter-always' | 'exit-until-collapsed'
   /** What `scrollBehavior` follows: an element or a CSS selector for it. Defaults to the window */
   scrollTarget?: HTMLElement | string | null
-}>(), { variant: 'small', flexible: false, titleAlignment: 'start', scrollTarget: null })
+  /**
+   * Pads the bar by the top and side safe areas (status bar, notch), as Compose's `windowInsets` does, when the page
+   * draws under them (viewport-fit=cover, Capacitor). Turn it off for a bar that doesn't sit at the top of the screen
+   */
+  safeArea?: boolean
+}>(), { variant: 'small', flexible: false, titleAlignment: 'start', scrollTarget: null, safeArea: true })
 
 defineEmits<{ navigation: [] }>()
 
@@ -108,11 +113,17 @@ let target: HTMLElement | Window | null = null
 const topTitleAlpha = cubicBezier(0.8, 0, 0.8, 0.15)
 const fastOutLinearIn = cubicBezier(0.4, 0, 1, 1)
 
+// The safe area on top of the bar's own height: it stays while the bar collapses or hides (Compose keeps the insets)
+let insetTop = 0
+function measureInset() {
+  insetTop = barEl.value && props.safeArea ? parseFloat(getComputedStyle(barEl.value).paddingTop) || 0 : 0
+}
+
 function write() {
   const f = offset === 0 ? 0 : offset / limit()
   collapsedHalf.value = f >= 0.5
   if (barEl.value) {
-    barEl.value.style.height = props.scrollBehavior && offset !== 0 ? `${expandedHeight.value + offset}px` : ''
+    barEl.value.style.height = props.scrollBehavior && offset !== 0 ? `${insetTop + expandedHeight.value + offset}px` : ''
     barEl.value.style.marginBottom = overlay.value && offset !== 0 ? `${-offset}px` : ''
   }
   if (!twoRow.value) return
@@ -199,6 +210,8 @@ function attach() {
   if (!props.scrollBehavior) return
   target = resolveTarget()
   if (!target) return
+  measureInset()
+  window.addEventListener('resize', measureInset)
   lastScroll = Math.max(0, scrollTop())
   target.addEventListener('scroll', onScroll, { passive: true })
   onScroll()
@@ -206,6 +219,7 @@ function attach() {
 
 function detach() {
   target?.removeEventListener('scroll', onScroll)
+  if (typeof window !== 'undefined') window.removeEventListener('resize', measureInset)
   target = null
   clearTimeout(settleTimer)
   stopSnap()
@@ -220,6 +234,10 @@ onMounted(() => {
 })
 onUnmounted(detach)
 watch(() => [props.scrollBehavior, props.scrollTarget], attach)
+watch(() => props.safeArea, () => {
+  measureInset()
+  write()
+}, { flush: 'post' })
 watch(() => [props.variant, props.flexible, hasSubtitle.value], () => {
   offset = Math.min(0, Math.max(limit(), offset))
   write()
@@ -245,6 +263,7 @@ const scrolledLook = computed(() => props.elevated || (!twoRow.value && scrolled
       // Clipped only while it can shrink, so nothing that overflows a static bar today gets cut
       scrollBehavior ? 'overflow-hidden' : '',
       overlay ? 'sticky top-0 z-10' : '',
+      safeArea ? 'pt-(--m3-safe-top) ps-(--m3-safe-start) pe-(--m3-safe-end)' : '',
     ]"
   >
     <!-- Top row — 64dp per M3's TopAppBarSmall/collapsed-Medium/collapsed-Large tokens.

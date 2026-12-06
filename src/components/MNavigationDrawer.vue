@@ -85,8 +85,13 @@ const props = withDefaults(
     expandSelected?: boolean;
     /** Keeps one group open per level: opening a group, by hand or through `expandSelected`, closes its siblings */
     accordion?: boolean;
+    /**
+     * Modal only: pads the panel by the safe areas on the screen edges it touches (notch, status and gesture
+     * bars), as Compose's `windowInsets` does, when the page draws under them (viewport-fit=cover, Capacitor)
+     */
+    safeArea?: boolean;
   }>(),
-  { modal: true, side: 'start', swipeEnabled: true, expandSelected: true, accordion: false },
+  { modal: true, side: 'start', swipeEnabled: true, expandSelected: true, accordion: false, safeArea: true },
 );
 
 const emit = defineEmits<{
@@ -194,6 +199,13 @@ const rtl = useDocumentRtl()
 const physicalSide = computed(() =>
   props.side === 'start' ? (rtl.value ? 'right' : 'left') : props.side === 'end' ? (rtl.value ? 'left' : 'right') : props.side,
 )
+// The modal panel touches its own edge and the two beside it, never the opposite one
+const panelSafeArea = computed(() => ({
+  left: 'pl-(--m3-safe-left) pt-(--m3-safe-top) pb-(--m3-safe-bottom)',
+  right: 'pr-(--m3-safe-right) pt-(--m3-safe-top) pb-(--m3-safe-bottom)',
+  top: 'pt-(--m3-safe-top) pl-(--m3-safe-left) pr-(--m3-safe-right)',
+  bottom: 'pb-(--m3-safe-bottom) pl-(--m3-safe-left) pr-(--m3-safe-right)',
+})[physicalSide.value])
 const inlineSide = computed(() => physicalSide.value === 'left' || physicalSide.value === 'right' ? physicalSide.value : 'left')
 const collapsedRef = computed(() => props.collapsed ?? false)
 provide("nd-open-items", openItems);
@@ -517,6 +529,7 @@ function onPanelClickCapture(e: MouseEvent) {
             physicalSide === 'top' || physicalSide === 'bottom' || width ? '' : 'w-[22.5rem]',
             physicalSide === 'right' ? 'rounded-l-lg' : physicalSide === 'left' ? 'rounded-r-lg' : physicalSide === 'bottom' ? 'rounded-t-lg' : '',
             swipeEnabled ? (physicalSide === 'left' || physicalSide === 'right' ? 'touch-pan-y' : 'touch-none') : '',
+            safeArea ? panelSafeArea : '',
           ]"
           :style="physicalSide !== 'top' && physicalSide !== 'bottom' && width ? { width } : undefined"
           @pointerdown="onPanelPointerDown"

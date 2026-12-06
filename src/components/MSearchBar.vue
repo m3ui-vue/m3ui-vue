@@ -56,8 +56,14 @@ const props = withDefaults(
     clearable?: boolean
     /** Disables the collapsed bar */
     disabled?: boolean
+    /**
+     * Full-screen variants: pads the expanded view by the safe areas (notch, status and gesture bars), as Compose's
+     * `windowInsets` does, when the page draws under them (viewport-fit=cover, Capacitor)
+     */
+    safeArea?: boolean
   }>(),
   {
+    safeArea: true,
     modelValue: '',
     variant: 'docked',
     leadingIcon: 'search',
@@ -211,6 +217,7 @@ useEscapeStack(() => expanded.value, () => close())
         class="fixed z-500 flex flex-col overflow-hidden"
         :class="[
           fullscreen ? 'inset-0' : 'max-h-[70vh] rounded-[28px]',
+          fullscreen && safeArea ? 'pt-(--m3-safe-top) pb-(--m3-safe-bottom) ps-(--m3-safe-start) pe-(--m3-safe-end)' : '',
           contained ? 'bg-surface-container-low' : 'bg-surface-container-high',
         ]"
         :style="variant === 'docked' ? panelPos : undefined"

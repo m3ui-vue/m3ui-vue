@@ -41,7 +41,13 @@ const props = withDefaults(defineProps<{
   expanded?: boolean
   /** Squares the top corners while the expanded sheet fills the screen, as Android's views sheet does */
   squareCornersWhenFull?: boolean
-}>(), { fullHeight: false, partial: false, expanded: false, squareCornersWhenFull: false })
+  /**
+   * Pads the sheet by the bottom and side safe areas (gesture bar, notch) and keeps the top one (status bar) clear
+   * when it fills the screen, as Compose's `windowInsets` does, when the page draws under them (viewport-fit=cover,
+   * Capacitor)
+   */
+  safeArea?: boolean
+}>(), { fullHeight: false, partial: false, expanded: false, squareCornersWhenFull: false, safeArea: true })
 
 const emit = defineEmits<{ 'update:modelValue': [boolean]; 'update:expanded': [boolean] }>()
 const close = () => emit('update:modelValue', false)
@@ -49,12 +55,12 @@ const close = () => emit('update:modelValue', false)
 useEscapeStack(() => props.modelValue, close)
 const locale = useLocale()
 
-// Only the safe area is kept clear at the top, like the status bar inset in Compose
-const FULL = 'calc(100dvh - env(safe-area-inset-top, 0px))'
 const ratio = computed(() =>
   props.partial === true ? 0.5 : typeof props.partial === 'number' ? Math.min(1, Math.max(0, props.partial)) : 0,
 )
-const cap = computed(() => props.maxHeight ?? (ratio.value ? FULL : props.fullHeight ? '92vh' : '60vh'))
+// Filling the screen, only the top safe area stays clear, like the status bar inset in Compose
+const cap = computed(() => props.maxHeight
+  ?? (ratio.value ? (props.safeArea ? 'calc(100dvh - var(--m3-safe-top))' : '100dvh') : props.fullHeight ? '92vh' : '60vh'))
 
 // The partially expanded offset, as a fraction of the panel's height: it shows `ratio` of the screen, and
 // exists only when the sheet is taller than that (calculatePartiallyExpandedOffset / isPartiallyExpandedAnchorAvailable)
@@ -236,7 +242,11 @@ const squareCorners = computed(() => props.squareCornersWhenFull && isExpanded.v
           aria-modal="true"
           :aria-labelledby="title ? titleId : undefined"
           class="relative mx-auto flex w-full max-w-[640px] flex-col bg-surface-container-low shadow-elevation-1 transition-[border-radius] duration-200"
-          :class="[squareCorners ? 'rounded-t-none' : 'rounded-t-[28px]', ratio ? 'touch-none' : '']"
+          :class="[
+            squareCorners ? 'rounded-t-none' : 'rounded-t-[28px]',
+            ratio ? 'touch-none' : '',
+            safeArea ? 'pb-(--m3-safe-bottom) pl-(--m3-safe-left) pr-(--m3-safe-right)' : '',
+          ]"
           :style="{ maxHeight: cap }"
           @touchstart.passive="onTouchStart"
           @touchmove="onTouchMove"

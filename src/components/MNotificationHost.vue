@@ -10,15 +10,16 @@ const locale = useLocale()
 
 const isTop = computed(() => position.value.startsWith('top'))
 
+// 16px from the screen's edge, past its safe area (notch, status and gesture bars; 0 on a plain page)
 const containerClass = computed(() => {
   const base = 'pointer-events-none fixed z-[300] flex flex-col'
   switch (position.value) {
-    case 'top-left': return `${base} top-4 left-4 items-start`
-    case 'top-center': return `${base} top-4 left-1/2 -translate-x-1/2 items-center`
-    case 'top-right': return `${base} top-4 right-4 items-end`
-    case 'bottom-left': return `${base} bottom-4 left-4 items-start`
-    case 'bottom-right': return `${base} bottom-4 right-4 items-end`
-    default: return `${base} bottom-4 left-1/2 -translate-x-1/2 items-center`
+    case 'top-left': return `${base} top-[calc(1rem+var(--m3-safe-top))] left-[calc(1rem+var(--m3-safe-left))] items-start`
+    case 'top-center': return `${base} top-[calc(1rem+var(--m3-safe-top))] left-1/2 -translate-x-1/2 items-center`
+    case 'top-right': return `${base} top-[calc(1rem+var(--m3-safe-top))] right-[calc(1rem+var(--m3-safe-right))] items-end`
+    case 'bottom-left': return `${base} bottom-[calc(1rem+var(--m3-safe-bottom))] left-[calc(1rem+var(--m3-safe-left))] items-start`
+    case 'bottom-right': return `${base} bottom-[calc(1rem+var(--m3-safe-bottom))] right-[calc(1rem+var(--m3-safe-right))] items-end`
+    default: return `${base} bottom-[calc(1rem+var(--m3-safe-bottom))] left-1/2 -translate-x-1/2 items-center`
   }
 })
 

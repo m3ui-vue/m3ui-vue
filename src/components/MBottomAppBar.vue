@@ -26,7 +26,13 @@ const props = withDefaults(defineProps<{
   scrollBehavior?: 'pinned' | 'exit-always'
   /** What `exit-always` follows: an element or a CSS selector for it. Defaults to the window */
   scrollTarget?: HTMLElement | string | null
+  /**
+   * Pads the bar by the bottom and side safe areas (gesture bar, notch), as Compose's `windowInsets` does, when the
+   * page draws under them (viewport-fit=cover, Capacitor). Turn it off for a bar that doesn't sit at the bottom of the screen
+   */
+  safeArea?: boolean
 }>(), {
+  safeArea: true,
   flexible: false,
   color: 'surface',
   scrollBehavior: 'pinned',
@@ -159,7 +165,7 @@ watch(() => [props.scrollBehavior, props.scrollTarget], attach)
 <template>
   <div ref="outerEl" class="w-full shrink-0 overflow-hidden" :class="colorClass">
     <!-- Bottom safe area (windowInsets) below the bar's own height, which stays fixed while it collapses -->
-    <div ref="innerEl" style="padding-bottom: env(safe-area-inset-bottom)">
+    <div ref="innerEl" :class="safeArea ? 'pb-(--m3-safe-bottom) ps-(--m3-safe-start) pe-(--m3-safe-end)' : ''">
       <!-- Standard: ContentPadding 4dp start/top/end (16dp minus the icon buttons' touch target).
            Flexible: DockedToolbarTokens, 64dp tall, 16dp leading/trailing space. -->
       <div class="flex items-center" :class="flexible ? ['h-16 px-4', arrangementClass] : 'h-20 px-1 pt-1'">

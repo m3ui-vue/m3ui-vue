@@ -47,10 +47,16 @@ const props = withDefaults(
     //  default); 'start' places the icon beside the label inside a single wider pill, meant for
     //  the 'centered' arrangement on wider/landscape layouts.
     iconPosition?: 'top' | 'start'
+    /**
+     * Pads the bar by the bottom and side safe areas (gesture bar, notch), as Compose's `windowInsets` does, when the
+     * page draws under them (viewport-fit=cover, Capacitor). Turn it off for a bar that doesn't sit at the bottom of the screen
+     */
+    safeArea?: boolean
   }>(),
   {
     arrangement: 'equal',
     iconPosition: 'top',
+    safeArea: true,
   },
 )
 
@@ -85,12 +91,20 @@ const centeredPadding = computed(() => {
   if (props.arrangement !== 'centered' || n > 6) return 0
   return ((100 - 10 * (n + 3)) / 2)
 })
+// The inline padding replaces the class's side safe areas, so it adds them itself
+const centeredStyle = computed(() => {
+  const side = (inset: string) => props.safeArea
+    ? `calc(${centeredPadding.value}% + var(${inset}))`
+    : `${centeredPadding.value}%`
+  return { paddingLeft: side('--m3-safe-left'), paddingRight: side('--m3-safe-right') }
+})
 </script>
 
 <template>
   <nav
-    class="flex h-16 w-full items-center border-t border-outline-variant bg-surface-container shadow-elevation-2"
-    :style="arrangement === 'centered' ? { paddingLeft: `${centeredPadding}%`, paddingRight: `${centeredPadding}%` } : undefined"
+    class="flex w-full items-center border-t border-outline-variant bg-surface-container shadow-elevation-2"
+    :class="safeArea ? 'h-[calc(4rem+var(--m3-safe-bottom))] pb-(--m3-safe-bottom) ps-(--m3-safe-start) pe-(--m3-safe-end)' : 'h-16'"
+    :style="arrangement === 'centered' ? centeredStyle : undefined"
   >
     <component
       :is="itemLink(item).tag"

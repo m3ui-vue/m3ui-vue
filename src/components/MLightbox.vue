@@ -64,8 +64,14 @@ const props = withDefaults(
     zoom?: boolean
     /** Largest zoom factor. */
     maxZoom?: number
+    /**
+     * Keeps the bars' controls and the arrows clear of the safe areas (notch, status and gesture bars) when the page
+     * draws under them (viewport-fit=cover, Capacitor); the photo still fills the screen
+     */
+    safeArea?: boolean
   }>(),
   {
+    safeArea: true,
     modelValue: false,
     index: 0,
     loop: true,
@@ -862,8 +868,13 @@ defineExpose({ open, close, next, prev })
 
       <!-- Top bar -->
       <div
-        class="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-1 bg-gradient-to-b from-black/60 to-transparent px-2 pt-2 pb-8 transition-opacity duration-200 sm:px-4"
-        :class="chrome ? 'opacity-100' : 'opacity-0'"
+        class="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-1 bg-gradient-to-b from-black/60 to-transparent pb-8 transition-opacity duration-200"
+        :class="[
+          chrome ? 'opacity-100' : 'opacity-0',
+          safeArea
+            ? 'pt-[calc(0.5rem+var(--m3-safe-top))] pl-[calc(0.5rem+var(--m3-safe-left))] pr-[calc(0.5rem+var(--m3-safe-right))] sm:pl-[calc(1rem+var(--m3-safe-left))] sm:pr-[calc(1rem+var(--m3-safe-right))]'
+            : 'px-2 pt-2 sm:px-4',
+        ]"
         :inert="!chrome"
       >
         <!-- The bars let touches through (a pinch can start anywhere); only their controls take them -->
@@ -880,12 +891,14 @@ defineExpose({ open, close, next, prev })
         <div
           class="absolute top-1/2 left-2 z-10 -translate-y-1/2 transition-opacity duration-200 sm:left-4 [@media(pointer:coarse)]:hidden"
           :class="chrome && prevIndex !== null ? 'opacity-100' : 'pointer-events-none opacity-0'"
+          :style="safeArea ? { marginLeft: 'var(--m3-safe-left)' } : undefined"
         >
           <MIconButton icon="chevron_left" :label="locale.previous" variant="tonal" @click="prev" />
         </div>
         <div
           class="absolute top-1/2 right-2 z-10 -translate-y-1/2 transition-opacity duration-200 sm:right-4 [@media(pointer:coarse)]:hidden"
           :class="chrome && nextIndex !== null ? 'opacity-100' : 'pointer-events-none opacity-0'"
+          :style="safeArea ? { marginRight: 'var(--m3-safe-right)' } : undefined"
         >
           <MIconButton icon="chevron_right" :label="locale.next" variant="tonal" @click="next" />
         </div>
@@ -894,8 +907,13 @@ defineExpose({ open, close, next, prev })
       <!-- Caption and thumbnails -->
       <div
         v-if="current?.caption || (showThumbnails && hasMultiple)"
-        class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col gap-3 bg-gradient-to-t from-black/70 to-transparent px-4 pt-10 pb-4 transition-opacity duration-200"
-        :class="chrome ? 'opacity-100' : 'opacity-0'"
+        class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col gap-3 bg-gradient-to-t from-black/70 to-transparent pt-10 transition-opacity duration-200"
+        :class="[
+          chrome ? 'opacity-100' : 'opacity-0',
+          safeArea
+            ? 'pb-[calc(1rem+var(--m3-safe-bottom))] pl-[calc(1rem+var(--m3-safe-left))] pr-[calc(1rem+var(--m3-safe-right))]'
+            : 'px-4 pb-4',
+        ]"
         :inert="!chrome"
       >
         <p v-if="current?.caption" class="mx-auto max-w-3xl text-center text-body-large">{{ current.caption }}</p>

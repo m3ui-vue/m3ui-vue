@@ -60,7 +60,13 @@ const props = withDefaults(defineProps<{
    * away (Compose's `hideOnCollapse`). Open it from your own menu button
    */
   hideOnCollapse?: boolean
-}>(), { alignment: 'top', expanded: false, modal: false, hideOnCollapse: false })
+  /**
+   * Pads the rail by the start, top and bottom safe areas (notch, status and gesture bars), as Compose's
+   * `windowInsets` does, when the page draws under them (viewport-fit=cover, Capacitor); the modal panel too.
+   * Turn it off for a rail that doesn't sit on the screen's edge
+   */
+  safeArea?: boolean
+}>(), { alignment: 'top', expanded: false, modal: false, hideOnCollapse: false, safeArea: true })
 
 const emit = defineEmits<{
   'update:modelValue': [string | number]
@@ -139,6 +145,9 @@ const SLIDE_STIFFNESS = 700
 // a token, and a loop quietly stops as soon as a newer call supersedes it instead of
 // continuing to write stale values.
 const springTokens = new WeakMap<HTMLElement, number>()
+
+// The panel's start safe area sits on top of its width (border-box: the padding is inside it)
+const inset = (el: HTMLElement) => parseFloat(getComputedStyle(el).paddingInlineStart) || 0
 
 function springWidth(el: HTMLElement, from: number, to: number, done?: () => void) {
   springValue(el, from, to, (v) => { el.style.width = `${v}px` }, SPRING_STIFFNESS, SPRING_DAMPING, 0, done)
@@ -350,7 +359,7 @@ function onPanelEnter(el: Element, done: () => void) {
   } else {
     panelExpanded.value = true
   }
-  if (panel) springWidth(panel, 0, expandedWidth.value, done)
+  if (panel) springWidth(panel, 0, inset(panel) + expandedWidth.value, done)
   else done()
 }
 function onPanelLeave(el: Element, done: () => void) {
@@ -362,7 +371,7 @@ function onPanelLeave(el: Element, done: () => void) {
   const scrim = (el as HTMLElement).querySelector<HTMLElement>('.wnr-scrim')
   panelExpanded.value = false
   if (scrim) scrim.style.opacity = '0'
-  if (panel) springWidth(panel, expandedWidth.value, 0, done)
+  if (panel) springWidth(panel, panel.offsetWidth, 0, done)
   else done()
 }
 
@@ -392,8 +401,11 @@ useFocusTrap(() => modalEl.value, () => !!(props.modal && props.expanded))
     ref="railEl"
     v-bind="$attrs"
     class="flex h-full flex-col border-e border-outline-variant bg-surface transition-[width] duration-200"
-    :class="railExpanded ? '' : 'w-20'"
-    :style="railExpanded ? { width: `${expandedWidth}px` } : undefined"
+    :class="[
+      railExpanded ? '' : safeArea ? 'w-[calc(5rem+var(--m3-safe-start))]' : 'w-20',
+      safeArea ? 'ps-(--m3-safe-start) pt-(--m3-safe-top) pb-(--m3-safe-bottom)' : '',
+    ]"
+    :style="railExpanded ? { width: safeArea ? `calc(${expandedWidth}px + var(--m3-safe-start))` : `${expandedWidth}px` } : undefined"
   >
     <!--
       Header slot: menu-toggle button and/or FAB. Left-anchored (not `items-center`) inside
@@ -541,8 +553,8 @@ useFocusTrap(() => modalEl.value, () => !!(props.modal && props.expanded))
 
         <nav
           class="wnr-panel fixed inset-y-0 start-0 z-10 flex flex-col overflow-hidden rounded-e-lg bg-surface-container shadow-elevation-2"
-          :class="hideOnCollapse ? 'touch-pan-y' : ''"
-          :style="hideOnCollapse ? { width: `${expandedWidth}px` } : undefined"
+          :class="[hideOnCollapse ? 'touch-pan-y' : '', safeArea ? 'ps-(--m3-safe-start) pt-(--m3-safe-top) pb-(--m3-safe-bottom)' : '']"
+          :style="hideOnCollapse ? { width: safeArea ? `calc(${expandedWidth}px + var(--m3-safe-start))` : `${expandedWidth}px` } : undefined"
           @pointerdown="onPanelPointerDown"
           @pointermove="onPanelPointerMove"
           @pointerup="onPanelPointerUp"

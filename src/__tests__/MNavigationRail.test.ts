@@ -107,7 +107,7 @@ describe('MNavigationRail', () => {
       await wrapper.setProps({ items: [{ value: 'a', label: 'Home', icon: 'home' }, { value: 'b', label: 'Notifications and alerts', icon: 'notifications' }] })
       await new Promise((r) => setTimeout(r))
       await wrapper.setProps({ expanded: true })
-      expect((wrapper.find('nav').element as HTMLElement).style.width).toBe(`${180 + 88}px`)
+      expect((wrapper.find('nav').element as HTMLElement).style.width).toBe(`calc(${180 + 88}px + var(--m3-safe-start))`)
     })
 
     it('never goes under 220px nor over 360px', async () => {
@@ -116,11 +116,11 @@ describe('MNavigationRail', () => {
       await wrapper.setProps({ items: [{ value: 'a', label: 'Home!', icon: 'home' }] })
       await new Promise((r) => setTimeout(r))
       await wrapper.setProps({ expanded: true })
-      expect((wrapper.find('nav').element as HTMLElement).style.width).toBe('220px')
+      expect((wrapper.find('nav').element as HTMLElement).style.width).toBe('calc(220px + var(--m3-safe-start))')
       labelWidths(wrapper, [900])
       await wrapper.setProps({ items: [{ value: 'a', label: 'A very long label', icon: 'home' }] })
       await new Promise((r) => setTimeout(r))
-      expect((wrapper.find('nav').element as HTMLElement).style.width).toBe('360px')
+      expect((wrapper.find('nav').element as HTMLElement).style.width).toBe('calc(360px + var(--m3-safe-start))')
     })
   })
 })

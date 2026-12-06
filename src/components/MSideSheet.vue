@@ -26,7 +26,12 @@ const props = withDefaults(defineProps<{
   title?: string
   /** Tailwind width class for the panel (capped at max-w-[90vw]) */
   width?: string
-}>(), { width: 'w-80' })
+  /**
+   * Pads the panel by the end, top and bottom safe areas (notch, status and gesture bars), as Compose's
+   * `windowInsets` does, when the page draws under them (viewport-fit=cover, Capacitor)
+   */
+  safeArea?: boolean
+}>(), { width: 'w-80', safeArea: true })
 
 const emit = defineEmits<{ 'update:modelValue': [boolean] }>()
 const close = () => emit('update:modelValue', false)
@@ -65,7 +70,7 @@ useFocusTrap(() => sheetPanelEl.value, () => props.modelValue, {
           aria-modal="true"
           :aria-labelledby="title || $slots.header ? titleId : undefined"
           class="relative flex h-full flex-col bg-surface-container-low shadow-elevation-3"
-          :class="[width, 'max-w-[90vw]']"
+          :class="[width, 'max-w-[90vw]', safeArea ? 'pe-(--m3-safe-end) pt-(--m3-safe-top) pb-(--m3-safe-bottom)' : '']"
         >
           <!-- Drag edge -->
           <div

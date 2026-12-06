@@ -61,8 +61,15 @@ const props = withDefaults(
      * then only names it for assistive technology
      */
     bare?: boolean
+    /**
+     * With `fullscreen`: pads the dialog by the safe areas (notch, status and gesture bars), as Compose's
+     * `windowInsets` does, when the page draws under them (viewport-fit=cover, Capacitor). A `bare` one leaves them
+     * to its content (an MTopAppBar in it pads itself)
+     */
+    safeArea?: boolean
   }>(),
   {
+    safeArea: true,
     // AlertDialogDefaults.DialogMaxWidth = 560dp
     maxWidth: 'max-w-[560px]',
     maxHeight: 'max-h-[90vh]',
@@ -252,6 +259,7 @@ onUnmounted(() => {
         ref="surfaceEl"
         v-bind="$attrs"
         class="dialog-fs m3-dialog-fs-surface fixed inset-0 z-50 flex flex-col"
+        :class="safeArea && !bare ? 'pt-(--m3-safe-top) pb-(--m3-safe-bottom) ps-(--m3-safe-start) pe-(--m3-safe-end)' : ''"
         role="dialog"
         aria-modal="true"
         :aria-labelledby="!bare && ($slots.title || title) ? titleId : undefined"

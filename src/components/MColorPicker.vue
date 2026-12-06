@@ -15,6 +15,7 @@ import MColorPanel from './_MColorPanel.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
 import { useFollowAnchor } from '../composables/_useFollowAnchor'
+import { useEscapeStack } from '../composables/_useEscapeStack'
 import { defaultColorPresets, normalizeHex, pushRecentColor } from '../composables/_colorUtils'
 import { OUTLINED_FLOATED_LABEL, vOverflowTitle } from '../composables/_fieldLayout'
 
@@ -128,6 +129,8 @@ function onOut(e: MouseEvent) {
 
 // Stays on its field while the page or a container scrolls, the window/zoom changes or the field resizes
 useFollowAnchor({ open: () => open.value, anchor: triggerEl, popup: panelEl, place: computeDropPos, close: () => close() })
+// Escape anywhere, or a back button, closes the panel first, before a dialog around the field
+useEscapeStack(open, () => close(true))
 
 function onPanelKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {

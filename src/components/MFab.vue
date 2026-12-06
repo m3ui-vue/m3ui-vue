@@ -12,6 +12,7 @@ import { computed, inject, onMounted, onUnmounted, ref, useSlots } from 'vue'
 import MIcon from './MIcon.vue'
 import { vRipple } from '../directives/vRipple'
 import { FAST_EFFECTS, FAST_SPATIAL, useSpring } from '../composables/_useSpring'
+import { useEscapeStack } from '../composables/_useEscapeStack'
 
 export interface SpeedDialItem {
   icon: string
@@ -336,6 +337,14 @@ function handleItemClick(item: SpeedDialItem) {
   if (!props.persistent) open.value = false
   item.onClick?.()
 }
+
+// Escape, or a back button, closes the menu or panel (persistent only keeps it open on clicks); focus inside it
+// goes back to the FAB
+useEscapeStack(open, () => {
+  const inside = contentEl.value?.contains(document.activeElement)
+  open.value = false
+  if (inside) fabEl.value?.querySelector<HTMLElement>('button, a')?.focus()
+})
 
 function onDocClick(e: MouseEvent) {
   if (!open.value || props.persistent) return

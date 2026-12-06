@@ -13,8 +13,8 @@
  * @slot indicator Replaces the "2 / 5" over the step. Scope: `{ index, count }`
  * @slot progress Replaces the progress dots. Scope: `{ index, count }`
  * @slot actions Replaces the Previous/Next buttons. Scope: `{ step, index, isFirst, isLast, next, prev, close }`
- * @event update:modelValue Emitted when the tour opens or closes (Escape-less — closed via the X button,
- *   clicking the scrim, or finishing) — powers v-model
+ * @event update:modelValue Emitted when the tour opens or closes (the X button, the scrim, Escape, a back button
+ *   through `dismissTopSurface`, or finishing) — powers v-model
  * @event update:step Emitted when the current step changes (v-model:step)
  * @event finish Emitted when the user completes the last step (clicks the finish button)
  */
@@ -23,6 +23,7 @@ import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import MButton from './MButton.vue'
 import MIcon from './MIcon.vue'
 import { useLocale } from '../composables/useLocale'
+import { useEscapeStack } from '../composables/_useEscapeStack'
 
 export interface TourStep {
   /**
@@ -263,6 +264,9 @@ function close() {
   if (props.step === undefined) ownStep.value = 0
   emit('update:modelValue', false)
 }
+
+// Escape, or a back button, leaves the tour like its X does
+useEscapeStack(() => props.modelValue, close)
 
 function show() {
   if (props.modelValue) {

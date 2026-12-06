@@ -221,7 +221,8 @@ function select(opt: SelectOption) {
 }
 
 useScrollLock(modalOpen)
-useEscapeStack(modalOpen, closeDropdown)
+// An open list (dropdown or modal) closes first on Escape or a back button, before a dialog around the field
+useEscapeStack(() => open.value || modalOpen.value, closeDropdown)
 
 function onInputFocus() {
   search.value = ''

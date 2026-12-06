@@ -27,6 +27,7 @@ import { DEFAULT_SPATIAL, FAST_EFFECTS } from "../composables/_useSpring";
 import { sampleSpring, sampleAt, playSamples, prefersReducedMotion } from "../composables/_springAnimation";
 import { useScrollLock } from '../composables/_useScrollLock'
 import { useFocusTrap } from '../composables/_useFocusTrap'
+import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useDocumentRtl } from '../composables/_rtl'
 
 export interface DrawerItem {
@@ -236,6 +237,8 @@ useScrollLock(() => props.modal && props.modelValue);
 // Modal: focus moves into the drawer on open, Tab stays inside, and closing returns it to the opener
 const modalEl = ref<HTMLElement>();
 useFocusTrap(() => modalEl.value, () => props.modal && props.modelValue);
+// Escape, or a back button, closes the modal drawer (ModalNavigationDrawer's back handler)
+useEscapeStack(() => props.modal && props.modelValue, close);
 
 // ── Modal: slide in/out + swipe to close ────────────────────────────────────────────────────
 // After ModalNavigationDrawer (NavigationDrawer.kt), which is left/right only; top/bottom add a bottom sheet's

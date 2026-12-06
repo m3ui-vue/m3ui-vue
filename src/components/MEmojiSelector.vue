@@ -22,6 +22,7 @@ import { useLocale, type M3Locale } from '../composables/useLocale'
 import { emojiCategories, toneableEmojis, withSkinTone, type EmojiCategory } from '../data/emojis'
 import { storageKey } from '../composables/_storageKeys'
 import { logicalKey } from '../composables/_rtl'
+import { useEscapeStack } from '../composables/_useEscapeStack'
 
 const props = withDefaults(
   defineProps<{
@@ -333,6 +334,9 @@ function onToneKeydown(e: KeyboardEvent) {
   } else return
   e.preventDefault()
 }
+
+// The skin-tone popup is a surface: a back button (or Escape with focus elsewhere) closes it first
+useEscapeStack(() => !!tonePicker.value, () => (tonePicker.value = null))
 
 function onDocPointerDown(e: PointerEvent) {
   if (tonePicker.value && !(e.target as Element).closest('[data-tone-picker]')) tonePicker.value = null

@@ -17,6 +17,7 @@ import { useMap } from '../composables/useMap'
 import { appSprings } from '../composables/motion'
 import { playSamples, prefersReducedMotion, sampleAt, sampleSpring } from '../composables/_springAnimation'
 import type { MapControlPosition } from './MMap.vue'
+import { useEscapeStack } from '../composables/_useEscapeStack'
 
 // Attributes (class, style…) go on what's shown on the map, not on the hidden wrapper it's rendered in
 defineOptions({ inheritAttrs: false })
@@ -56,6 +57,8 @@ const close = () => setOpen(false)
 function onOutside(e: PointerEvent) {
   if (showPanel.value && !el.value?.contains(e.target as Node)) close()
 }
+// A back button (or Escape outside the control) closes an open panel too
+useEscapeStack(showPanel, () => close())
 function onKeyDown(e: KeyboardEvent) {
   if (e.key === 'Escape' && showPanel.value) {
     close()

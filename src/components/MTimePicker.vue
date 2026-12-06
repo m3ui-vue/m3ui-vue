@@ -12,6 +12,7 @@ import MIcon from './MIcon.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
 import { useFollowAnchor } from '../composables/_useFollowAnchor'
+import { useEscapeStack } from '../composables/_useEscapeStack'
 import { POPUP_MARGIN, dropdownX, fitPopup } from '../composables/_popupPosition'
 import { isRtl } from '../composables/_rtl'
 import { OUTLINED_FLOATED_LABEL, vOverflowTitle } from '../composables/_fieldLayout'
@@ -169,6 +170,8 @@ function followAnchor() {
 }
 // Stays on its field while the page or a container scrolls, the window/zoom changes or the field resizes
 useFollowAnchor({ open: () => open.value, anchor: triggerEl, popup: panelEl, place: followAnchor, close: () => (open.value = false) })
+// The open panel is a surface: Escape, or a back button, closes it first, before a dialog around the field
+useEscapeStack(open, () => (open.value = false))
 
 watch(open, (v) => {
   if (v) {

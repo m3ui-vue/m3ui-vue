@@ -21,7 +21,7 @@ export { sampleSpring, sampleAt, samplesDuration, playSamples, SAMPLE_MS } from 
 export { isRtl, logicalKey, useDocumentRtl, MIRRORED_ICONS } from './composables/_rtl'
 
 // ── Overlays: Escape, scroll lock, focus trap, placement, teleporting ────────────────────────────
-export { useEscapeStack } from './composables/_useEscapeStack'
+export { useEscapeStack, dismissTopSurface, hasOpenSurface } from './composables/_useEscapeStack'
 export { useScrollLock } from './composables/_useScrollLock'
 export { useFocusTrap, focusableIn } from './composables/_useFocusTrap'
 export type { FocusTrapOptions } from './composables/_useFocusTrap'

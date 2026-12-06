@@ -208,8 +208,12 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 useScrollLock(modalOpen)
-// The modal list is a modal surface: Escape closes it first, before a dialog it was opened from
-useEscapeStack(modalOpen, () => (modalOpen.value = false))
+// An open list (dropdown or modal) is a surface: Escape, or a back button, closes it first, before a dialog it was
+// opened from
+useEscapeStack(() => open.value || modalOpen.value, () => {
+  open.value = false
+  modalOpen.value = false
+})
 
 function closeModal() { modalOpen.value = false }
 

@@ -21,6 +21,7 @@ import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
 import { useFollowAnchor } from '../composables/_useFollowAnchor'
 import { useScrollLock } from '../composables/_useScrollLock'
+import { useEscapeStack } from '../composables/_useEscapeStack'
 import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
 
 const locale = useLocale()
@@ -248,6 +249,14 @@ const modalFilteredOptions = computed(() => {
 })
 
 useScrollLock(modalOpen)
+// An open list (dropdown or modal) closes first on Escape or a back button, before a dialog around the field
+useEscapeStack(() => open.value || modalOpen.value, close)
+
+function onTriggerEscape(e: KeyboardEvent) {
+  // Used to close the list: keep it from also closing a dialog around the select
+  if (open.value || modalOpen.value) e.stopPropagation()
+  close()
+}
 
 function onOutsideClick(e: MouseEvent) {
   if (modalOpen.value) return
@@ -366,7 +375,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
         @click="open ? close() : openDropdown()"
         @keydown.enter.prevent="open ? close() : openDropdown()"
         @keydown.space.prevent="open ? close() : openDropdown()"
-        @keydown.escape="close()"
+        @keydown.escape="onTriggerEscape"
         @focus="focused = true"
         @blur="focused = false"
       >

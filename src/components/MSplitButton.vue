@@ -13,6 +13,7 @@ import { vRipple } from '../directives/vRipple'
 import { POPUP_MARGIN, dropdownX, fitPopup } from '../composables/_popupPosition'
 import { isRtl } from '../composables/_rtl'
 import { useLocale } from '../composables/useLocale'
+import { useEscapeStack } from '../composables/_useEscapeStack'
 
 export interface SplitButtonItem {
   label: string
@@ -161,6 +162,13 @@ function selectItem(item: SplitButtonItem) {
   item.onClick?.()
   open.value = false
 }
+
+// Escape, or a back button, closes the menu; focus inside it goes back to the toggle
+useEscapeStack(open, () => {
+  const inside = menuEl.value?.contains(document.activeElement)
+  open.value = false
+  if (inside) containerEl.value?.querySelector<HTMLElement>('[aria-haspopup]')?.focus()
+})
 
 function onOutside(e: MouseEvent) {
   const t = e.target as Node

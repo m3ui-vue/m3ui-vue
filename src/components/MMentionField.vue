@@ -23,7 +23,7 @@ import MTextField from './MTextField.vue'
 import { useLocale } from '../composables/useLocale'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useFollowAnchor } from '../composables/_useFollowAnchor'
-import { POPUP_MARGIN, fitPopup } from '../composables/_popupPosition'
+import { POPUP_MARGIN, fitPopup, safeX, safeY } from '../composables/_popupPosition'
 import { caretRect } from '../composables/_caretPosition'
 
 /** Something that can be mentioned. */
@@ -278,8 +278,9 @@ function place() {
   // Kept to the field's height: a caret scrolled out of a tall textarea sits on its edge
   const top = Math.min(Math.max(caret.top, box.top), box.bottom - caret.height)
   const h = list.offsetHeight
-  const y = fitPopup([top + caret.height + 4, top - 4 - h], h, window.innerHeight, POPUP_MARGIN)
-  const x = fitPopup([caret.left, window.innerWidth - POPUP_MARGIN - WIDTH], WIDTH, window.innerWidth, POPUP_MARGIN)
+  const y = fitPopup([top + caret.height + 4, top - 4 - h], h, safeY(), POPUP_MARGIN)
+  const xs = safeX()
+  const x = fitPopup([caret.left, xs[1] - POPUP_MARGIN - WIDTH], WIDTH, xs, POPUP_MARGIN)
   listPos.value = { top: `${y}px`, left: `${x}px`, width: `${WIDTH}px` }
 }
 watch([open, results, loading], () => nextTick(place))

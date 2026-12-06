@@ -22,7 +22,7 @@ import MTextField from './MTextField.vue'
 import { useLocale } from '../composables/useLocale'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useFollowAnchor } from '../composables/_useFollowAnchor'
-import { POPUP_MARGIN, fitPopup } from '../composables/_popupPosition'
+import { POPUP_MARGIN, fitPopup, safeY } from '../composables/_popupPosition'
 import { nominatimProvider, placeIcon, type MapSearchProvider, type MapSearchResult } from '../composables/mapSearch'
 
 // The root is the field plus a teleported list: attributes go on the field
@@ -229,7 +229,7 @@ function place() {
   const list = listEl.value
   if (!anchor || !list) return
   const h = list.offsetHeight
-  const top = fitPopup([anchor.bottom + 4, anchor.top - 4 - h], h, window.innerHeight, POPUP_MARGIN)
+  const top = fitPopup([anchor.bottom + 4, anchor.top - 4 - h], h, safeY(), POPUP_MARGIN)
   listPos.value = { top: `${top}px`, left: `${anchor.left}px`, width: `${anchor.width}px` }
 }
 watch([visible, results, loading], () => nextTick(place))

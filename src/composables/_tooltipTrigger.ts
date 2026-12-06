@@ -8,6 +8,8 @@
  * the pointer leaves (so it can move onto the tooltip), and after a long press stays until a touch outside it.
  */
 
+import { safeBounds } from './_popupPosition'
+
 export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right'
 
 const LONG_PRESS = 500
@@ -28,8 +30,10 @@ export function placeTooltip(trigger: HTMLElement, tip: HTMLElement, placement: 
     case 'left': top = tr.top + (tr.height - tt.height) / 2; left = tr.left - tt.width - GAP; break
     case 'right': top = tr.top + (tr.height - tt.height) / 2; left = tr.right + GAP; break
   }
-  top = Math.max(MARGIN, Math.min(top, window.innerHeight - tt.height - MARGIN))
-  left = Math.max(MARGIN, Math.min(left, window.innerWidth - tt.width - MARGIN))
+  // Inside the part of the window clear of the system bars (safe areas)
+  const b = safeBounds()
+  top = Math.max(b.top + MARGIN, Math.min(top, b.bottom - tt.height - MARGIN))
+  left = Math.max(b.left + MARGIN, Math.min(left, b.right - tt.width - MARGIN))
   return { top, left }
 }
 

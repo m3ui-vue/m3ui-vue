@@ -13,7 +13,7 @@ import MIcon from './MIcon.vue'
 import { splitMenuGroups, RenderNodes } from '../composables/_menuGroups'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useMenuNav } from '../composables/_useMenuNav'
-import { POPUP_MARGIN, fitPopup } from '../composables/_popupPosition'
+import { POPUP_MARGIN, fitPopup, safeX, safeY } from '../composables/_popupPosition'
 
 defineOptions({ inheritAttrs: false })
 
@@ -215,8 +215,8 @@ async function showAt(x: number, y: number) {
   el.style.left = '0px'
   const w = el.offsetWidth
   const h = el.offsetHeight
-  const left = fitPopup([x, x - w], w, window.innerWidth)
-  const top = fitPopup([y, y - h], h, window.innerHeight)
+  const left = fitPopup([x, x - w], w, safeX())
+  const top = fitPopup([y, y - h], h, safeY())
   adjustedPos.value = { x: left, y: top }
   el.style.left = `${left}px`
   // The animation grows from the point

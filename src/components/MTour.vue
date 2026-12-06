@@ -24,6 +24,7 @@ import MButton from './MButton.vue'
 import MIcon from './MIcon.vue'
 import { useLocale } from '../composables/useLocale'
 import { useEscapeStack } from '../composables/_useEscapeStack'
+import { safeBounds } from '../composables/_popupPosition'
 
 export interface TourStep {
   /**
@@ -126,8 +127,10 @@ function positionTooltip() {
   const el = targetOf(step.value)
   const vw = window.innerWidth
   const vh = window.innerHeight
+  // The part of the window clear of the system bars (safe areas): the tooltip stays inside it
+  const b = safeBounds()
   const edge = 8
-  const tooltipW = Math.min(320, vw - edge * 2)
+  const tooltipW = Math.min(320, b.right - b.left - edge * 2)
   // Its real height once it's there (a slot can make it any height)
   const approxH = tooltipEl.value?.offsetHeight || 220
 
@@ -136,13 +139,13 @@ function positionTooltip() {
     const side = step.value.placement
     const s: Record<string, string> = { width: `${tooltipW}px` }
     if (side === 'left' || side === 'right') {
-      s[side] = `${edge * 2}px`
+      s[side] = `${(side === 'left' ? b.left : vw - b.right) + edge * 2}px`
       s.top = '50%'
       s.transform = 'translateY(-50%)'
     } else {
-      s.left = `${(vw - tooltipW) / 2}px`
-      if (side === 'top') s.top = `${edge * 2}px`
-      else if (side === 'bottom') s.bottom = `${edge * 2}px`
+      s.left = `${(b.left + b.right - tooltipW) / 2}px`
+      if (side === 'top') s.top = `${b.top + edge * 2}px`
+      else if (side === 'bottom') s.bottom = `${vh - b.bottom + edge * 2}px`
       else {
         s.top = '50%'
         s.transform = 'translateY(-50%)'
@@ -165,14 +168,15 @@ function positionTooltip() {
   let p = step.value.placement ?? 'bottom'
 
   // Auto-flip if not enough space on the preferred side
-  if (p === 'bottom' && vh - rect.bottom < approxH + pad && rect.top > vh - rect.bottom) p = 'top'
-  else if (p === 'top' && rect.top < approxH + pad && vh - rect.bottom > rect.top) p = 'bottom'
-  else if (p === 'right' && vw - rect.right < tooltipW + pad && rect.left > vw - rect.right) p = 'left'
-  else if (p === 'left' && rect.left < tooltipW + pad && vw - rect.right > rect.left) p = 'right'
+  const room = { top: rect.top - b.top, bottom: b.bottom - rect.bottom, left: rect.left - b.left, right: b.right - rect.right }
+  if (p === 'bottom' && room.bottom < approxH + pad && room.top > room.bottom) p = 'top'
+  else if (p === 'top' && room.top < approxH + pad && room.bottom > room.top) p = 'bottom'
+  else if (p === 'right' && room.right < tooltipW + pad && room.left > room.right) p = 'left'
+  else if (p === 'left' && room.left < tooltipW + pad && room.right > room.left) p = 'right'
 
   // On narrow screens, force horizontal placements to vertical
-  if ((p === 'left' || p === 'right') && vw < tooltipW + rect.width + pad * 2 + edge * 2) {
-    p = vh - rect.bottom >= rect.top ? 'bottom' : 'top'
+  if ((p === 'left' || p === 'right') && b.right - b.left < tooltipW + rect.width + pad * 2 + edge * 2) {
+    p = room.bottom >= room.top ? 'bottom' : 'top'
   }
 
   placement.value = p
@@ -184,7 +188,7 @@ function positionTooltip() {
 
   if (p === 'bottom' || p === 'top') {
     let left = centerX - tooltipW / 2
-    left = Math.max(edge, Math.min(left, vw - tooltipW - edge))
+    left = Math.max(b.left + edge, Math.min(left, b.right - tooltipW - edge))
     s.left = `${left}px`
     s.width = `${tooltipW}px`
 
@@ -205,7 +209,7 @@ function positionTooltip() {
     }
   } else {
     let top = centerY
-    top = Math.max(edge + approxH / 2, Math.min(top, vh - edge - approxH / 2))
+    top = Math.max(b.top + edge + approxH / 2, Math.min(top, b.bottom - edge - approxH / 2))
     s.top = `${top}px`
     s.transform = 'translateY(-50%)'
 

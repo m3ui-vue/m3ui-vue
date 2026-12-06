@@ -10,7 +10,7 @@ import MPortal from './_MPortal.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import MIcon from './MIcon.vue'
 import { vRipple } from '../directives/vRipple'
-import { POPUP_MARGIN, dropdownX, fitPopup } from '../composables/_popupPosition'
+import { dropdownX, fitPopup, safeX, safeY, popupMaxWidth } from '../composables/_popupPosition'
 import { isRtl } from '../composables/_rtl'
 import { useLocale } from '../composables/useLocale'
 import { useEscapeStack } from '../composables/_useEscapeStack'
@@ -134,7 +134,7 @@ function computeMenuPos() {
     left: '0px',
     top: `${rect.bottom + 4}px`,
     minWidth: `${rect.width}px`,
-    maxWidth: `${window.innerWidth - 2 * POPUP_MARGIN}px`,
+    maxWidth: popupMaxWidth(),
   }
 }
 
@@ -143,8 +143,8 @@ function placeMenu(el: Element) {
   const menu = el as HTMLElement
   const w = menu.offsetWidth
   const h = menu.offsetHeight
-  const left = dropdownX(anchorRect, w, window.innerWidth, 'start', undefined, isRtl())
-  const top = fitPopup([anchorRect.bottom + 4, anchorRect.top - 4 - h], h, window.innerHeight)
+  const left = dropdownX(anchorRect, w, safeX(), 'start', undefined, isRtl())
+  const top = fitPopup([anchorRect.bottom + 4, anchorRect.top - 4 - h], h, safeY())
   menuStyle.value = { ...menuStyle.value, left: `${left}px`, top: `${top}px` }
   menu.style.left = `${left}px`
   menu.style.top = `${top}px`

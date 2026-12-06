@@ -5,7 +5,8 @@
  * icon-only mode).
  *
  * @slot header Custom header content (e.g. profile card, logo). Fully generic, no positioning constraints
- *   applied — overrides the title prop.
+ *   applied — overrides the title prop. Scope: `{ insetTop }`, the status bar's height to keep clear of with
+ *   `headerBleed` (else `0px`)
  * @slot default Free content rendered at the end of the scrollable area, after all sections. Use for footers,
  *   logout buttons, or any custom content.
  * @slot toggle Collapse/expand toggle button area (inline variant only). Renders inside a 72px centered
@@ -15,7 +16,7 @@
  * @event select Fires when an item is clicked — use to track the selected item
  */
 import MPortal from './_MPortal.vue'
-import { ref, reactive, watch, provide, computed, nextTick, onBeforeUnmount } from "vue";
+import { ref, reactive, watch, provide, computed, nextTick, onBeforeUnmount, useSlots } from "vue";
 import MIcon from "./MIcon.vue";
 import { vTooltip } from '../directives/vTooltip'
 import type { TooltipPlacement } from '../composables/_tooltipTrigger'
@@ -91,6 +92,11 @@ const props = withDefaults(
      * bars), as Compose's `windowInsets` does, when the page draws under them (viewport-fit=cover, Capacitor)
      */
     safeArea?: boolean;
+    /**
+     * Modal only: the `#header` reaches the panel's top edge, under the status bar, instead of starting below it:
+     * for a cover image. The slot's `insetTop` (a CSS length) keeps its own text clear of the bar
+     */
+    headerBleed?: boolean;
   }>(),
   { modal: true, side: 'start', swipeEnabled: true, expandSelected: true, accordion: false, safeArea: true },
 );
@@ -201,12 +207,19 @@ const physicalSide = computed(() =>
   props.side === 'start' ? (rtl.value ? 'right' : 'left') : props.side === 'end' ? (rtl.value ? 'left' : 'right') : props.side,
 )
 // The modal panel touches its own edge and the two beside it, never the opposite one
-const panelSafeArea = computed(() => ({
-  left: 'pl-(--m3-safe-left) pt-(--m3-safe-top) pb-(--m3-safe-bottom)',
-  right: 'pr-(--m3-safe-right) pt-(--m3-safe-top) pb-(--m3-safe-bottom)',
-  top: 'pt-(--m3-safe-top) pl-(--m3-safe-left) pr-(--m3-safe-right)',
-  bottom: 'pb-(--m3-safe-bottom) pl-(--m3-safe-left) pr-(--m3-safe-right)',
-})[physicalSide.value])
+const slots = useSlots();
+// A bleeding header takes the top inset itself (insetTop), so the panel leaves it off
+const headerBleeds = computed(() => !!props.headerBleed && !!slots.header && physicalSide.value !== 'bottom')
+const panelSafeArea = computed(() => {
+  const top = headerBleeds.value ? '' : 'pt-(--m3-safe-top) '
+  return ({
+    left: `pl-(--m3-safe-left) ${top}pb-(--m3-safe-bottom)`,
+    right: `pr-(--m3-safe-right) ${top}pb-(--m3-safe-bottom)`,
+    top: `${top}pl-(--m3-safe-left) pr-(--m3-safe-right)`,
+    bottom: 'pb-(--m3-safe-bottom) pl-(--m3-safe-left) pr-(--m3-safe-right)',
+  })[physicalSide.value]
+})
+const headerInsetTop = computed(() => (headerBleeds.value && props.safeArea ? 'var(--m3-safe-top, 0px)' : '0px'))
 const inlineSide = computed(() => physicalSide.value === 'left' || physicalSide.value === 'right' ? physicalSide.value : 'left')
 const collapsedRef = computed(() => props.collapsed ?? false)
 provide("nd-open-items", openItems);
@@ -550,7 +563,7 @@ function onPanelClickCapture(e: MouseEvent) {
           @click.capture="onPanelClickCapture"
         >
           <div v-if="$slots.header" class="shrink-0">
-            <slot name="header" />
+            <slot name="header" :inset-top="headerInsetTop" />
           </div>
           <div v-else-if="title" class="shrink-0 px-5 pt-6 pb-2">
             <h2 class="text-title-small font-medium text-on-surface-variant">
@@ -690,7 +703,7 @@ function onPanelClickCapture(e: MouseEvent) {
         </div>
       </div>
       <div v-if="$slots.header" class="shrink-0">
-        <slot name="header" />
+        <slot name="header" inset-top="0px" />
       </div>
       <div v-else-if="title" class="nd-collapse-h shrink-0 overflow-hidden">
         <div class="px-5 pt-6 pb-2">

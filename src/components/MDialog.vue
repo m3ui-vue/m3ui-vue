@@ -62,9 +62,9 @@ const props = withDefaults(
      */
     bare?: boolean
     /**
-     * With `fullscreen`: pads the dialog by the safe areas (notch, status and gesture bars), as Compose's
-     * `windowInsets` does, when the page draws under them (viewport-fit=cover, Capacitor). A `bare` one leaves them
-     * to its content (an MTopAppBar in it pads itself)
+     * Keeps clear of the safe areas (notch, status and gesture bars), as Compose's `windowInsets` does, when the
+     * page draws under them (viewport-fit=cover, Capacitor): a centered dialog stays out of them, a `fullscreen` one
+     * pads itself by them. A `bare` full-screen one leaves them to its content (an MTopAppBar in it pads itself)
      */
     safeArea?: boolean
   }>(),
@@ -72,7 +72,9 @@ const props = withDefaults(
     safeArea: true,
     // AlertDialogDefaults.DialogMaxWidth = 560dp
     maxWidth: 'max-w-[560px]',
-    maxHeight: 'max-h-[90vh]',
+    // 90% of the window, but never into the system bars: in a phone held sideways (a 384px tall window) 90vh
+    // reached under the status bar
+    maxHeight: 'max-h-[min(90vh,calc(100dvh-2rem-var(--m3-safe-top)-var(--m3-safe-bottom)))]',
     persistent: false,
     fullscreen: false,
     closable: true,
@@ -169,7 +171,8 @@ onUnmounted(() => {
     <Transition v-if="!fullscreen" name="m3-dialog" appear>
       <div
         v-if="modelValue"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/32 p-4"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/32"
+        :class="safeArea ? 'pt-[calc(1rem+var(--m3-safe-top))] pb-[calc(1rem+var(--m3-safe-bottom))] ps-[calc(1rem+var(--m3-safe-start))] pe-[calc(1rem+var(--m3-safe-end))]' : 'p-4'"
         @click.self="close"
       >
         <div

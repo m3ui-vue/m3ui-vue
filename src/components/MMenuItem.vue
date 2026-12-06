@@ -22,7 +22,7 @@ import { splitMenuGroups, RenderNodes } from '../composables/_menuGroups'
 import MIcon from './MIcon.vue'
 import { isRtl } from '../composables/_rtl'
 import { FAST_EFFECTS, FAST_SPATIAL, useSpring } from '../composables/_useSpring'
-import { POPUP_MARGIN, fitPopup } from '../composables/_popupPosition'
+import { fitPopup, safeX, safeY, popupMaxWidth } from '../composables/_popupPosition'
 
 const props = withDefaults(defineProps<{
   /** Material Symbol icon name */
@@ -158,7 +158,7 @@ function positionSub() {
     position: 'fixed',
     top: `${rect.top}px`,
     left: `${rect.right}px`,
-    maxWidth: `${window.innerWidth - 2 * POPUP_MARGIN}px`,
+    maxWidth: popupMaxWidth(),
     zIndex: '501',
   }
 }
@@ -172,8 +172,8 @@ function placeSub(el: Element) {
   const w = sub.offsetWidth
   const h = sub.offsetHeight
   // Right to left, a submenu opens toward the left first
-  const left = fitPopup(isRtl(itemEl.value) ? [rect.left - w, rect.right] : [rect.right, rect.left - w], w, window.innerWidth)
-  const top = fitPopup([rect.top, rect.bottom - h], h, window.innerHeight)
+  const left = fitPopup(isRtl(itemEl.value) ? [rect.left - w, rect.right] : [rect.right, rect.left - w], w, safeX())
+  const top = fitPopup([rect.top, rect.bottom - h], h, safeY())
   subStyle.value = { ...subStyle.value, left: `${left}px`, top: `${top}px` }
   sub.style.left = `${left}px`
   sub.style.top = `${top}px`

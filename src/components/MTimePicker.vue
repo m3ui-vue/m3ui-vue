@@ -13,7 +13,7 @@ import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
 import { useFollowAnchor } from '../composables/_useFollowAnchor'
 import { useEscapeStack } from '../composables/_useEscapeStack'
-import { POPUP_MARGIN, dropdownX, fitPopup } from '../composables/_popupPosition'
+import { dropdownX, fitPopup, safeX, safeY, popupMaxWidth } from '../composables/_popupPosition'
 import { isRtl } from '../composables/_rtl'
 import { OUTLINED_FLOATED_LABEL, vOverflowTitle } from '../composables/_fieldLayout'
 
@@ -138,7 +138,7 @@ function computeDropPos() {
   dropPos.value = {
     top: `${rect.bottom + 4}px`,
     left: '0px',
-    maxWidth: `${window.innerWidth - 2 * POPUP_MARGIN}px`,
+    maxWidth: popupMaxWidth(),
   }
 }
 
@@ -147,8 +147,8 @@ function placeDrop(el: Element) {
   const panel = el as HTMLElement
   const w = panel.offsetWidth
   const h = panel.offsetHeight
-  const left = dropdownX(anchorRect, w, window.innerWidth, 'start', undefined, isRtl())
-  const top = fitPopup([anchorRect.bottom + 4, anchorRect.top - 4 - h], h, window.innerHeight)
+  const left = dropdownX(anchorRect, w, safeX(), 'start', undefined, isRtl())
+  const top = fitPopup([anchorRect.bottom + 4, anchorRect.top - 4 - h], h, safeY())
   dropPos.value = { ...dropPos.value, left: `${left}px`, top: `${top}px` }
   panel.style.left = `${left}px`
   panel.style.top = `${top}px`

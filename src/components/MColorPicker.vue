@@ -15,6 +15,7 @@ import MColorPanel from './_MColorPanel.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
 import { useFollowAnchor } from '../composables/_useFollowAnchor'
+import { safeBounds } from '../composables/_popupPosition'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { defaultColorPresets, normalizeHex, pushRecentColor } from '../composables/_colorUtils'
 import { OUTLINED_FLOATED_LABEL, vOverflowTitle } from '../composables/_fieldLayout'
@@ -107,11 +108,13 @@ function computeDropPos() {
   const rect = triggerEl.value.getBoundingClientRect()
   const w = panelEl.value?.offsetWidth ?? 312
   const ph = panelEl.value?.offsetHeight ?? 480
-  const below = window.innerHeight - rect.bottom - GAP - MARGIN
-  const top = below >= ph || rect.top - GAP - MARGIN < ph
-    ? Math.max(MARGIN, Math.min(rect.bottom + GAP, window.innerHeight - ph - MARGIN))
+  // Inside the part of the window clear of the system bars (safe areas)
+  const b = safeBounds()
+  const below = b.bottom - rect.bottom - GAP - MARGIN
+  const top = below >= ph || rect.top - b.top - GAP - MARGIN < ph
+    ? Math.max(b.top + MARGIN, Math.min(rect.bottom + GAP, b.bottom - ph - MARGIN))
     : rect.top - GAP - ph
-  const left = Math.max(MARGIN, Math.min(rect.left, window.innerWidth - w - MARGIN))
+  const left = Math.max(b.left + MARGIN, Math.min(rect.left, b.right - w - MARGIN))
   dropPos.value = { top: `${top}px`, left: `${left}px` }
 }
 

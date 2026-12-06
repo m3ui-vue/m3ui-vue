@@ -25,7 +25,7 @@ import { useSplitAttrs } from '../composables/_splitAttrs'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
 import { useFollowAnchor } from '../composables/_useFollowAnchor'
-import { POPUP_MARGIN, dropdownX, fitPopup } from '../composables/_popupPosition'
+import { POPUP_MARGIN, dropdownX, fitPopup, safeX, safeY } from '../composables/_popupPosition'
 import { isRtl } from '../composables/_rtl'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import {
@@ -298,8 +298,8 @@ function place() {
   const width = Math.max(anchor.width, 280)
   panel.style.width = `${width}px`
   const h = panel.offsetHeight
-  const left = dropdownX(anchor, width, window.innerWidth, 'start', undefined, isRtl())
-  const top = fitPopup([anchor.bottom + 4, anchor.top - 4 - h], h, window.innerHeight, POPUP_MARGIN)
+  const left = dropdownX(anchor, width, safeX(), 'start', undefined, isRtl())
+  const top = fitPopup([anchor.bottom + 4, anchor.top - 4 - h], h, safeY(), POPUP_MARGIN)
   panelPos.value = { left: `${left}px`, top: `${top}px`, width: `${width}px` }
 }
 

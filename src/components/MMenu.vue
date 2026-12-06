@@ -12,7 +12,7 @@ import MIcon from './MIcon.vue'
 import { splitMenuGroups, RenderNodes } from '../composables/_menuGroups'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useMenuNav } from '../composables/_useMenuNav'
-import { POPUP_MARGIN, dropdownX } from '../composables/_popupPosition'
+import { POPUP_MARGIN, dropdownX, safeX, popupMaxWidth, safeY } from '../composables/_popupPosition'
 import { isRtl } from '../composables/_rtl'
 
 defineOptions({ inheritAttrs: false })
@@ -240,7 +240,7 @@ function computePos() {
   openAbove.value = false
   dropStyle.value = {
     maxHeight: `${props.maxHeight}px`,
-    maxWidth: `${window.innerWidth - 2 * POPUP_MARGIN}px`,
+    maxWidth: popupMaxWidth(),
     left: '0px',
     top: `${rect.bottom + GAP}px`,
   }
@@ -253,8 +253,9 @@ const GAP = 4
 function placeY(el: HTMLElement) {
   if (!anchorRect || !navBox.value) return
   const height = Math.min(navBox.value.scrollHeight, props.maxHeight)
-  const below = window.innerHeight - anchorRect.bottom - GAP - POPUP_MARGIN
-  const above = anchorRect.top - GAP - POPUP_MARGIN
+  const [top, bottom] = safeY()
+  const below = bottom - anchorRect.bottom - GAP - POPUP_MARGIN
+  const above = anchorRect.top - top - GAP - POPUP_MARGIN
   openAbove.value = height > below && (height <= above || above > below)
   const style: Record<string, string> = {
     ...dropStyle.value,
@@ -262,7 +263,7 @@ function placeY(el: HTMLElement) {
   }
   delete style.top
   delete style.bottom
-  if (openAbove.value) style.bottom = `${window.innerHeight - anchorRect.top + GAP}px`
+  if (openAbove.value) style.bottom = `${window.innerHeight - anchorRect.top + GAP}px` // from the window's own edge
   else style.top = `${anchorRect.bottom + GAP}px`
   dropStyle.value = style
   // Now, not on the next render: the enter animation starts this frame
@@ -281,7 +282,7 @@ function placeX(el: HTMLElement) {
   // left/right are physical: in RTL they ask for the opposite logical edge
   const rtl = isRtl()
   const logical = props.align === 'left' ? (rtl ? 'end' : 'start') : props.align === 'right' ? (rtl ? 'start' : 'end') : props.align
-  const x = dropdownX(anchorRect, width, window.innerWidth, logical, undefined, rtl)
+  const x = dropdownX(anchorRect, width, safeX(), logical, undefined, rtl)
   const pivot = Math.min(width, Math.max(0, (anchorRect.left + anchorRect.right) / 2 - x))
   const fromEdge = Math.abs(x - anchorRect.left) < 1 ? 'left' : Math.abs(x + width - anchorRect.right) < 1 ? 'right' : `${pivot}px`
   originX.value = fromEdge

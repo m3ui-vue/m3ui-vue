@@ -20,6 +20,7 @@ import MCheckbox from './MCheckbox.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
 import { useFollowAnchor } from '../composables/_useFollowAnchor'
+import { safeY } from '../composables/_popupPosition'
 import { useScrollLock } from '../composables/_useScrollLock'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
@@ -210,8 +211,12 @@ function removeChip(value: unknown, e: Event) {
 function computeDropPos() {
   if (!fieldEl.value) return
   const rect = fieldEl.value.getBoundingClientRect()
+  // Above when it doesn't fit below and does there, inside the part of the window clear of the system bars
+  const [top, bottom] = safeY()
+  const dropH = Math.min(240, dropdownEl.value?.scrollHeight ?? props.options.length * 48 + 8)
+  const openAbove = bottom - rect.bottom - 8 < dropH && rect.top - top > dropH
   dropPos.value = {
-    top: `${rect.bottom + 4}px`,
+    top: openAbove ? `${rect.top - 4 - dropH}px` : `${rect.bottom + 4}px`,
     left: `${rect.left}px`,
     width: `${rect.width}px`,
   }

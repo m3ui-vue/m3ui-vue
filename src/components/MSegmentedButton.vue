@@ -16,7 +16,8 @@ export interface SegmentedOption<V extends string | number = string | number> {
  */
 import { TOUCH_TARGET } from '../composables/_touchTarget'
 import { vRipple } from '../directives/vRipple'
-import { ref } from 'vue'
+import { vTooltip } from '../directives/vTooltip'
+import { onBeforeUnmount, onMounted, onUpdated, ref } from 'vue'
 import MIcon from './MIcon.vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
@@ -82,6 +83,23 @@ defineExpose({
   resetValidation: validation.resetValidation,
 })
 
+// Segments whose label is cut (the group is narrower than its labels) show it whole in a tooltip
+const cut = ref<boolean[]>([])
+function measure() {
+  const labels = rootEl.value?.querySelectorAll<HTMLElement>('[data-segment-label]') ?? []
+  const next = [...labels].map((l) => l.scrollWidth > l.clientWidth + 1)
+  if (next.length !== cut.value.length || next.some((c, i) => c !== cut.value[i])) cut.value = next
+}
+let resize: ResizeObserver | undefined
+onMounted(() => {
+  measure()
+  if (typeof ResizeObserver === 'undefined' || !rootEl.value) return
+  resize = new ResizeObserver(() => measure())
+  resize.observe(rootEl.value)
+})
+onUpdated(measure)
+onBeforeUnmount(() => resize?.disconnect())
+
 function isSelected(value: V, modelValue: M) {
   return Array.isArray(modelValue) ? modelValue.includes(value) : modelValue === value
 }
@@ -104,7 +122,7 @@ function toggle(opt: SegmentedOption<V>, modelValue: M, multi: boolean) {
   <div
     ref="rootEl"
     v-bind="$attrs"
-    class="inline-flex rounded-full border border-outline"
+    class="m3-segmented inline-flex rounded-full border border-outline"
     role="group"
     :aria-invalid="hasError || undefined"
     :aria-describedby="errorMessage ? messageId : undefined"
@@ -114,8 +132,9 @@ function toggle(opt: SegmentedOption<V>, modelValue: M, multi: boolean) {
       v-for="(opt, i) in options"
       :key="opt.value"
       v-ripple="{ disabled: opt.disabled }"
+      v-tooltip="{ text: opt.label, disabled: !cut[i] }"
       type="button"
-      class="relative inline-flex grow items-center justify-center gap-2 text-label-large font-medium transition-[background-color,color] duration-150 outline-none before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-current before:opacity-0 before:transition-opacity before:duration-150 enabled:hover:before:opacity-[0.08] enabled:focus-visible:before:opacity-[0.1] enabled:active:before:opacity-[0.1]"
+      class="relative inline-flex min-w-0 grow items-center justify-center gap-2 text-label-large font-medium transition-[background-color,color] duration-150 outline-none before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-current before:opacity-0 before:transition-opacity before:duration-150 enabled:hover:before:opacity-[0.08] enabled:focus-visible:before:opacity-[0.1] enabled:active:before:opacity-[0.1]"
       :class="[
         // The pill's ends round the first and last segment (the group doesn't clip, so the touch target reaches past it)
         TOUCH_TARGET,
@@ -145,12 +164,22 @@ function toggle(opt: SegmentedOption<V>, modelValue: M, multi: boolean) {
         v-if="isSelected(opt.value, modelValue)"
         name="check"
         :size="18"
-        class="transition-transform duration-150"
+        class="shrink-0 transition-transform duration-150"
       />
-      <MIcon v-else-if="opt.icon" :name="opt.icon" :size="18" />
-      <span>{{ opt.label }}</span>
+      <MIcon v-else-if="opt.icon" :name="opt.icon" :size="18" class="shrink-0" />
+      <!-- Narrower than the labels: the segments share the width and cut their text, instead of running past the group -->
+      <span class="min-w-0 truncate" data-segment-label>{{ opt.label }}</span>
     </button>
   </div>
   <!-- M3's segmented button has no error state: the message says so -->
   <p v-if="errorMessage" :id="messageId" role="alert" class="mt-1 text-body-small text-error">{{ errorMessage }}</p>
 </template>
+
+<style>
+@layer base {
+  /* Never wider than its container (in @layer base, so a consumer's max-w-* wins) */
+  .m3-segmented {
+    max-width: 100%;
+  }
+}
+</style>

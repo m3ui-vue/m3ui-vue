@@ -10,8 +10,10 @@
  *   the navigation in use
  * @slot fab Primary action, e.g. an MFab: in the rail's header, or floating at the bottom end above the bar
  * @event update:modelValue Emitted when a destination is picked (v-model)
+ * @event update:expanded Emitted when the rail expands or collapses (v-model:expanded): its modal panel closing
+ *   on the scrim, Escape or a pick, or the rail giving way to the bar
  */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import MNavigationRail from './MNavigationRail.vue'
 import MShortNavigationBar from './MShortNavigationBar.vue'
 import { useWindowSizeClass } from '../composables/useWindowSizeClass'
@@ -47,17 +49,28 @@ const props = withDefaults(defineProps<{
   layout?: 'auto' | NavigationSuiteLayout
   /** The line between the rail and the content (MNavigationRail's `divider`). M3 draws none */
   railDivider?: boolean
-}>(), { layout: 'auto', railDivider: true })
+  /**
+   * Expands the rail (v-model:expanded), e.g. from a menu button in `#menu`: items get their labels beside the
+   * icons. In the layout by default (the content gives way); over the content with `modal`
+   */
+  expanded?: boolean
+  /**
+   * The expanded rail opens as a panel over the content, with a scrim, instead of pushing it (MNavigationRail's
+   * `modal`): the collapsed rail stays put, so nothing reflows. Not in Compose's NavigationSuiteScaffold, which
+   * has no modal rail
+   */
+  modal?: boolean
+}>(), { layout: 'auto', railDivider: true, expanded: false, modal: false })
 
-defineEmits<{ 'update:modelValue': [string | number] }>()
+const emit = defineEmits<{ 'update:modelValue': [string | number]; 'update:expanded': [boolean] }>()
 
 defineSlots<{
   /** The app's content. Scrolls on its own, next to or above the navigation. */
   default?: (props: { layout: NavigationSuiteLayout }) => unknown
-  /** A menu button over the FAB in the rail's header (the rail only: the bar has none). */
-  menu?: () => unknown
-  /** Primary action (e.g. a FAB): the rail's header, or floating above the bar at the bottom end. */
-  fab?: () => unknown
+  /** A menu button over the FAB in the rail's header (the rail only: the bar has none). `expanded`: whether this copy is in an expanded rail (a modal rail renders it in the collapsed rail and in its panel) */
+  menu?: (props: { expanded: boolean }) => unknown
+  /** Primary action (e.g. a FAB): the rail's header, or floating above the bar at the bottom end. `expanded` as in `menu`: bind it to an extended MFab's `expanded` */
+  fab?: (props: { expanded: boolean }) => unknown
 }>()
 
 const root = ref<HTMLElement>()
@@ -71,6 +84,11 @@ const resolved = computed<NavigationSuiteLayout>(() => {
 })
 const isRail = computed(() => resolved.value === 'rail' || resolved.value === 'rail-expanded')
 const isBar = computed(() => resolved.value === 'bar' || resolved.value === 'bar-medium')
+
+// layout 'rail-expanded' forces the in-layout expanded rail; a modal rail only expands from v-model:expanded
+const railExpanded = computed(() => props.expanded || (!props.modal && resolved.value === 'rail-expanded'))
+// The rail giving way to the bar (the window narrowing) closes it, so it doesn't reopen by surprise later
+watch(isRail, (rail) => { if (!rail && props.expanded) emit('update:expanded', false) })
 </script>
 
 <template>
@@ -80,13 +98,15 @@ const isBar = computed(() => resolved.value === 'bar' || resolved.value === 'bar
       v-if="isRail"
       :model-value="modelValue"
       :items="items"
-      :expanded="resolved === 'rail-expanded'"
+      :expanded="railExpanded"
+      :modal="modal"
       :divider="railDivider"
       class="shrink-0"
-      @update:model-value="$emit('update:modelValue', $event)"
+      @update:model-value="emit('update:modelValue', $event)"
+      @update:expanded="emit('update:expanded', $event)"
     >
-      <template v-if="$slots.menu" #menu><slot name="menu" /></template>
-      <template v-if="$slots.fab" #fab><slot name="fab" /></template>
+      <template v-if="$slots.menu" #menu="{ expanded: e }"><slot name="menu" :expanded="e" /></template>
+      <template v-if="$slots.fab" #fab="{ expanded: e }"><slot name="fab" :expanded="e" /></template>
     </MNavigationRail>
 
     <!-- Same element in every layout, so the content keeps its state when the navigation swaps. -->
@@ -95,7 +115,7 @@ const isBar = computed(() => resolved.value === 'bar' || resolved.value === 'bar
         <slot :layout="resolved" />
       </div>
       <div v-if="!isRail && $slots.fab" class="absolute end-4 bottom-4">
-        <slot name="fab" />
+        <slot name="fab" :expanded="false" />
       </div>
     </div>
 
@@ -106,7 +126,7 @@ const isBar = computed(() => resolved.value === 'bar' || resolved.value === 'bar
       :arrangement="resolved === 'bar-medium' ? 'centered' : 'equal'"
       :icon-position="resolved === 'bar-medium' ? 'start' : 'top'"
       class="shrink-0"
-      @update:model-value="$emit('update:modelValue', $event)"
+      @update:model-value="emit('update:modelValue', $event)"
     />
   </div>
 </template>

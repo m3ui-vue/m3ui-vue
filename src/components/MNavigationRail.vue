@@ -3,8 +3,11 @@
  * Compact vertical navigation for desktop/tablet layouts with a pill indicator, an optional wide "expanded"
  * state, and an optional modal (flyout) variant.
  *
- * @slot menu A menu button (an MIconButton that toggles `expanded`) at the very top, centered above the FAB as M3 draws it.
- * @slot fab A FAB (or MFabMenu) at the top of the rail, above the items (and under `menu`).
+ * @slot menu A menu button (an MIconButton that toggles `expanded`) at the very top, centered above the FAB as M3 draws
+ *   it. `expanded`: whether this copy is in an expanded rail (with `modal` the slot renders twice: in the collapsed
+ *   rail and in the panel)
+ * @slot fab A FAB (or MFabMenu) at the top of the rail, above the items (and under `menu`). `expanded` as in `menu`:
+ *   bind it to an extended MFab's `expanded` to show its label only where the rail is wide
  * @event update:modelValue Emitted when an item is clicked — powers v-model
  * @event update:expanded Emitted when the modal panel closes (modal mode only) — pair with :expanded for
  *   v-model:expanded. With `hideOnCollapse`, swiping the panel away closes it too
@@ -432,10 +435,10 @@ useFocusTrap(() => modalEl.value, () => !!(props.modal && props.expanded))
     -->
     <div v-if="$slots.menu || $slots.fab" class="flex shrink-0 flex-col items-start gap-2 px-3 pt-3 pb-2">
       <div v-if="$slots.menu" class="flex min-h-10 min-w-14 shrink-0 items-center justify-center">
-        <slot name="menu" />
+        <slot name="menu" :expanded="railExpanded" />
       </div>
       <div v-if="$slots.fab" class="flex min-h-10 min-w-14 shrink-0 items-center justify-center">
-        <slot name="fab" />
+        <slot name="fab" :expanded="railExpanded" />
       </div>
     </div>
 
@@ -580,10 +583,10 @@ useFocusTrap(() => modalEl.value, () => !!(props.modal && props.expanded))
         >
           <div v-if="$slots.menu || $slots.fab" class="flex shrink-0 flex-col items-start gap-2 px-3 pt-3 pb-2">
             <div v-if="$slots.menu" class="flex min-h-10 min-w-14 shrink-0 items-center justify-center">
-              <slot name="menu" />
+              <slot name="menu" :expanded="true" />
             </div>
             <div v-if="$slots.fab" class="flex min-h-10 min-w-14 shrink-0 items-center justify-center">
-              <slot name="fab" />
+              <slot name="fab" :expanded="true" />
             </div>
           </div>
 

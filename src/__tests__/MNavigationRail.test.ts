@@ -150,3 +150,17 @@ describe('MNavigationRail header', () => {
     w.unmount()
   })
 })
+
+describe('MNavigationRail header slot props', () => {
+  it('tells each copy whether it is in an expanded rail (a modal rail renders the slot twice)', async () => {
+    const w = mount(MNavigationRail, {
+      props: { modelValue: 'inbox', items, modal: true, expanded: true },
+      slots: { fab: `<template #fab="{ expanded }"><span class="fab-copy">{{ expanded }}</span></template>` },
+      attachTo: document.body,
+    })
+    await w.vm.$nextTick()
+    const copies = [...document.querySelectorAll('.fab-copy')].map((e) => e.textContent)
+    expect(copies.sort()).toEqual(['false', 'true'])
+    w.unmount()
+  })
+})

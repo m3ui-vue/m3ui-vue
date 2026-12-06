@@ -93,7 +93,9 @@ const getVariantStyle = (variant: string): VariantStyle =>
 </script>
 
 <template>
-  <div :class="containerClass">
+  <!-- A polite live region from the start (as Compose's SnackbarHost: LiveRegionMode.Polite), so screen readers
+       read each new toast as it appears. Not role="status": that implies aria-atomic and would reread them all -->
+  <div :class="containerClass" aria-live="polite" aria-relevant="additions text" aria-atomic="false">
     <TransitionGroup :name="isTop ? 'm3-toast-top' : 'm3-toast-bot'">
       <div v-for="t in toasts" :key="t.id" class="toast-row relative w-full min-w-64 max-w-xs">
         <Transition name="m3-badge">

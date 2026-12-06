@@ -50,7 +50,9 @@ const getStyle = (variant: string) => variantStyles[variant] ?? variantStyles.in
 </script>
 
 <template>
-  <div :class="containerClass">
+  <!-- A polite live region from the start (as Compose's SnackbarHost: LiveRegionMode.Polite), so screen readers
+       read each new notification as it appears. Not role="status": that implies aria-atomic and would reread them all -->
+  <div :class="containerClass" aria-live="polite" aria-relevant="additions text" aria-atomic="false">
     <TransitionGroup :name="isTop ? 'm3-notif-top' : 'm3-notif-bot'">
       <div v-for="n in notifications" :key="n.id" class="notif-row relative w-full min-w-56 max-w-sm">
         <Transition name="m3-badge">

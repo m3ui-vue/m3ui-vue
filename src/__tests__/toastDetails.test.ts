@@ -37,3 +37,26 @@ describe('useToast description and max', () => {
     expect(t.toasts.value.map((x) => x.id)).toEqual([l])
   })
 })
+
+describe('toast and notification hosts are live regions', () => {
+  it('useToast host announces new toasts politely', async () => {
+    const t = useToast()
+    t.max.value = 0
+    for (const x of [...t.toasts.value]) t.dismiss(x.id)
+    t.info('Copied')
+    await nextTick(); await nextTick()
+    const region = document.querySelector('#m3-toast-host [aria-live]')!
+    expect(region.getAttribute('aria-live')).toBe('polite')
+    expect(region.getAttribute('aria-atomic')).toBe('false')
+    expect(region.textContent).toContain('Copied')
+  })
+
+  it('useNotification host announces new notifications politely', async () => {
+    const { useNotification } = await import('../composables/useNotification')
+    const n = useNotification()
+    n.info('New message')
+    await nextTick(); await nextTick()
+    const region = [...document.querySelectorAll('[aria-live="polite"]')].find((el) => el.textContent?.includes('New message'))
+    expect(region).toBeTruthy()
+  })
+})

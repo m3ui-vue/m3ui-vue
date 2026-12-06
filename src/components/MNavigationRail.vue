@@ -67,7 +67,12 @@ const props = withDefaults(defineProps<{
    * Turn it off for a rail that doesn't sit on the screen's edge
    */
   safeArea?: boolean
-}>(), { alignment: 'top', expanded: false, modal: false, hideOnCollapse: false, safeArea: true })
+  /**
+   * The outline-variant line on the rail's end edge, between it and the content. M3 (and Compose's
+   * `WideNavigationRail`) draws none: turn it off for the spec's look, or when the content has its own edge
+   */
+  divider?: boolean
+}>(), { alignment: 'top', expanded: false, modal: false, hideOnCollapse: false, safeArea: true, divider: true })
 
 const emit = defineEmits<{
   'update:modelValue': [string | number]
@@ -406,8 +411,9 @@ useFocusTrap(() => modalEl.value, () => !!(props.modal && props.expanded))
     v-if="!(modal && hideOnCollapse)"
     ref="railEl"
     v-bind="$attrs"
-    class="flex h-full flex-col border-e border-outline-variant bg-surface transition-[width] duration-200"
+    class="flex h-full flex-col bg-surface transition-[width] duration-200"
     :class="[
+      divider && 'border-e border-outline-variant',
       railExpanded ? '' : safeArea ? 'w-[calc(5rem+var(--m3-safe-start))]' : 'w-20',
       safeArea ? 'ps-(--m3-safe-start) pt-(--m3-safe-top) pb-(--m3-safe-bottom)' : '',
     ]"

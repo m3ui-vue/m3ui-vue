@@ -45,7 +45,9 @@ const props = withDefaults(defineProps<{
   // (`navigationSuiteType`): compact width → short bar; compact height (a phone in landscape)
   // → short bar with icons beside labels; anything else → collapsed rail. Set it to force one.
   layout?: 'auto' | NavigationSuiteLayout
-}>(), { layout: 'auto' })
+  /** The line between the rail and the content (MNavigationRail's `divider`). M3 draws none */
+  railDivider?: boolean
+}>(), { layout: 'auto', railDivider: true })
 
 defineEmits<{ 'update:modelValue': [string | number] }>()
 
@@ -77,6 +79,7 @@ const isBar = computed(() => resolved.value === 'bar' || resolved.value === 'bar
       :model-value="modelValue"
       :items="items"
       :expanded="resolved === 'rail-expanded'"
+      :divider="railDivider"
       class="shrink-0"
       @update:model-value="$emit('update:modelValue', $event)"
     >

@@ -124,3 +124,13 @@ describe('MNavigationRail', () => {
     })
   })
 })
+
+describe('MNavigationRail divider', () => {
+  it('draws the end-edge line by default and drops it with divider=false (M3 has none)', () => {
+    const on = mount(MNavigationRail, { props: { modelValue: 'inbox', items } })
+    expect(on.find('nav').classes()).toContain('border-e')
+    const off = mount(MNavigationRail, { props: { modelValue: 'inbox', items, divider: false } })
+    expect(off.find('nav').classes()).not.toContain('border-e')
+    on.unmount(); off.unmount()
+  })
+})

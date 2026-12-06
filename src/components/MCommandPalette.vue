@@ -14,6 +14,7 @@ import { useLocale } from '../composables/useLocale'
 import { useScrollLock } from '../composables/_useScrollLock'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useFocusTrap } from '../composables/_useFocusTrap'
+import { useModalLayer } from '../composables/_useModalLayer'
 
 const locale = useLocale()
 
@@ -141,6 +142,7 @@ const boxEl = ref<HTMLElement>()
 useFocusTrap(() => boxEl.value, () => props.modelValue, { initialFocus: () => inputRef.value })
 // Escape through the library's stack: opened over a dialog, it closes alone
 useEscapeStack(() => props.modelValue, close)
+const layer = useModalLayer(() => props.modelValue)
 
 watch(query, () => { activeIndex.value = 0 })
 
@@ -153,7 +155,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKeydown))
     <Transition name="m3-cmd" appear>
       <div
         v-if="modelValue"
-        class="fixed inset-0 z-50 flex items-start justify-center bg-scrim/32 pt-[15vh]"
+        class="fixed inset-0 flex items-start justify-center bg-scrim/32 pt-[15vh]" :style="{ zIndex: layer }"
         @click.self="close"
       >
         <div ref="boxEl" role="dialog" aria-modal="true" :aria-label="placeholder || locale.search" class="cmd-box flex w-full max-w-lg flex-col overflow-hidden rounded-xl bg-surface-container-high shadow-elevation-3">

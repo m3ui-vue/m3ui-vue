@@ -26,6 +26,7 @@ import type { MultiSelectOption } from './MMultiSelect.vue'
 import { useScrollLock } from '../composables/_useScrollLock'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { FIELD_PADDING_END, fieldLabelClasses, vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
+import { useModalLayer } from '../composables/_useModalLayer'
 
 // Root is a fragment (field div + a sibling Teleport for the dropdown panel), so Vue can't
 // auto-apply a consumer's class/attrs to either one — forward them onto the field div below.
@@ -128,6 +129,7 @@ function describedBy() {
 }
 const open = ref(false)
 const modalOpen = ref(false)
+const layer = useModalLayer(modalOpen)
 const modalSearch = ref('')
 const search = ref('')
 const highlightIndex = ref(-1)
@@ -601,7 +603,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
     <Transition name="m3-mac-modal">
       <div
         v-if="modalOpen && mode === 'modal'"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/32 p-4"
+        class="fixed inset-0 flex items-center justify-center bg-scrim/32 p-4" :style="{ zIndex: layer }"
         @click.self="closeDropdown"
       >
         <div class="mac-modal-box flex max-h-[80vh] w-full max-w-sm flex-col overflow-hidden rounded-[28px] bg-surface-container-high shadow-elevation-3">

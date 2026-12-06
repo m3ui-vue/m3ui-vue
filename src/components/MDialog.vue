@@ -21,6 +21,7 @@ import MIconButton from './MIconButton.vue'
 import { useLocale } from '../composables/useLocale'
 import { useScrollLock } from '../composables/_useScrollLock'
 import { useEscapeStack } from '../composables/_useEscapeStack'
+import { useModalLayer } from '../composables/_useModalLayer'
 import { focusableIn, useFocusTrap } from '../composables/_useFocusTrap'
 
 const props = withDefaults(
@@ -121,6 +122,7 @@ function updateDividerVisibility() {
 useScrollLock(() => props.modelValue)
 // Escape closes the dialog on top only, when several are stacked
 useEscapeStack(() => props.modelValue, close)
+const layer = useModalLayer(() => props.modelValue)
 
 const titleId = `m3-dialog-${useId()}`
 
@@ -171,7 +173,8 @@ onUnmounted(() => {
     <Transition v-if="!fullscreen" name="m3-dialog" appear>
       <div
         v-if="modelValue"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/32"
+        class="fixed inset-0 flex items-center justify-center bg-scrim/32"
+        :style="{ zIndex: layer }"
         :class="safeArea ? 'pt-[calc(1rem+var(--m3-safe-top))] pb-[calc(1rem+var(--m3-safe-bottom))] ps-[calc(1rem+var(--m3-safe-start))] pe-[calc(1rem+var(--m3-safe-end))]' : 'p-4'"
         @click.self="close"
       >
@@ -261,7 +264,8 @@ onUnmounted(() => {
         v-if="modelValue"
         ref="surfaceEl"
         v-bind="$attrs"
-        class="dialog-fs m3-dialog-fs-surface fixed inset-0 z-50 flex flex-col"
+        class="dialog-fs m3-dialog-fs-surface fixed inset-0 flex flex-col"
+        :style="{ zIndex: layer }"
         :class="safeArea && !bare ? 'pt-(--m3-safe-top) pb-(--m3-safe-bottom) ps-(--m3-safe-start) pe-(--m3-safe-end)' : ''"
         role="dialog"
         aria-modal="true"

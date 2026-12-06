@@ -20,6 +20,7 @@ import {
 import { prefersReducedMotion } from '../composables/_springAnimation'
 import { useScrollLock } from '../composables/_useScrollLock'
 import { useEscapeStack } from '../composables/_useEscapeStack'
+import { useModalLayer } from '../composables/_useModalLayer'
 
 defineOptions({ inheritAttrs: false })
 
@@ -245,6 +246,7 @@ watch(openModel, (open) => {
 
 useScrollLock(() => mounted.value && props.scrim)
 useEscapeStack(() => mounted.value && ctl.value.isOpen.value, () => ctl.value.close())
+const layer = useModalLayer(mounted)
 
 // Without a scrim the page stays usable: a press outside the expanded view (and the element it came from) closes it
 function onOutside(e: PointerEvent) {
@@ -274,7 +276,7 @@ const panelStyle = computed(() => (props.mode === 'dialog' ? { width: `min(${pro
     <slot :open="openFromSlot" :is-open="ctl.isOpen.value" />
   </span>
   <MPortal>
-    <div v-if="mounted" class="fixed inset-0 z-50" :class="!scrim && 'pointer-events-none'">
+    <div v-if="mounted" class="fixed inset-0" :style="{ zIndex: layer }" :class="!scrim && 'pointer-events-none'">
       <div
         v-if="scrim"
         ref="scrimEl"

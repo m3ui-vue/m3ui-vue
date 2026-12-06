@@ -58,23 +58,13 @@ export { default as MDatePicker } from './components/MDatePicker.vue'
 
 Public exports also include type re-exports living alongside a component (e.g. `export type { ButtonGroupOption } from './components/MButtonGroup.vue'`) — when a component defines an exported interface for its props/options, re-export the type from `index.ts` next to the component export, matching existing entries.
 
-### The inline/dropdown vs. Modal picker pattern — NOT DRY, read before touching a picker
+### Picker pairs and modal surfaces
 
-There's a recurring paired-component pattern for pickers: an inline/dropdown variant and a separate `*Modal` sibling.
+Pickers come in pairs: an inline/dropdown variant and a `*Modal` sibling (`MDatePicker`/`MDatePickerModal`, `MTimePicker`/`MTimePickerModal`, `MColorPicker`/`MColorPickerModal`, `MDateRangePicker`/`MDateRangePickerModal`). The dropdowns teleport their popup and position it against the trigger with `getBoundingClientRect()`. The `*Modal` siblings are built on `MDialog`'s `bare` box (scrim, Escape, scroll lock, safe areas, animation, dialog semantics), and the date pickers share their month grid through `src/composables/_useCalendarMonth.ts`. The rest of each pair is still separate code: when fixing one half (keyboard nav, timezone handling), check its sibling.
 
-- `MDatePicker` / `MDatePickerModal`
-- `MTimePicker` / `MTimePickerModal`
-- `MColorPicker` / `MColorPickerModal`
-- `MDateRangePicker` / `MDateRangePickerModal`
+`MDialog.vue` is the shell any new modal-style component should reach for (props `modelValue`, `title?`, `maxWidth?`, `persistent?`, `fullscreen?`, `bare?`; slots `#default`/`#title`/`#actions`; tested in `src/__tests__/MDialog.test.ts`).
 
-The inline variant renders its popup via `Teleport to="body"` and positions it manually with `triggerEl.value.getBoundingClientRect()` against the trigger field. The Modal sibling is a **completely separate component** that also does `Teleport to="body"`, but renders as a centered `fixed inset-0` overlay, with its own `document.addEventListener('keydown', ...)` Escape handling and its own `document.body.style.overflow = 'hidden'` scroll lock, duplicated by hand in every Modal file rather than shared.
-
-Confirmed by direct comparison: `MDatePicker.vue` and `MDatePickerModal.vue` each independently define their own `calendarDays` computed (calendar-grid generation logic), and each Modal reimplements Escape-key and scroll-lock handling that's already centralized in `MDialog.vue`. **`MDialog.vue` is not used by any of the `*Modal` picker components** — grep confirms it's only consumed by `MConfirmDialog.vue` and `MRichTextEditor.vue`. `MBottomSheet.vue` is similarly standalone and not wired into anything else.
-
-Practical implications:
-- If you fix a bug in one half of a pair (e.g. calendar-grid math, timezone handling, keyboard nav), **check the sibling file for the same bug** — it was very likely copy-pasted, not shared.
-- If you're adding a new paired picker, the path of least resistance matching existing conventions is to duplicate an existing pair's structure rather than to factor out shared logic — but flag to the user if a shared internal composable/component would clearly be better, since nothing currently forces you to keep duplicating this.
-- `MDialog.vue` (props: `modelValue`, `title?`, `maxWidth?`, `persistent?`, `fullscreen?`, `closeLabel?`; slots `#default`/`#title`/`#actions`; handles Escape + scroll lock + Teleport itself) is the generic modal shell that new modal-style components *should* reach for — it's already correct and tested (`src/__tests__/MDialog.test.ts`) — but be aware most of the existing `*Modal` pickers ignore it.
+**Stacking (1.17.0):** modal surfaces don't use fixed z-index classes. They take theirs from `useModalLayer(active)` (`src/composables/_useModalLayer.ts`, internal) when they open: 200 + their place in opening order, so the last one opened is on top whatever its kind (a confirm dialog from a bottom sheet used to open behind it: dialogs were z-50, sheets z-200). Used by MDialog, the sheets, the modal drawer and rail, MLightbox, MCommandPalette, MSpotlightSearch, the modal lists of the selects/autocompletes, MContainerTransform; `modalLayer.test.ts` covers it. Things that must sit above any modal keep fixed values: toasts/notifications 300, tooltips 400, menus and dropdowns 500, the FAB panel 1000. Bind the layer with `:style="{ zIndex: layer }"` on the element that had the class; a new modal surface should do the same.
 
 ### `MFab`'s `#content` slot as a generic FAB-anchored popover shell
 

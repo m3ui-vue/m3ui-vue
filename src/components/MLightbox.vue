@@ -35,6 +35,7 @@ import MSpinner from './MSpinner.vue'
 import { useLocale, formatMessage } from '../composables/useLocale'
 import { useScrollLock } from '../composables/_useScrollLock'
 import { useEscapeStack } from '../composables/_useEscapeStack'
+import { useModalLayer } from '../composables/_useModalLayer'
 
 export interface LightboxItem {
   src: string
@@ -300,6 +301,7 @@ const scrollLock = useScrollLock()
 // Escape closes it through the library's stack (a dialog opened over it takes it first); arrows and zoom keys stay ours
 const escapeOn = ref(false)
 useEscapeStack(escapeOn, () => close())
+const layer = useModalLayer(escapeOn)
 
 async function show() {
   restoreFocus = document.activeElement as HTMLElement | null
@@ -819,7 +821,7 @@ defineExpose({ open, close, next, prev })
     <div
       v-if="rendered"
       ref="rootEl"
-      class="fixed inset-0 z-[100] overflow-hidden text-white"
+      class="fixed inset-0 overflow-hidden text-white" :style="{ zIndex: layer }"
       role="dialog"
       aria-modal="true"
       :aria-label="current?.alt || current?.caption || positionLabel"

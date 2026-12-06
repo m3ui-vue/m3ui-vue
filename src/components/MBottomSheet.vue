@@ -19,6 +19,7 @@ import MIcon from './MIcon.vue'
 import { useLocale } from '../composables/useLocale'
 import { useSheetMotion } from '../composables/_useSheetMotion'
 import { useEscapeStack } from '../composables/_useEscapeStack'
+import { useModalLayer } from '../composables/_useModalLayer'
 
 const props = withDefaults(defineProps<{
   /** Open/closed state (v-model) */
@@ -53,6 +54,7 @@ const emit = defineEmits<{ 'update:modelValue': [boolean]; 'update:expanded': [b
 const close = () => emit('update:modelValue', false)
 // Modal: Escape closes it, through the library's stack (a dialog or menu over it takes it first)
 useEscapeStack(() => props.modelValue, close)
+const layer = useModalLayer(() => props.modelValue)
 const locale = useLocale()
 
 const ratio = computed(() =>
@@ -230,7 +232,7 @@ const squareCorners = computed(() => props.squareCornersWhenFull && isExpanded.v
 <template>
   <MPortal>
     <Transition :css="false" @enter="motion.onEnter" @leave="motion.onLeave" appear>
-      <div v-if="modelValue" class="fixed inset-0 z-200 flex flex-col justify-end">
+      <div v-if="modelValue" class="fixed inset-0 flex flex-col justify-end" :style="{ zIndex: layer }">
         <!-- Scrim -->
         <div data-sheet-scrim class="absolute inset-0 bg-scrim/32" @click="close" />
 

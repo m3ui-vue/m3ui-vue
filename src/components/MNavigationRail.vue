@@ -18,6 +18,7 @@ import { useScrollLock } from '../composables/_useScrollLock'
 import { useFocusTrap } from '../composables/_useFocusTrap'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { isRtl } from '../composables/_rtl'
+import { useModalLayer } from '../composables/_useModalLayer'
 
 export interface NavRailItem {
   value: string | number
@@ -377,6 +378,7 @@ function onPanelLeave(el: Element, done: () => void) {
 
 // The modal panel closes on Escape through the library's stack (a dialog or menu opened over it takes it first)
 useEscapeStack(() => !!(props.modal && props.expanded), close)
+const layer = useModalLayer(() => !!(props.modal && props.expanded))
 
 onUnmounted(() => {
   slideAnim?.cancel()
@@ -552,7 +554,7 @@ useFocusTrap(() => modalEl.value, () => !!(props.modal && props.expanded))
   -->
   <MPortal v-if="modal">
     <Transition :css="false" @enter="onPanelEnter" @leave="onPanelLeave">
-      <div v-if="expanded" ref="modalEl" role="dialog" aria-modal="true" class="fixed inset-0 z-100">
+      <div v-if="expanded" ref="modalEl" role="dialog" aria-modal="true" class="fixed inset-0" :style="{ zIndex: layer }">
         <div class="wnr-scrim absolute inset-0 bg-scrim/32" @click="close" />
 
         <nav

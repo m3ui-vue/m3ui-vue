@@ -30,6 +30,7 @@ import { useScrollLock } from '../composables/_useScrollLock'
 import { useFocusTrap } from '../composables/_useFocusTrap'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useDocumentRtl } from '../composables/_rtl'
+import { useModalLayer } from '../composables/_useModalLayer'
 
 export interface DrawerItem {
   value: string | number;
@@ -252,6 +253,7 @@ const modalEl = ref<HTMLElement>();
 useFocusTrap(() => modalEl.value, () => props.modal && props.modelValue);
 // Escape, or a back button, closes the modal drawer (ModalNavigationDrawer's back handler)
 useEscapeStack(() => props.modal && props.modelValue, close);
+const layer = useModalLayer(() => props.modal && props.modelValue)
 
 // ── Modal: slide in/out + swipe to close ────────────────────────────────────────────────────
 // After ModalNavigationDrawer (NavigationDrawer.kt), which is left/right only; top/bottom add a bottom sheet's
@@ -529,7 +531,7 @@ function onPanelClickCapture(e: MouseEvent) {
         ref="modalEl"
         role="dialog"
         aria-modal="true"
-        class="fixed inset-0 z-100 flex"
+        class="fixed inset-0 flex" :style="{ zIndex: layer }"
         :class="[
           (physicalSide === 'right' && !rtl) || (physicalSide === 'left' && rtl) ? 'justify-end' : '',
           physicalSide === 'bottom' ? 'flex-col justify-end' : '',

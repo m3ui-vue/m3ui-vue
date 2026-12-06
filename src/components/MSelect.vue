@@ -21,6 +21,7 @@ import { safeY } from '../composables/_popupPosition'
 import { useScrollLock } from '../composables/_useScrollLock'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
+import { useModalLayer } from '../composables/_useModalLayer'
 
 export interface SelectOption {
   label: string
@@ -125,6 +126,7 @@ const optionId = (i: number) => `${id}-opt-${i}`
 const selectedIndex = computed(() => props.options.findIndex((o) => eq(o.value, props.modelValue)))
 const open = ref(false)
 const modalOpen = ref(false)
+const layer = useModalLayer(modalOpen)
 // Focused (from the keyboard too) looks like open: M3's focused field, 2dp primary indicator and primary label,
 // instead of the browser's own outline
 const focused = ref(false)
@@ -424,7 +426,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
     <Transition name="m3-select-modal">
       <div
         v-if="modalOpen && mode === 'modal'"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/32 p-4"
+        class="fixed inset-0 flex items-center justify-center bg-scrim/32 p-4" :style="{ zIndex: layer }"
         @click.self="closeModal"
       >
         <div

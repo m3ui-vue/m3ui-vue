@@ -375,7 +375,11 @@ function onModalLeave(el: Element, done: () => void) {
 onBeforeUnmount(() => {
   anim?.cancel();
   scrimAnim?.cancel();
+  anim = scrimAnim = null;
   watchList(null);
+  // A cancelled animation never finishes: unmounted while closing (navigating away mid-close), the Transition is
+  // told it's done here, or the teleported panel stays in the page
+  settle();
 });
 
 // Positions below are along the drawer's axis: x for left/right, y for top/bottom.

@@ -256,6 +256,12 @@ export function useSheetMotion(axis: 'x' | 'y', onDismiss: () => void, opts: She
   onBeforeUnmount(() => {
     offsetAnim?.cancel()
     alphaAnim?.cancel()
+    offsetAnim = alphaAnim = null
+    // A cancelled animation never finishes: a sheet unmounted while closing (navigating away mid-close) has to tell
+    // its Transition it's done, or the teleported panel stays in the page
+    const cb = settled
+    settled = null
+    cb?.()
   })
 
   return { onEnter, onLeave, onDragStart, onDragMove, onDragEnd, dragStart, dragMove, dragEnd, snapTo, target }

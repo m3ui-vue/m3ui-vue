@@ -381,6 +381,10 @@ useEscapeStack(() => !!(props.modal && props.expanded), close)
 onUnmounted(() => {
   slideAnim?.cancel()
   slideScrimAnim?.cancel()
+  slideAnim = slideScrimAnim = null
+  // A cancelled animation never finishes: unmounted while sliding out, the Transition is told it's done here, or
+  // the teleported panel stays in the page
+  finishSlide()
 })
 useScrollLock(() => props.modal && props.expanded)
 // Modal: focus moves into the panel on open, Tab stays inside, and closing returns it to the opener

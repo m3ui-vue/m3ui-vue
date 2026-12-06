@@ -37,8 +37,16 @@ pnpm add @m3ui-vue/m3ui-vue
 **Option A — Google Fonts CDN (default, simplest).** Add to your `index.html` `<head>`:
 
 ```html
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<!-- Text: shown in the system font until Roboto arrives -->
 <link
-  href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"
+  href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400&display=swap"
+  rel="stylesheet"
+/>
+<!-- Icons: hidden until the font arrives, never shown as their names -->
+<link
+  href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block"
   rel="stylesheet"
 />
 ```
@@ -67,6 +75,19 @@ pnpm add @fontsource/roboto @fontsource/roboto-mono
 ```
 
 Roboto isn't required — without it, text falls back to `system-ui`.
+
+#### Without the font swap
+
+Icons and text are two links because they want different `font-display` values. Icons take `display=block`: each keeps
+a blank square of its size until the font arrives, instead of showing its name as text. Text with `display=swap` shows
+the system font first and switches to Roboto when it arrives, a small jump on a cold load. To avoid it:
+
+- `display=optional` on the text link: Roboto is used only if it's ready almost at once; otherwise that page view keeps
+  the system font, and later views (cached) use Roboto from the first paint. Never a swap.
+- A fallback sized like Roboto, so the swap moves nothing: [fontaine](https://github.com/unjs/fontaine) adjusts a local
+  font's metrics to match (it rewrites the `@font-face` rules your build bundles, so use it with Option B's
+  `@fontsource/*` imports). In Nuxt, [@nuxt/fonts](https://fonts.nuxt.com) does it for you and self-hosts the fonts.
+- Self-hosting (Option B): the files come from your own origin, cached with the app.
 
 #### Using a different font
 

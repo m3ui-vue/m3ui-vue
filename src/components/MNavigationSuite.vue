@@ -54,6 +54,8 @@ defineEmits<{ 'update:modelValue': [string | number] }>()
 defineSlots<{
   /** The app's content. Scrolls on its own, next to or above the navigation. */
   default?: (props: { layout: NavigationSuiteLayout }) => unknown
+  /** A menu button over the FAB in the rail's header (the rail only: the bar has none). */
+  menu?: () => unknown
   /** Primary action (e.g. a FAB): the rail's header, or floating above the bar at the bottom end. */
   fab?: () => unknown
 }>()
@@ -83,6 +85,7 @@ const isBar = computed(() => resolved.value === 'bar' || resolved.value === 'bar
       class="shrink-0"
       @update:model-value="$emit('update:modelValue', $event)"
     >
+      <template v-if="$slots.menu" #menu><slot name="menu" /></template>
       <template v-if="$slots.fab" #fab><slot name="fab" /></template>
     </MNavigationRail>
 

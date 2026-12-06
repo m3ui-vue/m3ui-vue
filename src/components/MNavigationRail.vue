@@ -3,7 +3,8 @@
  * Compact vertical navigation for desktop/tablet layouts with a pill indicator, an optional wide "expanded"
  * state, and an optional modal (flyout) variant.
  *
- * @slot fab A FAB (or MFabMenu) at the top of the rail, above the items.
+ * @slot menu A menu button (an MIconButton that toggles `expanded`) at the very top, centered above the FAB as M3 draws it.
+ * @slot fab A FAB (or MFabMenu) at the top of the rail, above the items (and under `menu`).
  * @event update:modelValue Emitted when an item is clicked — powers v-model
  * @event update:expanded Emitted when the modal panel closes (modal mode only) — pair with :expanded for
  *   v-model:expanded. With `hideOnCollapse`, swiping the panel away closes it too
@@ -420,7 +421,7 @@ useFocusTrap(() => modalEl.value, () => !!(props.modal && props.expanded))
     :style="railExpanded ? { width: safeArea ? `calc(${expandedWidth}px + var(--m3-safe-start))` : `${expandedWidth}px` } : undefined"
   >
     <!--
-      Header slot: menu-toggle button and/or FAB. Left-anchored (not `items-center`) inside
+      Header: the menu-toggle button (#menu) over the FAB (#fab), each in its own box on the same axis. Left-anchored (not `items-center`) inside
       a fixed 56px box, same technique as MNavigationDrawer's `.nd-toggle-inner` — `items-center`
       would re-center against the *header's own* width, which changes a lot between collapsed
       (80px rail) and expanded (220px rail), making the button visibly jump sideways when toggling.
@@ -429,8 +430,11 @@ useFocusTrap(() => modalEl.value, () => !!(props.modal && props.expanded))
       extended one in the expanded rail grows it instead of overflowing it, which used to push
       the FAB past the rail's top and left edges.
     -->
-    <div v-if="$slots.fab" class="flex shrink-0 flex-col items-start gap-2 px-3 pt-3 pb-2">
-      <div class="flex min-h-10 min-w-14 shrink-0 items-center justify-center">
+    <div v-if="$slots.menu || $slots.fab" class="flex shrink-0 flex-col items-start gap-2 px-3 pt-3 pb-2">
+      <div v-if="$slots.menu" class="flex min-h-10 min-w-14 shrink-0 items-center justify-center">
+        <slot name="menu" />
+      </div>
+      <div v-if="$slots.fab" class="flex min-h-10 min-w-14 shrink-0 items-center justify-center">
         <slot name="fab" />
       </div>
     </div>
@@ -574,8 +578,11 @@ useFocusTrap(() => modalEl.value, () => !!(props.modal && props.expanded))
           @touchmove="onPanelTouchMove"
           @click.capture="onPanelClickCapture"
         >
-          <div v-if="$slots.fab" class="flex shrink-0 flex-col items-start gap-2 px-3 pt-3 pb-2">
-            <div class="flex min-h-10 min-w-14 shrink-0 items-center justify-center">
+          <div v-if="$slots.menu || $slots.fab" class="flex shrink-0 flex-col items-start gap-2 px-3 pt-3 pb-2">
+            <div v-if="$slots.menu" class="flex min-h-10 min-w-14 shrink-0 items-center justify-center">
+              <slot name="menu" />
+            </div>
+            <div v-if="$slots.fab" class="flex min-h-10 min-w-14 shrink-0 items-center justify-center">
               <slot name="fab" />
             </div>
           </div>

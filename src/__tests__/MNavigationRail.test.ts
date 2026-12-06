@@ -134,3 +134,19 @@ describe('MNavigationRail divider', () => {
     on.unmount(); off.unmount()
   })
 })
+
+describe('MNavigationRail header', () => {
+  it('stacks the menu button over the FAB, each in its own box on the same axis', () => {
+    const w = mount(MNavigationRail, {
+      props: { modelValue: 'inbox', items },
+      slots: { menu: '<button class="menu-btn">m</button>', fab: '<button class="fab-btn">f</button>' },
+    })
+    const header = w.find('nav > div')
+    const boxes = header.findAll(':scope > div')
+    expect(boxes).toHaveLength(2)
+    expect(boxes[0]!.find('.menu-btn').exists()).toBe(true)
+    expect(boxes[1]!.find('.fab-btn').exists()).toBe(true)
+    expect(header.classes()).toContain('flex-col')
+    w.unmount()
+  })
+})

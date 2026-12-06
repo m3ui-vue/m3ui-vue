@@ -10,6 +10,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 - `divider` on MNavigationRail (and `railDivider` on MNavigationSuite): set it to false to drop the line on the rail's end edge, which M3 doesn't draw
 - `flush` on MList: no padding around the items (the segmented list's 8px all round, the nav list's 12px sides, the plain list's 8px top and bottom), so a list lines up with form fields; the app pads a parent instead if it wants
+- `#menu` slot on MNavigationRail (and MNavigationSuite): a menu button above the FAB, on the same axis, centered in the collapsed rail and lined up with the items' icons in the expanded one, as M3 draws the rail's header (it used to share the single `#fab` slot)
 
 ### Fixed
 - **Icons take a square of their size before the icon font loads**: the glyph's name in plain text (`barcode_scanner`) no longer widens MFab, nav items and buttons or truncates their labels

@@ -5,7 +5,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [1.17.0] - Unreleased
+## [1.17.0] - 2026-12-06
 
 ### Added
 - `divider` on MNavigationRail (and `railDivider` on MNavigationSuite): set it to false to drop the line on the rail's end edge, which M3 doesn't draw

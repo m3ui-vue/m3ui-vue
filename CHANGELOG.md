@@ -11,6 +11,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - Safe areas (Compose's `windowInsets`): `--m3-safe-top`/`-bottom`/`-left`/`-right` in `theme.css` (the browser's `env(safe-area-inset-*)`, overridable, 0 on a plain page) and a `safeArea` prop, on by default, on MTopAppBar, MNavigationBar, MShortNavigationBar, MBottomAppBar, MNavigationRail (and its modal panel), the modal MNavigationDrawer, MSideSheet, MBottomSheet, the full-screen MDialog (not `bare`), the full-screen MSearchBar and MLightbox; toasts and notifications sit 16px past them
 - `haptic(type)` and `setHapticHandler()` (also in `/kit`): the haptic feedback components ask for (v-long-press, MPosKeypad, MGantt, MResourceTimeline, MFlow, MFloorPlan), with Compose's `HapticFeedbackType` names; `navigator.vibrate` by default, a native shell's own haptics once a handler is set
 - `dismissTopSurface()` and `hasOpenSurface()` (also in `/kit`): close the surface on top as Escape would, for a back button or gesture; false when nothing is open
+- Locale strings `share`, `offline` and `backOnline` (all 9 languages), for `@m3ui-vue/capacitor`'s MShareButton and MOfflineBanner
 
 ### Changed
 - **With `viewport-fit=cover` on a phone, the components above pad themselves by the status bar, notch and gesture bar (bars grow by it, keeping their own height); turn it off with `:safe-area="false"`. Nothing changes on a page without `viewport-fit=cover`**

@@ -5,13 +5,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [1.16.0] - Unreleased
+## [1.16.0] - 2026-12-06
 
 ### Added
 - Safe areas (Compose's `windowInsets`): `--m3-safe-top`/`-bottom`/`-left`/`-right` in `theme.css` (the browser's `env(safe-area-inset-*)`, overridable, 0 on a plain page) and a `safeArea` prop, on by default, on MTopAppBar, MNavigationBar, MShortNavigationBar, MBottomAppBar, MNavigationRail (and its modal panel), the modal MNavigationDrawer, MSideSheet, MBottomSheet, the full-screen MDialog (not `bare`), the full-screen MSearchBar and MLightbox; toasts and notifications sit 16px past them
 - `haptic(type)` and `setHapticHandler()` (also in `/kit`): the haptic feedback components ask for (v-long-press, MPosKeypad, MGantt, MResourceTimeline, MFlow, MFloorPlan), with Compose's `HapticFeedbackType` names; `navigator.vibrate` by default, a native shell's own haptics once a handler is set
 - `dismissTopSurface()` and `hasOpenSurface()` (also in `/kit`): close the surface on top as Escape would, for a back button or gesture; false when nothing is open
 - Locale strings `share`, `offline` and `backOnline` (all 9 languages), for `@m3ui-vue/capacitor`'s MShareButton and MOfflineBanner
+- `MSplash`: a launch screen over the app while it starts (logo or icon, name, a loading indicator past `loadingDelay`, `minDuration`, an exit where the logo grows as it fades); `@shown` fires once it's painted with its logo loaded, to hide a native splash under it
+- `MPermissionPrompt`: explains a permission before the system asks (Continue / Not now), and offers the settings once it's denied for good (`denied`); locale strings `permissionAllow`, `permissionNotNow`, `openSettings`
 - `headerBleed` on MNavigationDrawer (modal): the `#header` reaches the panel's top edge, under the status bar, for a cover image; the slot's `insetTop` keeps its own text clear of the bar
 
 ### Changed

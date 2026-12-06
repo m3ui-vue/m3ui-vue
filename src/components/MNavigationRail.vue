@@ -14,7 +14,7 @@ import MIcon from './MIcon.vue'
 import MBadge from './MBadge.vue'
 import { useItemLink, type ItemLink } from '../composables/_useItemLink'
 import { sampleSpring, sampleAt, playSamples, prefersReducedMotion } from '../composables/_springAnimation'
-import { useScrollLock } from '../composables/_useScrollLock'
+import { containWheel, useScrollLock } from '../composables/_useScrollLock'
 import { useFocusTrap } from '../composables/_useFocusTrap'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { isRtl } from '../composables/_rtl'
@@ -560,7 +560,7 @@ useFocusTrap(() => modalEl.value, () => !!(props.modal && props.expanded))
   -->
   <MPortal v-if="modal">
     <Transition :css="false" @enter="onPanelEnter" @leave="onPanelLeave">
-      <div v-if="expanded" ref="modalEl" role="dialog" aria-modal="true" class="fixed inset-0" :style="{ zIndex: layer }">
+      <div v-if="expanded" ref="modalEl" role="dialog" aria-modal="true" class="fixed inset-0" :style="{ zIndex: layer }" @wheel="containWheel">
         <div class="wnr-scrim absolute inset-0 bg-scrim/32" @click="close" />
 
         <nav

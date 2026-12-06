@@ -33,7 +33,7 @@ import { isHydrating } from '../composables/_hydration'
 import MIconButton from './MIconButton.vue'
 import MSpinner from './MSpinner.vue'
 import { useLocale, formatMessage } from '../composables/useLocale'
-import { useScrollLock } from '../composables/_useScrollLock'
+import { containWheel, useScrollLock } from '../composables/_useScrollLock'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useModalLayer } from '../composables/_useModalLayer'
 
@@ -821,7 +821,7 @@ defineExpose({ open, close, next, prev })
     <div
       v-if="rendered"
       ref="rootEl"
-      class="fixed inset-0 overflow-hidden text-white" :style="{ zIndex: layer }"
+      class="fixed inset-0 overflow-hidden text-white" :style="{ zIndex: layer }" @wheel="containWheel"
       role="dialog"
       aria-modal="true"
       :aria-label="current?.alt || current?.caption || positionLabel"

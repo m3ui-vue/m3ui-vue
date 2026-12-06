@@ -18,7 +18,7 @@ import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
 import { useFollowAnchor } from '../composables/_useFollowAnchor'
 import { safeY } from '../composables/_popupPosition'
-import { useScrollLock } from '../composables/_useScrollLock'
+import { containWheel, useScrollLock } from '../composables/_useScrollLock'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
 import { useModalLayer } from '../composables/_useModalLayer'
@@ -426,7 +426,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
     <Transition name="m3-select-modal">
       <div
         v-if="modalOpen && mode === 'modal'"
-        class="fixed inset-0 flex items-center justify-center bg-scrim/32 p-4" :style="{ zIndex: layer }"
+        class="fixed inset-0 flex items-center justify-center bg-scrim/32 p-4" :style="{ zIndex: layer }" @wheel="containWheel"
         @click.self="closeModal"
       >
         <div

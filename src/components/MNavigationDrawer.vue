@@ -26,7 +26,7 @@ import { type SpringSpec } from "../composables/motion";
 // Springs of the app's motion scheme, read when each animation starts
 import { DEFAULT_SPATIAL, FAST_EFFECTS } from "../composables/_useSpring";
 import { sampleSpring, sampleAt, playSamples, prefersReducedMotion } from "../composables/_springAnimation";
-import { useScrollLock } from '../composables/_useScrollLock'
+import { containWheel, useScrollLock } from '../composables/_useScrollLock'
 import { useFocusTrap } from '../composables/_useFocusTrap'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useDocumentRtl } from '../composables/_rtl'
@@ -531,7 +531,7 @@ function onPanelClickCapture(e: MouseEvent) {
         ref="modalEl"
         role="dialog"
         aria-modal="true"
-        class="fixed inset-0 flex" :style="{ zIndex: layer }"
+        class="fixed inset-0 flex" :style="{ zIndex: layer }" @wheel="containWheel"
         :class="[
           (physicalSide === 'right' && !rtl) || (physicalSide === 'left' && rtl) ? 'justify-end' : '',
           physicalSide === 'bottom' ? 'flex-col justify-end' : '',

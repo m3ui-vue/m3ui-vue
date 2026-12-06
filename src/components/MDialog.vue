@@ -19,7 +19,7 @@ import MPortal from './_MPortal.vue'
 import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
 import MIconButton from './MIconButton.vue'
 import { useLocale } from '../composables/useLocale'
-import { useScrollLock } from '../composables/_useScrollLock'
+import { containWheel, useScrollLock } from '../composables/_useScrollLock'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useModalLayer } from '../composables/_useModalLayer'
 import { focusableIn, useFocusTrap } from '../composables/_useFocusTrap'
@@ -174,7 +174,7 @@ onUnmounted(() => {
       <div
         v-if="modelValue"
         class="fixed inset-0 flex items-center justify-center bg-scrim/32"
-        :style="{ zIndex: layer }"
+        :style="{ zIndex: layer }" @wheel="containWheel"
         :class="safeArea ? 'pt-[calc(1rem+var(--m3-safe-top))] pb-[calc(1rem+var(--m3-safe-bottom))] ps-[calc(1rem+var(--m3-safe-start))] pe-[calc(1rem+var(--m3-safe-end))]' : 'p-4'"
         @click.self="close"
       >
@@ -265,7 +265,7 @@ onUnmounted(() => {
         ref="surfaceEl"
         v-bind="$attrs"
         class="dialog-fs m3-dialog-fs-surface fixed inset-0 flex flex-col"
-        :style="{ zIndex: layer }"
+        :style="{ zIndex: layer }" @wheel="containWheel"
         :class="safeArea && !bare ? 'pt-(--m3-safe-top) pb-(--m3-safe-bottom) ps-(--m3-safe-start) pe-(--m3-safe-end)' : ''"
         role="dialog"
         aria-modal="true"

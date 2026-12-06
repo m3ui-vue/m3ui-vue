@@ -18,7 +18,7 @@ import {
   CLOSE_MS, OPEN_MS, SCRIM_OPACITY, boxOf, containerFrames, playContainerFrames, radiusOf, type Box,
 } from '../composables/_containerTransform'
 import { prefersReducedMotion } from '../composables/_springAnimation'
-import { useScrollLock } from '../composables/_useScrollLock'
+import { containWheel, useScrollLock } from '../composables/_useScrollLock'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useModalLayer } from '../composables/_useModalLayer'
 
@@ -276,7 +276,7 @@ const panelStyle = computed(() => (props.mode === 'dialog' ? { width: `min(${pro
     <slot :open="openFromSlot" :is-open="ctl.isOpen.value" />
   </span>
   <MPortal>
-    <div v-if="mounted" class="fixed inset-0" :style="{ zIndex: layer }" :class="!scrim && 'pointer-events-none'">
+    <div v-if="mounted" class="fixed inset-0" :style="{ zIndex: layer }" @wheel="scrim && containWheel($event)" :class="!scrim && 'pointer-events-none'">
       <div
         v-if="scrim"
         ref="scrimEl"

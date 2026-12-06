@@ -13,7 +13,7 @@ import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import MIcon from './MIcon.vue'
 import MSpinner from './MSpinner.vue'
 import { useLocale } from '../composables/useLocale'
-import { useScrollLock } from '../composables/_useScrollLock'
+import { containWheel, useScrollLock } from '../composables/_useScrollLock'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useFocusTrap } from '../composables/_useFocusTrap'
 import { useModalLayer } from '../composables/_useModalLayer'
@@ -180,7 +180,7 @@ onBeforeUnmount(() => {
     <Transition name="m3-spot" appear>
       <div
         v-if="modelValue"
-        class="fixed inset-0 flex items-start justify-center bg-scrim/32 pt-[12vh]" :style="{ zIndex: layer }"
+        class="fixed inset-0 flex items-start justify-center bg-scrim/32 pt-[12vh]" :style="{ zIndex: layer }" @wheel="containWheel"
         @click.self="close"
       >
         <div ref="boxEl" role="dialog" aria-modal="true" :aria-label="placeholder || locale.search" class="spot-box flex w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-surface-container-high shadow-elevation-3">

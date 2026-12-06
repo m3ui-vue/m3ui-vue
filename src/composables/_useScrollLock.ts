@@ -39,3 +39,29 @@ export function useScrollLock(active?: WatchSource<boolean>) {
   if (getCurrentInstance()) onBeforeUnmount(() => set(false))
   return { set }
 }
+
+/**
+ * A `wheel` handler for a modal surface's root (non-passive: `@wheel="containWheel"`): the body lock above only
+ * covers a page that scrolls on <body>, and an app that scrolls inside its own container (a `<main
+ * class="overflow-y-auto">`) still moved under a sheet. Lets the wheel through only where it scrolls something
+ * inside the surface; anywhere else (the scrim, a header, a list already at its end) it's dropped.
+ */
+export function containWheel(e: WheelEvent) {
+  const root = e.currentTarget as HTMLElement
+  const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY)
+  const delta = horizontal ? e.deltaX : e.deltaY
+  let el = e.target as HTMLElement | null
+  while (el && el !== root) {
+    const style = getComputedStyle(el)
+    const overflow = horizontal ? style.overflowX : style.overflowY
+    const size = horizontal ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight
+    if (/(auto|scroll)/.test(overflow) && size > 0) {
+      // scrollLeft is negative in a right-to-left scroller: compare its magnitude
+      const pos = Math.abs(horizontal ? el.scrollLeft : el.scrollTop)
+      const forward = horizontal && getComputedStyle(el).direction === 'rtl' ? delta < 0 : delta > 0
+      if ((forward && pos < size - 1) || (!forward && pos > 0)) return
+    }
+    el = el.parentElement
+  }
+  e.preventDefault()
+}

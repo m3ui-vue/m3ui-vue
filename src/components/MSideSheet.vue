@@ -18,6 +18,7 @@ import { useLocale } from '../composables/useLocale'
 import { focusableIn, useFocusTrap } from '../composables/_useFocusTrap'
 import { ref, useId } from 'vue'
 import { useModalLayer } from '../composables/_useModalLayer'
+import { containWheel, useScrollLock } from '../composables/_useScrollLock'
 
 const locale = useLocale()
 const props = withDefaults(defineProps<{
@@ -39,6 +40,8 @@ const close = () => emit('update:modelValue', false)
 // Modal: Escape closes it, through the library's stack (a dialog or menu over it takes it first)
 useEscapeStack(() => props.modelValue, close)
 const layer = useModalLayer(() => props.modelValue)
+// A modal sheet blocks the page under it, as MDialog does: the wheel over the scrim no longer scrolls it
+useScrollLock(() => props.modelValue)
 
 // Slide in/out and drag-to-dismiss, as springs (see _useSheetMotion).
 const motion = useSheetMotion('x', close)
@@ -60,7 +63,7 @@ useFocusTrap(() => sheetPanelEl.value, () => props.modelValue, {
 <template>
   <MPortal>
     <Transition :css="false" @enter="motion.onEnter" @leave="motion.onLeave" appear>
-      <div v-if="modelValue" class="fixed inset-0 flex justify-end" :style="{ zIndex: layer }">
+      <div v-if="modelValue" class="fixed inset-0 flex justify-end" :style="{ zIndex: layer }" @wheel="containWheel">
         <!-- Scrim -->
         <div data-sheet-scrim class="absolute inset-0 bg-scrim/32" @click="close" />
 

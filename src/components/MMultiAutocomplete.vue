@@ -23,7 +23,7 @@ import { useFollowAnchor } from '../composables/_useFollowAnchor'
 import { safeY } from '../composables/_popupPosition'
 import { useDebounce } from '../composables/useDebounce'
 import type { MultiSelectOption } from './MMultiSelect.vue'
-import { useScrollLock } from '../composables/_useScrollLock'
+import { containWheel, useScrollLock } from '../composables/_useScrollLock'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { FIELD_PADDING_END, fieldLabelClasses, vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
 import { useModalLayer } from '../composables/_useModalLayer'
@@ -603,7 +603,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
     <Transition name="m3-mac-modal">
       <div
         v-if="modalOpen && mode === 'modal'"
-        class="fixed inset-0 flex items-center justify-center bg-scrim/32 p-4" :style="{ zIndex: layer }"
+        class="fixed inset-0 flex items-center justify-center bg-scrim/32 p-4" :style="{ zIndex: layer }" @wheel="containWheel"
         @click.self="closeDropdown"
       >
         <div class="mac-modal-box flex max-h-[80vh] w-full max-w-sm flex-col overflow-hidden rounded-[28px] bg-surface-container-high shadow-elevation-3">

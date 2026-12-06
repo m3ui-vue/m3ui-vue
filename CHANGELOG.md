@@ -12,13 +12,17 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - `haptic(type)` and `setHapticHandler()` (also in `/kit`): the haptic feedback components ask for (v-long-press, MPosKeypad, MGantt, MResourceTimeline, MFlow, MFloorPlan), with Compose's `HapticFeedbackType` names; `navigator.vibrate` by default, a native shell's own haptics once a handler is set
 - `dismissTopSurface()` and `hasOpenSurface()` (also in `/kit`): close the surface on top as Escape would, for a back button or gesture; false when nothing is open
 - Locale strings `share`, `offline` and `backOnline` (all 9 languages), for `@m3ui-vue/capacitor`'s MShareButton and MOfflineBanner
+- `headerBleed` on MNavigationDrawer (modal): the `#header` reaches the panel's top edge, under the status bar, for a cover image; the slot's `insetTop` keeps its own text clear of the bar
 
 ### Changed
 - **With `viewport-fit=cover` on a phone, the components above pad themselves by the status bar, notch and gesture bar (bars grow by it, keeping their own height); turn it off with `:safe-area="false"`. Nothing changes on a page without `viewport-fit=cover`**
 - **Escape (and `dismissTopSurface`) now closes the open dropdowns of MDatePicker, MTimePicker and MDateRangePicker, the modal MNavigationDrawer, MFab's `#content` and MFabMenu (also `persistent`), and MTour; the lists of MSelect, MAutocomplete, MMultiAutocomplete and MMultiSelect, MColorPicker, MSplitButton's menu, MMapControl's panel and MEmojiSelector's skin tones close before a dialog around them however Escape or the back button reaches them**
+- **Popups (select and autocomplete lists, picker dropdowns, menus and submenus, context menus, tooltips, MTour, mention/address/phone suggestions, MSplitButton) keep inside the safe areas, as Compose's do: edge to edge, one pushed against the screen's edge stopped under the status or navigation bar. MMultiSelect's list now opens above its field when it doesn't fit below, like MSelect's**
+- **The centered MDialog keeps 16px clear of the safe areas too, and its default `maxHeight` is 90vh or the height between the system bars, whichever is smaller (a phone held sideways put its top under the status bar); `safeArea` now covers it as well**
 
 ### Fixed
 - MMultiSelect's modal list didn't close on Escape, and Escape on its field also closed a dialog around it
+- MBottomSheet, MSideSheet, the modal MNavigationDrawer and MNavigationRail's `hideOnCollapse` panel stayed in the page, invisible, when unmounted while closing (navigating away mid-close)
 
 ## [1.15.0] - 2026-12-05
 

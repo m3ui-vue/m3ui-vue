@@ -7,11 +7,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [1.17.0] - Unreleased
 
+### Added
+- `divider` on MNavigationRail (and `railDivider` on MNavigationSuite): set it to false to drop the line on the rail's end edge, which M3 doesn't draw
+
 ### Fixed
 - **Icons take a square of their size before the icon font loads**: the glyph's name in plain text (`barcode_scanner`) no longer widens MFab, nav items and buttons or truncates their labels
 - Icons no longer vanish when the browser translates the page: `MIcon` (and every built-in icon) carries `translate="no"`, so the glyph's name isn't translated away
 - Screen readers announce toasts and notifications: the `useToast` and `useNotification` hosts are polite live regions (as Compose's `SnackbarHost`)
 - **Modal surfaces stack in the order they were opened, whatever their kind**: a dialog opened from a bottom sheet, side sheet, modal drawer or lightbox is on top of it (MConfirmDialog used to open behind MBottomSheet). MDialog (and the picker dialogs), the sheets, the modal drawer and rail, MLightbox, MCommandPalette, MSpotlightSearch, the selects' modal lists and MContainerTransform take their z-index on opening, from 201 up; toasts, tooltips, menus and the FAB panel stay above them
+- **MBottomSheet and MSideSheet lock the page's scroll while open**, as MDialog does; and no modal surface lets the mouse wheel scroll the page behind it, also in an app that scrolls inside its own container (a `<main class="overflow-y-auto">`) instead of the body, where a sheet let it through. Inside a surface the wheel still scrolls its content
 - Built-in icons in MGantt, MResourceTimeline, MFlow, the drawing toolbar/layers and MCommentThread drawn at their intended 16–20px (the icon font's own CSS kept them at 24px); MResourceTimeline's conflict icon is announced
 
 ## [1.16.0] - 2026-12-06

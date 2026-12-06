@@ -5,6 +5,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.16.0] - Unreleased
+
+### Added
+- Safe areas (Compose's `windowInsets`): `--m3-safe-top`/`-bottom`/`-left`/`-right` in `theme.css` (the browser's `env(safe-area-inset-*)`, overridable, 0 on a plain page) and a `safeArea` prop, on by default, on MTopAppBar, MNavigationBar, MShortNavigationBar, MBottomAppBar, MNavigationRail (and its modal panel), the modal MNavigationDrawer, MSideSheet, MBottomSheet, the full-screen MDialog (not `bare`), the full-screen MSearchBar and MLightbox; toasts and notifications sit 16px past them
+
+### Changed
+- **With `viewport-fit=cover` on a phone, the components above pad themselves by the status bar, notch and gesture bar (bars grow by it, keeping their own height); turn it off with `:safe-area="false"`. Nothing changes on a page without `viewport-fit=cover`**
+
 ## [1.15.0] - 2026-12-05
 
 ### Added

@@ -82,4 +82,11 @@ describe('MAvailabilityCalendar', () => {
     expect(w.find('[data-date="2027-01-01"]').exists()).toBe(true)
     expect(w.find('h3').text()).toMatch(/january 2027/i)
   })
+
+  it('PageDown from the 31st goes to the last day of next month, not past it', async () => {
+    const w = setup({ min: '2026-01-01', modelValue: ['2026-01-31', null] as Range })
+    await w.find('[data-date="2026-01-31"]').trigger('keydown', { key: 'PageDown' })
+    expect(w.find('h3').text()).toMatch(/february 2026/i)
+    expect(w.find('[data-date="2026-02-28"]').attributes('tabindex')).toBe('0')
+  })
 })

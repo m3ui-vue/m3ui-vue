@@ -105,8 +105,9 @@ const calendarDays = computed<CalendarDay[]>(() => {
   return days
 })
 
-function prevMonth() { const d = new Date(viewDate.value); d.setMonth(d.getMonth() - 1); viewDate.value = d }
-function nextMonth() { const d = new Date(viewDate.value); d.setMonth(d.getMonth() + 1); viewDate.value = d }
+// From the 1st: setMonth() on the 31st overflows (31 February is 3 March) and skipped a month
+function prevMonth() { viewDate.value = new Date(viewDate.value.getFullYear(), viewDate.value.getMonth() - 1, 1) }
+function nextMonth() { viewDate.value = new Date(viewDate.value.getFullYear(), viewDate.value.getMonth() + 1, 1) }
 function goToday() { viewDate.value = new Date() }
 
 const eventColor: Record<string, string> = {

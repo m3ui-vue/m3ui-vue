@@ -289,9 +289,10 @@ async function onKeydown(e: KeyboardEvent, k: string) {
   const pressed = logicalKey(e, e.currentTarget as Element)
   if (pressed in moves) next = addDays(k, moves[pressed]!)
   else if (e.key === 'PageUp' || e.key === 'PageDown') {
+    // Same day of the other month, clamped to its last day (setMonth on the 31st ran into the month after)
     const d = parse(k)
-    d.setMonth(d.getMonth() + (e.key === 'PageUp' ? -1 : 1))
-    next = key(d)
+    const month = d.getMonth() + (e.key === 'PageUp' ? -1 : 1)
+    next = key(new Date(d.getFullYear(), month, Math.min(d.getDate(), new Date(d.getFullYear(), month + 1, 0).getDate())))
   } else if (e.key === 'Home') next = addDays(k, -((parse(k).getDay() - firstDay.value + 7) % 7))
   else if (e.key === 'End') next = addDays(k, 6 - ((parse(k).getDay() - firstDay.value + 7) % 7))
   else if (e.key === 'Enter' || e.key === ' ') {

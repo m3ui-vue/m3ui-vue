@@ -23,6 +23,8 @@ export default defineConfig({
         flow: resolve(import.meta.dirname, 'src/flow.ts'),
         gantt: resolve(import.meta.dirname, 'src/gantt.ts'),
         draw: resolve(import.meta.dirname, 'src/draw.ts'),
+        math: resolve(import.meta.dirname, 'src/math.ts'),
+        'math-tex': resolve(import.meta.dirname, 'src/math-tex.ts'),
         particles: resolve(import.meta.dirname, 'src/particles.ts'),
         'locales/index': resolve(import.meta.dirname, 'src/locales/index.ts'),
       },
@@ -44,6 +46,7 @@ export default defineConfig({
         /^pdfjs-dist(\/|$)/,
         'pdf-lib',
         /^@tsparticles\//,
+        /^katex(\/|$)/,
       ],
       output: {
         globals: { vue: 'Vue' },

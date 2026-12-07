@@ -1,0 +1,38 @@
+// The math family without dependencies: expressions, the plotter, the matrix editor. Typesetting (MMath,
+// MMathField, v-math) needs KaTeX and lives in /math-tex, so apps that only plot don't have to install it
+export { default as MFunctionPlot } from './components/MFunctionPlot.vue'
+export type { PlotFunction, PlotPoint, PlotViewport } from './components/MFunctionPlot.vue'
+export { default as MMatrix } from './components/MMatrix.vue'
+export { useMathExpr } from './composables/useMathExpr'
+export {
+  parseMath,
+  evaluateMath,
+  compileMath,
+  mathToString,
+  mathToTeX,
+  mathVariables,
+  simplifyMath,
+  derivativeMath,
+  integrate,
+  findRoots,
+  numericDerivative,
+  mathFunctions,
+  mathConstants,
+  MathExprError,
+} from './composables/mathExpr'
+export type { MathNode, MathParseOptions, MathScope } from './composables/mathExpr'
+export {
+  matrixDeterminant,
+  matrixInverse,
+  matrixInverseSteps,
+  matrixRref,
+  matrixRank,
+  matrixTranspose,
+  matrixMultiply,
+  matrixAdd,
+  matrixIdentity,
+  matrixToTeX,
+  formatMatrixValue,
+  toFraction,
+} from './composables/matrix'
+export type { Matrix, MatrixStep, RrefResult } from './composables/matrix'

@@ -107,6 +107,14 @@
       "types": "./dist/draw.d.ts",
       "import": "./dist/draw.js"
     },
+    "./math": {
+      "types": "./dist/math.d.ts",
+      "import": "./dist/math.js"
+    },
+    "./math-tex": {
+      "types": "./dist/math-tex.d.ts",
+      "import": "./dist/math-tex.js"
+    },
     "./styles": "./dist/styles.css",
     "./theme": "./src/styles/theme.css",
     "./palettes": "./src/styles/palettes.css",
@@ -132,11 +140,12 @@
     "prepublishOnly": "pnpm build"
   },
   "peerDependencies": {
+    "@tsparticles/engine": ">=4.6.0",
+    "@tsparticles/slim": ">=4.6.0",
     "maplibre-gl": "^5.0.0 || ^6.0.0",
     "tailwindcss": "^4.0.0",
     "vue": "^3.5.0",
-    "@tsparticles/engine": ">=4.6.0",
-    "@tsparticles/slim": ">=4.6.0"
+    "katex": ">=0.16.0"
   },
   "peerDependenciesMeta": {
     "@tiptap/vue-3": {
@@ -255,6 +264,9 @@
     },
     "@tsparticles/slim": {
       "optional": true
+    },
+    "katex": {
+      "optional": true
     }
   },
   "devDependencies": {
@@ -299,6 +311,7 @@
     "happy-dom": "^21.0.4",
     "highlight.js": "^11.12.0",
     "jsbarcode": "^3.12.3",
+    "katex": "^0.19.1",
     "maplibre-gl": "^6.19.0",
     "markdown-it": "^15.0.3",
     "pdf-lib": "^1.17.1",

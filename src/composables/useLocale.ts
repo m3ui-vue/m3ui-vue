@@ -1050,6 +1050,32 @@ export interface M3Locale {
   permissionAllow: string
   permissionNotNow: string
   openSettings: string
+  /** MMath / MMathField: an expression that does not parse */
+  mathInvalid: string
+  /** MMathField's symbol keyboard (and its toggle) */
+  mathKeyboard: string
+  mathCaretLeft: string
+  mathCaretRight: string
+  mathBackspace: string
+  /** MFunctionPlot: what the figure is */
+  plotLabel: string
+  plotZoomIn: string
+  plotZoomOut: string
+  plotReset: string
+  matrixDeterminant: string
+  matrixInverse: string
+  matrixTranspose: string
+  matrixRank: string
+  matrixRref: string
+  matrixSingular: string
+  matrixNotSquare: string
+  matrixSteps: string
+  matrixAddRow: string
+  matrixRemoveRow: string
+  matrixAddColumn: string
+  matrixRemoveColumn: string
+  /** MMatrix: a cell's accessible name ({row}, {col} from 1) */
+  matrixCell: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -1925,6 +1951,28 @@ export const defaultLocale: M3Locale = {
   permissionAllow: 'Continue',
   permissionNotNow: 'Not now',
   openSettings: 'Open settings',
+  mathInvalid: 'Invalid expression',
+  mathKeyboard: 'Math keyboard',
+  mathCaretLeft: 'Move left',
+  mathCaretRight: 'Move right',
+  mathBackspace: 'Delete',
+  plotLabel: 'Plot',
+  plotZoomIn: 'Zoom in',
+  plotZoomOut: 'Zoom out',
+  plotReset: 'Reset view',
+  matrixDeterminant: 'Determinant',
+  matrixInverse: 'Inverse',
+  matrixTranspose: 'Transpose',
+  matrixRank: 'Rank',
+  matrixRref: 'Reduced row echelon form',
+  matrixSingular: 'Not invertible: its determinant is 0',
+  matrixNotSquare: 'Needs a square matrix',
+  matrixSteps: 'Steps',
+  matrixAddRow: 'Add row',
+  matrixRemoveRow: 'Remove row',
+  matrixAddColumn: 'Add column',
+  matrixRemoveColumn: 'Remove column',
+  matrixCell: 'Row {row}, column {col}',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

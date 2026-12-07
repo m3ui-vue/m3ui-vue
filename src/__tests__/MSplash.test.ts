@@ -51,4 +51,23 @@ describe('MSplash', () => {
     expect(splash()).toBeNull()
     expect(w.emitted('hidden')).toHaveLength(1)
   })
+
+  it('marks <html data-m3-splash> while on screen, until its exit ends (and on unmount)', async () => {
+    const html = document.documentElement
+    w = mount(MSplash, { props: { modelValue: true, icon: 'bolt' }, attachTo: document.body, global: { stubs: { transition: false } } })
+    expect(html.hasAttribute('data-m3-splash')).toBe(true)
+    await w.setProps({ modelValue: false })
+    await new Promise((r) => setTimeout(r))
+    await nextTick()
+    // Fading out: still covering the app
+    expect(html.hasAttribute('data-m3-splash')).toBe(true)
+    finish()
+    await nextTick()
+    expect(html.hasAttribute('data-m3-splash')).toBe(false)
+    await w.setProps({ modelValue: true })
+    expect(html.hasAttribute('data-m3-splash')).toBe(true)
+    w.unmount()
+    w = undefined
+    expect(html.hasAttribute('data-m3-splash')).toBe(false)
+  })
 })

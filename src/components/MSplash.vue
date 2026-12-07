@@ -1,3 +1,15 @@
+<script lang="ts">
+// How many splashes are on screen: <html data-m3-splash> is set while any is, so a native shell's own chrome (the
+// Electron title bar's native buttons, which no page element can cover) can take the splash's colors
+let onScreen = 0
+function markOnScreen(by: 1 | -1) {
+  onScreen = Math.max(0, onScreen + by)
+  if (typeof document === 'undefined') return
+  if (onScreen) document.documentElement.setAttribute('data-m3-splash', '')
+  else document.documentElement.removeAttribute('data-m3-splash')
+}
+</script>
+
 <script setup lang="ts">
 /**
  * A launch screen over the whole app while it starts: the app's logo (or a Material Symbol) centered on the surface
@@ -5,7 +17,8 @@
  * as Android's splash screen leaves. Not an M3 spec component (M3 leaves the launch screen to the platform).
  *
  * In a native shell it continues the system's own splash: show it from the start, and hide the native one once it's
- * on screen (`@shown`; `@m3ui-vue/capacitor/splash` has `hideNativeSplash()`), so nothing blinks in between.
+ * on screen (`@shown`; `@m3ui-vue/capacitor/splash` has `hideNativeSplash()`), so nothing blinks in between. While
+ * it's on screen (until its exit ends) `<html>` carries `data-m3-splash`.
  *
  * @slot default Replaces the logo
  * @slot footer Under everything, at the bottom (a brand line, a version)
@@ -57,6 +70,13 @@ function startIndicator() {
 
 const rootEl = ref<HTMLElement>()
 
+let marked = false
+function mark(on: boolean) {
+  if (on === marked) return
+  marked = on
+  markOnScreen(on ? 1 : -1)
+}
+
 // The logo is ready when its image is decoded and the fonts (the icon's symbol font, the title's) are loaded: a
 // native splash hidden before that uncovered an empty screen, then the title, then the icon. Capped, so a font that
 // never loads can't hold the native splash forever
@@ -84,7 +104,10 @@ function markShown() {
 }
 
 onMounted(() => {
-  if (visible.value) markShown()
+  if (visible.value) {
+    mark(true)
+    markShown()
+  }
 })
 
 watch(
@@ -94,6 +117,7 @@ watch(
     if (on) {
       if (!visible.value) {
         visible.value = true
+        mark(true)
         markShown()
       }
       return
@@ -106,6 +130,7 @@ watch(
 onBeforeUnmount(() => {
   clearTimeout(indicatorTimer)
   clearTimeout(hideTimer)
+  mark(false)
 })
 
 const label = computed(() => props.title)
@@ -121,6 +146,8 @@ function onLeave(el: Element, done: () => void) {
   const logo = root.querySelector<HTMLElement>('[data-splash-logo]')
   if (logo && !reduce) logo.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }], { duration: 300, easing, fill: 'forwards' })
   fade.onfinish = () => {
+    // Shown again during its exit: still on screen
+    if (!visible.value) mark(false)
     done()
     emit('hidden')
   }

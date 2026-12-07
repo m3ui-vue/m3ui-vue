@@ -5,6 +5,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.18.0] - Unreleased
+
+### Added
+- Syntax highlighting in MDiffViewer: `highlight(code, language)` with your own highlighter, called once per whole text (so multi-line comments and strings stay right), returning highlighted HTML (highlight.js, Prism, Shiki's `codeToHtml`) or tokens per line (Shiki's `codeToTokens`); `language` is passed to it. The word-diff marks are laid over its colors, and highlight.js and Prism class names get M3 colors. `htmlToTokens()` is exported
+- MSplash marks `<html data-m3-splash>` while it's on screen (until its exit ends), for chrome no page element can cover: `@m3ui-vue/electron`'s MTitleBar paints the native window buttons in its color
+
+### Fixed
+- **A vertical MSlider takes the height its box gives it**, shorter than 160px too, instead of running out of it; with no height set it's still 160px tall
+- MInfiniteScroll loads the next page when a load ends with the end of the list still in view (the new items didn't fill it); it used to stop there
+- MCalendar's next and previous month on the 31st skipped a month (31 January → March), and MAvailabilityCalendar's PageUp/PageDown from the 31st ran past the month: it now lands on the same day or the month's last one
+- MMasonry lays out again when an item changes height after the layout (an image that loads), instead of overlapping the one below it
+
 ## [1.17.1] - 2026-12-06
 
 ### Fixed

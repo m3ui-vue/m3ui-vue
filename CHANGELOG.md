@@ -5,7 +5,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [1.18.0] - Unreleased
+## [1.18.0] - 2026-12-06
 
 ### Added
 - Syntax highlighting in MDiffViewer: `highlight(code, language)` with your own highlighter, called once per whole text (so multi-line comments and strings stay right), returning highlighted HTML (highlight.js, Prism, Shiki's `codeToHtml`) or tokens per line (Shiki's `codeToTokens`); `language` is passed to it. The word-diff marks are laid over its colors, and highlight.js and Prism class names get M3 colors. `htmlToTokens()` is exported

@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.19.0] - 2026-12-07
+
+### Added
+- A math family in two new entry points. `/math`, with no dependencies: `useMathExpr` and a parser of the library's own for what people type (`2x^2 - sin(x)/3`, implicit products, `sin x`, `sin^2 x`, `|x|`, `n!`, `√`, `x²`, `π`), with `evaluateMath`, `compileMath` (a closure, no `eval`), `mathToTeX`, `mathToString`, `derivativeMath`, `simplifyMath`, `integrate`, `findRoots`; **MFunctionPlot** (curves y = f(x), parametric and polar; pan, pinch, Ctrl + wheel and keys; tracing, roots, extremes and intersections, shaded areas with their integral, tangents, parameters, draggable points, π ticks, equal axes); **MMatrix** (an editor taking fractions and expressions, with determinant, inverse, transpose, rank and reduced echelon form, every row operation listed in exact fractions; `matrixDeterminant`, `matrixInverse`, `matrixRref`… exported). `/math-tex`, which needs `katex` (an optional peer) and its stylesheet: **MMath** and `v-math` (TeX or a plain expression, inline or display) and **MMathField** (a formula field with its typeset preview, a symbol keyboard typing at the caret, and the parse error after a pause)
+
 ## [1.18.0] - 2026-12-06
 
 ### Added

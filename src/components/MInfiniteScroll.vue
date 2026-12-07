@@ -63,6 +63,9 @@ function createObserver() {
 onMounted(createObserver)
 
 watch(() => [props.disabled, props.ended], createObserver)
+// The observer only reports changes: when a load ends with the sentinel still in view (the new items didn't fill the
+// list), it would never fire again. Observing anew reports the current state, so it loads the next page
+watch(() => props.loading, (loading) => { if (!loading) createObserver() }, { flush: 'post' })
 
 onBeforeUnmount(() => observer?.disconnect())
 </script>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Pinterest-style column layout that fills the shortest column first. Re-lays out on container resize via
- * `ResizeObserver` and when the slotted content changes.
+ * `ResizeObserver`, when the slotted content changes, and when an item changes height (an image that loads).
  *
  * @slot default The items, laid out in columns.
  */
@@ -71,9 +71,20 @@ function layout() {
   }
 
   container.style.height = `${Math.max(...colHeights) - gap}px`
+  watchItems(children)
 }
 
 let resizeObserver: ResizeObserver | null = null
+
+// Each item too: one that grows after the layout (an image loading) would overlap the one below. The container's
+// own height is set here, so its observer never sees that. Observing an element already observed is a no-op
+const watched = new Set<Element>()
+function watchItems(children: Element[]) {
+  if (!resizeObserver) return
+  const now = new Set(children)
+  for (const el of watched) if (!now.has(el)) { resizeObserver.unobserve(el); watched.delete(el) }
+  for (const el of children) if (!watched.has(el)) { resizeObserver.observe(el); watched.add(el) }
+}
 
 onMounted(() => {
   nextTick(layout)
@@ -84,6 +95,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
+  watched.clear()
   window.removeEventListener('resize', layout)
 })
 

@@ -4,7 +4,8 @@
  * highlighted inside changed lines, line numbers, counts of added and removed lines, and long unchanged stretches
  * folded behind a "Show N unchanged lines" row (`context` lines kept around each change). Below `breakpoint` (its own
  * width) side by side becomes unified. No editor or extra dependency: its own line and word diff (`diffLines`,
- * `diffWords`, exported too).
+ * `diffWords`, exported too). Syntax highlighting comes from the app's own highlighter through `highlight` (highlight.js,
+ * Prism or Shiki: HTML or tokens), merged with the word-diff marks; hljs and Prism class names get M3 colors.
  *
  * @slot header Replaces the header's title area (file names): `{ added, removed }`
  * @event update:mode The view changed from its toggle
@@ -13,6 +14,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import MSegmentedButton from './MSegmentedButton.vue'
 import { useLocale, formatMessage } from '../composables/useLocale'
 import { diffLines, diffStats, diffWords, type DiffLine, type DiffPart } from '../composables/textDiff'
+import { htmlToTokens, mergeTokens, type SyntaxSegment, type SyntaxToken } from '../composables/syntaxTokens'
 
 const props = withDefaults(
   defineProps<{
@@ -40,6 +42,14 @@ const props = withDefaults(
     breakpoint?: number
     /** Limit the height (CSS), scrolling inside */
     maxHeight?: string
+    /**
+     * Syntax highlighting: called with each whole text (the original, then the modified one) and `language`; returns
+     * highlighted HTML (highlight.js' `.value`, Prism's `highlight()`, Shiki's `codeToHtml()`) or tokens per line
+     * (`SyntaxToken[][]`, e.g. from Shiki's `codeToTokens()`). The word-diff marks are laid over it
+     */
+    highlight?: (code: string, language?: string) => string | SyntaxToken[][]
+    /** The language passed to `highlight` */
+    language?: string
   }>(),
   { mode: 'split', toggle: true, context: 3, wordDiff: true, lineNumbers: true, wrap: false, breakpoint: 640 },
 )
@@ -62,8 +72,42 @@ const stats = computed(() => diffStats(diff.value))
 const expanded = ref(new Set<number>())
 watch(() => [props.original, props.modified], () => (expanded.value = new Set()))
 
-type Line = DiffLine & { parts?: DiffPart[] }
+type Segment = SyntaxSegment & { cls: string }
+type Line = DiffLine & { parts?: DiffPart[]; segs?: Segment[] }
 type Row = { kind: 'line'; line: Line } | { kind: 'fold'; id: number; count: number }
+
+/** Each whole text highlighted once (multi-line comments and strings keep their state), as tokens per line */
+const highlighted = computed(() => {
+  const fn = props.highlight
+  if (!fn) return null
+  const run = (code: string) => {
+    const r = fn(code, props.language)
+    return typeof r === 'string' ? htmlToTokens(r) : r
+  }
+  try {
+    return { old: run(props.original), new: run(props.modified) }
+  } catch {
+    return null
+  }
+})
+
+/** A line's tokens cut by its word-diff marks; a mark's corners round only at its run's ends */
+function segments(line: Line): Segment[] | undefined {
+  const h = highlighted.value
+  const tokens = h && (line.op === 'add' ? h.new[line.newLine! - 1] : h.old[line.oldLine! - 1])
+  if (!tokens) return undefined
+  const segs = mergeTokens(tokens, line.parts ?? [{ op: 'equal', text: line.text }])
+  if (!segs) return undefined
+  return segs.map((s, k) => {
+    const cls = [s.class ?? '']
+    if (s.mark) {
+      cls.push(MARK_COLOR[s.mark])
+      if (segs[k - 1]?.mark !== s.mark) cls.push('rounded-s-xs')
+      if (segs[k + 1]?.mark !== s.mark) cls.push('rounded-e-xs')
+    }
+    return { ...s, cls: cls.join(' ') }
+  })
+}
 
 /** Change blocks get word diffs (each removed line with the added one at the same place), long equal runs fold */
 const rows = computed<Row[]>(() => {
@@ -85,6 +129,7 @@ const rows = computed<Row[]>(() => {
       }
     }
   }
+  if (highlighted.value) for (const l of lines) l.segs = segments(l)
   if (props.context < 0) return lines.map((line) => ({ kind: 'line', line }))
   const out: Row[] = []
   for (let i = 0; i < lines.length;) {
@@ -124,7 +169,8 @@ const splitRows = computed(() => {
 const unfold = (id: number) => (expanded.value = new Set([...expanded.value, id]))
 
 const BG = { equal: '', remove: 'bg-error-container/45', add: 'bg-success-container/45' } as const
-const MARK = { remove: 'rounded-xs bg-error-container text-on-error-container', add: 'rounded-xs bg-success-container text-on-success-container' } as const
+const MARK_COLOR = { remove: 'bg-error-container text-on-error-container', add: 'bg-success-container text-on-success-container' } as const
+const MARK = { remove: `rounded-xs ${MARK_COLOR.remove}`, add: `rounded-xs ${MARK_COLOR.add}` } as const
 const SIGN = { equal: ' ', remove: '−', add: '+' } as const
 
 let observer: ResizeObserver | undefined
@@ -189,7 +235,8 @@ const modeOptions = computed(() => [
               </template>
               <td class="w-px select-none px-1 text-center" :class="r.line.op === 'add' ? 'text-success' : r.line.op === 'remove' ? 'text-error' : ''">{{ SIGN[r.line.op] }}</td>
               <td class="pr-4" :class="wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre'">
-                <template v-if="r.line.parts"><span v-for="(p, k) in r.line.parts" :key="k" :class="p.op !== 'equal' ? MARK[p.op] : ''">{{ p.text }}</span></template>
+                <template v-if="r.line.segs"><span v-for="(sg, k) in r.line.segs" :key="k" :class="sg.cls" :style="sg.style">{{ sg.text }}</span><template v-if="!r.line.segs.length">{{ ' ' }}</template></template>
+                <template v-else-if="r.line.parts"><span v-for="(p, k) in r.line.parts" :key="k" :class="p.op !== 'equal' ? MARK[p.op] : ''">{{ p.text }}</span></template>
                 <template v-else>{{ r.line.text || ' ' }}</template>
               </td>
             </tr>
@@ -217,12 +264,14 @@ const modeOptions = computed(() => [
             <tr v-else>
               <td v-if="lineNumbers" class="select-none border-r border-outline-variant/50 px-2 text-right align-top text-on-surface-variant/70" :class="r.left ? BG[r.left.op] : 'bg-surface-container-low'">{{ r.left?.oldLine ?? '' }}</td>
               <td class="overflow-hidden border-r border-outline-variant px-2 align-top" :class="[r.left ? BG[r.left.op] : 'bg-surface-container-low', wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']">
-                <template v-if="r.left?.parts"><span v-for="(p, k) in r.left.parts" :key="k" :class="p.op !== 'equal' ? MARK[p.op] : ''">{{ p.text }}</span></template>
+                <template v-if="r.left?.segs"><span v-for="(sg, k) in r.left.segs" :key="k" :class="sg.cls" :style="sg.style">{{ sg.text }}</span></template>
+                <template v-else-if="r.left?.parts"><span v-for="(p, k) in r.left.parts" :key="k" :class="p.op !== 'equal' ? MARK[p.op] : ''">{{ p.text }}</span></template>
                 <template v-else>{{ r.left?.text ?? '' }}</template>
               </td>
               <td v-if="lineNumbers" class="select-none border-r border-outline-variant/50 px-2 text-right align-top text-on-surface-variant/70" :class="r.right ? BG[r.right.op] : 'bg-surface-container-low'">{{ r.right?.newLine ?? '' }}</td>
               <td class="overflow-hidden px-2 align-top" :class="[r.right ? BG[r.right.op] : 'bg-surface-container-low', wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']">
-                <template v-if="r.right?.parts"><span v-for="(p, k) in r.right.parts" :key="k" :class="p.op !== 'equal' ? MARK[p.op] : ''">{{ p.text }}</span></template>
+                <template v-if="r.right?.segs"><span v-for="(sg, k) in r.right.segs" :key="k" :class="sg.cls" :style="sg.style">{{ sg.text }}</span></template>
+                <template v-else-if="r.right?.parts"><span v-for="(p, k) in r.right.parts" :key="k" :class="p.op !== 'equal' ? MARK[p.op] : ''">{{ p.text }}</span></template>
                 <template v-else>{{ r.right?.text ?? '' }}</template>
               </td>
             </tr>
@@ -232,3 +281,18 @@ const modeOptions = computed(() => [
     </div>
   </div>
 </template>
+
+<style>
+/* Syntax colors from M3 roles (as MCodeEditor and MMarkdown): highlight.js and Prism class names */
+.m3-diff .hljs-keyword, .m3-diff .hljs-selector-tag, .m3-diff .hljs-built_in, .m3-diff .hljs-name,
+.m3-diff .token.keyword, .m3-diff .token.builtin, .m3-diff .token.tag { color: var(--color-primary); }
+.m3-diff .hljs-string, .m3-diff .hljs-regexp, .m3-diff .hljs-template-variable, .m3-diff .hljs-attr, .m3-diff .hljs-attribute,
+.m3-diff .token.string, .m3-diff .token.regex, .m3-diff .token.attr-name, .m3-diff .token.template-string { color: var(--color-tertiary); }
+.m3-diff .hljs-number, .m3-diff .hljs-literal, .m3-diff .token.number, .m3-diff .token.boolean, .m3-diff .token.constant { color: var(--color-error); }
+.m3-diff .hljs-title.function_, .m3-diff .token.function { color: var(--color-secondary); font-weight: 500; }
+.m3-diff .hljs-type, .m3-diff .hljs-title.class_, .m3-diff .token.class-name { color: var(--color-primary); font-style: italic; }
+.m3-diff .hljs-comment, .m3-diff .hljs-quote, .m3-diff .token.comment, .m3-diff .token.prolog { color: var(--color-outline); font-style: italic; }
+.m3-diff .hljs-punctuation, .m3-diff .hljs-operator, .m3-diff .hljs-meta, .m3-diff .hljs-tag,
+.m3-diff .token.punctuation, .m3-diff .token.operator { color: var(--color-on-surface-variant); }
+.m3-diff .token.attr-value { color: var(--color-tertiary); }
+</style>

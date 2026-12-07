@@ -66,3 +66,39 @@ describe('MDiffViewer', () => {
     expect(wrapper.text()).toContain('No changes')
   })
 })
+
+describe('MDiffViewer highlight', () => {
+  // A toy highlighter: wraps "const" in an hljs keyword span
+  const highlight = (code: string) => code.replace(/const/g, '<span class="hljs-keyword">const</span>')
+
+  it('renders the highlighter tokens with the word-diff marks over them, in both views', async () => {
+    wrapper = mount(MDiffViewer, { props: { original: 'const a = 1\nend', modified: 'const a = 2\nend', mode: 'unified', highlight } })
+    const keywords = wrapper.findAll('.hljs-keyword')
+    expect(keywords).toHaveLength(2)
+    expect(keywords.every((k) => k.text() === 'const')).toBe(true)
+    const marks = wrapper.findAll('.bg-success-container')
+    expect(marks.map((m) => m.text())).toEqual(['2'])
+    expect(marks[0]!.classes()).toEqual(expect.arrayContaining(['rounded-s-xs', 'rounded-e-xs']))
+    await wrapper.setProps({ mode: 'split' })
+    expect(wrapper.findAll('.hljs-keyword').length).toBe(2)
+    expect(wrapper.findAll('.bg-error-container').map((m) => m.text())).toEqual(['1'])
+  })
+
+  it('takes tokens per line and passes the language along', () => {
+    const calls: (string | undefined)[] = []
+    wrapper = mount(MDiffViewer, {
+      props: {
+        original: 'x', modified: 'y', mode: 'unified', language: 'ts',
+        highlight: (code: string, lang?: string) => { calls.push(lang); return [[{ text: code, style: 'color: red' }]] },
+      },
+    })
+    expect(calls).toEqual(['ts', 'ts'])
+    expect(wrapper.findAll('span[style]').map((s) => s.text())).toEqual(['x', 'y'])
+  })
+
+  it('shows the plain line when the highlighter changed the text', () => {
+    wrapper = mount(MDiffViewer, { props: { original: 'a', modified: 'b', mode: 'unified', highlight: () => 'zzz\nzzz' } })
+    expect(wrapper.text()).toContain('a')
+    expect(wrapper.text()).toContain('b')
+  })
+})

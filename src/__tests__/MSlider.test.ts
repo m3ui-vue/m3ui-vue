@@ -195,3 +195,14 @@ describe('MSlider', () => {
     })
   })
 })
+
+describe('MSlider vertical sizing', () => {
+  it('takes the height it is given: 160px only as a shrinkable basis, no forced minimum', () => {
+    wrapper = mount(MSlider, { props: { modelValue: 50, orientation: 'vertical' } })
+    const style = (track(wrapper).element as HTMLElement).style
+    expect(parseFloat(style.minHeight)).toBe(0)
+    expect(style.flex).toBe('1 1 160px')
+    expect(style.height).toBe('')
+    expect(track(wrapper).element.parentElement!.classList.contains('min-h-0')).toBe(true)
+  })
+})

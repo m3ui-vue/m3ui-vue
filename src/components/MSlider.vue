@@ -616,7 +616,7 @@ defineExpose({
       <span v-if="showValue" class="tabular-nums text-label-large text-on-surface-variant">{{ displayValue }}</span>
     </div>
 
-    <div class="flex items-center" :class="isVertical ? 'flex-1 flex-col' : ''">
+    <div class="flex items-center" :class="isVertical ? 'min-h-0 flex-1 flex-col' : ''">
       <!-- Track area -->
       <div
         ref="trackEl"
@@ -633,7 +633,7 @@ defineExpose({
         class="group relative touch-none cursor-pointer outline-none"
         :class="[isDisabled && 'cursor-not-allowed', !isVertical && 'm3-rtl:-scale-x-100']"
         :style="isVertical
-          ? { width: `${s.hitArea}px`, minHeight: '160px', height: '100%' }
+          ? { width: `${s.hitArea}px`, flex: '1 1 160px', minHeight: '0' }
           : { height: `${s.hitArea}px`, width: '100%' }
         "
         @pointerdown="onPointerDown"

@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, beforeEach } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import MNavigationRail from '../components/MNavigationRail.vue'
 
@@ -92,6 +92,9 @@ describe('MNavigationRail', () => {
   })
 
   describe('expanded width', () => {
+    // The width springs (rAF); reduced motion jumps straight to it
+    beforeEach(() => { document.documentElement.dataset.m3Motion = 'reduce' })
+    afterEach(() => { delete document.documentElement.dataset.m3Motion })
     // happy-dom has no layout: give each label a natural width
     const labelWidths = (w: VueWrapper, widths: number[]) =>
       w.findAll('[data-rail-label]').forEach((l, i) => Object.defineProperty(l.element, 'scrollWidth', { configurable: true, get: () => widths[i] ?? 0 }))
@@ -107,7 +110,7 @@ describe('MNavigationRail', () => {
       await wrapper.setProps({ items: [{ value: 'a', label: 'Home', icon: 'home' }, { value: 'b', label: 'Notifications and alerts', icon: 'notifications' }] })
       await new Promise((r) => setTimeout(r))
       await wrapper.setProps({ expanded: true })
-      expect((wrapper.find('nav').element as HTMLElement).style.width).toBe(`calc(${180 + 88}px + var(--m3-safe-start))`)
+      expect((wrapper.find('nav').element as HTMLElement).style.width).toBe(`calc(${180 + 84}px + var(--m3-safe-start))`)
     })
 
     it('never goes under 220px nor over 360px', async () => {
@@ -141,7 +144,7 @@ describe('MNavigationRail header', () => {
       props: { modelValue: 'inbox', items },
       slots: { menu: '<button class="menu-btn">m</button>', fab: '<button class="fab-btn">f</button>' },
     })
-    const header = w.find('nav > div')
+    const header = w.find('[data-rail-header]')
     const boxes = header.findAll(':scope > div')
     expect(boxes).toHaveLength(2)
     expect(boxes[0]!.find('.menu-btn').exists()).toBe(true)

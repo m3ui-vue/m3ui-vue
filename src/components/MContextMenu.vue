@@ -11,6 +11,7 @@ import MPortal from './_MPortal.vue'
 import { computed, inject, nextTick, onMounted, onUnmounted, provide, ref, useSlots, watch, type VNode } from 'vue'
 import MIcon from './MIcon.vue'
 import { splitMenuGroups, RenderNodes } from '../composables/_menuGroups'
+import { useMenuMotion } from '../composables/_useMenuMotion'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useMenuNav } from '../composables/_useMenuNav'
 import { POPUP_MARGIN, fitPopup, safeX, safeY } from '../composables/_popupPosition'
@@ -90,112 +91,13 @@ provide('m-menu-sibling-group', { current: null })
 
 const { navStack, currentNav, navBox, navSlideEnter, navSlideLeave, pushNav, popNav, onNavPointerDown } = useMenuNav(() => focusableItems()[0]?.focus())
 
-// See MMenu.vue: the real Menu.kt animates the panel's scale/alpha with
-// actual springs (StandardMotionTokens: scale dampingRatio 0.9/stiffness
-// 1400, alpha dampingRatio 1.0/stiffness 3800), not a duration+easing tween.
-// Running close as its own forward spring toward the reversed targets isn't
-// right either — alpha (stiffness 3800) settles much faster than scale
-// (stiffness 1400), so the panel fades to invisible before it finishes
-// shrinking and you never see the shrink. Close needs to be the literal
-// time-reverse of open instead: simulated once (open direction only) and
-// played back forwards for enter, backwards for leave.
-//
-// A damped spring approaches its target exponentially, so it keeps "settling"
-// long after the motion is visually done — with a tight (0.001) tolerance on
-// both position *and* velocity, roughly the last third of the recorded
-// trajectory is values within a fraction of a percent of the target, visually
-// indistinguishable from it. Reversed for close, that flat tail lands at the
-// *start* instead, so nothing visibly happens for the first ~80ms before the
-// close animation actually appears to begin. Trimmed on position alone with a
-// much looser tolerance instead, since that's what's actually visible.
-let cachedTrajectory: { scale: number, alpha: number }[] | null = null
-const trajectoryStep = 1 / 240
-function openTrajectory() {
-  if (cachedTrajectory) return cachedTrajectory
-  const samples: { scale: number, alpha: number }[] = []
-  let scale = 0.8
-  let scaleVel = 0
-  let alpha = 0
-  let alphaVel = 0
-  const scaleDamping = 0.9
-  const scaleStiffness = 1400
-  const alphaDamping = 1.0
-  const alphaStiffness = 3800
-  for (let t = 0; t < 1; t += trajectoryStep) {
-    samples.push({ scale, alpha })
-    scaleVel += (-scaleStiffness * (scale - 1) - 2 * scaleDamping * Math.sqrt(scaleStiffness) * scaleVel) * trajectoryStep
-    scale += scaleVel * trajectoryStep
-    alphaVel += (-alphaStiffness * (alpha - 1) - 2 * alphaDamping * Math.sqrt(alphaStiffness) * alphaVel) * trajectoryStep
-    alpha += alphaVel * trajectoryStep
-    const visuallySettled = Math.abs(scale - 1) < 0.003 && Math.abs(alpha - 1) < 0.003
-    if (visuallySettled) break
-  }
-  samples.push({ scale: 1, alpha: 1 })
-  cachedTrajectory = samples
-  return samples
-}
-
-// Vue interrupts and reverses this mid-flight when the menu is toggled
-// quickly (close while still opening, or vice versa) — it calls the other
-// hook on the same still-mounted element without waiting for `done()`. Both
-// `currentIdx` (how far along the trajectory we are, so a reversal continues
-// smoothly from wherever it currently is instead of snapping back to a fixed
-// start) and `cancelActive` (so the previous animation actually stops instead
-// of running alongside the new one, fighting over the same style) have to live outside this function to survive that interruption.
-let currentIdx = 0
-let cancelActive: (() => void) | null = null
-// Set only while a close is playing: stops the animation *and* calls its `done()`.
-// Used on unmount — a menu item that navigates away (e.g. "Log out" ->
-// router.push) unmounts this component mid-close, and Vue only removes the
-// Teleported panel from <body> inside the leave's `done()`, so merely
-// cancelling the animation there left the half-closed panel stranded on screen.
-let finishLeave: (() => void) | null = null
-
-function playTrajectory(el: Element, done: () => void, opening: boolean) {
-  cancelActive?.()
-  const htmlEl = el as HTMLElement
-  const samples = openTrajectory()
-  const last = samples.length - 1
-  const from = Math.round(Math.max(0, Math.min(last, currentIdx)))
-  const to = opening ? last : 0
-  const step = opening ? 1 : -1
-  const frames: { scale: number, alpha: number }[] = []
-  for (let i = from; opening ? i <= to : i >= to; i += step) frames.push(samples[i]!)
-  const style = (s: { scale: number, alpha: number }) => ({
-    transform: `scale(${s.scale})`,
-    opacity: String(Math.min(1, Math.max(0, s.alpha))),
-  })
-  // Played as a Web Animation (see _springAnimation.ts), which the compositor runs, so the open isn't janked by
-  // the panel's content mounting at the same moment. The end state goes inline underneath it.
-  Object.assign(htmlEl.style, style(samples[to]!))
-  let ended = false
-  function complete() {
-    if (ended) return
-    ended = true
-    currentIdx = to
-    cancelActive = null
-    finishLeave = null
-    done()
-  }
-  if (frames.length < 2 || typeof htmlEl.animate !== 'function') return complete()
-  const speed = props.speed > 0 ? props.speed : 1
-  const anim = htmlEl.animate(frames.map(style), { duration: ((frames.length - 1) * trajectoryStep * 1000) / speed, easing: 'linear' })
-  anim.finished.catch(() => {})
-  anim.onfinish = complete
-  cancelActive = () => {
-    // Remember where it got to, so the reversal continues from there
-    const t = (Number(anim.currentTime ?? 0) * speed) / (trajectoryStep * 1000)
-    currentIdx = Math.max(0, Math.min(last, from + step * t))
-    ended = true
-    anim.cancel()
-  }
-  finishLeave = opening ? null : () => { cancelActive?.(); cancelActive = null; finishLeave = null; done() }
-}
+// Open/close: Compose's DropdownMenu springs, played as a Web Animation (shared with the other menu)
+const motion = useMenuMotion(() => props.speed)
 function panelEnter(el: Element, done: () => void) {
-  playTrajectory(el, done, true)
+  motion.enter(el, done)
 }
 function panelLeave(el: Element, done: () => void) {
-  playTrajectory(el, done, false)
+  motion.leave(el, done)
 }
 
 async function showAt(x: number, y: number) {
@@ -302,8 +204,7 @@ onUnmounted(() => {
   document.removeEventListener('mousedown', onDocMouseDown)
   document.removeEventListener('keydown', onKeydown)
   window.removeEventListener('scroll', onScroll, true)
-  if (finishLeave) finishLeave()
-  else cancelActive?.()
+  motion.stop()
 })
 </script>
 

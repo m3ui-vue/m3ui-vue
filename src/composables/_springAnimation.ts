@@ -20,22 +20,33 @@ export const SAMPLE_MS = 1000 / 60
 const SUBSTEP = 0.004
 
 /**
- * The spring from `from` to `to`, starting at `velocity` (units/s), one sample per 60Hz frame until it's within
- * `epsilon` of `to` (and slower than `epsilon * 10` per second). The last sample is exactly `to`.
+ * The spring from `from` to `to`, starting at `velocity` (units/s), one sample per 60Hz frame (or every
+ * `sampleMs`) until it's within `epsilon` of `to` (and slower than `epsilon * 10` per second, unless
+ * `positionOnly`: a trajectory played backwards too, like a menu's close, mustn't start with a flat tail). The
+ * last sample is exactly `to`.
  */
-export function sampleSpring(from: number, to: number, velocity: number, spring: SpringSpec, epsilon: number): number[] {
+export function sampleSpring(
+  from: number,
+  to: number,
+  velocity: number,
+  spring: SpringSpec,
+  epsilon: number,
+  opts: { sampleMs?: number; positionOnly?: boolean } = {},
+): number[] {
   const out = [from]
   let pos = from
   let vel = velocity
   const damping = 2 * spring.dampingRatio * Math.sqrt(spring.stiffness)
-  for (let i = 0; i < 600; i++) {
-    for (let left = SAMPLE_MS / 1000; left > 1e-9; left -= SUBSTEP) {
+  const frame = (opts.sampleMs ?? SAMPLE_MS) / 1000
+  const max = Math.ceil(10 / frame)
+  for (let i = 0; i < max; i++) {
+    for (let left = frame; left > 1e-9; left -= SUBSTEP) {
       const h = Math.min(SUBSTEP, left)
       vel += (-spring.stiffness * (pos - to) - damping * vel) * h
       pos += vel * h
     }
     out.push(pos)
-    if (Math.abs(pos - to) < epsilon && Math.abs(vel) < epsilon * 10) break
+    if (Math.abs(pos - to) < epsilon && (opts.positionOnly || Math.abs(vel) < epsilon * 10)) break
   }
   out[out.length - 1] = to
   return out

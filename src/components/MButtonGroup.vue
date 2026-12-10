@@ -19,11 +19,17 @@ export interface ButtonGroupOption<T = unknown> {
  * @event update:modelValue Emitted on selection change — powers v-model
  */
 import { TOUCH_TARGET } from '../composables/_touchTarget'
-import { computed, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import MIcon from './MIcon.vue'
 import { FAST_SPATIAL, useSpring } from '../composables/_useSpring'
 import { vRipple } from '../directives/vRipple'
 import { logicalKey } from '../composables/_rtl'
+import { overflowFit } from '../composables/_overflowFit'
+import { useLocale } from '../composables/useLocale'
+import { vTooltip } from '../directives/vTooltip'
+import MIconButton from './MIconButton.vue'
+import MMenu from './MMenu.vue'
+import MMenuItem from './MMenuItem.vue'
 import { toggleColorClasses, toggleDisabledClasses, type ToggleVariant } from '../composables/_toggleColors'
 
 const props = withDefaults(defineProps<{
@@ -61,6 +67,14 @@ const props = withDefaults(defineProps<{
    * Compose's ToggleButtons, a selected button shows its `checkedIcon`, or its icon filled
    */
   checkmark?: boolean
+  /**
+   * Options that don't fit the group's width go into a ⋮ menu (Compose's `overflowIndicator` with
+   * `ButtonGroupDefaults.OverflowIndicator`: a filled icon button), by label and icon, where choosing one selects or
+   * toggles it. The first options stay. The group then takes its container's width at most. Horizontal only
+   */
+  overflow?: boolean
+  /** Accessible name and tooltip of the ⋮ button — defaults to the locale's `moreOptions` */
+  overflowLabel?: string
 }>(), {
   variant: 'standard',
   size: 'sm',
@@ -134,20 +148,66 @@ function colorsFor(selected: boolean) {
 }
 
 const buttons: (HTMLElement | null)[] = []
+const vertical = computed(() => props.orientation === 'vertical')
+
+// ── Overflow: as MAppBarRow, every button is laid out (hidden ones out of the flow) and measured, and
+// overflowFit (Compose's OverflowMeasurePolicy) says how many fit beside the ⋮ button
+const t = useLocale()
+const rootEl = ref<HTMLElement | null>(null)
+const indicatorEl = ref<HTMLElement | null>(null)
+const visibleCount = ref(props.options.length)
+const fullSize = ref<number | null>(null)
+const overflowOn = computed(() => props.overflow && !vertical.value)
+const shown = computed(() => (overflowOn.value ? visibleCount.value : props.options.length))
+const overflowing = computed(() => shown.value < props.options.length)
+const hiddenOptions = computed(() => props.options.slice(shown.value).map((opt, k) => ({ opt, i: shown.value + k })))
+
+function fit() {
+  const root = rootEl.value
+  if (!overflowOn.value || !root) return
+  const gap = parseFloat(getComputedStyle(root).columnGap) || 0
+  // Each button with the gap after it; the room gets one gap back (n buttons have n - 1 gaps between them)
+  const sizes = props.options.map((_, i) => (buttons[i] && !widthsActive ? buttons[i]!.offsetWidth : natural[i] ?? 0) + gap)
+  fullSize.value = sizes.reduce((a, b) => a + b, 0) - gap
+  const indicator = indicatorEl.value ? indicatorEl.value.offsetWidth + gap : 0
+  visibleCount.value = overflowFit(sizes, root.clientWidth + gap, indicator)
+}
+
+let observer: ResizeObserver | null = null
+function observe() {
+  observer?.disconnect()
+  if (!observer || !overflowOn.value) return
+  if (rootEl.value) observer.observe(rootEl.value)
+  buttons.slice(0, props.options.length).forEach((el) => el && observer!.observe(el))
+}
+onMounted(() => {
+  if (typeof ResizeObserver !== 'undefined') observer = new ResizeObserver(() => fit())
+  observe()
+  fit()
+})
+onBeforeUnmount(() => observer?.disconnect())
+watch(() => [props.options.length, props.options.map((o) => String(o.value)).join('|'), overflowOn.value, props.size], async () => {
+  if (!overflowOn.value) fullSize.value = null
+  await nextTick()
+  observe()
+  fit()
+})
+const rootStyle = computed(() => (overflowOn.value && fullSize.value != null ? { width: `${fullSize.value}px`, maxWidth: '100%' } : undefined))
+const isHidden = (i: number) => i >= shown.value
 
 // ── Single select is a radio group (Compose's samples give each ToggleButton Role.RadioButton): one tab stop, on
 // the selected button (else the first enabled one), and the arrows move to the next enabled button and select it,
 // as WAI-ARIA's radio group pattern. Multi select stays a row of toggle buttons (aria-pressed), each a tab stop.
 const radio = computed(() => !props.multiSelect)
 const tabStop = computed(() => {
-  const sel = props.options.findIndex((o) => !o.disabled && isSelected(o.value))
-  return sel >= 0 ? sel : props.options.findIndex((o) => !o.disabled)
+  const sel = props.options.findIndex((o, i) => !o.disabled && !isHidden(i) && isSelected(o.value))
+  return sel >= 0 ? sel : props.options.findIndex((o, i) => !o.disabled && !isHidden(i))
 })
 
 function onKeydown(e: KeyboardEvent) {
   if (!radio.value) return
   const key = logicalKey(e, e.currentTarget as Element)
-  const n = props.options.length
+  const n = shown.value
   const from = buttons.findIndex((b) => b === document.activeElement)
   if (from < 0) return
   let step = 0
@@ -158,7 +218,7 @@ function onKeydown(e: KeyboardEvent) {
   for (let k = 1; k <= n; k++) {
     const i = (from + step * k + n * k) % n
     const opt = props.options[i]!
-    if (opt.disabled) continue
+    if (opt.disabled || isHidden(i)) continue
     buttons[i]?.focus()
     if (!isSelected(opt.value)) emit('update:modelValue', opt.value as M)
     return
@@ -182,7 +242,6 @@ function onPointerUp() {
 // Connected (ButtonGroupDefaults.connected*ButtonShapes, ConnectedButtonGroupSmallTokens): outer corners
 // full, inner corners InnerCornerCornerSize (8dp) → PressedInnerCornerCornerSize (4dp) while pressed, and a
 // checked button becomes a full pill (connectedButtonCheckedShape = CornerFull).
-const vertical = computed(() => props.orientation === 'vertical')
 const CONNECTED_INNER = 8
 const CONNECTED_PRESSED_INNER = 4
 
@@ -205,7 +264,7 @@ function radiiFor(i: number): number[] {
   }
   const inner = pressed ? CONNECTED_PRESSED_INNER : CONNECTED_INNER
   const start = i === 0 ? full : inner
-  const end = i === props.options.length - 1 ? full : inner
+  const end = i === shown.value - 1 ? full : inner
   return [start, end, end, start]
 }
 
@@ -236,8 +295,8 @@ function measureWidths() {
 function widthsFor(progress: readonly number[]): number[] {
   const w = [...natural]
   const pad = s.value.pad
-  const last = w.length - 1
-  for (let i = 0; i < w.length; i++) {
+  const last = shown.value - 1
+  for (let i = 0; i <= last; i++) {
     const p = progress[i] ?? 0
     if (p === 0) continue
     let growth: number
@@ -263,7 +322,7 @@ function widthsFor(progress: readonly number[]): number[] {
 }
 
 useSpring(
-  () => props.options.map((_, i) => (props.variant === 'standard' && !vertical.value && props.options.length > 1 && pressedIndex.value === i ? 1 : 0)),
+  () => props.options.map((_, i) => (props.variant === 'standard' && !vertical.value && shown.value > 1 && pressedIndex.value === i ? 1 : 0)),
   (progress) => {
     widthsActive = progress.some((p) => p !== 0)
     const w = widthsActive && natural.length === props.options.length ? widthsFor(progress) : null
@@ -277,8 +336,10 @@ useSpring(
 
 <template>
   <div
+    ref="rootEl"
     class="inline-flex"
-    :class="[variant === 'standard' ? 'gap-3' : 'gap-0.5', vertical ? 'flex-col' : '']"
+    :style="rootStyle"
+    :class="[variant === 'standard' ? 'gap-3' : 'gap-0.5', vertical ? 'flex-col' : '', overflowOn ? 'relative min-w-0 max-w-full' : '']"
     :role="radio ? 'radiogroup' : 'group'"
     @keydown="onKeydown"
   >
@@ -291,9 +352,12 @@ useSpring(
       :class="[
         TOUCH_TARGET, s.h, s.px, s.text,
         opt.disabled ? '' : 'cursor-pointer',
+        isHidden(i) ? 'm3-btn-group-hidden' : '',
         colorsFor(isSelected(opt.value)),
       ]"
       :disabled="opt.disabled"
+      :inert="isHidden(i) || undefined"
+      :aria-hidden="isHidden(i) || undefined"
       :role="radio ? 'radio' : undefined"
       :aria-checked="radio ? isSelected(opt.value) : undefined"
       :aria-pressed="radio ? undefined : isSelected(opt.value)"
@@ -315,6 +379,56 @@ useSpring(
       />
       <span v-if="opt.label">{{ opt.label }}</span>
     </button>
+
+    <!-- ButtonGroupDefaults.OverflowIndicator: a filled icon button with a "More options" tooltip -->
+    <div
+      v-if="overflowOn"
+      ref="indicatorEl"
+      class="flex shrink-0"
+      :class="{ 'm3-btn-group-hidden': !overflowing }"
+      :inert="!overflowing || undefined"
+      :aria-hidden="!overflowing || undefined"
+    >
+      <MMenu>
+        <template #trigger>
+          <MIconButton v-tooltip="overflowLabel ?? t.moreOptions" variant="filled" :size="size" icon="more_vert" :label="overflowLabel ?? t.moreOptions" />
+        </template>
+        <template v-for="{ opt, i } in hiddenOptions" :key="String(opt.value)">
+          <MMenuItem
+            v-if="multiSelect"
+            :icon="opt.icon"
+            :checked="isSelected(opt.value)"
+            :disabled="opt.disabled"
+            :keep-open="false"
+            :data-index="i"
+            @update:checked="toggle(opt)"
+          >
+            {{ opt.label ?? opt.ariaLabel }}
+          </MMenuItem>
+          <MMenuItem
+            v-else
+            :icon="opt.icon"
+            :selected="isSelected(opt.value)"
+            :disabled="opt.disabled"
+            :data-index="i"
+            @click="toggle(opt)"
+          >
+            {{ opt.label ?? opt.ariaLabel }}
+          </MMenuItem>
+        </template>
+      </MMenu>
+    </div>
   </div>
 </template>
+
+<style>
+/* Out of the flow but still laid out, so it can be measured (as MAppBarRow's) */
+.m3-btn-group-hidden {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+</style>
 

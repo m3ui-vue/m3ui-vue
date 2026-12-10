@@ -6,14 +6,15 @@
  * @event update:modelValue Emitted when an item is clicked — powers v-model
  */
 import { computed } from 'vue'
-import MIcon from './MIcon.vue'
-import MBadge from './MBadge.vue'
-import { useItemLink, type ItemLink } from '../composables/_useItemLink'
+import MNavBarItem from './_MNavBarItem.vue'
+import type { ItemLink } from '../composables/_useItemLink'
 
 export interface ShortNavBarItem {
   value: string | number
   label: string
   icon: string
+  /** Icon shown while the item is selected (Compose's samples swap to a filled icon); defaults to `icon` */
+  selectedIcon?: string
   badge?: number
   badgeDot?: boolean
   /** Not selectable: icon and label at 38% of the unselected color, no hover. */
@@ -62,28 +63,6 @@ const props = withDefaults(
 
 defineEmits<{ 'update:modelValue': [string | number] }>()
 
-const itemLink = useItemLink()
-
-// ShortNavigationBarItemDefaults.colors(): disabled icon/text = unselected color at
-// DisabledAlpha (0.38), whether or not the item is selected; no hover state layer.
-const DISABLED = 'text-on-surface-variant/38'
-function topPillClass(item: ShortNavBarItem) {
-  const selected = item.value === props.modelValue
-  if (item.disabled) return selected ? `w-14 bg-secondary-container ${DISABLED}` : `w-0 ${DISABLED}`
-  return selected
-    ? 'w-14 bg-secondary-container text-on-secondary-container'
-    : 'w-0 bg-secondary-container/0 text-on-surface-variant group-hover:w-14 group-hover:bg-on-surface/8'
-}
-function labelClass(item: ShortNavBarItem) {
-  if (item.disabled) return DISABLED
-  return item.value === props.modelValue ? 'text-secondary' : 'text-on-surface-variant'
-}
-function startPillClass(item: ShortNavBarItem) {
-  const selected = item.value === props.modelValue
-  if (item.disabled) return selected ? `bg-secondary-container ${DISABLED}` : DISABLED
-  return selected ? 'bg-secondary-container text-on-secondary-container' : 'text-on-surface-variant group-hover:bg-on-surface/8'
-}
-
 // calculateCenteredContentHorizontalPadding: 3 items -> 20% each side, 4 -> 15%, 5 -> 10%,
 // 6 -> 5%, 7+ -> 0. Matches the real formula verbatim: ((100 - 10*(n+3)) / 2) / 100.
 const centeredPadding = computed(() => {
@@ -101,61 +80,22 @@ const centeredStyle = computed(() => {
 </script>
 
 <template>
+  <!-- ShortNavigationBar: a SurfaceContainer surface with no elevation and no divider -->
   <nav
-    class="flex w-full items-center border-t border-outline-variant bg-surface-container shadow-elevation-2"
+    class="flex w-full items-center bg-surface-container"
     :class="safeArea ? 'h-[calc(4rem+var(--m3-safe-bottom))] pb-(--m3-safe-bottom) ps-(--m3-safe-start) pe-(--m3-safe-end)' : 'h-16'"
     :style="arrangement === 'centered' ? centeredStyle : undefined"
   >
-    <component
-      :is="itemLink(item).tag"
+    <!-- Top: 56x32dp pill above the label. Start: one 40dp pill hugging icon + label with 16dp sides
+         (ActiveIndicatorLeadingSpace/TrailingSpace), its label in the icon's color -->
+    <MNavBarItem
       v-for="item in items"
       :key="item.value"
-      v-bind="itemLink(item).attrs"
-      class="group flex flex-1 items-center justify-center self-stretch transition-colors focus-visible:outline-none"
-      :class="[iconPosition === 'top' ? 'flex-col gap-1' : 'flex-row gap-1 py-1.5', item.disabled ? 'cursor-not-allowed' : 'cursor-pointer']"
-      @click="!item.disabled && $emit('update:modelValue', item.value)"
-    >
-      <template v-if="iconPosition === 'top'">
-        <!-- Top icon position: 56x32dp pill above a separate label, matching MNavigationBar -->
-        <span
-          class="inline-flex h-8 items-center justify-center rounded-2xl transition-all duration-200"
-          :class="topPillClass(item)"
-        >
-          <MBadge v-if="item.badge != null" :count="item.badge">
-            <MIcon :name="item.icon" :size="24" />
-          </MBadge>
-          <MBadge v-else-if="item.badgeDot" dot>
-            <MIcon :name="item.icon" :size="24" />
-          </MBadge>
-          <MIcon v-else :name="item.icon" :size="24" />
-        </span>
-        <span
-          class="text-label-medium font-medium"
-          :class="labelClass(item)"
-        >
-          {{ item.label }}
-        </span>
-      </template>
-
-      <template v-else>
-        <!-- Start icon position: one 40dp-tall pill wrapping icon+label together, 16dp
-             leading/trailing padding (ActiveIndicatorLeadingSpace/TrailingSpace) — selected label
-             uses the icon's own color here (OnSecondaryContainer), not the Top position's
-             separate Secondary label color (ShortNavigationBarItemDefaults.colors() doc comment). -->
-        <span
-          class="inline-flex h-10 items-center justify-center gap-1 rounded-2xl px-4 transition-colors duration-200"
-          :class="startPillClass(item)"
-        >
-          <MBadge v-if="item.badge != null" :count="item.badge">
-            <MIcon :name="item.icon" :size="24" />
-          </MBadge>
-          <MBadge v-else-if="item.badgeDot" dot>
-            <MIcon :name="item.icon" :size="24" />
-          </MBadge>
-          <MIcon v-else :name="item.icon" :size="24" />
-          <span class="text-label-medium font-medium">{{ item.label }}</span>
-        </span>
-      </template>
-    </component>
+      :item="item"
+      :selected="item.value === modelValue"
+      variant="short"
+      :icon-position="iconPosition"
+      @select="$emit('update:modelValue', item.value)"
+    />
   </nav>
 </template>

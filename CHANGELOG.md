@@ -8,6 +8,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [2.0.0] - Unreleased
 
 ### Added
+- `ButtonGroupOption.ariaLabel`: the accessible name of an icon-only option, which had none
 - MButtonGroup `buttonVariant`: `filled` (default), `tonal`, `outlined` or `elevated`, MToggleButton's styles (Compose's ToggleButton family); both share one color table
 - MToolbar `hideOnScroll` and `hideDirection` (bottom / top / start / end): the whole toolbar follows the scroll off an edge and back, settling to the nearer end when the scroll stops (Compose's `exitAlwaysScrollBehavior`). Keyboard focus inside brings it back and keeps it shown and expanded, with `collapseOnScroll` too
 - MMenu / MContextMenu `choiceGap` (not M3, off by default): 2dp between consecutive selectable / checkable items, so several on ones don't touch (Compose stacks them flush)
@@ -22,6 +23,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - `mode="modal"` on MDatePicker, MDateRangePicker, MTimePicker and MColorPicker, like the selects': the field opens its picker's dialog (MDatePickerModal…, titled by the label, the value set on confirm) instead of the panel under it
 
 ### Changed
+- MButtonGroup single select is a radio group (as Compose's samples give its ToggleButtons `Role.RadioButton`): `role="radiogroup"` with `role="radio"` / `aria-checked` buttons, one tab stop, and the arrows move to the next enabled option and select it (WAI-ARIA radio group). Multi select keeps `aria-pressed`
 - **MButtonGroup: a selected button no longer shows a ✓**: like Compose's ToggleButtons it shows its icon filled, or the option's new `checkedIcon`; `checkmark` brings the ✓ back
 - **Expressive menu groups are shaped by position**: split with `<MMenuDivider gap />`, the first group rounds its top 16dp and its bottom 8dp, the last the other way round, the middle ones 8dp, 2dp apart (Compose's `MenuDefaults.groupShape` and `GroupSpacing`), instead of 16dp all round 4dp apart. Once the pointer has been over a group, it morphs to 8dp while the pointer is elsewhere (`DropdownMenuGroup`'s inactive shape, FastSpatial). The same in MContextMenu and in flyout submenus, now one shared internal
 - **Expressive menu items are shaped**: in `variant="expressive"` plain items sit 4dp in from the panel's sides with 4dp corners (their hover and press layers follow the shape), 44dp tall with 20dp icons, as Compose's `DropdownMenuItem(shape)`, instead of spanning the full width. Selectable / checkable items now use that item's `labelLarge` text (14px medium, Menu.kt's `DropdownMenuItemContent`) instead of `bodyLarge`

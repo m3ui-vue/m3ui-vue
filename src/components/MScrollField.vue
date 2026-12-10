@@ -27,6 +27,12 @@ const props = withDefaults(defineProps<{
   itemHeight?: number
   /** Disables the field */
   disabled?: boolean
+  /**
+   * The selected item's emphasis overshoots: it grows past its selected size and settles back, on Compose's
+   * `ScrollFieldDefaults.overshootSelectionAnimationSpec` (spring, damping 0.4, StiffnessMediumLow), instead of the
+   * default FastSpatial spring
+   */
+  overshoot?: boolean
 }>(), {
   format: (index: number) => String(index).padStart(2, '0'),
   height: 120,
@@ -45,6 +51,8 @@ const SNAP = { stiffness: 400, dampingRatio: 1 }
 const SCROLL_TO = { stiffness: 1500, dampingRatio: 1 }
 // Item text emphasis: MotionScheme.fastSpatialSpec() (Standard)
 const EMPHASIS = { stiffness: 1400, dampingRatio: 0.9 }
+// ScrollFieldDefaults.overshootSelectionAnimationSpec: spring(dampingRatio = 0.4f, stiffness = StiffnessMediumLow)
+const OVERSHOOT = { stiffness: 400, dampingRatio: 0.4 }
 // PagerDefaults' snapVelocityThreshold (400dp/s)
 const FLING_VELOCITY = 400
 
@@ -83,14 +91,18 @@ function write() {
     const f = emphasis.get(page)?.f ?? (page === selectedPage.value ? 1 : 0)
     const text = el.firstElementChild as HTMLElement | null
     if (!text) continue
-    // displayMedium (45/52, regular) → displayLargeEmphasized (57/64, medium)
-    text.style.fontSize = `${45 + 12 * f}px`
-    text.style.lineHeight = `${52 + 12 * f}px`
-    text.style.fontWeight = String(Math.round(400 + 100 * f))
+    // displayMedium (45/52, regular) → displayLargeEmphasized (57/64, medium). The style lerp is only held at 0 from
+    // below (ScrollFieldDefaults.Item's coerceAtLeast), so an overshooting spring grows it past the selected size;
+    // the color lerp clamps to 0..1, as Compose's Color lerp does
+    const fs = Math.max(0, f)
+    const fc = Math.min(1, fs)
+    text.style.fontSize = `${45 + 12 * fs}px`
+    text.style.lineHeight = `${52 + 12 * fs}px`
+    text.style.fontWeight = String(Math.round(400 + 100 * fs))
     text.style.letterSpacing = '0'
     text.style.color = props.disabled
       ? ''
-      : `color-mix(in srgb, var(--color-on-surface) ${Math.round(f * 100)}%, var(--color-outline))`
+      : `color-mix(in srgb, var(--color-on-surface) ${Math.round(fc * 100)}%, var(--color-outline))`
   }
 }
 
@@ -126,8 +138,9 @@ function frame(now: number) {
     }
     for (const [page, e] of emphasis) {
       const goal = page === selectedPage.value ? 1 : 0
-      const c = 2 * EMPHASIS.dampingRatio * Math.sqrt(EMPHASIS.stiffness)
-      e.v += (-EMPHASIS.stiffness * (e.f - goal) - c * e.v) * h
+      const em = props.overshoot ? OVERSHOOT : EMPHASIS
+      const c = 2 * em.dampingRatio * Math.sqrt(em.stiffness)
+      e.v += (-em.stiffness * (e.f - goal) - c * e.v) * h
       e.f += e.v * h
     }
   }

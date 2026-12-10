@@ -2,7 +2,7 @@
 /**
  * M3's time picker inline, on the page: Compose's `TimePicker` (the clock dial), `TimeInput` (typed hour and minute)
  * and `TimeScroll` (wheels) as composables, without a dialog, a headline or OK / Cancel. The value follows every
- * change (v-model, HH:MM 24-hour), as Compose's TimePickerState. MTimePickerModal and MTimePicker show the same picker
+ * change (v-model, HH:MM 24-hour), as Compose's TimePickerState. MTimePicker (docked or `mode="modal"`) shows the same picker
  * in a dialog or a dropdown.
  *
  * `toggle` adds the keyboard toggle: with `mode="scroll"` it's Compose's uncontained form (`TimeScroll(toggle = …)`

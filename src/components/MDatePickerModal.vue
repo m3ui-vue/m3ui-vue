@@ -1,5 +1,7 @@
 <script setup lang="ts">
 /**
+ * **Deprecated since 2.0.0: use MDatePicker with `mode="modal"` (a field that opens this dialog), or MDatePickerInline inside an MDialog. Kept working until it is removed in a later major.**
+ *
  * A modal, centered date picker, Compose's `DatePickerDialog` around a `DatePicker`: the month grid or, with the
  * header's toggle (or `displayMode="input"`), the date typed in the locale's order, then Cancel / OK. For a field
  * that opens a dropdown calendar, use MDatePicker; for the picker laid out in the page, MDatePickerInline (the same

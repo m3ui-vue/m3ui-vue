@@ -1,5 +1,7 @@
 <script setup lang="ts">
 /**
+ * **Deprecated since 2.0.0: use MDateRangePicker with `mode="modal"`, or MDateRangePickerInline inside an MDialog. Kept working until it is removed in a later major.**
+ *
  * A modal, centered date range picker, Compose's `DateRangePicker` in a dialog: the month grid with the range
  * highlighted or, with the header's toggle (or `displayMode="input"`), the two dates typed in the locale's order,
  * then Cancel / OK. For a field that opens it, use MDateRangePicker; for the picker laid out in the page,

@@ -4,7 +4,7 @@
  * headline and a toggle to typing the two dates (`displayMode` `picker` / `input`, Compose's DateRangeInput), over
  * the month grid. A click starts a range and the next one ends it (an earlier day starts it again); the value changes
  * at each step, with `end` null while it's half picked. For a field that opens it, use MDateRangePicker; for a dialog
- * with Cancel / OK, MDateRangePickerModal (both share this picker's insides).
+ * with Cancel / OK, MDateRangePicker with `mode="modal"` (both share this picker's insides).
  *
  * @slot title The title over the headline ({ displayMode }); replaces the default "Select range" / "Enter dates"
  * @slot headline The headline ({ displayMode, start, end }): "start - end" by default

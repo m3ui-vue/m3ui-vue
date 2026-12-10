@@ -1,5 +1,7 @@
 <script setup lang="ts">
 /**
+ * **Deprecated since 2.0.0: use MTimePicker with `mode="modal"`, or MTimePickerInline inside an MDialog. Kept working until it is removed in a later major.**
+ *
  * A modal, centered time picker with a clock dial (or, with `mode="scroll"`, M3 Expressive's scroll wheels from
  * MTimeScroll) and a keyboard input mode. Supports AM/PM toggle and 24h format. Its content is shared with
  * MTimePicker's dropdown panel (_MTimePickerContent).

@@ -3,7 +3,7 @@
  * The date picker laid out in the page, Compose's `DatePicker`: a header with the title, the picked date as the
  * headline and a toggle to typing it (`displayMode` `picker` / `input`, Compose's DateInput), over the month grid.
  * The value changes as soon as a day is picked or a whole valid date is typed; no OK button. For a field that opens
- * it, use MDatePicker; for a dialog with Cancel / OK, MDatePickerModal (both share this picker's insides).
+ * it, use MDatePicker; for a dialog with Cancel / OK, MDatePicker with `mode="modal"` (both share this picker's insides).
  *
  * @slot title The title over the headline ({ displayMode }); replaces the default "Select date"
  * @slot headline The headline ({ displayMode, start, end }): the picked date by default

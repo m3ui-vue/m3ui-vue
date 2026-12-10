@@ -1,5 +1,7 @@
 <script setup lang="ts">
 /**
+ * **Deprecated since 2.0.0: use MColorPicker with `mode="modal"`. Kept working until it is removed in a later major.**
+ *
  * A color picker in a dialog: saturation/brightness area, hue (and optional opacity) slider, eyedropper,
  * HEX/RGB/HSL fields, recent colors and preset swatches. Built on MDialog; the color is only applied on confirm,
  * and the preview shows it next to the original.

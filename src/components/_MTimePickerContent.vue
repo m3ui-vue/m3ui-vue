@@ -9,6 +9,7 @@ import { computed, ref, watch, onBeforeMount } from 'vue'
 import MButton from './MButton.vue'
 import MIconButton from './MIconButton.vue'
 import MTimeScroll from './MTimeScroll.vue'
+import MPeriodToggle from './_MPeriodToggle.vue'
 import { useLocale } from '../composables/useLocale'
 
 const props = withDefaults(defineProps<{
@@ -19,7 +20,13 @@ const props = withDefaults(defineProps<{
   /** The headline (the locale's "Select time" by default) */
   title?: string
   mode?: 'dial' | 'scroll'
-}>(), { use24h: false, minuteStep: 5, mode: 'dial' })
+  /**
+   * M3 Expressive's vibrant picker (Compose's VibrantTimePickerDialog with TimePicker(shapes) / vibrantColors()):
+   * no headline and 12dp around, the dial and time fields on surface-container-lowest, the fields 16dp round with
+   * the selected one's digits in primary
+   */
+  vibrant?: boolean
+}>(), { use24h: false, minuteStep: 5, mode: 'dial', vibrant: false })
 
 const locale = useLocale()
 const emit = defineEmits<{ confirm: [time: string]; cancel: [] }>()
@@ -255,6 +262,27 @@ function clampInput() {
   inputMinute.value = pad(m)
 }
 
+// ── Colors and shapes (TimePickerDefaults.colors() / vibrantColors(), shapes()) ──
+// The hour / minute selectors: TimeSelector{Selected,Unselected}ContainerColor (primary-container, surface-container-
+// highest) and 8dp corners; vibrant: both surface-container-lowest, the selected digits primary, 16dp (CornerLarge)
+function selectorClass(active: boolean) {
+  if (props.vibrant) {
+    return ['rounded-lg bg-surface-container-lowest', active ? 'text-primary' : 'text-on-surface cursor-pointer hover:bg-on-surface/8']
+  }
+  return ['rounded-sm', active ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-highest text-on-surface cursor-pointer hover:bg-on-surface/8']
+}
+// The typed fields (TimeInputDefaults): an outlined field on the selector colors, primary-container while focused
+// with its outline kept; vibrant: surface-container-lowest with no outline, primary digits and outline when focused
+const inputClass = computed(() =>
+  props.vibrant
+    ? 'rounded-lg border border-transparent bg-surface-container-lowest text-on-surface focus:border-2 focus:border-primary focus:text-primary'
+    : 'rounded-sm border border-outline bg-surface-container-highest text-on-surface focus:border-2 focus:bg-primary-container focus:text-on-primary-container',
+)
+const pm = computed({
+  get: () => period.value === 'PM',
+  set: (v: boolean) => { period.value = v ? 'PM' : 'AM' },
+})
+
 // ── Actions ────────────────────────────────────────────────────────
 function confirm() {
   if (inputMode.value === 'input') clampInput()
@@ -268,9 +296,9 @@ function confirm() {
 </script>
 
 <template>
-  <div class="px-6 pt-6 pb-4">
-    <!-- Title -->
-    <p class="mb-5 text-label-medium text-on-surface-variant">
+  <div :class="vibrant ? 'p-3' : 'px-6 pt-6 pb-4'">
+    <!-- Title (a vibrant picker has none: VibrantTimePickerCustomLayout) -->
+    <p v-if="!vibrant" class="mb-5 text-label-medium text-on-surface-variant">
       {{ title || locale.selectTime }}
     </p>
 
@@ -280,12 +308,8 @@ function confirm() {
       <div class="mb-5 flex items-center justify-center gap-2">
         <button
           type="button"
-          class="flex h-20 min-w-[96px] items-center justify-center rounded-sm text-display-large transition-colors"
-          :class="
-            step === 'hour'
-              ? 'bg-primary-container text-on-primary-container'
-              : 'bg-surface-container-highest text-on-surface cursor-pointer hover:bg-on-surface/8'
-          "
+          class="flex h-20 min-w-[96px] items-center justify-center text-display-large transition-colors"
+          :class="selectorClass(step === 'hour')"
           @click="step = 'hour'"
         >
           {{ pad(selectedHour) }}
@@ -295,44 +319,15 @@ function confirm() {
 
         <button
           type="button"
-          class="flex h-20 min-w-[96px] items-center justify-center rounded-sm text-display-large transition-colors"
-          :class="
-            step === 'minute'
-              ? 'bg-primary-container text-on-primary-container'
-              : 'bg-surface-container-highest text-on-surface cursor-pointer hover:bg-on-surface/8'
-          "
+          class="flex h-20 min-w-[96px] items-center justify-center text-display-large transition-colors"
+          :class="selectorClass(step === 'minute')"
           @click="step = 'minute'"
         >
           {{ pad(selectedMinute) }}
         </button>
 
         <!-- AM / PM toggle -->
-        <div
-          v-if="!use24h"
-          class="ms-2 flex h-20 flex-col overflow-hidden rounded-sm border border-outline"
-        >
-          <button
-            type="button"
-            class="flex flex-1 items-center justify-center px-3 text-title-medium transition-colors"
-            :class="
-              period === 'AM'
-                ? 'bg-tertiary-container text-on-tertiary-container'
-                : 'text-on-surface-variant hover:bg-on-surface/8'
-            "
-            @click="period = 'AM'"
-          >{{ periods[0] }}</button>
-          <div class="h-px bg-outline" />
-          <button
-            type="button"
-            class="flex flex-1 items-center justify-center px-3 text-title-medium transition-colors"
-            :class="
-              period === 'PM'
-                ? 'bg-tertiary-container text-on-tertiary-container'
-                : 'text-on-surface-variant hover:bg-on-surface/8'
-            "
-            @click="period = 'PM'"
-          >{{ periods[1] }}</button>
-        </div>
+        <MPeriodToggle v-if="!use24h" v-model:pm="pm" class="ms-2" :periods="periods" :vibrant="vibrant" />
       </div>
 
       <!-- Clock dial -->
@@ -342,7 +337,8 @@ function confirm() {
         @mousedown="onDialDown"
         @touchstart.prevent="onDialTouch"
       >
-        <div class="absolute inset-0 rounded-full bg-surface-container-highest" />
+        <!-- ClockDialColor; vibrant: surface-container-lowest -->
+        <div class="absolute inset-0 rounded-full" :class="vibrant ? 'bg-surface-container-lowest' : 'bg-surface-container-highest'" />
 
         <svg class="pointer-events-none absolute inset-0" viewBox="0 0 256 256">
           <line
@@ -412,7 +408,8 @@ function confirm() {
         v-model="inputHour"
         type="text"
         maxlength="2"
-        class="h-20 w-[96px] rounded-sm border border-outline bg-surface-container-highest text-center text-display-large text-on-surface outline-none transition-colors focus:border-2 focus:border-primary"
+        class="h-20 w-[96px] text-center text-display-large outline-none transition-colors"
+        :class="inputClass"
         @blur="clampInput"
       />
       <span class="text-display-large text-on-surface">:</span>
@@ -421,36 +418,12 @@ function confirm() {
         v-model="inputMinute"
         type="text"
         maxlength="2"
-        class="h-20 w-[96px] rounded-sm border border-outline bg-surface-container-highest text-center text-display-large text-on-surface outline-none transition-colors focus:border-2 focus:border-primary"
+        class="h-20 w-[96px] text-center text-display-large outline-none transition-colors"
+        :class="inputClass"
         @blur="clampInput"
       />
       <!-- AM / PM toggle -->
-      <div
-        v-if="!use24h"
-        class="ms-2 flex h-20 flex-col overflow-hidden rounded-sm border border-outline"
-      >
-        <button
-          type="button"
-          class="flex flex-1 items-center justify-center px-3 text-title-medium transition-colors"
-          :class="
-            period === 'AM'
-              ? 'bg-tertiary-container text-on-tertiary-container'
-              : 'text-on-surface-variant hover:bg-on-surface/8'
-          "
-          @click="period = 'AM'"
-        >{{ periods[0] }}</button>
-        <div class="h-px bg-outline" />
-        <button
-          type="button"
-          class="flex flex-1 items-center justify-center px-3 text-title-medium transition-colors"
-          :class="
-            period === 'PM'
-              ? 'bg-tertiary-container text-on-tertiary-container'
-              : 'text-on-surface-variant hover:bg-on-surface/8'
-          "
-          @click="period = 'PM'"
-        >{{ periods[1] }}</button>
-      </div>
+      <MPeriodToggle v-if="!use24h" v-model:pm="pm" class="ms-2" :periods="periods" :vibrant="vibrant" />
     </div>
 
     <!-- Footer -->

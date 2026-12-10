@@ -54,6 +54,8 @@ const props = withDefaults(defineProps<{
   /** Overrides the auto-detected background color used to cut the floating label out of the border */
   fieldBg?: string
   /** How it opens: a panel under the field (`docked`), or the same picker as a dialog (`modal`, its `MTimePickerModal`) */
+  /** M3 Expressive's vibrant picker (Compose's VibrantTimePickerDialog look), in the panel and in the dialog */
+  vibrant?: boolean
   mode?: 'docked' | 'modal'
 }>(), { minuteStep: 5, use24h: true })
 
@@ -187,7 +189,8 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
           ref="panelEl"
           role="dialog"
           :aria-label="label || locale.selectTime"
-          class="fixed z-500 w-[328px] max-w-[calc(100vw-1rem)] rounded-[28px] bg-surface-container-high shadow-elevation-3"
+          class="fixed z-500 w-[328px] max-w-[calc(100vw-1rem)] rounded-[28px] shadow-elevation-3"
+          :class="vibrant ? 'bg-surface-container' : 'bg-surface-container-high'"
           :style="dropPos"
         >
           <MTimePickerContent
@@ -195,6 +198,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
             :use24h="use24h"
             :minute-step="minuteStep"
             :title="label"
+            :vibrant="vibrant"
             @confirm="pick"
             @cancel="open = false"
           />
@@ -209,6 +213,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
       :use24h="use24h"
       :minute-step="minuteStep"
       :title="label || undefined"
+      :vibrant="vibrant"
       @update:show="open = $event"
       @update:model-value="emit('update:modelValue', $event)"
     />

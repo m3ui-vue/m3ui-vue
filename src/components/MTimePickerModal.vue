@@ -24,7 +24,14 @@ const props = withDefaults(defineProps<{
   title?: string
   /** How the time is picked before switching to keyboard input: a clock `dial`, or `scroll` wheels (MTimeScroll) */
   mode?: 'dial' | 'scroll'
+  /**
+   * M3 Expressive's vibrant time picker (Compose's VibrantTimePickerDialog + TimePicker(shapes)): a surface-container
+   * dialog without a headline, 12dp around, the dial and time fields on surface-container-lowest, 16dp round fields
+   * with the selected digits in primary
+   */
+  vibrant?: boolean
 }>(), {
+  vibrant: false,
   modelValue: null,
   show: false,
   use24h: false,
@@ -54,13 +61,22 @@ function onDialog(open: boolean) {
 <template>
   <!-- MDialog's bare box: scrim, Escape, scroll lock, the open/close animation and dialog semantics. Its content
        mounts each time it opens, and loads the value then -->
-  <MDialog :model-value="show" bare max-width="328px" :title="title || locale.selectTime" @update:model-value="onDialog">
+  <!-- A vibrant dialog is surface-container (TimePickerDialogDefaults.vibrantContainerColor), same 28dp corners -->
+  <MDialog
+    :model-value="show"
+    bare
+    max-width="328px"
+    :title="title || locale.selectTime"
+    :class="vibrant ? 'bg-surface-container' : undefined"
+    @update:model-value="onDialog"
+  >
     <MTimePickerContent
       :model-value="modelValue"
       :use24h="use24h"
       :minute-step="minuteStep"
       :title="title"
       :mode="mode"
+      :vibrant="vibrant"
       @confirm="confirm"
       @cancel="cancel"
     />

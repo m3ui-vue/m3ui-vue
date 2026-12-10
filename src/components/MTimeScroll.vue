@@ -8,8 +8,8 @@
  */
 import { computed, ref, watch } from 'vue'
 import MScrollField from './MScrollField.vue'
+import MPeriodToggle from './_MPeriodToggle.vue'
 import { useLocale } from '../composables/useLocale'
-import { FAST_SPATIAL, useSpring } from '../composables/_useSpring'
 
 const props = withDefaults(defineProps<{
   /** Selected time in HH:MM, 24-hour (v-model); null shows 12:00 AM (00:00 in 24-hour mode) */
@@ -91,16 +91,6 @@ const periods = computed(() => {
   return [label(9), label(21)] as const
 })
 
-// The period toggle is two ToggleButtons (TimePicker.kt's ToggleItem): a circle that becomes a 12dp
-// rounded square when checked or pressed, on the ToggleButton's FastSpatial spring.
-const periodEls: (HTMLElement | null)[] = [null, null]
-const pressedPeriod = ref(-1)
-const SIZE = 56
-useSpring(
-  () => [0, 1].map((i) => (pressedPeriod.value === i || (i === 1) === isPm.value ? 12 : SIZE / 2)),
-  (v) => periodEls.forEach((el, i) => { if (el) el.style.borderRadius = `${v[i]}px` }),
-  FAST_SPATIAL,
-)
 </script>
 
 <template>
@@ -130,32 +120,14 @@ useSpring(
       class="w-[100px]"
       @update:model-value="onMinute"
     />
-    <div
+    <MPeriodToggle
       v-if="!use24h"
-      role="radiogroup"
-      :aria-label="locale.timePeriodToggle"
-      class="ms-2 flex h-[120px] w-14 flex-col gap-2"
-    >
-      <button
-        v-for="(text, i) in periods"
-        :key="i"
-        :ref="(el) => { periodEls[i] = el as HTMLElement | null }"
-        type="button"
-        role="radio"
-        :aria-checked="(i === 1) === isPm"
-        :disabled="disabled"
-        class="relative flex h-14 w-14 cursor-pointer items-center justify-center overflow-hidden text-title-medium transition-colors duration-150 disabled:cursor-default disabled:opacity-38 before:pointer-events-none before:absolute before:inset-0 before:bg-current before:opacity-0 before:transition-opacity before:content-[''] enabled:hover:before:opacity-[0.08] enabled:focus-visible:before:opacity-[0.1] enabled:active:before:opacity-[0.1]"
-        :class="(i === 1) === isPm
-          ? 'bg-primary-container font-bold text-on-primary-container'
-          : 'bg-surface-container-lowest text-on-surface-variant'"
-        @pointerdown="pressedPeriod = i"
-        @pointerup="pressedPeriod = -1"
-        @pointerleave="pressedPeriod = -1"
-        @pointercancel="pressedPeriod = -1"
-        @click="setPm(i === 1)"
-      >
-        {{ text }}
-      </button>
-    </div>
+      layout="circles"
+      class="ms-2"
+      :pm="isPm"
+      :periods="periods"
+      :disabled="disabled"
+      @update:pm="setPm"
+    />
   </div>
 </template>

@@ -12,6 +12,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - `mode="modal"` on MDatePicker, MDateRangePicker, MTimePicker and MColorPicker, like the selects': the field opens its picker's dialog (MDatePickerModal…, titled by the label, the value set on confirm) instead of the panel under it
 
 ### Changed
+- **MSelect's arrow keys no longer change the value while the list is open**: they move an active option (with a focus ring, announced through `aria-activedescendant`) and Enter or Space picks it; Escape and Tab close without a change, as Compose's `ExposedDropdownMenu` and the WAI-ARIA select-only combobox. Also new: the arrows and letters open the list, Home/End, PageUp/PageDown, and typing jumps to an option
 - Selects and autocompletes (MSelect, MMultiSelect, MAutocomplete, MMultiAutocomplete) place their list from its measured height, so it opens above the field exactly when it doesn't fit below; they used to guess it from the option count, and MMultiSelect guessed differently from the rest
 - MColorPicker's panel is placed like the other dropdown pickers: against the field's start edge, its right edge right to left
 

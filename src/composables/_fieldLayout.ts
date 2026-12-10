@@ -178,18 +178,21 @@ const ACTIVE_FILLED: Record<Exclude<FieldActive, boolean>, [ok: string, error: s
  * focused, `error` in error (`onErrorContainer` on hover, `ErrorHoverOutlineColor`/`ErrorHoverActiveIndicatorColor`), and disabled 12% (filled: 38%) `onSurface` with a 4% `onSurface` filled container.
  * Height, padding and cursor stay with each component.
  */
-// Tonal outlined: only the border's width marks focus (its color stays outlineVariant)
-const ACTIVE_TONAL_OUTLINED: Record<Exclude<FieldActive, boolean>, string> = {
-  focus: 'focus:border-2',
-  'focus-within': 'focus-within:border-2',
-  'focus-visible': 'focus-visible:border-2',
+// Tonal outlined: only the border's thickness marks focus (its color stays outlineVariant). The second dp is an
+// inset ring inside the 1dp border, not a wider border, so a box with an auto height (chips, multiline) doesn't grow
+const TONAL_RING = 'shadow-[inset_0_0_0_1px_var(--color-outline-variant)]'
+const TONAL_RING_ERROR = 'shadow-[inset_0_0_0_1px_var(--color-error)]'
+const ACTIVE_TONAL_OUTLINED: Record<Exclude<FieldActive, boolean>, [ok: string, error: string]> = {
+  focus: ['focus:shadow-[inset_0_0_0_1px_var(--color-outline-variant)]', 'focus:shadow-[inset_0_0_0_1px_var(--color-error)]'],
+  'focus-within': ['focus-within:shadow-[inset_0_0_0_1px_var(--color-outline-variant)]', 'focus-within:shadow-[inset_0_0_0_1px_var(--color-error)]'],
+  'focus-visible': ['focus-visible:shadow-[inset_0_0_0_1px_var(--color-outline-variant)]', 'focus-visible:shadow-[inset_0_0_0_1px_var(--color-error)]'],
 }
 
 /**
  * The expressive box (Compose's ExpressiveTextFieldSample / ExpressiveOutlinedTextFieldSample): `roundedShape`
  * (CornerMedium, 12dp all round) and `tonalColors()`. Filled: `surfaceContainer` with no indicator line at all,
  * `errorContainer` in error, 38% disabled. Outlined: transparent, an `outlineVariant` border (2dp focused, as every
- * OutlinedTextField), `error` in error. No hover colors: Compose has none and tonalColors() defines none
+ * OutlinedTextField, the second dp an inset ring), `error` in error. No hover colors: Compose has none and tonalColors() defines none
  */
 function tonalBoxClasses(o: FieldBoxOptions): string {
   const css = o.active !== true && o.active !== false ? o.active : null
@@ -197,8 +200,8 @@ function tonalBoxClasses(o: FieldBoxOptions): string {
   if (o.variant === 'outlined') {
     const shape = `rounded-md border bg-transparent ${o.error ? 'border-error' : 'border-outline-variant'}`
     if (o.disabled && !nativeDisabled) return shape
-    if (o.active === true) return `${shape} border-2`
-    return css ? `${shape} ${ACTIVE_TONAL_OUTLINED[css]}${nativeDisabled ? ' disabled:border' : ''}` : shape
+    if (o.active === true) return `${shape} ${o.error ? TONAL_RING_ERROR : TONAL_RING}`
+    return css ? `${shape} ${ACTIVE_TONAL_OUTLINED[css][o.error ? 1 : 0]}${nativeDisabled ? ' disabled:shadow-none' : ''}` : shape
   }
   // A transparent bottom border keeps the filled box's geometry (its text sits where the classic one's does)
   const shape = 'rounded-md border-b border-b-transparent'

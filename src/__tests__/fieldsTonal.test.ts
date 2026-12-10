@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import type { Component } from 'vue'
 import MSelect from '../components/MSelect.vue'
@@ -41,6 +42,8 @@ describe('tonal on every field', () => {
       const label = w.findAll('label').find((l) => l.text().startsWith('Label'))!
       expect(label.classes().join(' ')).not.toContain('-top-2.5')
       expect(w.html()).not.toContain('mt-2')
+      // focus thickens the border with an inset ring, never a wider border (a chip field would grow)
+      expect(w.html()).not.toMatch(/\bborder-2\b/)
       w.unmount()
     })
     if (hasFilled) {
@@ -53,4 +56,13 @@ describe('tonal on every field', () => {
       })
     }
   }
+
+  it('MMultiSelect outlined tonal: opening it thickens the border with an inset ring, not a wider border (no 2px growth)', async () => {
+    const w = mount(MMultiSelect, { props: { options, modelValue: [1], searchable: false, label: 'Label', variant: 'outlined', tonal: true }, attachTo: document.body })
+    const t = w.find('[aria-haspopup="listbox"]')
+    await t.trigger('click'); await nextTick()
+    expect(t.classes()).toContain('shadow-[inset_0_0_0_1px_var(--color-outline-variant)]')
+    expect(t.classes()).not.toContain('border-2')
+    w.unmount()
+  })
 })

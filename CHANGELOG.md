@@ -8,6 +8,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [2.0.0] - Unreleased
 
 ### Added
+- MButtonGroup `orientation: 'vertical'`: a column, as Compose's `VerticalButtonGroupSample` (connected: 2dp apart, full outer corners on the top and bottom buttons, 8dp inside, the selected one a pill)
 - `ButtonGroupOption.ariaLabel`: the accessible name of an icon-only option, which had none
 - MButtonGroup `buttonVariant`: `filled` (default), `tonal`, `outlined` or `elevated`, MToggleButton's styles (Compose's ToggleButton family); both share one color table
 - MToolbar `hideOnScroll` and `hideDirection` (bottom / top / start / end): the whole toolbar follows the scroll off an edge and back, settling to the nearer end when the scroll stops (Compose's `exitAlwaysScrollBehavior`). Keyboard focus inside brings it back and keeps it shown and expanded, with `collapseOnScroll` too

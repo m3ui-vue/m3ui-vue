@@ -3,7 +3,7 @@
  * A small overview of an MFlow (put it in MFlow's default slot): every node as a block, the part in view
  * outlined. Drag or click in it to move the view there; the wheel zooms. Not an M3 spec component.
  */
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { useFlow, type FlowNode } from '../composables/useFlow'
 import { panelPositionClass, type FlowPanelPosition } from '../composables/_flowPanel'
 import { useLocale } from '../composables/useLocale'
@@ -39,9 +39,10 @@ const view = computed(() => {
   const s = flow.size.value
   return { x: -v.x / v.zoom, y: -v.y / v.zoom, width: s.width / v.zoom, height: s.height / v.zoom }
 })
-let frozen: { x: number; y: number; width: number; height: number } | null = null
+// Reactive: a plain variable read here left `box` with no dependencies after a drag, so it never refit again
+const frozen = shallowRef<{ x: number; y: number; width: number; height: number } | null>(null)
 const box = computed(() => {
-  if (frozen) return frozen
+  if (frozen.value) return frozen.value
   let x1 = view.value.x
   let y1 = view.value.y
   let x2 = x1 + view.value.width
@@ -74,18 +75,18 @@ function toFlow(e: PointerEvent | WheelEvent) {
 function onPointerDown(e: PointerEvent) {
   if (!props.pannable) return
   e.preventDefault()
-  frozen = { ...box.value }
+  frozen.value = { ...box.value }
   svg.value!.setPointerCapture?.(e.pointerId)
   const p = toFlow(e)
   flow.setCenter(p.x, p.y, { animate: true })
 }
 function onPointerMove(e: PointerEvent) {
-  if (!frozen) return
+  if (!frozen.value) return
   const p = toFlow(e)
   flow.setCenter(p.x, p.y, { animate: false })
 }
 function onPointerUp() {
-  frozen = null
+  frozen.value = null
 }
 function onWheel(e: WheelEvent) {
   if (!props.zoomable) return

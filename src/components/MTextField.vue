@@ -57,6 +57,13 @@ const props = withDefaults(
      */
     labelAlwaysMinimized?: boolean;
     /**
+     * Text before the value, e.g. `www.` or `$` (Compose's `prefix`). Shown while the field is focused or has a value
+     * (always with the label above or always minimized), fading on FastEffects. Single-line fields only
+     */
+    prefix?: string;
+    /** Text after the value, e.g. `.com` or `kg` (Compose's `suffix`); shown like `prefix`. Single-line fields only */
+    suffix?: string;
+    /**
      * Puts the field in error state (red border and label). A string is also the message, so a validation
      * library's error plugs straight in: `:error="errors.email"`
      */
@@ -209,6 +216,47 @@ const showClear = computed(() => props.clearable && String(props.modelValue).len
 // The label and the text both stop before a trailing button (the #trailing slot or the clear button)
 const rightInset = computed<FieldEndInset>(() => (slots.trailing || props.clearable ? "end-12" : "end-4"));
 
+// Prefix / suffix (single-line only): text drawn next to the value, which pads the input by its measured width
+const prefixEl = ref<HTMLElement | null>(null)
+const suffixEl = ref<HTMLElement | null>(null)
+const prefixW = ref(0)
+const suffixW = ref(0)
+let affixObserver: ResizeObserver | null = null
+onMounted(() => {
+  if (typeof ResizeObserver === 'undefined') return
+  affixObserver = new ResizeObserver(() => {
+    prefixW.value = prefixEl.value?.offsetWidth ?? 0
+    suffixW.value = suffixEl.value?.offsetWidth ?? 0
+  })
+  watch([prefixEl, suffixEl], ([p, x], [op, ox]) => {
+    for (const e of [op, ox]) if (e) affixObserver!.unobserve(e)
+    for (const e of [p, x]) if (e) affixObserver!.observe(e)
+    prefixW.value = p?.offsetWidth ?? 0
+    suffixW.value = x?.offsetWidth ?? 0
+  }, { immediate: true })
+})
+onBeforeUnmount(() => affixObserver?.disconnect())
+const hasPrefix = computed(() => !props.multiline && !!props.prefix)
+const hasSuffix = computed(() => !props.multiline && !!props.suffix)
+const END_PX: Record<FieldEndInset, number> = { 'end-4': 16, 'end-10': 40, 'end-12': 48, 'end-16': 64, 'end-24': 96 }
+const inputStyle = computed(() => ({
+  ...groupRadius.value,
+  ...(hasPrefix.value ? { paddingInlineStart: `${(props.leadingIcon ? 48 : 16) + prefixW.value}px` } : {}),
+  ...(hasSuffix.value ? { paddingInlineEnd: `${END_PX[rightInset.value] + suffixW.value}px` } : {}),
+}))
+// The input's own vertical padding, which the affixes copy so their text lines up with the value
+const verticalPad = computed(() => {
+  if (layout.value === 'outlined') return props.density !== 'default' ? 'py-0' : 'py-4'
+  return props.density === 'compact' ? 'pt-4 pb-0' : props.density === 'comfortable' ? 'pt-5 pb-1' : 'pt-6 pb-2'
+})
+// Shown while focused or filled (the label is minimized then); always when the label never expands. FastEffects ≈ 110ms
+const affixClasses = computed(() => [
+  'pointer-events-none absolute inset-y-0 flex items-center whitespace-pre text-body-large transition-opacity duration-[110ms]',
+  verticalPad.value,
+  isDisabled.value ? 'text-on-surface/38' : 'text-on-surface-variant',
+  placeholderAlways.value ? '' : 'opacity-0 peer-focus:opacity-100 peer-[&:not(:placeholder-shown)]:opacity-100',
+])
+
 const inputClasses = computed(() => {
   const pl = props.leadingIcon ? "ps-12" : "ps-4";
   const pr = FIELD_PADDING_END[rightInset.value];
@@ -218,9 +266,9 @@ const inputClasses = computed(() => {
     : props.density === "compact" ? "h-10" : props.density === "comfortable" ? "h-12" : "h-14";
   const base = [
     "peer block w-full text-body-large text-on-surface outline-none",
-    // The placeholder hides while the label takes its place (unless it's above or always minimized)
-    props.placeholder && placeholderAlways.value ? "placeholder:text-on-surface-variant" : "placeholder:text-transparent",
-    props.placeholder && !placeholderAlways.value ? "focus:placeholder:text-on-surface-variant" : "",
+    // The placeholder hides while the label takes its place (unless it's above or always minimized); then it fades
+    // in on focus like Compose's (m3-field-ph, below)
+    props.placeholder ? (placeholderAlways.value ? "placeholder:text-on-surface-variant" : "m3-field-ph") : "placeholder:text-transparent",
     "transition-[border-color,border-width] duration-150",
     "disabled:cursor-not-allowed disabled:text-on-surface/38",
     hasError.value ? "caret-error" : "caret-primary",
@@ -340,7 +388,7 @@ defineExpose({
         :aria-describedby="describedBy()"
         :placeholder="placeholder || ' '"
         :class="inputClasses"
-        :style="groupRadius"
+        :style="inputStyle"
         @input="onInput"
         @blur="onBlur"
         @focus="emit('focus', $event)"
@@ -360,12 +408,15 @@ defineExpose({
         :autocomplete="autocomplete"
         :placeholder="placeholder || ' '"
         :class="inputClasses"
-        :style="groupRadius"
+        :style="inputStyle"
         v-overflow-title
         @input="onInput"
         @blur="onBlur"
         @focus="emit('focus', $event)"
       />
+
+      <span v-if="hasPrefix" ref="prefixEl" aria-hidden="true" :class="[affixClasses, leadingIcon ? 'start-12' : 'start-4']">{{ prefix }}</span>
+      <span v-if="hasSuffix" ref="suffixEl" aria-hidden="true" :class="[affixClasses, rightInset]">{{ suffix }}</span>
 
       <label v-if="!labelAbove" :for="id" :class="labelClasses">
         {{ label }}<span v-if="required" class="text-error">&nbsp;*</span>
@@ -389,3 +440,27 @@ defineExpose({
     <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
   </div>
 </template>
+
+<style>
+/*
+ * The placeholder's fade (Compose's placeholderOpacity): in on SlowEffects (~230ms) when an empty field takes focus,
+ * out on FastEffects (~110ms). Browsers don't transition ::placeholder itself, so a registered number on the input
+ * is what animates, and the placeholder (which inherits it) mixes its color with it.
+ */
+@property --m3-field-ph {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+.m3-field-ph {
+  --m3-field-ph: 0;
+  transition: --m3-field-ph 110ms ease-out;
+}
+.m3-field-ph:focus {
+  --m3-field-ph: 1;
+  transition-duration: 230ms;
+}
+.m3-field-ph::placeholder {
+  color: color-mix(in srgb, var(--color-on-surface-variant) calc(var(--m3-field-ph) * 100%), transparent);
+}
+</style>

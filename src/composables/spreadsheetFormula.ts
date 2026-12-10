@@ -269,7 +269,13 @@ function compare(a: Val, b: Val): number {
 /** The functions a formula can call. Add your own with `functions` on MSpreadsheet */
 export type SpreadsheetFunction = (args: Arg[]) => Val
 
-const round = (n: number, d: number) => { const f = 10 ** d; return Math.round(n * f) / f }
+// Half away from zero, as Excel and Sheets do (Math.round sends -2.5 to -2); toPrecision drops the float noise
+// that makes 2.345 × 100 come out 234.49999…
+const round = (n: number, d: number) => {
+  const x = Math.round(Number((Math.abs(n) * 10 ** d).toPrecision(15)))
+  const r = d >= 0 ? x / 10 ** d : x * 10 ** -d
+  return (n < 0 ? -r : r) + 0
+}
 
 export const spreadsheetFunctions: Record<string, SpreadsheetFunction> = {
   SUM: (a) => numbers(a).reduce((s, n) => s + n, 0),

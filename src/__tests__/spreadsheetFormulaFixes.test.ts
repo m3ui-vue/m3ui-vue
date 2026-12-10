@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest'
+import { evaluateFormula, type FormulaContext, type SpreadsheetValue } from '../composables/spreadsheetFormula'
+
+// A1:A4 = 1, 2, blank, "x"; B1:B4 = TRUE, TRUE, blank, TRUE
+const grid: SpreadsheetValue[][] = [
+  [1, true],
+  [2, true],
+  [null, null],
+  ['x', true],
+]
+const ctx: FormulaContext = { get: (r, c) => grid[r]?.[c] ?? null, rows: 4, cols: 2 }
+const ev = (f: string) => evaluateFormula(f, ctx)
+
+describe('spreadsheet functions behave like Excel / Sheets', () => {
+  it('ROUND rounds half away from zero, without float noise', () => {
+    expect(ev('ROUND(2.5)')).toBe(3)
+    expect(ev('ROUND(-2.5)')).toBe(-3)
+    expect(ev('ROUND(2.345, 2)')).toBe(2.35)
+    expect(ev('ROUND(1.005, 2)')).toBe(1.01)
+    expect(ev('ROUND(-1.005, 2)')).toBe(-1.01)
+    expect(ev('ROUND(1234.5, -2)')).toBe(1200)
+    expect(ev('ROUND(-0.4)')).toBe(0)
+  })
+})

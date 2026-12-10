@@ -46,6 +46,17 @@ const props = withDefaults(
      */
     tonal?: boolean;
     /**
+     * Where the label sits (Compose's TextFieldLabelPosition): `'inside'` the box (filled's default, and a tonal
+     * outlined field's), `'cutout'` into the outlined border (outlined's default; a filled field keeps it inside), or
+     * `'above'` the box, always small, 4dp over it
+     */
+    labelPosition?: 'inside' | 'cutout' | 'above';
+    /**
+     * Keeps the label small even when the field is empty and unfocused (Compose's `isAlwaysMinimized`), so the
+     * placeholder shows next to it
+     */
+    labelAlwaysMinimized?: boolean;
+    /**
      * Puts the field in error state (red border and label). A string is also the message, so a validation
      * library's error plugs straight in: `:error="errors.email"`
      */
@@ -139,7 +150,15 @@ const validation = useFieldValidation({
 });
 const { hasError, message: errorMessage, messageId } = validation;
 const isDisabled = validation.disabled;
-const layout = computed(() => fieldLayoutVariant(props.variant, props.tonal));
+// Compose's TextFieldLabelPosition, resolved: Inside for a filled or tonal field, Cutout for an outlined one
+const labelPos = computed<'inside' | 'cutout' | 'above'>(() => {
+  const p = props.labelPosition ?? (props.variant === 'outlined' && !props.tonal ? 'cutout' : 'inside')
+  return p === 'cutout' && props.variant !== 'outlined' ? 'inside' : p
+})
+const layout = computed(() => labelPos.value === 'cutout' ? 'outlined' : labelPos.value === 'inside' ? fieldLayoutVariant(props.variant, true) : 'outlined');
+const labelAbove = computed(() => labelPos.value === 'above')
+// The placeholder shows whenever the label isn't taking its place: always with the label above or minimized
+const placeholderAlways = computed(() => labelAbove.value || props.labelAlwaysMinimized)
 
 function onBlur(event: FocusEvent) {
   validation.onBlur();
@@ -164,8 +183,10 @@ const inputClasses = computed(() => {
     ? (props.autoGrow ? "resize-none min-h-[56px]" : "resize-y min-h-[56px]")
     : props.density === "compact" ? "h-10" : props.density === "comfortable" ? "h-12" : "h-14";
   const base = [
-    "peer block w-full text-body-large text-on-surface outline-none placeholder:text-transparent",
-    props.placeholder ? "focus:placeholder:text-on-surface-variant" : "",
+    "peer block w-full text-body-large text-on-surface outline-none",
+    // The placeholder hides while the label takes its place (unless it's above or always minimized)
+    props.placeholder && placeholderAlways.value ? "placeholder:text-on-surface-variant" : "placeholder:text-transparent",
+    props.placeholder && !placeholderAlways.value ? "focus:placeholder:text-on-surface-variant" : "",
     "transition-[border-color,border-width] duration-150",
     "disabled:cursor-not-allowed disabled:text-on-surface/38",
     hasError.value ? "caret-error" : "caret-primary",
@@ -195,12 +216,14 @@ const inputClasses = computed(() => {
   ].join(" ");
 });
 
+const aboveLabelColor = computed(() => fieldLabelColor({ variant: props.variant, disabled: isDisabled.value, error: hasError.value, active: 'focus-within', tonal: props.tonal }))
+
 const labelClasses = computed(() =>
   fieldLabelClasses({
     variant: layout.value,
     leading: !!props.leadingIcon,
     right: rightInset.value,
-    floated: 'peer',
+    floated: props.labelAlwaysMinimized ? true : 'peer',
     density: props.multiline ? 'default' : props.density,
     color: fieldLabelColor({ variant: props.variant, disabled: false, error: hasError.value, active: 'peer', tonal: props.tonal }),
   }),
@@ -236,7 +259,11 @@ defineExpose({
 </script>
 
 <template>
-  <div class="flex flex-col gap-1" v-bind="rootAttrs()">
+  <div class="group flex flex-col gap-1" v-bind="rootAttrs()">
+    <!-- Label above the box (Compose's TextFieldLabelPosition.Above): always small, 4dp in and 4dp over it -->
+    <label v-if="labelAbove && label" :for="id" class="px-1 text-body-small" :class="aboveLabelColor">
+      {{ label }}<span v-if="required" class="text-error">&nbsp;*</span>
+    </label>
     <!--
       --field-bg: background behind the floating label in outlined mode, so it
       "cuts through" the border. Auto-detected from the nearest opaque ancestor
@@ -245,8 +272,8 @@ defineExpose({
     <div
       ref="fieldBgEl"
       class="relative"
-      :class="layout === 'outlined' ? 'mt-2' : ''"
-      :style="layout === 'outlined' ? { '--field-bg': resolvedFieldBg } : undefined"
+      :class="labelPos === 'cutout' ? 'mt-2' : ''"
+      :style="labelPos === 'cutout' ? { '--field-bg': resolvedFieldBg } : undefined"
     >
       <div
         v-if="leadingIcon"
@@ -298,7 +325,7 @@ defineExpose({
         @focus="emit('focus', $event)"
       />
 
-      <label :for="id" :class="labelClasses">
+      <label v-if="!labelAbove" :for="id" :class="labelClasses">
         {{ label }}<span v-if="required" class="text-error">&nbsp;*</span>
       </label>
 

@@ -88,7 +88,7 @@ export function fieldLabelClasses(o: FieldLabelOptions): string {
 
   const floated = outlined
     ? `-top-2.5 translate-y-0 text-label-small bg-[var(--field-bg)] px-1 end-auto ${o.leading ? 'max-w-[calc(100%-3.5rem)]' : 'max-w-[calc(100%-1.5rem)]'}`
-    : 'top-2 translate-y-0 text-label-small'
+    : `${o.density === 'compact' ? 'top-0.5' : o.density === 'comfortable' ? 'top-1' : 'top-2'} translate-y-0 text-label-small`
   return [...base, o.floated ? floated : rest, o.color].join(' ')
 }
 

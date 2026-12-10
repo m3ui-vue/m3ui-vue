@@ -333,7 +333,7 @@ const eventColors: Record<string, string> = {
             <span class="block text-label-small uppercase text-on-surface-variant">{{ dayFormat.format(day) }}</span>
             <span
               class="mx-auto mt-0.5 flex h-8 w-8 items-center justify-center rounded-full text-title-medium"
-              :class="fmt(day) === todayKey ? 'bg-primary font-medium text-on-primary' : 'text-on-surface'"
+              :class="fmt(day) === todayKey ? 'bg-primary font-medium text-on-primary' : 'font-normal text-on-surface'"
             >
               {{ dateFormat.format(day) }}
             </span>

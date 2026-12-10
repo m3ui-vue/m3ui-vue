@@ -82,8 +82,8 @@ const locale = useLocale()
             class="text-label-large"
             :class="{
               'font-medium text-on-surface': stepState(i) === 'active' || stepState(i) === 'completed',
-              'text-error': stepState(i) === 'error',
-              'text-on-surface-variant': stepState(i) === 'inactive',
+              'font-normal text-error': stepState(i) === 'error',
+              'font-normal text-on-surface-variant': stepState(i) === 'inactive',
             }"
           >
             {{ step.label }}
@@ -152,8 +152,8 @@ const locale = useLocale()
             class="text-label-large"
             :class="{
               'font-medium text-on-surface': stepState(i) === 'active' || stepState(i) === 'completed',
-              'text-error': stepState(i) === 'error',
-              'text-on-surface-variant': stepState(i) === 'inactive',
+              'font-normal text-error': stepState(i) === 'error',
+              'font-normal text-on-surface-variant': stepState(i) === 'inactive',
             }"
           >
             {{ step.label }}

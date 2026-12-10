@@ -168,8 +168,8 @@ const eventColor: Record<string, string> = {
             day.iso === todayIso
               ? 'bg-primary text-on-primary font-medium'
               : day.current
-                ? 'text-on-surface'
-                : 'text-on-surface-variant/40'
+                ? 'font-normal text-on-surface'
+                : 'font-normal text-on-surface-variant/40'
           "
         >
           {{ day.date }}

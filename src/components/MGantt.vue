@@ -1610,7 +1610,7 @@ defineExpose(context)
               <span
                 v-else-if="isMilestone(r.task) || (sums.has(r.task.id) && childrenOf.has(r.task.id))"
                 class="pointer-events-none absolute top-1/2 left-full -translate-y-1/2 text-label-medium whitespace-nowrap"
-                :class="[isMilestone(r.task) ? 'ml-4' : 'ml-2', sums.has(r.task.id) ? 'font-medium text-on-surface' : 'text-on-surface-variant']"
+                :class="[isMilestone(r.task) ? 'ml-4' : 'ml-2', sums.has(r.task.id) ? 'font-medium text-on-surface' : 'font-normal text-on-surface-variant']"
               >{{ r.task.name }}</span>
               <template v-if="!readonly && !(sums.has(r.task.id) && childrenOf.has(r.task.id))">
                 <div

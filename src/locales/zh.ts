@@ -750,6 +750,8 @@ export const zhLocale: M3Locale = {
   chartHigh: '最高',
   chartLow: '最低',
   chartClose: '收盘',
+  fabMenuToggle: '打开或关闭菜单',
+  fabMenuClose: '关闭菜单',
   chartVolume: '成交量',
   bookPrice: '价格',
   bookSize: '数量',

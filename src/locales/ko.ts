@@ -750,6 +750,8 @@ export const koLocale: M3Locale = {
   chartHigh: '고가',
   chartLow: '저가',
   chartClose: '종가',
+  fabMenuToggle: '메뉴 열기 또는 닫기',
+  fabMenuClose: '메뉴 닫기',
   chartVolume: '거래량',
   bookPrice: '가격',
   bookSize: '수량',

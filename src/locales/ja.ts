@@ -750,6 +750,8 @@ export const jaLocale: M3Locale = {
   chartHigh: '高値',
   chartLow: '安値',
   chartClose: '終値',
+  fabMenuToggle: 'メニューの開閉',
+  fabMenuClose: 'メニューを閉じる',
   chartVolume: '出来高',
   bookPrice: '価格',
   bookSize: '数量',

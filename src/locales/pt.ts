@@ -750,6 +750,8 @@ export const ptLocale: M3Locale = {
   chartHigh: 'Máxima',
   chartLow: 'Mínima',
   chartClose: 'Fechamento',
+  fabMenuToggle: 'Abrir ou fechar o menu',
+  fabMenuClose: 'Fechar menu',
   chartVolume: 'Volume',
   bookPrice: 'Preço',
   bookSize: 'Quantidade',

@@ -891,6 +891,10 @@ export interface M3Locale {
   chartHigh: string
   chartLow: string
   chartClose: string
+  /** Accessible name of MFabMenu's toggle FAB (when it has no label) */
+  fabMenuToggle: string
+  /** MFabMenu's screen-reader button after the last item */
+  fabMenuClose: string
   chartVolume: string
   // MOrderBook
   bookPrice: string
@@ -1853,6 +1857,8 @@ export const defaultLocale: M3Locale = {
   chartHigh: 'High',
   chartLow: 'Low',
   chartClose: 'Close',
+  fabMenuToggle: 'Toggle menu',
+  fabMenuClose: 'Close menu',
   chartVolume: 'Volume',
   bookPrice: 'Price',
   bookSize: 'Size',

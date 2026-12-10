@@ -17,6 +17,8 @@ const live = (name: keyof ReturnType<typeof appSprings>): SpringSpec => ({
 export const FAST_SPATIAL: SpringSpec = live('fastSpatial')
 /** MotionSchemeKeyTokens.FastEffects (the same in both schemes) */
 export const FAST_EFFECTS: SpringSpec = live('fastEffects')
+/** MotionSchemeKeyTokens.SlowEffects (the same in both schemes) */
+export const SLOW_EFFECTS: SpringSpec = live('slowEffects')
 /** MotionSchemeKeyTokens.DefaultEffects (the same in both schemes) */
 export const DEFAULT_EFFECTS: SpringSpec = live('defaultEffects')
 /** MotionSchemeKeyTokens.DefaultSpatial in the app's scheme */

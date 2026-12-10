@@ -755,6 +755,8 @@ export const arLocale: M3Locale = {
   chartHigh: 'الأعلى',
   chartLow: 'الأدنى',
   chartClose: 'الإغلاق',
+  fabMenuToggle: 'فتح القائمة أو إغلاقها',
+  fabMenuClose: 'إغلاق القائمة',
   chartVolume: 'الحجم',
   bookPrice: 'السعر',
   bookSize: 'الكمية',

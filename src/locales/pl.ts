@@ -741,6 +741,8 @@ export const plLocale: M3Locale = {
   chartHigh: 'Maks.',
   chartLow: 'Min.',
   chartClose: 'Zamknięcie',
+  fabMenuToggle: 'Otwórz lub zamknij menu',
+  fabMenuClose: 'Zamknij menu',
   chartVolume: 'Wolumen',
   bookPrice: 'Cena',
   bookSize: 'Wielkość',

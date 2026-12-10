@@ -750,6 +750,8 @@ export const deLocale: M3Locale = {
   chartHigh: 'Hoch',
   chartLow: 'Tief',
   chartClose: 'Schluss',
+  fabMenuToggle: 'Menü öffnen oder schließen',
+  fabMenuClose: 'Menü schließen',
   chartVolume: 'Volumen',
   bookPrice: 'Preis',
   bookSize: 'Menge',

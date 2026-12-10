@@ -83,3 +83,46 @@ export function playSamples(
 
 // The user's setting or createM3UI({ reducedMotion: 'always' })
 export const prefersReducedMotion = shouldReduceMotion
+
+/**
+ * One value springing toward a target as Web Animations, retargetable mid-flight: `to()` reads where the running
+ * animation is (and how fast it's going), samples the spring from there and returns the samples for the caller to
+ * play (`playSamples`) and hand back through `playing()`. For show/hide animations (MFab's `visible`), where the
+ * opposite target can arrive before the first one has settled.
+ */
+export function springTrack(initial: number, spec: () => SpringSpec, epsilon: number) {
+  let samples: number[] = [initial]
+  let anim: Animation | null = null
+  let target = initial
+
+  function state() {
+    const t = anim && anim.playState === 'running' ? Number(anim.currentTime ?? 0) : null
+    if (t === null) return { pos: target, vel: 0 }
+    const pos = sampleAt(samples, t)
+    return { pos, vel: ((sampleAt(samples, t + SAMPLE_MS) - pos) * 1000) / SAMPLE_MS }
+  }
+
+  return {
+    /** The value now: mid-animation, where it is; otherwise the last target */
+    get value() { return state().pos },
+    get target() { return target },
+    /** Cancels the running animation and returns the samples from the current value and velocity to `to` */
+    to(to: number): number[] {
+      const { pos, vel } = state()
+      anim?.cancel()
+      anim = null
+      target = to
+      samples = sampleSpring(pos, to, vel, spec(), epsilon)
+      return samples
+    },
+    /** The animation now playing the samples `to()` returned (null when none could play) */
+    playing(a: Animation | null) { anim = a },
+    /** Jumps to `to` without animating */
+    snap(to: number) {
+      anim?.cancel()
+      anim = null
+      target = to
+      samples = [to]
+    },
+  }
+}

@@ -163,4 +163,114 @@ describe('MFab', () => {
       expect(b.style.paddingLeft).toBe('')
     })
   })
+
+  it('has a lowered elevation variant (FloatingActionButtonDefaults.loweredElevation: 1, 2 on hover)', () => {
+    const b = fab({ lowered: true }).find('button')
+    expect(b.classes()).toEqual(expect.arrayContaining(['shadow-elevation-1', 'hover:shadow-elevation-2']))
+    expect(b.classes()).not.toContain('shadow-elevation-3')
+    expect(fab({}).find('button').classes()).toEqual(expect.arrayContaining(['shadow-elevation-3', 'hover:shadow-elevation-4']))
+  })
+
+  it('puts the icon after the label with iconPos trailing, mirroring the paddings and the gap', () => {
+    const b = fab({ label: 'Compose', iconPos: 'trailing' }).find('button')
+    expect(b.classes()).toEqual(expect.arrayContaining(['ps-5', 'pe-4', 'justify-end']))
+    expect(b.find('span.whitespace-nowrap').classes()).toContain('pe-3')
+    expect(b.find('span.inline-flex').classes()).toContain('order-1')
+  })
+
+  it('centers a collapsed trailing-icon FAB with the end padding', async () => {
+    const w = fab({ label: 'Compose', size: 'large', iconPos: 'trailing', expanded: false })
+    await nextTick()
+    const b = w.find('button').element as HTMLElement
+    expect(b.style.paddingInlineEnd).toBe('30px')
+    expect(b.style.paddingInlineStart).toBe('')
+  })
+
+  describe('visible (animateFloatingActionButton)', () => {
+    it('starts out of the layout when not visible', () => {
+      const w = fab({ visible: false })
+      expect(w.find('div').classes()).toContain('!hidden')
+      expect(w.find('div').attributes('inert')).toBeDefined()
+    })
+
+    it('scales to 0.2 toward the alignment and fades, then leaves the layout; and comes back', async () => {
+      const w = mount(MFab, { props: { icon: 'edit' }, attachTo: document.body })
+      const b = w.find('button').element as HTMLElement
+      await w.setProps({ visible: false })
+      expect(b.style.transformOrigin).toBe('right bottom')
+      const anims = b.getAnimations()
+      expect(anims.length).toBe(2)
+      const frames = anims.flatMap((a) => (a.effect as KeyframeEffect).getKeyframes())
+      expect(frames.some((f) => f.transform === 'scale(0.2)')).toBe(true)
+      expect(frames.some((f) => f.opacity === '0')).toBe(true)
+      expect(w.find('div').classes()).not.toContain('!hidden')
+      anims.forEach((a) => a.finish())
+      await new Promise((r) => setTimeout(r))
+      expect(w.find('div').classes()).toContain('!hidden')
+
+      await w.setProps({ visible: true })
+      expect(w.find('div').classes()).not.toContain('!hidden')
+      expect(b.style.transform).toBe('')
+      expect(b.style.opacity).toBe('')
+      w.unmount()
+    })
+
+    it('scales toward the alignment it is given', async () => {
+      const w = mount(MFab, { props: { icon: 'edit', visibleAlignment: 'top-start' }, attachTo: document.body })
+      await w.setProps({ visible: false })
+      expect((w.find('button').element as HTMLElement).style.transformOrigin).toBe('left top')
+      w.unmount()
+    })
+  })
+
+  describe('toggle FAB (ToggleFloatingActionButton)', () => {
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] }) })
+    afterEach(() => { vi.useRealTimers() })
+
+    it('morphs a large FAB into the 56dp primary circle with a 20dp close icon, in a box of its own size', async () => {
+      const w = fab({ toggle: true, size: 'large', icon: 'add' })
+      const b = w.find('button').element as HTMLElement
+      const root = w.find('div').element as HTMLElement
+      expect(root.style.height).toBe('96px')
+      expect(root.style.width).toBe('96px')
+      expect(w.find('button').attributes('aria-pressed')).toBe('false')
+      await w.find('button').trigger('click')
+      expect(w.emitted('update:checked')?.[0]).toEqual([true])
+      // Halfway the icon has swapped
+      let swapped = false
+      for (let i = 0; i < 60; i++) {
+        vi.advanceTimersByTime(16)
+        await nextTick()
+        if (!swapped && w.text().includes('close')) {
+          swapped = true
+          expect(parseFloat(b.style.height)).toBeLessThan(80)
+        }
+      }
+      expect(swapped).toBe(true)
+      expect(b.style.height).toBe('56px')
+      expect(b.style.width).toBe('56px')
+      expect(b.style.borderRadius).toBe('28px')
+      expect(b.style.getPropertyValue('--m3-fab-container')).toBe('color-mix(in oklab, var(--color-primary-container), var(--color-primary) 100.00%)')
+      expect(b.style.backgroundColor).toBe('var(--m3-fab-container)')
+      expect(b.style.getPropertyValue('--m3-fab-content')).toContain('var(--color-on-primary) 100.00%')
+      expect((w.find('span.inline-flex').element as HTMLElement).style.transform).toBe(`scale(${20 / 36})`)
+      // The box keeps the FAB's place
+      expect(root.style.height).toBe('96px')
+
+      await w.setProps({ checked: false })
+      vi.advanceTimersByTime(1000)
+      await nextTick()
+      expect(b.style.height).toBe('')
+      expect(b.style.backgroundColor).toBe('')
+      expect(w.text()).toContain('add')
+    })
+  })
+
+  it('tells assistive tech whether its speed dial or panel is open', async () => {
+    const w = fab({ items: [{ icon: 'mail' }] })
+    expect(w.find('button').attributes('aria-expanded')).toBe('false')
+    await w.find('button').trigger('click')
+    expect(w.find('button').attributes('aria-expanded')).toBe('true')
+    w.unmount()
+  })
 })

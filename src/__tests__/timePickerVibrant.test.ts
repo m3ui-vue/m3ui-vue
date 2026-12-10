@@ -39,7 +39,7 @@ describe('MTimePickerModal vibrant', () => {
 describe('the AM/PM toggle', () => {
   it('is two toggle buttons, the checked one primary-container, no border', async () => {
     const { box } = await open({})
-    const group = box.querySelector('[role="radiogroup"]')!
+    const group = box.querySelector('[role="radiogroup"][aria-label="Select AM or PM"]')!
     expect(group.className).not.toMatch(/border/)
     const [am, pm] = [...group.querySelectorAll<HTMLElement>('[role="radio"]')]
     expect(pm!.getAttribute('aria-checked')).toBe('true')
@@ -49,7 +49,7 @@ describe('the AM/PM toggle', () => {
   })
   it('8dp apart in a vibrant picker', async () => {
     const { box } = await open({ vibrant: true })
-    expect((box.querySelector('[role="radiogroup"]') as HTMLElement).style.gap).toBe('8px')
+    expect((box.querySelector('[role="radiogroup"][aria-label="Select AM or PM"]') as HTMLElement).style.gap).toBe('8px')
   })
   it('switches the period', async () => {
     const { box } = await open({})

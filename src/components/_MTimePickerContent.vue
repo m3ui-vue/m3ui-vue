@@ -2,43 +2,65 @@
 /*
  * Internal (not exported from index.ts): the time picker itself, M3's TimePicker (clock dial, or MTimeScroll's
  * wheels with mode="scroll") and TimeInput (typed hour and minute), with its title and the Cancel / OK row. Shared
- * by MTimePickerModal (in MDialog's bare box, as Compose's TimePickerDialog) and MTimePicker's dropdown panel.
+ * by MTimePickerModal (in MDialog's bare box, as Compose's TimePickerDialog), MTimePicker's dropdown panel and, with
+ * `inline` (no title, no actions, every change emitted as `change`), MTimePickerInline.
  * Mounted each time its dialog or panel opens: it loads modelValue then, and emits the picked time on OK.
+ *
+ * Semantics follow TimePicker.kt: the hour / minute selectors are radios in one group ("Select hour, 3 o'clock"),
+ * the clock face is a radio group whose numbers are reached with the arrow keys (only the selected one is in the tab
+ * order; arrows move the focus round the face, and in 24-hour mode across both rings), and Enter / Space picks
+ * without moving on to the minutes (Compose only auto-switches for touch: not for keyboards or screen readers).
  */
-import { computed, ref, watch, onBeforeMount } from 'vue'
+import { computed, ref, watch, nextTick } from 'vue'
 import MButton from './MButton.vue'
 import MIconButton from './MIconButton.vue'
 import MTimeScroll from './MTimeScroll.vue'
 import MPeriodToggle from './_MPeriodToggle.vue'
 import { useLocale } from '../composables/useLocale'
+import { landscapeDialSize, useTimePickerLayout, type TimePickerLayout } from '../composables/_useTimePickerLayout'
 
 const props = withDefaults(defineProps<{
   /** The time it starts on (HH:MM) */
   modelValue: string | null
   use24h?: boolean
   minuteStep?: number
-  /** The headline (the locale's "Select time" by default) */
+  /** The headline (the locale's "Select time", or "Enter time" while typing, by default) */
   title?: string
   mode?: 'dial' | 'scroll'
+  /** Shows the picker (`mode`) or the keyboard input (Compose's TimePickerDisplayMode Picker / Input) */
+  displayMode?: 'picker' | 'input'
+  /** The dial's layout: fields over the dial, the dial beside them (TimePickerLayoutType.Horizontal), or by the viewport's orientation */
+  layout?: TimePickerLayout
   /**
    * M3 Expressive's vibrant picker (Compose's VibrantTimePickerDialog with TimePicker(shapes) / vibrantColors()):
    * no headline and 12dp around, the dial and time fields on surface-container-lowest, the fields 16dp round with
    * the selected one's digits in primary
    */
   vibrant?: boolean
-}>(), { use24h: false, minuteStep: 5, mode: 'dial', vibrant: false })
+  /** Inline (MTimePickerInline): no headline, no actions, no padding; every change is emitted as `change` */
+  inline?: boolean
+  /** Inline: a button switching to keyboard input and back (beside the fields in scroll and input, under the dial) */
+  toggle?: boolean
+}>(), { use24h: false, minuteStep: 5, mode: 'dial', displayMode: 'picker', layout: 'vertical', vibrant: false, inline: false, toggle: false })
 
 const locale = useLocale()
-const emit = defineEmits<{ confirm: [time: string]; cancel: [] }>()
+const emit = defineEmits<{
+  confirm: [time: string]
+  cancel: []
+  change: [time: string]
+  'update:displayMode': [mode: 'picker' | 'input']
+}>()
 
 const step = ref<'hour' | 'minute'>('hour')
-const inputMode = ref<'dial' | 'scroll' | 'input'>('dial')
+const showInput = ref(false)
+const view = computed<'dial' | 'scroll' | 'input'>(() => (showInput.value ? 'input' : props.mode))
 const period = ref<'AM' | 'PM'>('AM')
 const selectedHour = ref(12)
 const selectedMinute = ref(0)
 const dialEl = ref<HTMLElement | null>(null)
 const inputHourEl = ref<HTMLInputElement | null>(null)
 const inputMinuteEl = ref<HTMLInputElement | null>(null)
+const uid = Math.random().toString(36).slice(2, 8)
 
 function pad(n: number) { return String(n).padStart(2, '0') }
 
@@ -48,8 +70,7 @@ function parseTime(t: string | null | undefined) {
   return { h: hh ?? 12, m: mm ?? 0 }
 }
 
-// Loads the value: the content is mounted each time its dialog or panel opens
-function load() {
+function loadValue() {
   const { h, m } = parseTime(props.modelValue)
   if (props.use24h) {
     selectedHour.value = h
@@ -59,34 +80,74 @@ function load() {
   }
   // The minute wheel only has multiples of minuteStep: start on the one it shows
   selectedMinute.value = props.mode === 'scroll' ? Math.floor(m / props.minuteStep) * props.minuteStep : m
-  step.value = 'hour'
-  inputMode.value = props.mode
 }
-onBeforeMount(load)
+// Loads the value: the content is mounted each time its dialog or panel opens
+function load() {
+  loadValue()
+  step.value = 'hour'
+  showInput.value = props.displayMode === 'input'
+}
+load()
+
+watch(() => props.displayMode, (m) => { showInput.value = m === 'input' })
+function toggleDisplay() {
+  showInput.value = !showInput.value
+  emit('update:displayMode', showInput.value ? 'input' : 'picker')
+}
+
+/** The picked time as 24-hour HH:MM */
+const currentTime = computed(() => {
+  let h = selectedHour.value
+  if (!props.use24h) {
+    if (period.value === 'AM') h = h === 12 ? 0 : h
+    else h = h === 12 ? 12 : h + 12
+  }
+  return `${pad(h)}:${pad(selectedMinute.value)}`
+})
+// Inline, the value follows every change (Compose's TimePickerState), and a new modelValue is shown as it comes
+watch(currentTime, (t) => { if (props.inline && t !== props.modelValue) emit('change', t) })
+watch(() => props.modelValue, (v) => {
+  if (!props.inline || !v || v === currentTime.value) return
+  loadValue()
+  if (view.value === 'input') {
+    inputHour.value = pad(selectedHour.value)
+    inputMinute.value = pad(selectedMinute.value)
+  }
+})
+
+// ── Layout ─────────────────────────────────────────────────────────
+const { horizontal: layoutHorizontal, viewportHeight } = useTimePickerLayout(() => props.layout)
+// TimePickerLayoutType only applies to the dial (TimeInput and TimeScroll have no landscape form)
+const horizontal = computed(() => layoutHorizontal.value && view.value === 'dial')
+// A vibrant landscape dial keeps 256dp; the standard one shrinks with the height (ClockFaceSizeModifier)
+const SIZE = computed(() => (horizontal.value && !props.vibrant ? landscapeDialSize(viewportHeight.value) : 256))
+const CX = computed(() => SIZE.value / 2)
+// CircularLayout: the outer ring at 101/256 of the dial, the 24-hour inner ring at 69/256
+const OUTER_R = computed(() => (SIZE.value * 101) / 256)
+const INNER_R = computed(() => (SIZE.value * 69) / 256)
+const NUM_R = 24
+// Selector sizes (TimePickerTokens TimeSelectorContainer 96 × 80; vibrant 100 × 120, 132 wide for a portrait 24-hour
+// clock: ClockDisplayNumbers' vibrantSelectorWidth)
+const selectorW = computed(() => (props.vibrant ? (!horizontal.value && props.use24h ? 132 : 100) : 96))
+const selectorH = computed(() => (props.vibrant ? 120 : 80))
 
 // ── Dial geometry ──────────────────────────────────────────────────
-const SIZE = 256
-const CX = SIZE / 2
-const OUTER_R = 100
-const INNER_R = 64
-const NUM_R = 24
-
 function posAt(idx: number, of: number, r: number) {
   const a = (idx / of) * Math.PI * 2 - Math.PI / 2
-  return { x: CX + Math.cos(a) * r, y: CX + Math.sin(a) * r }
+  return { x: CX.value + Math.cos(a) * r, y: CX.value + Math.sin(a) * r }
 }
 
 const hourItems = computed(() => {
   const items: { value: number; label: string; x: number; y: number }[] = []
   for (let i = 0; i < 12; i++) {
     const h = i === 0 ? 12 : i
-    const p = posAt(i, 12, OUTER_R)
+    const p = posAt(i, 12, OUTER_R.value)
     items.push({ value: h, label: String(h), ...p })
   }
   if (props.use24h) {
     for (let i = 0; i < 12; i++) {
       const h = i === 0 ? 0 : i + 12
-      const p = posAt(i, 12, INNER_R)
+      const p = posAt(i, 12, INNER_R.value)
       items.push({ value: h, label: pad(h), ...p })
     }
   }
@@ -96,23 +157,36 @@ const hourItems = computed(() => {
 const minuteItems = computed(() =>
   Array.from({ length: 12 }, (_, i) => {
     const m = i * 5
-    const p = posAt(i, 12, OUTER_R)
+    const p = posAt(i, 12, OUTER_R.value)
     return { value: m, label: pad(m), ...p }
   }),
+)
+
+const dialItems = computed(() => (step.value === 'hour' ? hourItems.value : minuteItems.value))
+// ClockText's isTheSelectedValue: the hour, or the minute rounded to the nearest number on the face
+const dialSelected = computed(() =>
+  step.value === 'hour' ? selectedHour.value : (Math.round(selectedMinute.value / 5) * 5) % 60,
 )
 
 const handEnd = computed(() => {
   if (step.value === 'hour') {
     const h = selectedHour.value
     const isInner = props.use24h && (h === 0 || h > 12)
-    const r = isInner ? INNER_R : OUTER_R
+    const r = isInner ? INNER_R.value : OUTER_R.value
     const a = ((h % 12) / 12) * Math.PI * 2 - Math.PI / 2
-    return { x: CX + Math.cos(a) * r, y: CX + Math.sin(a) * r }
+    return { x: CX.value + Math.cos(a) * r, y: CX.value + Math.sin(a) * r }
   }
   const m = selectedMinute.value
   const a = (m / 60) * Math.PI * 2 - Math.PI / 2
-  return { x: CX + Math.cos(a) * OUTER_R, y: CX + Math.sin(a) * OUTER_R }
+  return { x: CX.value + Math.cos(a) * OUTER_R.value, y: CX.value + Math.sin(a) * OUTER_R.value }
 })
+
+// ── Semantics ──────────────────────────────────────────────────────
+// numberContentDescription: "3 o'clock" (12-hour), "15 hours" (24-hour), "45 minutes"
+function valueText(sel: 'hour' | 'minute', n: number) {
+  const t = sel === 'minute' ? locale.timeMinuteValue : props.use24h ? locale.timeHour24Value : locale.timeHourValue
+  return t.replace('{n}', String(n))
+}
 
 // ── Dial pointer interaction ───────────────────────────────────────
 function getDialAngle(e: MouseEvent | Touch) {
@@ -186,19 +260,33 @@ function onDialTouch(e: TouchEvent) {
   svg.addEventListener('touchend', onEnd)
 }
 
-function selectHour(h: number) {
-  selectedHour.value = h
-  step.value = 'minute'
+// A click with no pointer behind it (detail 0: Enter / Space, a screen reader) picks without moving on to the
+// minutes, as Compose's autoSwitchToMinute = !a11yServicesEnabled && !isKeyboardMode
+function onDialItem(value: number, e: MouseEvent) {
+  if (step.value === 'hour') {
+    selectedHour.value = value
+    if (e.detail > 0) step.value = 'minute'
+  } else {
+    selectedMinute.value = value
+  }
+}
+
+// Arrow keys move the focus round the face (ClockText's onKeyEvent: Down / Right next, Up / Left previous, looping;
+// in 24-hour mode the outer ring's last number leads to the inner ring's first and back)
+function onDialKey(e: KeyboardEvent, index: number) {
+  const next = e.key === 'ArrowDown' || e.key === 'ArrowRight'
+  const prev = e.key === 'ArrowUp' || e.key === 'ArrowLeft'
+  if (!next && !prev) return
+  e.preventDefault()
+  const n = dialItems.value.length
+  const to = (index + (next ? 1 : -1) + n) % n
+  dialEl.value?.querySelectorAll<HTMLElement>('[role="radio"]')[to]?.focus()
 }
 
 // ── Scroll mode ────────────────────────────────────────────────────
 // MTimeScroll speaks 24-hour HH:MM; the dialog keeps a 1–12 hour plus period in 12-hour mode
 const scrollTime = computed({
-  get() {
-    let h = selectedHour.value
-    if (!props.use24h) h = (h % 12) + (period.value === 'PM' ? 12 : 0)
-    return `${pad(h)}:${pad(selectedMinute.value)}`
-  },
+  get: () => currentTime.value,
   set(t: string) {
     const { h, m } = parseTime(t)
     if (props.use24h) {
@@ -212,7 +300,7 @@ const scrollTime = computed({
 })
 
 const toggleIcon = computed(() =>
-  inputMode.value !== 'input' ? 'keyboard' : props.mode === 'scroll' ? 'swipe_vertical' : 'schedule',
+  view.value !== 'input' ? 'keyboard' : props.mode === 'scroll' ? 'swipe_vertical' : 'schedule',
 )
 // AM/PM in the app's language, from Intl, as MTimeScroll (the values stay 'AM'/'PM')
 const periods = computed(() => {
@@ -229,21 +317,25 @@ const periods = computed(() => {
 })
 
 const toggleLabel = computed(() =>
-  inputMode.value !== 'input'
+  view.value !== 'input'
     ? locale.timeToggleKeyboard
     : props.mode === 'scroll' ? locale.timeToggleScroll : locale.timeToggleDial,
 )
+// TimePickerDialogDefaults.Title(displayMode): "Select time", or "Enter time" for the keyboard input
+const headline = computed(() => props.title || (view.value === 'input' ? locale.enterTime : locale.selectTime))
+// The uncontained form with the toggle in a side column (Compose's TimeScroll / TimeInput(toggle = …))
+const sideToggle = computed(() => props.inline && props.toggle && view.value !== 'dial')
 
 // ── Input mode ─────────────────────────────────────────────────────
 const inputHour = ref('')
 const inputMinute = ref('')
 
-watch(inputMode, (mode) => {
-  if (mode === 'input') {
+watch(view, (v) => {
+  if (v === 'input') {
     inputHour.value = pad(selectedHour.value)
     inputMinute.value = pad(selectedMinute.value)
   }
-})
+}, { immediate: true })
 
 function clampInput() {
   let h = parseInt(inputHour.value) || 0
@@ -262,12 +354,32 @@ function clampInput() {
   inputMinute.value = pad(m)
 }
 
+// A valid typed value takes effect as it's typed (TimeInputTransformation); blur or OK clamp the rest
+function onTypedHour() {
+  const h = Number(inputHour.value)
+  if (inputHour.value !== '' && Number.isInteger(h) && (props.use24h ? h >= 0 && h <= 23 : h >= 1 && h <= 12)) selectedHour.value = h
+}
+function onTypedMinute() {
+  const m = Number(inputMinute.value)
+  if (inputMinute.value !== '' && Number.isInteger(m) && m >= 0 && m <= 59) selectedMinute.value = m
+}
+// ImeAction.Next on the hour field
+function hourEnter() {
+  nextTick(() => inputMinuteEl.value?.focus())
+}
+
+// TimeInputTokens: 96 × 72 fields in display-medium beside a 52 × 72 toggle; vibrant 100 × 120 in display-large
+// (136 tall in the uncontained form) beside a 56 × 120 toggle
+const inputW = computed(() => (props.vibrant ? 100 : 96))
+const inputH = computed(() => (props.vibrant ? (sideToggle.value ? 136 : 120) : 72))
+
 // ── Colors and shapes (TimePickerDefaults.colors() / vibrantColors(), shapes()) ──
 // The hour / minute selectors: TimeSelector{Selected,Unselected}ContainerColor (primary-container, surface-container-
-// highest) and 8dp corners; vibrant: both surface-container-lowest, the selected digits primary, 16dp (CornerLarge)
+// highest) and 8dp corners; vibrant: both surface-container-lowest, the selected digits primary with a 2dp primary
+// border (TimeSelector's vibrant BorderStroke), 16dp (CornerLarge)
 function selectorClass(active: boolean) {
   if (props.vibrant) {
-    return ['rounded-lg bg-surface-container-lowest', active ? 'text-primary' : 'text-on-surface cursor-pointer hover:bg-on-surface/8']
+    return ['rounded-lg bg-surface-container-lowest', active ? 'text-primary border-2 border-primary' : 'text-on-surface cursor-pointer hover:bg-on-surface/8']
   }
   return ['rounded-sm', active ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-highest text-on-surface cursor-pointer hover:bg-on-surface/8']
 }
@@ -275,8 +387,8 @@ function selectorClass(active: boolean) {
 // with its outline kept; vibrant: surface-container-lowest with no outline, primary digits and outline when focused
 const inputClass = computed(() =>
   props.vibrant
-    ? 'rounded-lg border border-transparent bg-surface-container-lowest text-on-surface focus:border-2 focus:border-primary focus:text-primary'
-    : 'rounded-sm border border-outline bg-surface-container-highest text-on-surface focus:border-2 focus:bg-primary-container focus:text-on-primary-container',
+    ? 'text-display-large rounded-lg border border-transparent bg-surface-container-lowest text-on-surface focus:border-2 focus:border-primary focus:text-primary'
+    : 'text-display-medium rounded-sm border border-outline bg-surface-container-highest text-on-surface focus:border-2 focus:bg-primary-container focus:text-on-primary-container',
 )
 const pm = computed({
   get: () => period.value === 'PM',
@@ -285,62 +397,81 @@ const pm = computed({
 
 // ── Actions ────────────────────────────────────────────────────────
 function confirm() {
-  if (inputMode.value === 'input') clampInput()
-  let h = selectedHour.value
-  if (!props.use24h) {
-    if (period.value === 'AM') h = h === 12 ? 0 : h
-    else h = h === 12 ? 12 : h + 12
-  }
-  emit('confirm', `${pad(h)}:${pad(selectedMinute.value)}`)
+  if (view.value === 'input') clampInput()
+  emit('confirm', currentTime.value)
 }
 </script>
 
 <template>
-  <div :class="vibrant ? 'p-3' : 'px-6 pt-6 pb-4'">
+  <!-- VibrantTimePickerCustomLayout: 12dp around, 24dp beside a landscape dial -->
+  <div :class="inline ? undefined : vibrant ? (horizontal ? 'px-6 py-3' : 'p-3') : 'px-6 pt-6 pb-4'">
     <!-- Title (a vibrant picker has none: VibrantTimePickerCustomLayout) -->
-    <p v-if="!vibrant" class="mb-5 text-label-medium text-on-surface-variant">
-      {{ title || locale.selectTime }}
+    <p v-if="!vibrant && !inline" class="mb-5 text-label-medium text-on-surface-variant">
+      {{ headline }}
     </p>
 
     <!-- ── Dial mode ───────────────────────────────────── -->
-    <template v-if="inputMode === 'dial'">
-      <!-- Time display + AM/PM -->
-      <div class="mb-5 flex items-center justify-center gap-2">
-        <button
-          type="button"
-          class="flex h-20 min-w-[96px] items-center justify-center text-display-large transition-colors"
-          :class="selectorClass(step === 'hour')"
-          @click="step = 'hour'"
-        >
-          {{ pad(selectedHour) }}
-        </button>
+    <div v-if="view === 'dial'" :class="horizontal ? 'flex items-center justify-center' : undefined">
+      <!-- Time display + AM/PM: a row over the dial, or (landscape) a column beside it with the AM/PM row under it -->
+      <div :class="horizontal ? 'flex flex-col' : 'mb-5 flex items-center justify-center'">
+        <!-- The selectors are one group of radios, always left to right -->
+        <div class="flex items-center" dir="ltr" role="radiogroup">
+          <button
+            type="button"
+            role="radio"
+            :aria-checked="step === 'hour'"
+            :aria-label="`${locale.timeHourSelection}, ${valueText('hour', selectedHour)}`"
+            class="flex items-center justify-center text-display-large transition-colors"
+            :class="selectorClass(step === 'hour')"
+            :style="{ width: `${selectorW}px`, height: `${selectorH}px` }"
+            @click="step = 'hour'"
+          >
+            {{ pad(selectedHour) }}
+          </button>
 
-        <span class="text-display-large text-on-surface">:</span>
+          <span aria-hidden="true" class="flex items-center justify-center text-display-large text-on-surface" :class="vibrant ? 'w-4' : 'w-6'">:</span>
 
-        <button
-          type="button"
-          class="flex h-20 min-w-[96px] items-center justify-center text-display-large transition-colors"
-          :class="selectorClass(step === 'minute')"
-          @click="step = 'minute'"
-        >
-          {{ pad(selectedMinute) }}
-        </button>
+          <button
+            type="button"
+            role="radio"
+            :aria-checked="step === 'minute'"
+            :aria-label="`${locale.timeMinuteSelection}, ${valueText('minute', selectedMinute)}`"
+            class="flex items-center justify-center text-display-large transition-colors"
+            :class="selectorClass(step === 'minute')"
+            :style="{ width: `${selectorW}px`, height: `${selectorH}px` }"
+            @click="step = 'minute'"
+          >
+            {{ pad(selectedMinute) }}
+          </button>
+        </div>
 
-        <!-- AM / PM toggle -->
-        <MPeriodToggle v-if="!use24h" v-model:pm="pm" class="ms-2" :periods="periods" :vibrant="vibrant" />
+        <!-- AM / PM toggle: beside the fields 4dp away (16 vibrant), or the landscape row 16dp under them -->
+        <MPeriodToggle
+          v-if="!use24h"
+          v-model:pm="pm"
+          :layout="horizontal ? 'row' : 'stack'"
+          :class="horizontal ? 'mt-4' : vibrant ? 'ms-4' : 'ms-1'"
+          :height="selectorH"
+          :periods="periods"
+          :vibrant="vibrant"
+        />
       </div>
 
-      <!-- Clock dial -->
+      <!-- Clock dial: 36dp from the fields in landscape (52 vibrant) -->
       <div
         ref="dialEl"
-        class="relative mx-auto h-[256px] w-[256px] select-none"
+        role="radiogroup"
+        :aria-label="step === 'hour' ? locale.timeHourSelection : locale.timeMinuteSelection"
+        class="relative shrink-0 select-none"
+        :class="horizontal ? undefined : 'mx-auto'"
+        :style="{ width: `${SIZE}px`, height: `${SIZE}px`, marginInlineStart: horizontal ? `${vibrant ? 52 : 36}px` : undefined }"
         @mousedown="onDialDown"
         @touchstart.prevent="onDialTouch"
       >
         <!-- ClockDialColor; vibrant: surface-container-lowest -->
         <div class="absolute inset-0 rounded-full" :class="vibrant ? 'bg-surface-container-lowest' : 'bg-surface-container-highest'" />
 
-        <svg class="pointer-events-none absolute inset-0" viewBox="0 0 256 256">
+        <svg class="pointer-events-none absolute inset-0" :viewBox="`0 0 ${SIZE} ${SIZE}`">
           <line
             :x1="CX" :y1="CX"
             :x2="handEnd.x" :y2="handEnd.y"
@@ -350,93 +481,117 @@ function confirm() {
           <circle :cx="handEnd.x" :cy="handEnd.y" :r="NUM_R" fill="var(--color-primary)" />
         </svg>
 
-        <template v-if="step === 'hour'">
-          <button
-            v-for="item in hourItems"
-            :key="'h' + item.value"
-            type="button"
-            class="pointer-events-auto absolute flex h-10 w-10 items-center justify-center rounded-full text-body-large transition-colors"
-            :class="
-              item.value === selectedHour
-                ? 'text-on-primary font-medium'
-                : 'text-on-surface cursor-pointer'
-            "
-            :style="{
-              left: `${item.x}px`,
-              top: `${item.y}px`,
-              transform: 'translate(-50%, -50%)',
-            }"
-            @click.stop="selectHour(item.value)"
-          >
-            {{ item.label }}
-          </button>
-        </template>
-
-        <template v-else>
-          <button
-            v-for="item in minuteItems"
-            :key="'m' + item.value"
-            type="button"
-            class="pointer-events-auto absolute flex h-10 w-10 items-center justify-center rounded-full text-body-large transition-colors"
-            :class="
-              item.value === selectedMinute
-                ? 'text-on-primary font-medium'
-                : 'text-on-surface cursor-pointer'
-            "
-            :style="{
-              left: `${item.x}px`,
-              top: `${item.y}px`,
-              transform: 'translate(-50%, -50%)',
-            }"
-            @click.stop="selectedMinute = item.value"
-          >
-            {{ item.label }}
-          </button>
-        </template>
+        <button
+          v-for="(item, index) in dialItems"
+          :key="`${step}-${item.value}`"
+          type="button"
+          role="radio"
+          :aria-checked="item.value === dialSelected"
+          :aria-label="valueText(step, item.value)"
+          :tabindex="item.value === dialSelected ? 0 : -1"
+          class="pointer-events-auto absolute flex h-10 w-10 items-center justify-center rounded-full text-body-large transition-colors outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+          :class="
+            (step === 'hour' ? item.value === selectedHour : item.value === selectedMinute)
+              ? 'text-on-primary font-medium'
+              : 'text-on-surface cursor-pointer'
+          "
+          :style="{
+            left: `${item.x}px`,
+            top: `${item.y}px`,
+            transform: 'translate(-50%, -50%)',
+          }"
+          @click.stop="onDialItem(item.value, $event)"
+          @keydown="onDialKey($event, index)"
+        >
+          {{ item.label }}
+        </button>
       </div>
-    </template>
+    </div>
 
     <!-- ── Scroll mode ─────────────────────────────────── -->
-    <div v-else-if="inputMode === 'scroll'" class="flex justify-center pb-4">
-      <MTimeScroll v-model="scrollTime" :use24h="use24h" :minute-step="minuteStep" />
+    <div v-else-if="view === 'scroll'" class="flex justify-center" :class="inline ? undefined : 'pb-4'">
+      <MTimeScroll v-model="scrollTime" :use24h="use24h" :minute-step="minuteStep" :vibrant="vibrant">
+        <template v-if="sideToggle" #toggle>
+          <MIconButton :icon="toggleIcon" :label="toggleLabel" @click="toggleDisplay" />
+        </template>
+      </MTimeScroll>
     </div>
 
     <!-- ── Input mode ──────────────────────────────────── -->
-    <div v-else class="mx-auto flex items-center justify-center gap-2 py-8">
-      <input
-        ref="inputHourEl"
-        v-model="inputHour"
-        type="text"
-        maxlength="2"
-        class="h-20 w-[96px] text-center text-display-large outline-none transition-colors"
-        :class="inputClass"
-        @blur="clampInput"
+    <div v-else class="mx-auto flex items-start justify-center" :class="inline ? undefined : 'py-6'">
+      <!-- The fields stay left to right; each has its "Hour" / "Minute" supporting text (TimeInput's SupportingText) -->
+      <div class="flex items-start" dir="ltr">
+        <div class="flex flex-col" :style="{ width: `${inputW}px` }">
+          <input
+            ref="inputHourEl"
+            v-model="inputHour"
+            type="text"
+            inputmode="numeric"
+            maxlength="2"
+            :aria-labelledby="`${uid}-h`"
+            class="w-full text-center outline-none transition-colors"
+            :class="inputClass"
+            :style="{ height: `${inputH}px` }"
+            @input="onTypedHour"
+            @blur="clampInput"
+            @keydown.enter.prevent="hourEnter"
+          />
+          <span :id="`${uid}-h`" class="min-h-8 pt-[7px] text-body-small text-on-surface-variant">{{ locale.timeHourLabel }}</span>
+        </div>
+        <span
+          aria-hidden="true"
+          class="flex items-center justify-center text-display-large text-on-surface"
+          :class="vibrant ? 'w-4' : 'w-6'"
+          :style="{ height: `${inputH}px` }"
+        >:</span>
+        <div class="flex flex-col" :style="{ width: `${inputW}px` }">
+          <input
+            ref="inputMinuteEl"
+            v-model="inputMinute"
+            type="text"
+            inputmode="numeric"
+            maxlength="2"
+            :aria-labelledby="`${uid}-m`"
+            class="w-full text-center outline-none transition-colors"
+            :class="inputClass"
+            :style="{ height: `${inputH}px` }"
+            @input="onTypedMinute"
+            @blur="clampInput"
+          />
+          <span :id="`${uid}-m`" class="min-h-8 pt-[7px] text-body-small text-on-surface-variant">{{ locale.timeMinuteLabel }}</span>
+        </div>
+      </div>
+      <!-- The uncontained side column (AM / PM pills, then the toggle), or the AM / PM stack -->
+      <div v-if="sideToggle" class="ms-1 flex h-[140px] min-w-12 flex-col items-center">
+        <MPeriodToggle v-if="!use24h" v-model:pm="pm" layout="side" :periods="periods" />
+        <div class="flex size-12 items-center justify-center" :class="use24h ? 'mt-[84px]' : 'mt-1'">
+          <MIconButton :icon="toggleIcon" :label="toggleLabel" @click="toggleDisplay" />
+        </div>
+      </div>
+      <MPeriodToggle
+        v-else-if="!use24h"
+        v-model:pm="pm"
+        :class="vibrant ? 'ms-2' : 'ms-1'"
+        :height="vibrant ? 120 : 72"
+        :periods="periods"
+        :vibrant="vibrant"
       />
-      <span class="text-display-large text-on-surface">:</span>
-      <input
-        ref="inputMinuteEl"
-        v-model="inputMinute"
-        type="text"
-        maxlength="2"
-        class="h-20 w-[96px] text-center text-display-large outline-none transition-colors"
-        :class="inputClass"
-        @blur="clampInput"
-      />
-      <!-- AM / PM toggle -->
-      <MPeriodToggle v-if="!use24h" v-model:pm="pm" class="ms-2" :periods="periods" :vibrant="vibrant" />
     </div>
 
-    <!-- Footer -->
-    <div class="mt-2 flex items-center justify-between">
+    <!-- Footer (inline: only the toggle under the dial, when asked for) -->
+    <div v-if="!inline" class="mt-2 flex items-center justify-between">
       <MIconButton
         :icon="toggleIcon"
         :label="toggleLabel"
-        @click="inputMode = inputMode === 'input' ? mode : 'input'"
+        @click="toggleDisplay"
       />
       <div class="flex gap-2">
         <MButton variant="text" @click="emit('cancel')">{{ locale.cancel }}</MButton>
         <MButton variant="text" @click="confirm">{{ locale.ok }}</MButton>
       </div>
+    </div>
+    <div v-else-if="toggle && view === 'dial'" class="mt-2 flex">
+      <MIconButton :icon="toggleIcon" :label="toggleLabel" @click="toggleDisplay" />
     </div>
   </div>
 </template>

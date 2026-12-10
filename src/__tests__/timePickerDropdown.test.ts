@@ -24,7 +24,8 @@ describe('MTimePicker dropdown', () => {
     // the outer ring 1–12 and the inner ring 00, 13–23
     expect(byText('13')).toBeTruthy()
     expect(byText('00')).toBeTruthy()
-    byText('15')!.click() // hour 15, moves on to the minutes
+    // a pointer click (detail 1) on hour 15 moves on to the minutes
+    byText('15')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
     await tick()
     byText('45')!.click()
     await tick()

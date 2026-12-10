@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * A time field whose picker opens under it: M3's time picker (clock dial, with a keyboard toggle to typed hour and
- * minute), the same content as MTimePickerModal, which `mode="modal"` opens instead.
+ * minute; or scroll wheels with `picker="scroll"`), the same content as MTimePickerModal, which `mode="modal"` opens
+ * instead.
  *
  * @event update:modelValue Emitted with the picked time.
  */
@@ -51,11 +52,17 @@ const props = withDefaults(defineProps<{
   use24h?: boolean
   /** Overrides the auto-detected background color used to cut the floating label out of the border */
   fieldBg?: string
-  /** How it opens: a panel under the field (`docked`), or the same picker as a dialog (`modal`, its `MTimePickerModal`) */
   /** M3 Expressive's vibrant picker (Compose's VibrantTimePickerDialog look), in the panel and in the dialog */
   vibrant?: boolean
+  /** How it opens: a panel under the field (`docked`), or the same picker as a dialog (`modal`, its `MTimePickerModal`) */
   mode?: 'docked' | 'modal'
-}>(), { minuteStep: 5, use24h: true })
+  /** How the time is picked before switching to keyboard input: a clock `dial`, or `scroll` wheels (MTimeScroll); MTimePickerModal's `mode` */
+  picker?: 'dial' | 'scroll'
+  /** What it opens on: the `picker` or the keyboard `input` (Compose's TimePickerDisplayMode) */
+  displayMode?: 'picker' | 'input'
+  /** The dial's layout in the dialog (`mode="modal"`): `vertical`, `horizontal` (dial beside the fields) or `auto` (by the viewport's orientation) */
+  layout?: 'vertical' | 'horizontal' | 'auto'
+}>(), { minuteStep: 5, use24h: true, picker: 'dial', displayMode: 'picker', layout: 'vertical' })
 
 const locale = useLocale()
 
@@ -186,6 +193,8 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
             :minute-step="minuteStep"
             :title="label"
             :vibrant="vibrant"
+            :mode="picker"
+            :display-mode="displayMode"
             @confirm="pick"
             @cancel="open = false"
           />
@@ -201,6 +210,9 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
       :minute-step="minuteStep"
       :title="label || undefined"
       :vibrant="vibrant"
+      :mode="picker"
+      :display-mode="displayMode"
+      :layout="layout"
       @update:show="open = $event"
       @update:model-value="emit('update:modelValue', $event)"
     />

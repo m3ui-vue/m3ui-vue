@@ -80,6 +80,12 @@ export interface M3Locale {
   timeToggleKeyboard: string
   timeToggleDial: string
   timeToggleScroll: string
+  enterTime: string
+  timeHourValue: string
+  timeHour24Value: string
+  timeMinuteValue: string
+  timeHourLabel: string
+  timeMinuteLabel: string
   sheetExpand: string
   sheetCollapse: string
   sheetDismiss: string
@@ -1167,6 +1173,12 @@ export const defaultLocale: M3Locale = {
   timeToggleKeyboard: 'Switch to text input mode',
   timeToggleDial: 'Switch to clock mode',
   timeToggleScroll: 'Switch to scroll mode',
+  enterTime: 'Enter time',
+  timeHourValue: "{n} o'clock",
+  timeHour24Value: '{n} hours',
+  timeMinuteValue: '{n} minutes',
+  timeHourLabel: 'Hour',
+  timeMinuteLabel: 'Minute',
   sheetExpand: 'Expand bottom sheet',
   sheetCollapse: 'Collapse bottom sheet',
   sheetDismiss: 'Dismiss bottom sheet',

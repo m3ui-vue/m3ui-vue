@@ -4,12 +4,18 @@
  * MTimeScroll) and a keyboard input mode. Supports AM/PM toggle and 24h format. Its content is shared with
  * MTimePicker's dropdown panel (_MTimePickerContent).
  *
+ * Like Compose's TimePickerDialog it can open straight on the keyboard input (`displayMode="input"`), and lays the
+ * dial beside the time fields (`layout="horizontal"`, or `"auto"` on a landscape viewport).
+ *
  * @event update:modelValue Emitted when a time is confirmed — powers v-model
  * @event update:show Emitted when the dialog opens or closes — powers v-model:show
+ * @event update:displayMode Emitted when the keyboard toggle switches between picker and input — powers v-model:display-mode
  */
+import { computed, ref, watch } from 'vue'
 import MDialog from './MDialog.vue'
 import MTimePickerContent from './_MTimePickerContent.vue'
 import { useLocale } from '../composables/useLocale'
+import { useTimePickerLayout, type TimePickerLayout } from '../composables/_useTimePickerLayout'
 
 const props = withDefaults(defineProps<{
   /** Selected time in HH:MM format (v-model) */
@@ -30,8 +36,20 @@ const props = withDefaults(defineProps<{
    * with the selected digits in primary
    */
   vibrant?: boolean
+  /**
+   * What it opens on (Compose's TimePickerDisplayMode): the `picker` (the dial, or the wheels with `mode="scroll"`)
+   * or the keyboard `input`; the toggle switches between them (v-model:display-mode)
+   */
+  displayMode?: 'picker' | 'input'
+  /**
+   * The dial's layout (Compose's TimePickerLayoutType): the time fields over the dial (`vertical`), beside it
+   * (`horizontal`), or `auto`: beside it while the viewport is wider than tall, as Compose's default on Android
+   */
+  layout?: TimePickerLayout
 }>(), {
   vibrant: false,
+  displayMode: 'picker',
+  layout: 'vertical',
   modelValue: null,
   show: false,
   use24h: false,
@@ -43,7 +61,21 @@ const locale = useLocale()
 const emit = defineEmits<{
   'update:modelValue': [string | null]
   'update:show': [boolean]
+  'update:displayMode': ['picker' | 'input']
 }>()
+
+// The shown mode, for the dialog's name and width; reset to the prop each time it opens
+const display = ref(props.displayMode)
+watch(() => [props.show, props.displayMode] as const, () => { display.value = props.displayMode })
+function onDisplay(m: 'picker' | 'input') {
+  display.value = m
+  emit('update:displayMode', m)
+}
+const { horizontal } = useTimePickerLayout(() => props.layout)
+// Landscape (dial view only): 216dp of fields + 36dp (vibrant 52dp) + the 256dp dial + 24dp padding each side
+// (VibrantTimePickerCustomLayout's landscape padding too)
+const landscape = computed(() => horizontal.value && display.value === 'picker' && props.mode === 'dial')
+const maxWidth = computed(() => (landscape.value ? (props.vibrant ? '572px' : '556px') : '328px'))
 
 function cancel() { emit('update:show', false) }
 
@@ -65,8 +97,8 @@ function onDialog(open: boolean) {
   <MDialog
     :model-value="show"
     bare
-    max-width="328px"
-    :title="title || locale.selectTime"
+    :max-width="maxWidth"
+    :title="title || (display === 'input' ? locale.enterTime : locale.selectTime)"
     :class="vibrant ? 'bg-surface-container' : undefined"
     @update:model-value="onDialog"
   >
@@ -77,6 +109,9 @@ function onDialog(open: boolean) {
       :title="title"
       :mode="mode"
       :vibrant="vibrant"
+      :display-mode="displayMode"
+      :layout="layout"
+      @update:display-mode="onDisplay"
       @confirm="confirm"
       @cancel="cancel"
     />

@@ -3,11 +3,13 @@
  * A trigger-based dropdown menu, composed with `MMenuItem` and `MMenuDivider`. Items support unlimited-depth
  * nested submenus via the `#children` slot.
  *
- * @slot trigger The element that opens the menu when clicked; `open` tells whether it's open.
+ * @slot trigger The element that opens the menu when clicked; `open` tells whether it's open. Its first button or
+ *   link gets `aria-haspopup`, `aria-expanded` and `aria-controls` by itself; `props` holds them too, to bind on
+ *   another element
  * @slot default The menu's items (MMenuItem, MMenuDivider or your own markup); `close()` closes the menu.
  */
 import MPortal from './_MPortal.vue'
-import { computed, inject, nextTick, onMounted, onUnmounted, provide, ref, useSlots, watch, type VNode } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted, provide, ref, useSlots, watch, type VNode, useId } from 'vue'
 import MIcon from './MIcon.vue'
 import MMenuGroupBox from './_MMenuGroupBox.vue'
 import { splitMenuGroups, RenderNodes } from '../composables/_menuGroups'
@@ -88,6 +90,19 @@ function panelLeave(el: Element, done: () => void) {
 }
 
 const open = ref(false)
+// The menu's panel and the trigger that names it: a menu button (APG), announced as opening a menu, expanded or not
+const menuId = `m3-menu-${useId()}`
+const triggerProps = computed(() => ({ 'aria-haspopup': 'menu' as const, 'aria-expanded': open.value, 'aria-controls': open.value ? menuId : undefined }))
+const triggerTarget = () => triggerEl.value?.querySelector<HTMLElement>('button, a[href], [role=button], [tabindex]') ?? null
+function syncTrigger() {
+  const t = triggerTarget()
+  if (!t) return
+  t.setAttribute('aria-haspopup', 'menu')
+  t.setAttribute('aria-expanded', String(open.value))
+  if (open.value) t.setAttribute('aria-controls', menuId)
+  else t.removeAttribute('aria-controls')
+  if (!t.id) t.id = `${menuId}-trigger`
+}
 const triggerEl = ref<HTMLElement | null>(null)
 const dropdownEl = ref<HTMLElement | null>(null)
 const dropStyle = ref<Record<string, string>>({})
@@ -271,7 +286,10 @@ function onKeydown(e: KeyboardEvent) {
   else if (e.key === 'ArrowUp') { e.preventDefault(); moveFocus(-1) }
 }
 
+watch(open, () => nextTick(syncTrigger))
+
 onMounted(() => {
+  syncTrigger()
   document.addEventListener('mousedown', onOutsideClick)
   document.addEventListener('keydown', onKeydown)
   window.addEventListener('scroll', onScroll, true)
@@ -289,14 +307,17 @@ const origin = computed(() => `${originX.value} ${openAbove.value ? 'bottom' : '
 
 <template>
   <div ref="triggerEl" v-bind="$attrs" class="inline-block" @click="toggle">
-    <slot name="trigger" :open="open" />
+    <slot name="trigger" :open="open" :props="triggerProps" />
   </div>
 
   <MPortal>
     <Transition :css="false" @enter="panelEnter" @leave="panelLeave">
       <div
         v-if="open"
+        :id="menuId"
         ref="dropdownEl"
+        role="menu"
+        :aria-labelledby="triggerTarget()?.id || undefined"
         class="fixed z-500 min-w-48"
         :class="[
           variant === 'expressive' ? 'rounded-lg' : 'rounded-xs',
@@ -328,6 +349,7 @@ const origin = computed(() => `${originX.value} ${openAbove.value ? 'bottom' : '
                 <!-- Back: a header row in the menu's own item metrics, labelled like an M3 menu group, then a divider -->
                 <button
                   type="button"
+                  role="menuitem"
                   class="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-start text-label-large font-medium outline-none transition-colors focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3"
                   :class="color === 'vibrant' ? 'text-on-tertiary-container hover:bg-on-tertiary-container/8' : 'text-on-surface-variant hover:bg-on-surface/8'"
                   @click="popNav"

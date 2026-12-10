@@ -17,7 +17,7 @@
  */
 import MPortal from './_MPortal.vue'
 import { vRipple } from '../directives/vRipple'
-import { computed, inject, nextTick, onMounted, onUnmounted, ref, useSlots, watch, type VNode } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, useSlots, watch, type VNode, useId } from 'vue'
 import { splitMenuGroups, RenderNodes } from '../composables/_menuGroups'
 import MIcon from './MIcon.vue'
 import MMenuGroupBox from './_MMenuGroupBox.vue'
@@ -168,6 +168,7 @@ const itemEl = ref<HTMLElement>()
 const controlEl = ref<HTMLElement | { $el: HTMLElement }>()
 const iconSlotEl = ref<HTMLElement>()
 const showSub = ref(false)
+const controlId = `m3-menuitem-${useId()}`
 // A flyout submenu is its own popup in Compose (MenuWithCascadingMenusSample), so it opens and closes as the menu
 // does: scale on FastSpatial and alpha on FastEffects, from the side touching its item (calculateTransformOrigin)
 const menuSpeed = inject<(() => number) | null>('m-menu-speed', null)
@@ -289,7 +290,8 @@ function onSubPointerLeave(e: PointerEvent) {
       v-ripple="{ disabled }"
       :to="to || undefined"
       :type="to ? undefined : 'button'"
-      :role="selectable ? (checkable ? 'menuitemcheckbox' : 'menuitemradio') : undefined"
+      :id="controlId"
+      :role="selectable ? (checkable ? 'menuitemcheckbox' : 'menuitemradio') : 'menuitem'"
       :aria-checked="selectable ? on : undefined"
       class="group flex items-center gap-3 text-start transition-colors outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3"
       :class="selectable
@@ -353,6 +355,8 @@ function onSubPointerLeave(e: PointerEvent) {
       <Transition :css="false" @enter="subEnter" @leave="subMotion.leave">
         <div
           v-if="showSub"
+          role="menu"
+          :aria-labelledby="controlId"
           class="m3-submenu min-w-44"
           :class="[expressive ? 'rounded-lg' : 'rounded-xs', subGrouped ? '' : 'shadow-elevation-2']"
           :style="subStyle"

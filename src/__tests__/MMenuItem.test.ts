@@ -19,7 +19,7 @@ function inMenu(props: Record<string, unknown>) {
 describe('MMenuItem', () => {
   it('stays a plain item without selected or checked', () => {
     const { button } = inMenu({})
-    expect(button.attributes('role')).toBeUndefined()
+    expect(button.attributes('role')).toBe('menuitem')
     expect(button.attributes('aria-checked')).toBeUndefined()
   })
 

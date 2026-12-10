@@ -69,7 +69,7 @@ describe('MMenu', () => {
       document.querySelector<HTMLElement>('.trigger')!.click()
       await nextTick()
       await settle()
-      document.querySelector<HTMLElement>('[aria-haspopup="menu"]')!.click()
+      document.querySelector<HTMLElement>('[role=menu] [aria-haspopup="menu"]')!.click()
       await nextTick()
       const level = document.querySelector<HTMLElement>('[data-menu-level="1"]')!
       const box = level.parentElement!

@@ -229,6 +229,7 @@ onUnmounted(() => {
       <div
         v-if="visible"
         ref="panelEl"
+        role="menu"
         tabindex="-1"
         class="fixed z-[500] min-w-48 outline-none"
         :class="[
@@ -261,6 +262,7 @@ onUnmounted(() => {
               <!-- Back: a header row in the menu's own item metrics, labelled like an M3 menu group, then a divider -->
               <button
                 type="button"
+                role="menuitem"
                 class="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-start text-label-large font-medium outline-none transition-colors focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3"
                 :class="color === 'vibrant' ? 'text-on-tertiary-container hover:bg-on-tertiary-container/8' : 'text-on-surface-variant hover:bg-on-surface/8'"
                 @click="popNav"

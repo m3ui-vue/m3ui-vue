@@ -16,9 +16,9 @@ import MIcon from './MIcon.vue'
 import { useSplitAttrs } from '../composables/_splitAttrs'
 import { useLocale } from '../composables/useLocale'
 import MIconButton from './MIconButton.vue'
-import { useFieldBg } from '../composables/useFieldBg'
 import { useDebounce } from '../composables/useDebounce'
-import { FIELD_PADDING_END, fieldLabelClasses, fieldLabelColor, fieldLayoutVariant, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
+import { vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
+import MFieldShell from './_MFieldShell.vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -34,6 +34,17 @@ const props = withDefaults(
     variant?: 'filled' | 'outlined'
     /** The expressive look (Compose's `roundedShape` + `tonalColors()`): 12dp corners all round; filled on `surface-container` with no indicator line, outlined with an `outline-variant` border and its label inside the box */
     tonal?: boolean
+    /**
+     * Where the label sits (Compose's TextFieldLabelPosition): `'inside'` the box (filled's default, and a tonal
+     * outlined field's), `'cutout'` into the outlined border (outlined's default), or `'above'` the box, always small
+     */
+    labelPosition?: 'inside' | 'cutout' | 'above'
+    /** Keeps the label small even when the field is empty and unfocused (Compose's `isAlwaysMinimized`) */
+    labelAlwaysMinimized?: boolean
+    /** Text before the value, e.g. `$` (Compose's `prefix`), shown while the field is focused or filled */
+    prefix?: string
+    /** Text after the value, e.g. `kg` (Compose's `suffix`), shown while the field is focused or filled */
+    suffix?: string
     /** Minimum allowed value */
     min?: number
     /** Maximum allowed value */
@@ -85,7 +96,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{ blur: []; 'update:modelValue': [number | null]; debounced: [number | null] }>()
 
-const rootEl = ref<HTMLElement | null>(null)
+const shell = ref<InstanceType<typeof MFieldShell> | null>(null)
 const validation = useFieldValidation({
   value: () => props.modelValue,
   rules: () => props.rules,
@@ -103,7 +114,7 @@ const validation = useFieldValidation({
 /** Its own `disabled` or its MForm's */
 const isDisabled = validation.disabled
 const { hasError, message: errorMessage, messageId } = validation
-const onFocusOut = useFocusLeave(() => rootEl.value, () => {
+const onFocusOut = useFocusLeave(() => shell.value?.root ?? null, () => {
   validation.onBlur()
   emit('blur')
 })
@@ -115,9 +126,7 @@ const id = computed(() => attrId() ?? autoId)
 function describedBy() {
   return [errorMessage.value || props.hint ? messageId : '', inputAttrs()['aria-describedby']].filter(Boolean).join(' ') || undefined
 }
-const fieldBgEl = ref<HTMLElement | null>(null)
 const inputEl = ref<HTMLInputElement | null>(null)
-const { resolvedFieldBg } = useFieldBg(fieldBgEl, () => props.fieldBg)
 
 const { debounced: emitDebounced } = useDebounce((v: number | null) => emit('debounced', v), props.debounce)
 
@@ -166,28 +175,15 @@ function onKeydown(e: KeyboardEvent) {
 // The label and the text both stop before the trailing controls
 const rightInset = computed<FieldEndInset>(() => (props.stepper ? 'end-24' : 'end-4'))
 
-const layout = computed(() => fieldLayoutVariant(props.variant, props.tonal))
+// The input's own look; the box (padding, border, shape), the label and the affixes come from _MFieldShell
 const inputClasses = computed(() => [
-  'peer block w-full text-body-large text-on-surface outline-none placeholder:text-transparent',
+  'peer block w-full text-body-large text-on-surface outline-none',
   'transition-[border-color,border-width] duration-150',
   'disabled:cursor-not-allowed disabled:text-on-surface/38',
   hasError.value ? 'caret-error' : 'caret-primary',
   'h-14',
-  props.leadingIcon ? 'ps-12' : 'ps-4',
-  FIELD_PADDING_END[rightInset.value],
-  layout.value === 'outlined' ? 'py-4' : 'pt-6 pb-2',
-  fieldBoxClasses({ variant: props.variant ?? 'filled', disabled: isDisabled.value, error: hasError.value, active: 'focus', tonal: props.tonal }),
-].join(' '))
-
-const labelClasses = computed(() =>
-  fieldLabelClasses({
-    variant: layout.value,
-    leading: !!props.leadingIcon,
-    right: rightInset.value,
-    floated: 'peer',
-    color: fieldLabelColor({ variant: props.variant, disabled: false, error: hasError.value, active: 'peer', tonal: props.tonal }),
-  }),
-)
+])
+const hasMessage = computed(() => !!(errorMessage.value || props.hint))
 
 defineExpose({
   /** Checks its rules and shows the result; resolves to whether they pass */
@@ -206,24 +202,28 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="rootEl" class="flex flex-col gap-1" @focusout="onFocusOut" v-bind="rootAttrs()">
-    <div
-      ref="fieldBgEl"
-      class="relative"
-      :class="layout === 'outlined' ? 'mt-2' : ''"
-      :style="layout === 'outlined' ? { '--field-bg': resolvedFieldBg } : undefined"
-    >
-      <div
-        v-if="leadingIcon"
-        class="pointer-events-none absolute start-3.5 flex"
-        :class="[
-          layout === 'filled' ? 'top-4.5' : 'top-4',
-          isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
-        ]"
-      >
-        <MIcon :name="leadingIcon" :size="24" :filled="leadingIconFilled" />
-      </div>
-
+  <MFieldShell
+    ref="shell"
+    v-bind="rootAttrs()"
+    :variant="variant"
+    :tonal="tonal"
+    :label-position="labelPosition"
+    :label-always-minimized="labelAlwaysMinimized"
+    :label="label"
+    :required="required"
+    :input-id="id"
+    :leading-icon="leadingIcon"
+    :leading-icon-filled="leadingIconFilled"
+    :disabled="isDisabled"
+    :error="hasError"
+    :right-inset="rightInset"
+    :field-bg="fieldBg"
+    :prefix="prefix"
+    :suffix="suffix"
+    :has-message="hasMessage"
+    @focusout="onFocusOut"
+  >
+    <template #default="{ boxClass, boxStyle, placeholderClass }">
       <input
         ref="inputEl"
         v-bind="inputAttrs()"
@@ -239,25 +239,26 @@ defineExpose({
         :max="max"
         :step="step"
         placeholder=" "
-        :class="inputClasses"
+        :class="[inputClasses, boxClass, placeholderClass]"
+        :style="boxStyle"
         v-overflow-title
         @input="onInput"
         @keydown="onKeydown"
       />
+    </template>
 
-      <label :for="id" :class="labelClasses">
-        {{ label }}<span v-if="required" class="text-error">&nbsp;*</span>
-      </label>
-
+    <template #trailing>
       <div v-if="stepper" class="absolute end-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
         <MIconButton icon="remove" :label="locale.decrease" :size="32" :disabled="isDisabled || (min !== undefined && (modelValue ?? 0) <= min)" @click="decrement" />
         <MIconButton icon="add" :label="locale.increase" :size="32" :disabled="isDisabled || (max !== undefined && (modelValue ?? 0) >= max)" @click="increment" />
       </div>
-    </div>
+    </template>
 
-    <p v-if="errorMessage" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorMessage }}</p>
-    <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
-  </div>
+    <template #after>
+      <p v-if="errorMessage" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorMessage }}</p>
+      <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
+    </template>
+  </MFieldShell>
 </template>
 
 <style scoped>

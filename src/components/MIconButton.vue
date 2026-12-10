@@ -39,11 +39,18 @@ const props = withDefaults(
     size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number
     /**
      * M3 Expressive width option (IconButtonDefaults' IconButtonWidthOption): `narrow` and `wide` keep the height and
-     * change only the width (sm: 32 / 40 / 52px). Ignored with a numeric size
+     * change only the width (sm: 32 / 40 / 52px). `uniform` (Compose's name) is the same as `default`. Ignored with a
+     * numeric size
      */
-    width?: 'narrow' | 'default' | 'wide'
+    width?: 'narrow' | 'default' | 'uniform' | 'wide'
     /** Icon size in px. Default the size tier's (or 55% of a custom pixel `size`) */
     iconSize?: number
+    /**
+     * The spec's "vibrant" colors (Compose's `outlinedIconButtonVibrantBorder`/`*VibrantColors`): an outlined button's
+     * border becomes outline-variant (OutlinedIconButtonTokens.OutlineColor) instead of following the icon color. The
+     * icon colors are already the spec's either way
+     */
+    vibrant?: boolean
     /** Disables interaction */
     disabled?: boolean
     /** Vue Router destination — renders as RouterLink instead of button */
@@ -125,7 +132,7 @@ const widthMap = {
   xl: { narrow: 104, wide: 184 },
 }
 const containerWidth = computed(() => {
-  if (typeof props.size === 'number' || !props.width || props.width === 'default') return resolved.value.px
+  if (typeof props.size === 'number' || props.width !== 'narrow' && props.width !== 'wide') return resolved.value.px
   return (widthMap[props.size] ?? widthMap.sm)[props.width]
 })
 
@@ -219,6 +226,12 @@ const disabledContainerClasses = computed(() => {
 const shapeClass = computed(() => props.shape === 'squared' ? resolved.value.squareRadius : 'rounded-full')
 
 
+// Outlined border: Compose's default border follows the content color; the vibrant one is OutlineVariant, at the
+// same 38% when disabled (outlinedIconButtonVibrantBorder)
+const outlineColor = computed(() =>
+  props.vibrant ? 'border-outline-variant disabled:border-outline-variant/38' : 'border-current',
+)
+
 // Toggle colors: the Selected*/Unselected* tokens of each variant's *IconButtonTokens. Unchecked
 // filled/tonal differ from the plain button's colors, so the checked state stands out.
 const toggleClasses = computed(() => {
@@ -230,7 +243,7 @@ const toggleClasses = computed(() => {
       return on ? 'bg-secondary text-on-secondary' : 'bg-secondary-container text-on-secondary-container'
     case 'outlined':
       // outlinedIconToggleButtonBorder: no border once checked
-      return on ? 'bg-inverse-surface text-inverse-on-surface' : 'border border-current text-on-surface-variant'
+      return on ? 'bg-inverse-surface text-inverse-on-surface' : `border ${outlineColor.value} text-on-surface-variant`
     default:
       return on ? 'text-primary' : 'text-on-surface-variant'
   }
@@ -247,7 +260,7 @@ const variantClasses = computed(() => {
     case 'outlined':
       // OutlinedIconButtonTokens' default (non-"vibrant") border tracks LocalContentColor,
       // i.e. the same on-surface-variant used for the icon itself — not a fixed outline token
-      return 'border border-current text-on-surface-variant'
+      return `border ${outlineColor.value} text-on-surface-variant`
     default:
       return 'text-on-surface-variant'
   }

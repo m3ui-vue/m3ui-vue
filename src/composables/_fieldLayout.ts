@@ -18,6 +18,15 @@ import type { Directive } from 'vue'
 export type FieldVariant = 'filled' | 'outlined'
 
 /**
+ * The layout a field's label and padding follow: its variant's, except a tonal (expressive) outlined field, whose
+ * label sits inside the box like a filled one's (Compose's ExpressiveOutlinedTextField: `tonalColors()` with
+ * `TextFieldLabelPosition.Inside`) instead of on the border
+ */
+export function fieldLayoutVariant(variant: FieldVariant | undefined, tonal?: boolean): FieldVariant {
+  return tonal ? 'filled' : variant ?? 'filled'
+}
+
+/**
  * End inset of the label (right in LTR, left in RTL), which must equal the field's end padding: `end-4` with nothing trailing,
  * `end-10` with a dropdown arrow, `end-12` with one trailing button, `end-16` with a clear button and
  * an arrow, `end-24` with two 32px buttons (MNumberField's stepper).
@@ -96,7 +105,13 @@ export type FieldLabelActive = boolean | 'peer' | 'focus-within'
  * (`ErrorHoverLabelColor`) and, outlined, `onSurface` (`HoverLabelColor`; filled keeps `onSurfaceVariant`).
  * Compose has no hover on Android: these come from the tokens, as Material Web uses them.
  */
-export function fieldLabelColor(o: { variant?: FieldVariant; disabled: boolean; error: boolean; active: FieldLabelActive }): string {
+export function fieldLabelColor(o: { variant?: FieldVariant; disabled: boolean; error: boolean; active: FieldLabelActive; tonal?: boolean }): string {
+  // Tonal (expressive, TextFieldDefaults.tonalColors()): onSurfaceVariant focused or not, error in error, 38% disabled
+  if (o.tonal) {
+    if (o.active === 'peer') return o.error ? 'text-error peer-disabled:text-on-surface-variant/38' : 'text-on-surface-variant peer-disabled:text-on-surface-variant/38'
+    if (o.disabled) return 'text-on-surface-variant/38'
+    return o.error ? 'text-error' : 'text-on-surface-variant'
+  }
   const outlined = o.variant === 'outlined'
   if (o.active === 'peer') {
     // peer-focus and peer-disabled come after peer-hover in Tailwind's variant order: they win when both apply
@@ -136,6 +151,8 @@ export interface FieldBoxOptions {
   disabled: boolean
   error: boolean
   active: FieldActive
+  /** The expressive look: `roundedShape` and `tonalColors()` */
+  tonal?: boolean
 }
 
 const DISABLED_FILLED_BG = 'bg-[color-mix(in_srgb,var(--color-on-surface)_4%,var(--color-surface-container-highest))]'
@@ -161,7 +178,37 @@ const ACTIVE_FILLED: Record<Exclude<FieldActive, boolean>, [ok: string, error: s
  * focused, `error` in error (`onErrorContainer` on hover, `ErrorHoverOutlineColor`/`ErrorHoverActiveIndicatorColor`), and disabled 12% (filled: 38%) `onSurface` with a 4% `onSurface` filled container.
  * Height, padding and cursor stay with each component.
  */
+// Tonal outlined: only the border's width marks focus (its color stays outlineVariant)
+const ACTIVE_TONAL_OUTLINED: Record<Exclude<FieldActive, boolean>, string> = {
+  focus: 'focus:border-2',
+  'focus-within': 'focus-within:border-2',
+  'focus-visible': 'focus-visible:border-2',
+}
+
+/**
+ * The expressive box (Compose's ExpressiveTextFieldSample / ExpressiveOutlinedTextFieldSample): `roundedShape`
+ * (CornerMedium, 12dp all round) and `tonalColors()`. Filled: `surfaceContainer` with no indicator line at all,
+ * `errorContainer` in error, 38% disabled. Outlined: transparent, an `outlineVariant` border (2dp focused, as every
+ * OutlinedTextField), `error` in error. No hover colors: Compose has none and tonalColors() defines none
+ */
+function tonalBoxClasses(o: FieldBoxOptions): string {
+  const css = o.active !== true && o.active !== false ? o.active : null
+  const nativeDisabled = css === 'focus'
+  if (o.variant === 'outlined') {
+    const shape = `rounded-md border bg-transparent ${o.error ? 'border-error' : 'border-outline-variant'}`
+    if (o.disabled && !nativeDisabled) return shape
+    if (o.active === true) return `${shape} border-2`
+    return css ? `${shape} ${ACTIVE_TONAL_OUTLINED[css]}${nativeDisabled ? ' disabled:border' : ''}` : shape
+  }
+  // A transparent bottom border keeps the filled box's geometry (its text sits where the classic one's does)
+  const shape = 'rounded-md border-b border-b-transparent'
+  if (nativeDisabled) return `${shape} ${o.error ? 'bg-error-container' : 'bg-surface-container'} disabled:bg-surface-container/38`
+  if (o.disabled) return `${shape} bg-surface-container/38`
+  return `${shape} ${o.error ? 'bg-error-container' : 'bg-surface-container'}`
+}
+
 export function fieldBoxClasses(o: FieldBoxOptions): string {
+  if (o.tonal) return tonalBoxClasses(o)
   const css = o.active !== true && o.active !== false ? o.active : null
   // A native input is disabled through its attribute: CSS picks the disabled look
   const nativeDisabled = css === 'focus'

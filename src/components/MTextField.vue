@@ -22,7 +22,7 @@ import { useLocale } from '../composables/useLocale'
 import { useFieldValidation } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import { useSplitAttrs } from '../composables/_splitAttrs'
-import { FIELD_PADDING_END, fieldLabelClasses, fieldLabelColor, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
+import { FIELD_PADDING_END, fieldLabelClasses, fieldLabelColor, fieldLayoutVariant, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
 
 defineOptions({ inheritAttrs: false })
 
@@ -39,6 +39,12 @@ const props = withDefaults(
     type?: string;
     /** Visual style */
     variant?: "filled" | "outlined";
+    /**
+     * The expressive look (Compose's `roundedShape` + `tonalColors()`, its ExpressiveTextFieldSample): 12dp corners
+     * all round; filled on `surface-container` with no indicator line, outlined with an `outline-variant` border and
+     * its label inside the box. The label stays `on-surface-variant` when focused
+     */
+    tonal?: boolean;
     /**
      * Puts the field in error state (red border and label). A string is also the message, so a validation
      * library's error plugs straight in: `:error="errors.email"`
@@ -131,6 +137,7 @@ const validation = useFieldValidation({
 });
 const { hasError, message: errorMessage, messageId } = validation;
 const isDisabled = validation.disabled;
+const layout = computed(() => fieldLayoutVariant(props.variant, props.tonal));
 
 function onBlur(event: FocusEvent) {
   validation.onBlur();
@@ -165,8 +172,8 @@ const inputClasses = computed(() => {
     pr,
   ];
 
-  const box = fieldBoxClasses({ variant: props.variant ?? "filled", disabled: isDisabled.value, error: hasError.value, active: "focus" });
-  if (props.variant === "outlined") {
+  const box = fieldBoxClasses({ variant: props.variant ?? "filled", disabled: isDisabled.value, error: hasError.value, active: "focus", tonal: props.tonal });
+  if (layout.value === "outlined") {
     // A dense box is too short for 16px padding: the input centers its own line
     return [...base, dense ? "py-0" : "py-4", box].join(" ");
   }
@@ -188,12 +195,12 @@ const inputClasses = computed(() => {
 
 const labelClasses = computed(() =>
   fieldLabelClasses({
-    variant: props.variant,
+    variant: layout.value,
     leading: !!props.leadingIcon,
     right: rightInset.value,
     floated: 'peer',
     density: props.multiline ? 'default' : props.density,
-    color: fieldLabelColor({ variant: props.variant, disabled: false, error: hasError.value, active: 'peer' }),
+    color: fieldLabelColor({ variant: props.variant, disabled: false, error: hasError.value, active: 'peer', tonal: props.tonal }),
   }),
 );
 
@@ -236,14 +243,14 @@ defineExpose({
     <div
       ref="fieldBgEl"
       class="relative"
-      :class="variant === 'outlined' ? 'mt-2' : ''"
-      :style="variant === 'outlined' ? { '--field-bg': resolvedFieldBg } : undefined"
+      :class="layout === 'outlined' ? 'mt-2' : ''"
+      :style="layout === 'outlined' ? { '--field-bg': resolvedFieldBg } : undefined"
     >
       <div
         v-if="leadingIcon"
         class="pointer-events-none absolute start-3.5"
         :class="[
-          multiline ? 'top-[55%] -translate-y-1/2' : density !== 'default' ? 'top-1/2 -translate-y-1/2' : variant === 'filled' ? 'top-4.5' : 'top-4',
+          multiline ? 'top-[55%] -translate-y-1/2' : density !== 'default' ? 'top-1/2 -translate-y-1/2' : layout === 'filled' ? 'top-4.5' : 'top-4',
           isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
         ]"
       >

@@ -25,6 +25,8 @@ export const jaLocale: M3Locale = {
   expand: '展開',
   collapse: '折りたたむ',
   clear: 'クリア',
+  showPassword: 'パスワードを表示',
+  hidePassword: 'パスワードを非表示',
   increase: '増やす',
   decrease: '減らす',
   columns: '列',

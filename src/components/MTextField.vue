@@ -6,15 +6,18 @@
  * `maxlength`, `pattern`, `readonly`, `aria-*`, native listeners like `@keydown`) goes on the `<input>` (or
  * `<textarea>`).
  *
- * @slot trailing Custom trailing content (e.g. an icon button) — replaces the built-in clear button when
- *   present
+ * @slot trailing Custom trailing content (e.g. an icon button) — replaces the built-in clear button (and a
+ *   password field's reveal toggle) when present
  * @event update:modelValue Emitted on every keystroke — powers v-model
  * @event debounced Emitted debounce ms after the user stops typing (only when debounce > 0)
  * @event blur Emitted when the field loses focus (wire vee-validate's `handleBlur` / Vuelidate's `$touch` here)
  * @event focus Emitted when the field gains focus
+ * @event update:passwordVisible Emitted when the reveal toggle shows or hides the password (v-model:password-visible)
  */
-import { computed, ref, useId, useSlots } from "vue";
+import { computed, nextTick, onUnmounted, ref, useId, useSlots, watch } from "vue";
 import MIcon from "./MIcon.vue";
+import MIconButton from "./MIconButton.vue";
+import MTooltip from "./MTooltip.vue";
 import MFieldShell from "./_MFieldShell.vue";
 import { useAutoGrow } from "../composables/useAutoGrow";
 import { useDebounce } from "../composables/useDebounce";
@@ -23,6 +26,7 @@ import { useFieldValidation } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import { useSplitAttrs } from '../composables/_splitAttrs'
 import { vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
+import { REVEAL_DURATION, applyShownEdit, isSingleGlyph, maskText } from '../composables/_secureText'
 
 defineOptions({ inheritAttrs: false })
 
@@ -114,6 +118,20 @@ const props = withDefaults(
      * toolbars and tables. M3 itself has only the 56px field; multiline fields ignore it
      */
     density?: "default" | "comfortable" | "compact";
+    /**
+     * With `type="password"`: a trailing eye button that shows and hides the password (Compose's SecureTextField
+     * sample, with its "Show password"/"Hide password" tooltip). Takes the clear button's place
+     */
+    revealable?: boolean;
+    /** With `type="password"`: the password shown as plain text (v-model:password-visible; TextObfuscationMode.Visible) */
+    passwordVisible?: boolean;
+    /**
+     * With `type="password"`, how hidden text looks (Compose's TextObfuscationMode): `'hidden'` (the browser's own
+     * password input) or `'reveal-last-typed'`, which shows each character typed for 1.5s before it turns into a
+     * dot. The latter is an approximation: the field is then a text input showing bullets, so a browser's password
+     * manager may not offer to save or fill it. Single-line fields only
+     */
+    obfuscation?: "hidden" | "reveal-last-typed";
   }>(),
   {
     type: "text",
@@ -122,10 +140,12 @@ const props = withDefaults(
     clearable: false,
     debounce: 0,
     density: "default",
+    passwordVisible: undefined,
+    obfuscation: "hidden",
   },
 );
 
-const emit = defineEmits<{ "update:modelValue": [string]; debounced: [string]; blur: [FocusEvent]; focus: [FocusEvent] }>();
+const emit = defineEmits<{ "update:modelValue": [string]; debounced: [string]; blur: [FocusEvent]; focus: [FocusEvent]; "update:passwordVisible": [boolean] }>();
 
 const { rootAttrs, inputAttrs, attrId } = useSplitAttrs();
 const autoId = useId();
@@ -166,10 +186,70 @@ useAutoGrow(() => (props.multiline && props.autoGrow ? textareaEl.value : null),
   value: () => props.modelValue,
 });
 
-const showClear = computed(() => props.clearable && String(props.modelValue).length > 0 && !isDisabled.value)
+// Password fields (Compose's SecureTextField): a reveal toggle, and how the hidden text is drawn
+const isPassword = computed(() => props.type === "password" && !props.multiline);
+const localVisible = ref(false);
+const pwVisible = computed(() => props.passwordVisible ?? localVisible.value);
+function togglePassword() {
+  const v = !pwVisible.value;
+  localVisible.value = v;
+  emit("update:passwordVisible", v);
+}
+const showReveal = computed(() => isPassword.value && props.revealable);
+const inputType = computed(() => (isPassword.value && (pwVisible.value || revealMode.value) ? "text" : props.type));
+// SecureTextField turns autocorrect off (KeyboardOptions); a password shown as text shouldn't be spell-checked either
+const secureTextAttrs = computed(() => (isPassword.value && inputType.value === "text" ? ({ autocapitalize: "off", autocorrect: "off", spellcheck: "false" } as Record<string, string>) : {}));
 
-// The label and the text both stop before a trailing button (the #trailing slot or the clear button)
-const rightInset = computed<FieldEndInset>(() => (slots.trailing || props.clearable ? "end-12" : "end-4"));
+// Reveal-last-typed (see _secureText.ts): the input shows `shown`, the model holds the real text
+const revealMode = computed(() => isPassword.value && !pwVisible.value && props.obfuscation === "reveal-last-typed");
+const shown = ref("");
+let composing = false;
+let revealTimer: ReturnType<typeof setTimeout> | undefined;
+function writeShown(el: HTMLInputElement, text: string) {
+  shown.value = text;
+  if (el.value === text) return;
+  const start = el.selectionStart;
+  const end = el.selectionEnd;
+  el.value = text;
+  if (start != null && document.activeElement === el) el.setSelectionRange(start, end ?? start);
+}
+watch([revealMode, () => props.modelValue], () => {
+  if (!revealMode.value) return;
+  const real = String(props.modelValue ?? "");
+  // Our own emit coming back: the shown text already matches it
+  if (shown.value.length === real.length && shown.value.split("").every((c, i) => c === "•" || c === real[i])) return;
+  clearTimeout(revealTimer);
+  shown.value = maskText(real);
+}, { immediate: true });
+function onSecureInput(el: HTMLInputElement) {
+  const { real, inserted } = applyShownEdit(shown.value, String(props.modelValue ?? ""), el.value, el.selectionStart);
+  shown.value = el.value;
+  emit("update:modelValue", real);
+  if (props.debounce > 0) emitDebounced(real);
+  if (composing) return;
+  clearTimeout(revealTimer);
+  const typed = real.slice(inserted.start, inserted.end);
+  const reveal = isSingleGlyph(typed) ? inserted : null;
+  writeShown(el, maskText(real, reveal));
+  if (reveal) {
+    revealTimer = setTimeout(() => {
+      if (revealMode.value) writeShown(el, maskText(String(props.modelValue ?? "")));
+    }, REVEAL_DURATION);
+  }
+}
+function onCompositionEnd(event: CompositionEvent) {
+  composing = false;
+  if (revealMode.value) nextTick(() => {
+    const el = event.target as HTMLInputElement;
+    if (el.value !== maskText(String(props.modelValue ?? ""))) writeShown(el, maskText(String(props.modelValue ?? "")));
+  });
+}
+onUnmounted(() => clearTimeout(revealTimer));
+
+const showClear = computed(() => props.clearable && !showReveal.value && String(props.modelValue).length > 0 && !isDisabled.value)
+
+// The label and the text both stop before a trailing button (the #trailing slot, the clear button or the reveal toggle)
+const rightInset = computed<FieldEndInset>(() => (slots.trailing || props.clearable || showReveal.value ? "end-12" : "end-4"));
 
 // The input's own look; the box (padding, border, shape), the label and the affixes come from _MFieldShell
 const inputClasses = computed(() => [
@@ -192,6 +272,7 @@ function describedBy() {
 
 function onInput(event: Event) {
   const target = event.target as HTMLInputElement | HTMLTextAreaElement;
+  if (revealMode.value && target instanceof HTMLInputElement) return onSecureInput(target);
   emit("update:modelValue", target.value);
   if (props.debounce > 0) emitDebounced(target.value)
 }
@@ -261,10 +342,10 @@ defineExpose({
       <input
         v-else
         ref="inputOnlyEl"
-        v-bind="inputAttrs()"
+        v-bind="{ ...inputAttrs(), ...secureTextAttrs }"
         :id="id"
-        :type="type"
-        :value="modelValue"
+        :type="inputType"
+        :value="revealMode ? shown : modelValue"
         :name="name"
         :disabled="isDisabled"
         :required="required"
@@ -275,6 +356,8 @@ defineExpose({
         :class="[inputClasses, boxClass, placeholderClass]"
         :style="boxStyle"
         v-overflow-title
+        @compositionstart="composing = true"
+        @compositionend="onCompositionEnd"
         @input="onInput"
         @blur="onBlur"
         @focus="emit('focus', $event)"
@@ -284,6 +367,17 @@ defineExpose({
     <template #trailing>
       <div v-if="$slots.trailing" class="absolute end-2 top-1/2 -translate-y-1/2">
         <slot name="trailing" />
+      </div>
+      <div v-else-if="showReveal" class="absolute end-1 top-1/2 -translate-y-1/2">
+        <MTooltip :text="pwVisible ? locale.hidePassword : locale.showPassword">
+          <MIconButton
+            :icon="pwVisible ? 'visibility_off' : 'visibility'"
+            icon-filled
+            :label="pwVisible ? locale.hidePassword : locale.showPassword"
+            :disabled="isDisabled"
+            @click="togglePassword"
+          />
+        </MTooltip>
       </div>
       <button
         :aria-label="locale.clear"

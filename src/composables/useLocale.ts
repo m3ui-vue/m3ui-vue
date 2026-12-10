@@ -31,6 +31,9 @@ export interface M3Locale {
   collapse: string
   /** Clears a field's value (the × at its end) */
   clear: string
+  /** Password field's reveal toggle (MTextField `revealable`) */
+  showPassword: string
+  hidePassword: string
   increase: string
   decrease: string
   columns: string
@@ -1110,6 +1113,8 @@ export const defaultLocale: M3Locale = {
   expand: 'Expand',
   collapse: 'Collapse',
   clear: 'Clear',
+  showPassword: 'Show password',
+  hidePassword: 'Hide password',
   increase: 'Increase',
   decrease: 'Decrease',
   columns: 'Columns',

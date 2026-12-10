@@ -25,6 +25,8 @@ export const deLocale: M3Locale = {
   expand: 'Erweitern',
   collapse: 'Einklappen',
   clear: 'Löschen',
+  showPassword: 'Passwort anzeigen',
+  hidePassword: 'Passwort verbergen',
   increase: 'Erhöhen',
   decrease: 'Verringern',
   columns: 'Spalten',

@@ -25,6 +25,8 @@ export const frLocale: M3Locale = {
   expand: 'Développer',
   collapse: 'Réduire',
   clear: 'Effacer',
+  showPassword: 'Afficher le mot de passe',
+  hidePassword: 'Masquer le mot de passe',
   increase: 'Augmenter',
   decrease: 'Diminuer',
   columns: 'Colonnes',

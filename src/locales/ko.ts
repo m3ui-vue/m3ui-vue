@@ -25,6 +25,8 @@ export const koLocale: M3Locale = {
   expand: '펼치기',
   collapse: '접기',
   clear: '지우기',
+  showPassword: '비밀번호 표시',
+  hidePassword: '비밀번호 숨기기',
   increase: '늘리기',
   decrease: '줄이기',
   columns: '열',

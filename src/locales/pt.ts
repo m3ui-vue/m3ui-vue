@@ -25,6 +25,8 @@ export const ptLocale: M3Locale = {
   expand: 'Expandir',
   collapse: 'Recolher',
   clear: 'Limpar',
+  showPassword: 'Mostrar senha',
+  hidePassword: 'Ocultar senha',
   increase: 'Aumentar',
   decrease: 'Diminuir',
   columns: 'Colunas',

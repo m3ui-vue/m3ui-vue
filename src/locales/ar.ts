@@ -29,6 +29,8 @@ export const arLocale: M3Locale = {
   expand: 'توسيع',
   collapse: 'طي',
   clear: 'مسح',
+  showPassword: 'إظهار كلمة المرور',
+  hidePassword: 'إخفاء كلمة المرور',
   increase: 'زيادة',
   decrease: 'إنقاص',
   columns: 'الأعمدة',

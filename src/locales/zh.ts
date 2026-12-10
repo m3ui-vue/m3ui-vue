@@ -25,6 +25,8 @@ export const zhLocale: M3Locale = {
   expand: '展开',
   collapse: '收起',
   clear: '清除',
+  showPassword: '显示密码',
+  hidePassword: '隐藏密码',
   increase: '增加',
   decrease: '减少',
   columns: '列',

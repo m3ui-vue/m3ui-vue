@@ -75,8 +75,11 @@ function inRange(iso: string) {
 // last, running edge to edge on the weeks in between. Drawn here a cell at a time (the columns have no gap, so the
 // pieces join): the first day's piece covers its end half, the last day's its start half, every other day all of
 // it. Logical insets, so it mirrors in RTL as Compose's isRtl branch does.
+// While the end is still being picked (preview), the band stops at the edge of the hovered day instead of reaching
+// into it: a half band under the pointer's circle looked cut off. Once picked, the end gets its half as Compose's.
 function bandEdge(iso: string): 'first' | 'last' | 'middle' | null {
   if (!span.value) return null
+  if (props.preview && !props.end && iso === hovered.value) return null
   if (iso === span.value[0]) return 'first'
   if (iso === span.value[1]) return 'last'
   return inRange(iso) ? 'middle' : null

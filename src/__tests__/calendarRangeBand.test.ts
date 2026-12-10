@@ -100,11 +100,19 @@ describe('range band (drawRangeBackground)', () => {
     expect(document.body.querySelectorAll('[data-range-band]')).toHaveLength(0)
   })
 
-  it('while picking the end, the band runs to the hovered day', async () => {
+  it('while picking the end, the band runs up to the hovered day without reaching into it', async () => {
     month({ range: true, start: '2026-03-12', end: null, preview: true })
     cell(9).dispatchEvent(new MouseEvent('mouseenter'))
     await nextTick()
-    expect([8, 9, 10, 11, 12, 13].map(edge)).toEqual([null, 'first', 'middle', 'middle', 'last', null])
+    expect([8, 9, 10, 11, 12, 13].map(edge)).toEqual([null, null, 'middle', 'middle', 'last', null])
+    cell(15).dispatchEvent(new MouseEvent('mouseenter'))
+    await nextTick()
+    expect([11, 12, 13, 14, 15, 16].map(edge)).toEqual([null, 'first', 'middle', 'middle', null, null])
+  })
+
+  it('once the end is picked it gets its half of the band', () => {
+    month({ range: true, start: '2026-03-12', end: '2026-03-15', preview: true })
+    expect([12, 13, 14, 15].map(edge)).toEqual(['first', 'middle', 'middle', 'last'])
   })
 
   it('the single date pickers never draw one', async () => {

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import MDialog from '../components/MDialog.vue'
 
 describe('MDialog', () => {
@@ -128,6 +129,108 @@ describe('MDialog', () => {
     expect(screen.classList.contains('bg-tertiary-container')).toBe(true)
     // The default is a base-layer class, not a competing bg-* utility
     expect([...screen.classList].filter((c) => c.startsWith('bg-'))).toEqual(['bg-tertiary-container'])
+    w.unmount()
+  })
+
+  // happy-dom has no layout: give the scroll area a size and scroll it by hand
+  function fakeScroll(el: HTMLElement, scrollHeight: number, clientHeight: number) {
+    Object.defineProperty(el, 'scrollHeight', { configurable: true, get: () => scrollHeight })
+    Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => clientHeight })
+    return async (top: number) => {
+      el.scrollTop = top
+      el.dispatchEvent(new Event('scroll'))
+      await nextTick()
+    }
+  }
+  const shown = (el: Element | null) => !!el && (el as HTMLElement).style.display !== 'none'
+
+  it('dividers auto: top one once scrolled off the top, bottom one while more remains', async () => {
+    const w = mount(MDialog, {
+      props: { modelValue: true, title: 'Terms' },
+      slots: { default: '<p>Long</p>', actions: '<button>OK</button>' },
+      attachTo: document.body,
+    })
+    const content = document.body.querySelector('[data-dialog-content]') as HTMLElement
+    const top = () => document.body.querySelector('[data-dialog-divider="top"]')
+    const bottom = () => document.body.querySelector('[data-dialog-divider="bottom"]')
+    const scrollTo = fakeScroll(content, 1000, 300)
+    await scrollTo(0)
+    expect(shown(top())).toBe(false)
+    expect(shown(bottom())).toBe(true)
+    await scrollTo(200)
+    expect(shown(top())).toBe(true)
+    expect(shown(bottom())).toBe(true)
+    await scrollTo(700)
+    expect(shown(top())).toBe(true)
+    expect(shown(bottom())).toBe(false)
+    w.unmount()
+  })
+
+  it('dividers="always" shows both, "never" none', async () => {
+    const w = mount(MDialog, {
+      props: { modelValue: true, title: 'T', dividers: 'always' },
+      slots: { default: 'Short', actions: '<button>OK</button>' },
+      attachTo: document.body,
+    })
+    const top = () => document.body.querySelector('[data-dialog-divider="top"]')
+    const bottom = () => document.body.querySelector('[data-dialog-divider="bottom"]')
+    expect(shown(top())).toBe(true)
+    expect(shown(bottom())).toBe(true)
+    await w.setProps({ dividers: 'never' })
+    const scrollTo = fakeScroll(document.body.querySelector('[data-dialog-content]') as HTMLElement, 1000, 300)
+    await scrollTo(200)
+    expect(shown(top())).toBe(false)
+    expect(shown(bottom())).toBe(false)
+    w.unmount()
+  })
+
+  it('full screen: the header takes surface-container once the content scrolls under it', async () => {
+    const w = mount(MDialog, {
+      props: { modelValue: true, title: 'Event', fullscreen: true },
+      slots: { default: '<p>Long</p>' },
+      attachTo: document.body,
+    })
+    const header = document.body.querySelector('[data-dialog-header]') as HTMLElement
+    const scrollTo = fakeScroll(document.body.querySelector('[data-dialog-content]') as HTMLElement, 1000, 300)
+    await scrollTo(0)
+    expect(header.classList.contains('bg-surface-container')).toBe(false)
+    await scrollTo(50)
+    expect(header.classList.contains('bg-surface-container')).toBe(true)
+    // FullScreenDialog: title-large headline at its regular weight
+    expect(header.querySelector('h2')!.classList.contains('font-medium')).toBe(false)
+    w.unmount()
+  })
+
+  it('takes AlertDialog\'s colors as roles or CSS colors', () => {
+    const w = mount(MDialog, {
+      props: {
+        modelValue: true,
+        title: 'T',
+        containerColor: 'surface-container-highest',
+        iconContentColor: 'tertiary',
+        titleContentColor: '#123456',
+        textContentColor: 'on-surface',
+      },
+      slots: { default: 'Body', icon: '<i>i</i>' },
+      attachTo: document.body,
+    })
+    const surface = document.body.querySelector('.m3-dialog-surface') as HTMLElement
+    expect(surface.style.backgroundColor).toBe('var(--color-surface-container-highest)')
+    expect((surface.querySelector('i')!.parentElement as HTMLElement).style.color).toBe('var(--color-tertiary)')
+    expect((surface.querySelector('h2') as HTMLElement).style.color).toBe('#123456')
+    expect((surface.querySelector('[data-dialog-content]') as HTMLElement).style.color).toBe('var(--color-on-surface)')
+    w.unmount()
+  })
+
+  it('with no icon, title or close button the content starts at the 24dp padding', () => {
+    const w = mount(MDialog, {
+      props: { modelValue: true, closable: false },
+      slots: { default: 'Body' },
+      attachTo: document.body,
+    })
+    const surface = document.body.querySelector('.m3-dialog-surface') as HTMLElement
+    expect(surface.querySelector('h2')).toBeNull()
+    expect((surface.querySelector('[data-dialog-content]') as HTMLElement).classList.contains('pt-6')).toBe(true)
     w.unmount()
   })
 })

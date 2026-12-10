@@ -7,6 +7,10 @@
  * the first control that isn't the close button; Tab and Shift+Tab stay inside; closing returns focus to the
  * element that opened it.
  *
+ * Scrolling content shows M3's optional dividers by itself (`dividers`): one under the headline once the content has
+ * scrolled away from the top, one above the actions while there's more below. A full-screen dialog's header takes
+ * the on-scroll container color instead.
+ *
  * @slot icon M3 AlertDialog's optional icon (Secondary color, 24dp expected). Its presence also centers the
  *   title, per spec.
  * @slot title Overrides the title prop with custom markup
@@ -16,7 +20,7 @@
  * @event update:modelValue Emitted when the dialog should open/close — powers v-model
  */
 import MPortal from './_MPortal.vue'
-import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, useId, useSlots, watch } from 'vue'
 import MIconButton from './MIconButton.vue'
 import { useLocale } from '../composables/useLocale'
 import { containWheel, useScrollLock } from '../composables/_useScrollLock'
@@ -68,6 +72,24 @@ const props = withDefaults(
      * pads itself by them. A `bare` full-screen one leaves them to its content (an MTopAppBar in it pads itself)
      */
     safeArea?: boolean
+    /**
+     * M3's optional dividers around scrolling content. `auto`: under the headline once the content has scrolled away
+     * from the top, above the actions while there's more below (a full-screen dialog's header takes the on-scroll
+     * container color, `surface-container`, instead). `always`: both shown (full-screen: a divider under the header,
+     * the "with divider" variant). `never`: none, and a flat full-screen header
+     */
+    dividers?: 'auto' | 'always' | 'never'
+    /** Container color, as AlertDialog's `containerColor`: an M3 role (`surface-container-highest`) or any CSS color */
+    containerColor?: string
+    /** Color of the #icon slot, as AlertDialog's `iconContentColor` (default `secondary`): a role or any CSS color */
+    iconContentColor?: string
+    /**
+     * Title color, as AlertDialog's `titleContentColor` (default `on-surface`): a role or any CSS color. Also colors
+     * a full-screen dialog's close icon
+     */
+    titleContentColor?: string
+    /** Body text color, as AlertDialog's `textContentColor` (default `on-surface-variant`): a role or any CSS color */
+    textContentColor?: string
   }>(),
   {
     safeArea: true,
@@ -80,6 +102,7 @@ const props = withDefaults(
     fullscreen: false,
     closable: true,
     bare: false,
+    dividers: 'auto',
   },
 )
 
@@ -97,6 +120,17 @@ const sizeStyle = computed(() => ({
   ...(isCssValue(props.maxHeight) ? { maxHeight: props.maxHeight } : {}),
 }))
 
+// Color props take an M3 role name (read from the theme's token) or any CSS color
+const ROLE =
+  /^(on-)?(primary|secondary|tertiary|error|success|info|warning)(-container|-fixed|-fixed-dim|-fixed-variant)?$|^(on-)?(surface|background)(-variant)?$|^surface-(dim|bright|container(-lowest|-low|-high|-highest)?)$|^(outline(-variant)?|scrim|shadow|inverse-surface|inverse-on-surface|inverse-primary)$/
+const colorOf = (c?: string) => (c ? (ROLE.test(c.trim()) ? `var(--color-${c.trim()})` : c) : undefined)
+const surfaceStyle = computed(() =>
+  props.containerColor ? { ...sizeStyle.value, backgroundColor: colorOf(props.containerColor) } : sizeStyle.value)
+const containerStyle = computed(() => (props.containerColor ? { backgroundColor: colorOf(props.containerColor) } : {}))
+const iconStyle = computed(() => (props.iconContentColor ? { color: colorOf(props.iconContentColor) } : undefined))
+const titleStyle = computed(() => (props.titleContentColor ? { color: colorOf(props.titleContentColor) } : undefined))
+const textStyle = computed(() => (props.textContentColor ? { color: colorOf(props.textContentColor) } : undefined))
+
 const emit = defineEmits<{ 'update:modelValue': [boolean] }>()
 
 function close() {
@@ -105,19 +139,33 @@ function close() {
 }
 
 
-// M3's dialog anatomy lists an optional divider between the (scrollable) content and the
-// actions row — Compose's own AlertDialog.kt has no built-in implementation of it at all, so
-// this shows it only when the content actually has more to scroll to, above the actions row.
+// M3's dialog anatomy lists optional dividers around scrolling content. Compose's AlertDialog.kt draws none; this
+// follows Material Web's md-dialog (the M3 web implementation): one under the headline once the content has scrolled
+// away from the top, one above the actions while there's more below, both positioned absolutely so showing them
+// never shifts the layout. A full-screen dialog's header takes FullScreenDialog's header-on-scroll-container-color
+// (surface-container) instead, as a top app bar does.
 const contentEl = ref<HTMLElement>()
 const contentInnerEl = ref<HTMLElement>()
-const showDivider = ref(false)
+const scrolledFromTop = ref(false)
+const moreBelow = ref(false)
 let resizeObserver: ResizeObserver | undefined
 
 function updateDividerVisibility() {
   const el = contentEl.value
-  if (!el) { showDivider.value = false; return }
-  showDivider.value = el.scrollHeight - el.scrollTop - el.clientHeight > 1
+  if (!el) { scrolledFromTop.value = false; moreBelow.value = false; return }
+  scrolledFromTop.value = el.scrollTop > 0
+  moreBelow.value = el.scrollHeight - el.scrollTop - el.clientHeight > 1
 }
+
+const slots = useSlots()
+const hasTitle = computed(() => !!(slots.title || props.title))
+// No icon, title or close button: no header row at all, so the content starts at the dialog's 24dp padding
+const hasHeader = computed(() => !!(slots.icon || hasTitle.value || (props.closable && !props.persistent)))
+const showTopDivider = computed(() =>
+  hasTitle.value && (props.dividers === 'always' || (props.dividers === 'auto' && scrolledFromTop.value)))
+const showBottomDivider = computed(() =>
+  !!slots.actions && (props.dividers === 'always' || (props.dividers === 'auto' && moreBelow.value)))
+const fsHeaderScrolled = computed(() => props.dividers === 'auto' && scrolledFromTop.value)
 
 useScrollLock(() => props.modelValue)
 // Escape closes the dialog on top only, when several are stacked
@@ -183,7 +231,7 @@ onUnmounted(() => {
           v-bind="$attrs"
           class="dialog-box m3-dialog-surface flex min-w-[280px] w-full flex-col"
           :class="sizeClasses"
-          :style="sizeStyle"
+          :style="surfaceStyle"
           role="dialog"
           aria-modal="true"
           :aria-labelledby="!bare && ($slots.title || title) ? titleId : undefined"
@@ -205,7 +253,7 @@ onUnmounted(() => {
               is 24dp (8px here + 16px there), and the outermost edges (top of title, bottom of
               whichever section is last) are the full 24dp on their own.
             -->
-            <div class="relative px-6 pt-6 pb-2">
+            <div v-if="hasHeader" class="relative px-6 pt-6 pb-2">
               <!--
                 Wrapped in a plain div rather than passing `absolute end-4 top-4` straight to
                 MIconButton: its root already carries its own `relative` (for the ripple span),
@@ -223,12 +271,14 @@ onUnmounted(() => {
                 icon is present") — reserving `pe-10` on the title only when the close button is
                 also showing, so a centered title doesn't collide with it.
               -->
-              <div v-if="$slots.icon" class="mb-4 flex justify-center text-secondary">
+              <div v-if="$slots.icon" class="mb-4 flex justify-center text-secondary" :style="iconStyle">
                 <slot name="icon" />
               </div>
               <h2
+                v-if="hasTitle"
                 :id="titleId"
                 class="text-headline-small text-on-surface"
+                :style="titleStyle"
                 :class="[
                   $slots.icon ? 'text-center' : 'text-start',
                   closable && !persistent ? ($slots.icon ? 'px-10' : 'pe-10') : '',
@@ -236,21 +286,34 @@ onUnmounted(() => {
               >
                 <slot name="title">{{ title }}</slot>
               </h2>
+              <!-- Top divider: under the headline once the content has scrolled away from the top -->
+              <div
+                v-if="hasTitle"
+                v-show="showTopDivider"
+                data-dialog-divider="top"
+                class="absolute inset-x-0 bottom-0 border-t border-outline-variant"
+              />
             </div>
             <div
               ref="contentEl"
-              class="overflow-y-auto px-6 pt-2 text-body-medium text-on-surface-variant"
-              :class="$slots.actions ? 'pb-2' : 'pb-6'"
+              data-dialog-content
+              class="overflow-y-auto px-6 text-body-medium text-on-surface-variant"
+              :class="[hasHeader ? 'pt-2' : 'pt-6', $slots.actions ? 'pb-2' : 'pb-6']"
+              :style="textStyle"
               @scroll="updateDividerVisibility"
             >
               <div ref="contentInnerEl">
                 <slot />
               </div>
             </div>
-            <!-- Divider: M3 dialog anatomy's optional divider, shown only while the content has more to scroll to -->
-            <div v-if="showDivider && $slots.actions" class="shrink-0 border-t border-outline-variant" />
             <!-- flex-wrap approximates AlertDialogFlowRow: buttons wrap to a new line instead of overflowing when labels are too long to fit on one -->
-            <div v-if="$slots.actions" class="flex flex-wrap justify-end gap-2 px-6 pt-4 pb-6">
+            <div v-if="$slots.actions" class="relative flex flex-wrap justify-end gap-2 px-6 pt-4 pb-6">
+              <!-- Bottom divider: above the actions while the content has more to scroll to -->
+              <div
+                v-show="showBottomDivider"
+                data-dialog-divider="bottom"
+                class="absolute inset-x-0 top-0 border-t border-outline-variant"
+              />
               <slot name="actions" />
             </div>
           </template>
@@ -265,7 +328,7 @@ onUnmounted(() => {
         ref="surfaceEl"
         v-bind="$attrs"
         class="dialog-fs m3-dialog-fs-surface fixed inset-0 flex flex-col"
-        :style="{ zIndex: layer }" @wheel="containWheel"
+        :style="{ zIndex: layer, ...containerStyle }" @wheel="containWheel"
         :class="safeArea && !bare ? 'pt-(--m3-safe-top) pb-(--m3-safe-bottom) ps-(--m3-safe-start) pe-(--m3-safe-end)' : ''"
         role="dialog"
         aria-modal="true"
@@ -276,17 +339,43 @@ onUnmounted(() => {
         <div v-if="bare" class="min-h-0 flex-1 overflow-y-auto">
           <slot />
         </div>
-        <div v-else class="flex h-14 shrink-0 items-center gap-2 px-2">
-          <MIconButton v-if="!persistent" icon="close" :label="closeLabel ?? locale.close" data-dialog-close @click="close" />
-          <h2 :id="titleId" class="flex-1 text-title-large font-medium text-on-surface">
+        <!--
+          FullScreenDialog tokens: 56dp header, title-large headline (regular weight) in on-surface, on-surface close
+          icon, surface-container once the content scrolls under it; the "with divider" variant draws a 1dp
+          surface-variant line instead.
+        -->
+        <div
+          v-else
+          data-dialog-header
+          class="flex h-14 shrink-0 items-center gap-2 px-2 transition-[background-color] duration-200"
+          :class="[fsHeaderScrolled && 'bg-surface-container', dividers === 'always' && 'border-b border-surface-variant']"
+        >
+          <MIconButton
+            v-if="!persistent"
+            icon="close"
+            :label="closeLabel ?? locale.close"
+            :content-color="titleContentColor ?? 'on-surface'"
+            data-dialog-close
+            @click="close"
+          />
+          <h2 :id="titleId" class="flex-1 text-title-large text-on-surface" :style="titleStyle">
             <slot name="title">{{ title }}</slot>
           </h2>
           <div v-if="$slots.actions" class="flex items-center gap-2">
             <slot name="actions" />
           </div>
         </div>
-        <div v-if="!bare" class="flex-1 overflow-y-auto px-6 py-4 text-body-medium text-on-surface-variant">
-          <slot />
+        <div
+          v-if="!bare"
+          ref="contentEl"
+          data-dialog-content
+          class="flex-1 overflow-y-auto px-6 py-4 text-body-medium text-on-surface-variant"
+          :style="textStyle"
+          @scroll="updateDividerVisibility"
+        >
+          <div ref="contentInnerEl">
+            <slot />
+          </div>
         </div>
       </div>
     </Transition>

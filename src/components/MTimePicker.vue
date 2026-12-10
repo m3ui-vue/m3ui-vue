@@ -1,12 +1,14 @@
 <script setup lang="ts">
 /**
- * An inline, dropdown-anchored hour/minute picker with 12h/24h format support.
+ * A time field whose picker opens under it: M3's time picker (clock dial, with a keyboard toggle to typed hour and
+ * minute), the same content as MTimePickerModal, which `mode="modal"` opens instead.
  *
  * @event update:modelValue Emitted with the picked time.
  */
 import MPortal from './_MPortal.vue'
 import MTimePickerModal from './MTimePickerModal.vue'
-import { computed, ref, watch } from 'vue'
+import MTimePickerContent from './_MTimePickerContent.vue'
+import { computed, ref } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
@@ -79,7 +81,6 @@ const { hasError, message: errorMessage, messageId } = validation
 const open = ref(false)
 const triggerEl = ref<HTMLElement | null>(null)
 const panelEl = ref<HTMLElement | null>(null)
-const unit = ref<'hour' | 'minute'>('hour')
 const { resolvedFieldBg } = useFieldBg(triggerEl, () => props.fieldBg)
 
 const parsed = computed(() => {
@@ -88,42 +89,28 @@ const parsed = computed(() => {
   return { h: parts[0] ?? 12, m: parts[1] ?? 0 }
 })
 
-const selectedHour = ref(parsed.value.h)
-const selectedMinute = ref(parsed.value.m)
-watch(() => props.modelValue, () => {
-  selectedHour.value = parsed.value.h
-  selectedMinute.value = parsed.value.m
-})
-
-const hours = Array.from({ length: 24 }, (_, i) => i)
-const minutes = computed(() => {
-  const arr: number[] = []
-  for (let m = 0; m < 60; m += props.minuteStep) arr.push(m)
-  return arr
-})
-
 function pad(n: number) { return String(n).padStart(2, '0') }
 
-function selectHour(h: number) {
-  selectedHour.value = h
-  unit.value = 'minute'
-  emit('update:modelValue', `${pad(h)}:${pad(selectedMinute.value)}`)
-}
-
-function selectMinute(m: number) {
-  selectedMinute.value = m
-  emit('update:modelValue', `${pad(selectedHour.value)}:${pad(m)}`)
+// OK in the panel
+function pick(time: string) {
+  emit('update:modelValue', time)
   open.value = false
-  unit.value = 'hour'
 }
 
 function clear() {
   emit('update:modelValue', null)
 }
 
+// 24-hour HH:MM, or the 12-hour clock in the app's language (h:mm AM/PM, from Intl) with use24h false
 const displayValue = computed(() => {
   if (!props.modelValue) return ''
-  return `${pad(parsed.value.h)}:${pad(parsed.value.m)}`
+  const { h, m } = parsed.value
+  if (props.use24h) return `${pad(h)}:${pad(m)}`
+  try {
+    return new Intl.DateTimeFormat(locale.lang, { hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(2000, 0, 1, h, m))
+  } catch {
+    return `${h % 12 || 12}:${pad(m)} ${h < 12 ? 'AM' : 'PM'}`
+  }
 })
 
 // Under the field (above it when it doesn't fit), following it while open; a click outside or Escape closes it
@@ -132,14 +119,6 @@ const { style: dropPos } = useDropdownPopup({
   anchor: triggerEl,
   popup: panelEl,
   close: () => (open.value = false),
-})
-
-watch(open, (v) => {
-  if (v) {
-    unit.value = 'hour'
-    selectedHour.value = parsed.value.h
-    selectedMinute.value = parsed.value.m
-  }
 })
 
 defineExpose({
@@ -203,66 +182,17 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
         <div
           v-if="open && mode !== 'modal'"
           ref="panelEl"
-          class="fixed z-500 w-[280px] rounded-[28px] bg-surface-container-high shadow-elevation-3"
+          class="fixed z-500 w-[328px] max-w-[calc(100vw-1rem)] rounded-[28px] bg-surface-container-high shadow-elevation-3"
           :style="dropPos"
         >
-          <!-- Display -->
-          <div class="flex items-center justify-center gap-1 border-b border-outline-variant px-4 py-4">
-            <button
-              type="button"
-              class="rounded-lg px-3 py-2 font-mono text-headline-medium transition-colors"
-              :class="unit === 'hour' ? 'bg-primary-container text-on-primary-container cursor-default' : 'cursor-pointer text-on-surface-variant hover:bg-on-surface/8'"
-              @click="unit = 'hour'"
-            >
-              {{ pad(selectedHour) }}
-            </button>
-            <span class="text-headline-medium text-on-surface-variant">:</span>
-            <button
-              type="button"
-              class="rounded-lg px-3 py-2 font-mono text-headline-medium transition-colors"
-              :class="unit === 'minute' ? 'bg-primary-container text-on-primary-container cursor-default' : 'cursor-pointer text-on-surface-variant hover:bg-on-surface/8'"
-              @click="unit = 'minute'"
-            >
-              {{ pad(selectedMinute) }}
-            </button>
-          </div>
-
-          <!-- Grid -->
-          <div class="p-3">
-            <div v-if="unit === 'hour'" class="grid grid-cols-6 gap-1">
-              <button
-                v-for="h in hours"
-                :key="h"
-                type="button"
-                class="flex h-9 cursor-pointer items-center justify-center rounded-full text-body-medium transition-colors duration-100"
-                :class="
-                  h === selectedHour
-                    ? 'bg-primary text-on-primary'
-                    : 'text-on-surface hover:bg-on-surface/8'
-                "
-                @click="selectHour(h)"
-              >
-                {{ pad(h) }}
-              </button>
-            </div>
-
-            <div v-else class="grid grid-cols-6 gap-1">
-              <button
-                v-for="m in minutes"
-                :key="m"
-                type="button"
-                class="flex h-9 cursor-pointer items-center justify-center rounded-full text-body-medium transition-colors duration-100"
-                :class="
-                  m === selectedMinute
-                    ? 'bg-primary text-on-primary'
-                    : 'text-on-surface hover:bg-on-surface/8'
-                "
-                @click="selectMinute(m)"
-              >
-                {{ pad(m) }}
-              </button>
-            </div>
-          </div>
+          <MTimePickerContent
+            :model-value="modelValue"
+            :use24h="use24h"
+            :minute-step="minuteStep"
+            :title="label"
+            @confirm="pick"
+            @cancel="open = false"
+          />
         </div>
       </Transition>
     </MPortal>

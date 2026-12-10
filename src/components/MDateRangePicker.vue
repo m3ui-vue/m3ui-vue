@@ -35,6 +35,13 @@ const props = defineProps<{
    * leave no day in are disabled. Default 1900–2100, as Compose's DatePickerDefaults.YearRange
    */
   yearRange?: [number, number]
+  /**
+   * Which days can be picked, on top of min/max (Compose's `SelectableDates.isSelectableDate`): called with each day
+   * as YYYY-MM-DD; false shows it disabled
+   */
+  selectableDates?: (iso: string) => boolean
+  /** Which years can be picked (`SelectableDates.isSelectableYear`): a year left out is disabled in the year grid, with all its days */
+  selectableYears?: (year: number) => boolean
   /** Disables the picker */
   disabled?: boolean
   /** The expressive look (Compose's `roundedShape` + `tonalColors()`): 12dp corners all round, an `outline-variant` border and the label inside the box */
@@ -227,6 +234,8 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
             :min="min"
             :max="max"
             :year-range="yearRange"
+            :selectable-dates="selectableDates"
+            :selectable-years="selectableYears"
             :locale="resolvedLocale"
             :prev-label="prevMonthLabel"
             :next-label="nextMonthLabel"
@@ -244,6 +253,8 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
       :min="min"
       :max="max"
       :year-range="yearRange"
+      :selectable-dates="selectableDates"
+      :selectable-years="selectableYears"
       :locale="resolvedLocale"
       :title="label || undefined"
       @update:show="open = $event"

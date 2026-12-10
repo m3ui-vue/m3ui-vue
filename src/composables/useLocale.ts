@@ -100,6 +100,20 @@ export interface M3Locale {
   dateRangeEnd: string
   /** Announced on the days between a range's start and end */
   dateInRange: string
+  /** Headline of a date picker with no date picked yet (Compose's DatePickerHeadline) */
+  datePickerHeadline: string
+  /** Headline of a date picker in input mode with no date typed yet (DateInputHeadline) */
+  dateInputHeadline: string
+  /** Title of a range picker in input mode (DateRangeInputTitle); in picker mode it's selectRange */
+  dateRangeInputTitle: string
+  /** Date input error: not a date in the pattern; {pattern} is DD/MM/YYYY in the locale's order */
+  dateInputInvalidPattern: string
+  /** Date input error: {start} and {end} are the years of the picker's yearRange */
+  dateInputInvalidYearRange: string
+  /** Date input error: outside min/max or left out by selectableDates; {date} is the typed date */
+  dateInputNotAllowed: string
+  /** Range input error: a start after the end, or an end before the start */
+  dateRangeInputInvalid: string
   previousMonth: string
   nextMonth: string
 
@@ -1168,6 +1182,13 @@ export const defaultLocale: M3Locale = {
   dateRangeStart: 'Start date',
   dateRangeEnd: 'End date',
   dateInRange: 'In range',
+  datePickerHeadline: 'Selected date',
+  dateInputHeadline: 'Entered date',
+  dateRangeInputTitle: 'Enter dates',
+  dateInputInvalidPattern: 'Date does not match expected pattern: {pattern}',
+  dateInputInvalidYearRange: 'Date out of expected year range {start} - {end}',
+  dateInputNotAllowed: 'Date not allowed: {date}',
+  dateRangeInputInvalid: 'Invalid date range input',
   previousMonth: 'Previous month',
   nextMonth: 'Next month',
   selectColor: 'Select color',

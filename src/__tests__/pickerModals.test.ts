@@ -81,21 +81,23 @@ describe('the picker dialogs\' text comes from the locale', () => {
     toggle.click()
     await nextTick()
     const input = document.querySelector<HTMLInputElement>('input[type="text"]')!
-    // Spain: DD/MM/YYYY
+    // Spain: DD/MM/YYYY, Compose's DateInput: an outlined "Date" field with the pattern as placeholder
     expect(input.value).toBe('04/03/2026')
     expect(input.placeholder).toBe('DD/MM/YYYY')
-    expect(document.body.textContent).toContain('Fecha (DD/MM/YYYY)')
+    expect(input.getAttribute('aria-label')).toBe('Fecha, DD/MM/YYYY')
     input.value = '31/02/2026'
     input.dispatchEvent(new Event('input'))
-    input.dispatchEvent(new Event('blur'))
     await nextTick()
-    // Not a date: nothing changes
-    expect(document.body.textContent).toContain('4 mar')
-    input.value = '9/3/2026'
+    // Not a date: the pattern error, no date picked (OK disabled)
+    expect(document.body.textContent).toContain('La fecha no coincide con el formato esperado: DD/MM/YYYY')
+    const ok = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.includes('Aceptar'))!
+    expect(ok.disabled).toBe(true)
+    input.value = '09/03/2026'
     input.dispatchEvent(new Event('input'))
-    input.dispatchEvent(new Event('blur'))
     await nextTick()
-    expect(document.body.textContent).toContain('9 mar')
+    expect(document.querySelector('[data-date-headline]')!.textContent).toContain('9 mar 2026')
+    ok.click()
+    expect(w.emitted('update:modelValue')?.[0]).toEqual(['2026-03-09'])
     w.unmount()
   })
 

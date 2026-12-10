@@ -22,6 +22,10 @@ const props = withDefaults(defineProps<{
   min?: string
   max?: string
   yearRange?: [number, number]
+  /** Days that can be picked (Compose's SelectableDates.isSelectableDate), on top of min/max */
+  selectableDates?: (iso: string) => boolean
+  /** Years that can be picked (SelectableDates.isSelectableYear): a year left out leaves out all its days */
+  selectableYears?: (year: number) => boolean
   /** The resolved BCP 47 locale */
   locale: string
   prevLabel?: string
@@ -47,6 +51,8 @@ const { weekdays, monthLabel, days, prevMonth, nextMonth, isToday, years, showYe
   min: () => props.min,
   max: () => props.max,
   yearRange: () => props.yearRange,
+  selectableDates: () => props.selectableDates,
+  selectableYears: () => props.selectableYears,
 })
 
 const yearPicker = ref(false)

@@ -3,7 +3,8 @@ import { computed, type Ref } from 'vue'
 /*
  * Internal (not exported from index.ts): the month grid MDatePicker, MDatePickerModal, MDateRangePicker and
  * MDateRangePickerModal each built by hand, line for line the same. Six weeks starting on Monday, the days of the
- * months around it included, as ISO dates (YYYY-MM-DD) with whether min/max leave them out.
+ * months around it included, as ISO dates (YYYY-MM-DD) with whether min/max or the
+ * selectableDates / selectableYears predicates leave them out.
  */
 
 export interface CalendarDay {
@@ -21,6 +22,16 @@ export function isoDate(y: number, m: number, d: number) {
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
 }
 
+/** A day passes the consumer's predicates (Compose's SelectableDates: a year left out leaves out all its days) */
+export function isSelectableIso(
+  iso: string,
+  selectableDates?: (iso: string) => boolean,
+  selectableYears?: (year: number) => boolean,
+) {
+  if (selectableYears && !selectableYears(Number(iso.slice(0, 4)))) return false
+  return !selectableDates || selectableDates(iso)
+}
+
 export function useCalendarMonth(
   viewDate: Ref<Date>,
   opts: {
@@ -29,6 +40,10 @@ export function useCalendarMonth(
     max: () => string | undefined
     /** First and last year the year grid offers (DatePickerDefaults.YearRange: 1900–2100); min/max disable years in it */
     yearRange?: () => [number, number] | undefined
+    /** Compose's SelectableDates.isSelectableDate: false disables the day (on top of min/max) */
+    selectableDates?: () => ((iso: string) => boolean) | undefined
+    /** Compose's SelectableDates.isSelectableYear: false disables the year in the grid and every day in it */
+    selectableYears?: () => ((year: number) => boolean) | undefined
   },
 ) {
   // Narrow weekday names, Monday first (1 Jan 2024 was a Monday)
@@ -47,6 +62,11 @@ export function useCalendarMonth(
     return (!!min && iso < min) || (!!max && iso > max)
   }
 
+  /** Whether a day can't be picked: outside min/max, or left out by selectableDates / selectableYears */
+  function isUnselectable(iso: string) {
+    return isOutOfRange(iso) || !isSelectableIso(iso, opts.selectableDates?.(), opts.selectableYears?.())
+  }
+
   const days = computed(() => {
     const y = viewDate.value.getFullYear()
     const m = viewDate.value.getMonth()
@@ -55,7 +75,7 @@ export function useCalendarMonth(
     const out: CalendarDay[] = []
     const day = (yy: number, mm: number, d: number, current: boolean) => {
       const iso = isoDate(yy, mm, d)
-      out.push({ date: d, current, iso, disabled: isOutOfRange(iso) })
+      out.push({ date: d, current, iso, disabled: isUnselectable(iso) })
     }
     const prevDays = new Date(y, m, 0).getDate()
     for (let i = startDay - 1; i >= 0; i--) day(y, m - 1, prevDays - i, false)
@@ -84,8 +104,11 @@ export function useCalendarMonth(
     const max = opts.max()
     const minYear = min ? Number(min.slice(0, 4)) : -Infinity
     const maxYear = max ? Number(max.slice(0, 4)) : Infinity
+    const selectableYear = opts.selectableYears?.()
     const out: { year: number; disabled: boolean }[] = []
-    for (let year = from; year <= to; year++) out.push({ year, disabled: year < minYear || year > maxYear })
+    for (let year = from; year <= to; year++) {
+      out.push({ year, disabled: year < minYear || year > maxYear || (!!selectableYear && !selectableYear(year)) })
+    }
     return out
   })
 
@@ -100,5 +123,5 @@ export function useCalendarMonth(
     viewDate.value = new Date(year, month, 1)
   }
 
-  return { weekdays, monthLabel, days, isOutOfRange, isToday, prevMonth, nextMonth, years, showYear }
+  return { weekdays, monthLabel, days, isOutOfRange, isUnselectable, isToday, prevMonth, nextMonth, years, showYear }
 }

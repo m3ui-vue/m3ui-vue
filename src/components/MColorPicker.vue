@@ -17,7 +17,7 @@ import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
 import { useDropdownPopup } from '../composables/_useDropdownPopup'
 import { defaultColorPresets, normalizeHex, pushRecentColor } from '../composables/_colorUtils'
-import { OUTLINED_FLOATED_LABEL, vOverflowTitle } from '../composables/_fieldLayout'
+import { OUTLINED_FLOATED_LABEL, vOverflowTitle, fieldBoxClasses } from '../composables/_fieldLayout'
 
 const props = withDefaults(defineProps<{
   /** Selected color in hex format (v-model). `#rrggbb`, or `#rrggbbaa` when `alpha` is on and the color isn't opaque. */
@@ -169,14 +169,10 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
         aria-haspopup="dialog"
         :aria-expanded="open"
         :disabled="isDisabled"
-        class="flex h-14 w-full items-center gap-3 rounded-xs border bg-transparent px-4 text-start text-body-large outline-none transition-[border-color,border-width] duration-150"
+        class="flex h-14 w-full items-center gap-3 px-4 text-start text-body-large outline-none transition-[border-color,border-width] duration-150"
         :class="[
-          isDisabled ? 'cursor-not-allowed border-on-surface/12' : 'cursor-pointer',
-          !isDisabled && (open
-            ? hasError ? 'border-2 border-error' : 'border-2 border-primary'
-            : hasError
-              ? 'border-error focus-visible:border-2'
-              : 'border-outline hover:border-on-surface focus-visible:border-2 focus-visible:border-primary'),
+          isDisabled ? 'cursor-not-allowed' : 'cursor-pointer',
+          fieldBoxClasses({ variant: 'outlined', disabled: isDisabled, error: hasError, active: open || 'focus-visible' }),
         ]"
         @click="open = !open"
       >

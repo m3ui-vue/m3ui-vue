@@ -83,6 +83,75 @@ export function fieldLabelClasses(o: FieldLabelOptions): string {
   return [...base, o.floated ? floated : rest, o.color].join(' ')
 }
 
+/**
+ * How the field's box knows it's focused: `true`/`false` when the component tracks it (an open list, a focused
+ * trigger), or the CSS state that decides it on the box itself: `focus` (a native input or textarea, whose
+ * `disabled` then also comes from CSS), `focus-within` (a box around the input), `focus-visible` (a button
+ * trigger, keyboard focus only)
+ */
+export type FieldActive = boolean | 'focus' | 'focus-within' | 'focus-visible'
+
+export interface FieldBoxOptions {
+  variant: FieldVariant
+  disabled: boolean
+  error: boolean
+  active: FieldActive
+}
+
+const DISABLED_FILLED_BG = 'bg-[color-mix(in_srgb,var(--color-on-surface)_4%,var(--color-surface-container-highest))]'
+const DISABLED_FILLED_BG_CSS = 'disabled:bg-[color-mix(in_srgb,var(--color-on-surface)_4%,var(--color-surface-container-highest))]'
+
+// Literal class names, per CSS state (Tailwind only sees complete strings). Filled fields color their bottom
+// border only (`border-b-*`), so a multiline field's transparent top band (MTextField) stays transparent
+const ACTIVE_OUTLINED: Record<Exclude<FieldActive, boolean>, [ok: string, error: string]> = {
+  focus: ['focus:border-2 focus:border-primary', 'focus:border-2 focus:border-error'],
+  'focus-within': ['focus-within:border-2 focus-within:border-primary', 'focus-within:border-2 focus-within:border-error'],
+  'focus-visible': ['focus-visible:border-2 focus-visible:border-primary', 'focus-visible:border-2'],
+}
+const ACTIVE_FILLED: Record<Exclude<FieldActive, boolean>, [ok: string, error: string]> = {
+  focus: ['focus:border-b-2 focus:border-b-primary', 'focus:border-b-2 focus:border-b-error'],
+  'focus-within': ['focus-within:border-b-2 focus-within:border-b-primary', 'focus-within:border-b-2 focus-within:border-b-error'],
+  'focus-visible': ['focus-visible:border-b-2 focus-visible:border-b-primary', 'focus-visible:border-b-2'],
+}
+
+/**
+ * The M3 text-field box: its shape (outlined: 4dp corners all round; filled: top corners and a bottom indicator
+ * on `surfaceContainerHighest`) and its indicator by state, from androidx `OutlinedTextFieldTokens` /
+ * `FilledTextFieldTokens`: 1dp `outline` (filled: `onSurfaceVariant`), `onSurface` on hover, 2dp `primary`
+ * focused, `error` in error, and disabled 12% (filled: 38%) `onSurface` with a 4% `onSurface` filled container.
+ * Height, padding and cursor stay with each component.
+ */
+export function fieldBoxClasses(o: FieldBoxOptions): string {
+  const css = o.active !== true && o.active !== false ? o.active : null
+  // A native input is disabled through its attribute: CSS picks the disabled look
+  const nativeDisabled = css === 'focus'
+
+  if (o.variant === 'outlined') {
+    const shape = 'rounded-xs border bg-transparent'
+    if (nativeDisabled) {
+      return [shape, o.error ? 'border-error' : 'border-outline hover:border-on-surface', ACTIVE_OUTLINED.focus[o.error ? 1 : 0], 'disabled:border-on-surface/12'].join(' ')
+    }
+    if (o.disabled) return `${shape} border-on-surface/12`
+    if (o.active === true) return `${shape} ${o.error ? 'border-2 border-error' : 'border-2 border-primary'}`
+    const rest = o.error ? 'border-error' : 'border-outline hover:border-on-surface'
+    return css ? `${shape} ${rest} ${ACTIVE_OUTLINED[css][o.error ? 1 : 0]}` : `${shape} ${rest}`
+  }
+
+  const shape = 'rounded-t-xs border-b bg-surface-container-highest'
+  if (nativeDisabled) {
+    return [
+      shape,
+      o.error ? 'border-b-error' : 'border-b-on-surface-variant hover:border-b-on-surface',
+      ACTIVE_FILLED.focus[o.error ? 1 : 0],
+      'disabled:border-b-on-surface/38', DISABLED_FILLED_BG_CSS,
+    ].join(' ')
+  }
+  if (o.disabled) return `rounded-t-xs border-b border-b-on-surface/38 ${DISABLED_FILLED_BG}`
+  if (o.active === true) return `${shape} ${o.error ? 'border-b-2 border-b-error' : 'border-b-2 border-b-primary'}`
+  const rest = o.error ? 'border-b-error' : 'border-b-on-surface-variant hover:border-b-on-surface'
+  return css ? `${shape} ${rest} ${ACTIVE_FILLED[css][o.error ? 1 : 0]}` : `${shape} ${rest}`
+}
+
 /** A label always floated on an outlined border (the picker triggers): cut before the far corner */
 export const OUTLINED_FLOATED_LABEL =
   'pointer-events-none absolute -top-2.5 start-3 max-w-[calc(100%-1.5rem)] truncate bg-(--field-bg) px-1 text-label-small'

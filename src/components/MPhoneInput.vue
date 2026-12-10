@@ -16,6 +16,7 @@
  * @event update:valid Emitted when the number becomes (in)valid for its country — powers v-model:valid
  * @event blur Focus left the field and its country list
  */
+import { fieldBoxClasses } from '../composables/_fieldLayout'
 import MPortal from './_MPortal.vue'
 import { computed, inject, nextTick, ref, useId, watch } from 'vue'
 import { FORM_KEY, useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
@@ -365,23 +366,8 @@ defineExpose({
       ref="fieldEl"
       class="group relative flex h-14 transition-[border-color,border-width] duration-150"
       :class="[
-        variant === 'outlined'
-          ? [
-              'mt-2 items-center rounded-xs border',
-              isDisabled
-                ? 'border-on-surface/12'
-                : isError
-                  ? 'border-error focus-within:border-2 focus-within:border-error'
-                  : 'border-outline hover:border-on-surface focus-within:border-2 focus-within:border-primary',
-            ]
-          : [
-              'items-end rounded-t-xs border-b bg-surface-container-highest pb-2',
-              isDisabled
-                ? 'border-b-on-surface/38 bg-[color-mix(in_srgb,var(--color-on-surface)_4%,var(--color-surface-container-highest))]'
-                : isError
-                  ? 'border-b-error focus-within:border-b-2 focus-within:border-b-error'
-                  : 'border-b-on-surface-variant hover:border-b-on-surface focus-within:border-b-2 focus-within:border-b-primary',
-            ],
+        variant === 'outlined' ? 'mt-2 items-center' : 'items-end pb-2',
+        fieldBoxClasses({ variant: variant ?? 'filled', disabled: isDisabled, error: isError, active: 'focus-within' }),
       ]"
       :style="variant === 'outlined' ? { '--field-bg': resolvedFieldBg } : undefined"
     >

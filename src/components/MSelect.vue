@@ -13,7 +13,7 @@ import { computed, ref } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import { useSelectField, sameValue, type SelectFieldBaseProps } from '../composables/_useSelectField'
-import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
+import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
 
 export interface SelectOption {
   label: string
@@ -118,34 +118,14 @@ function closeModal() { modalOpen.value = false }
 // The value and the label stop before the clear button and the arrow
 const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-16' : 'end-10'))
 
-const triggerClasses = computed(() => {
-  const pl = props.leadingIcon ? 'ps-12' : 'ps-4'
-  const base = [
-    'flex w-full min-w-0 items-center text-body-large outline-none transition-[border-color,border-width] duration-150',
-    isDisabled.value ? 'cursor-not-allowed' : 'cursor-pointer',
-    pl,
-    FIELD_PADDING_END[rightInset.value],
-  ]
-
-  if (props.variant === 'outlined') {
-    const border = isDisabled.value
-      ? 'border-on-surface/12'
-      : highlighted.value
-        ? (hasError.value ? 'border-2 border-error' : 'border-2 border-primary')
-        : (hasError.value ? 'border-error' : 'border-outline hover:border-on-surface')
-    return [...base, 'h-14 rounded-xs border bg-transparent', border].join(' ')
-  }
-
-  const border = isDisabled.value
-    ? 'border-on-surface/38'
-    : highlighted.value
-      ? (hasError.value ? 'border-b-2 border-error' : 'border-b-2 border-primary')
-      : (hasError.value ? 'border-error' : 'border-on-surface-variant hover:border-on-surface')
-  const bg = isDisabled.value
-    ? 'bg-[color-mix(in_srgb,var(--color-on-surface)_4%,var(--color-surface-container-highest))]'
-    : 'bg-surface-container-highest'
-  return [...base, 'h-14 rounded-t-xs border-b pt-6 pb-2', bg, border].join(' ')
-})
+const triggerClasses = computed(() => [
+  'flex h-14 w-full min-w-0 items-center text-body-large outline-none transition-[border-color,border-width] duration-150',
+  isDisabled.value ? 'cursor-not-allowed' : 'cursor-pointer',
+  props.leadingIcon ? 'ps-12' : 'ps-4',
+  FIELD_PADDING_END[rightInset.value],
+  props.variant === 'outlined' ? '' : 'pt-6 pb-2',
+  fieldBoxClasses({ variant: props.variant ?? 'filled', disabled: isDisabled.value, error: hasError.value, active: highlighted.value }),
+].join(' '))
 
 const isFloated = computed(() => hasValue.value || highlighted.value)
 

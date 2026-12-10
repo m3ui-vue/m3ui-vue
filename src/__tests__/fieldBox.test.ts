@@ -1,0 +1,45 @@
+import { describe, it, expect } from 'vitest'
+import { fieldBoxClasses } from '../composables/_fieldLayout'
+
+// The M3 text-field box shared by the fields (FilledTextFieldTokens / OutlinedTextFieldTokens)
+const has = (classes: string, ...want: string[]) => {
+  const set = new Set(classes.split(' '))
+  for (const w of want) expect(set, `${w} in "${classes}"`).toContain(w)
+}
+const lacks = (classes: string, ...not: string[]) => {
+  const set = new Set(classes.split(' '))
+  for (const n of not) expect(set, `${n} not in "${classes}"`).not.toContain(n)
+}
+
+describe('fieldBoxClasses', () => {
+  it('outlined: 1dp outline, onSurface on hover, 2dp primary focused, 12% onSurface disabled', () => {
+    const base = { variant: 'outlined' as const, disabled: false, error: false }
+    has(fieldBoxClasses({ ...base, active: false }), 'rounded-xs', 'border', 'bg-transparent', 'border-outline', 'hover:border-on-surface')
+    has(fieldBoxClasses({ ...base, active: true }), 'border-2', 'border-primary')
+    has(fieldBoxClasses({ ...base, error: true, active: false }), 'border-error')
+    has(fieldBoxClasses({ ...base, error: true, active: true }), 'border-2', 'border-error')
+    const off = fieldBoxClasses({ ...base, disabled: true, active: true })
+    has(off, 'border-on-surface/12')
+    lacks(off, 'border-2', 'hover:border-on-surface', 'border-primary')
+  })
+
+  it('filled: bottom indicator on surfaceContainerHighest, 38% indicator and a 4% container disabled', () => {
+    const base = { variant: 'filled' as const, disabled: false, error: false }
+    has(fieldBoxClasses({ ...base, active: false }), 'rounded-t-xs', 'border-b', 'bg-surface-container-highest', 'border-b-on-surface-variant', 'hover:border-b-on-surface')
+    has(fieldBoxClasses({ ...base, active: true }), 'border-b-2', 'border-b-primary')
+    has(fieldBoxClasses({ ...base, error: true, active: true }), 'border-b-2', 'border-b-error')
+    const off = fieldBoxClasses({ ...base, disabled: true, active: false })
+    has(off, 'border-b-on-surface/38')
+    expect(off).toContain('color-mix(in_srgb,var(--color-on-surface)_4%')
+    lacks(off, 'bg-surface-container-highest', 'hover:border-b-on-surface')
+  })
+
+  it('leaves focus to CSS on a native input, a box around one or a button', () => {
+    has(fieldBoxClasses({ variant: 'outlined', disabled: false, error: false, active: 'focus' }), 'focus:border-2', 'focus:border-primary', 'disabled:border-on-surface/12')
+    has(fieldBoxClasses({ variant: 'filled', disabled: true, error: false, active: 'focus' }), 'focus:border-b-2', 'disabled:border-b-on-surface/38')
+    has(fieldBoxClasses({ variant: 'filled', disabled: false, error: true, active: 'focus-within' }), 'border-b-error', 'focus-within:border-b-2', 'focus-within:border-b-error')
+    has(fieldBoxClasses({ variant: 'outlined', disabled: false, error: false, active: 'focus-visible' }), 'focus-visible:border-2', 'focus-visible:border-primary')
+    // Outside a native input the component's own disabled wins: no CSS focus look
+    lacks(fieldBoxClasses({ variant: 'outlined', disabled: true, error: false, active: 'focus-within' }), 'focus-within:border-2')
+  })
+})

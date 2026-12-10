@@ -16,7 +16,7 @@ import { useSplitAttrs } from '../composables/_splitAttrs'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useDebounce } from '../composables/useDebounce'
 import { useLocale } from '../composables/useLocale'
-import { FIELD_PADDING_END, fieldLabelClasses, vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
+import { FIELD_PADDING_END, fieldLabelClasses, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
 
 const locale = useLocale()
 defineOptions({ inheritAttrs: false })
@@ -191,34 +191,15 @@ function focusInput() {
 // Chips wrap before the trailing controls; the label stops there too
 const rightInset = computed<FieldEndInset>(() => ('end-10'))
 
-const triggerClasses = computed(() => {
-  const base = [
-    'flex min-h-[56px] w-full min-w-0 items-center gap-1.5 flex-wrap',
-    'transition-[border-color,border-width] duration-150',
-    isDisabled.value ? 'cursor-not-allowed' : 'cursor-text',
-    props.leadingIcon ? 'ps-12' : 'ps-4',
-    FIELD_PADDING_END[rightInset.value],
-  ]
-
-  if (props.variant === 'outlined') {
-    const border = isDisabled.value
-      ? 'border-on-surface/12'
-      : focused.value
-        ? (hasError.value ? 'border-2 border-error' : 'border-2 border-primary')
-        : (hasError.value ? 'border-error' : 'border-outline hover:border-on-surface')
-    return [...base, 'rounded-xs border bg-transparent py-2', border].join(' ')
-  }
-
-  const border = isDisabled.value
-    ? 'border-on-surface/38'
-    : focused.value
-      ? (hasError.value ? 'border-b-2 border-error' : 'border-b-2 border-primary')
-      : (hasError.value ? 'border-error' : 'border-on-surface-variant hover:border-on-surface')
-  const bg = isDisabled.value
-    ? 'bg-[color-mix(in_srgb,var(--color-on-surface)_4%,var(--color-surface-container-highest))]'
-    : 'bg-surface-container-highest'
-  return [...base, 'rounded-t-xs border-b pb-2', hasValue.value || focused.value ? 'pt-7' : 'pt-4', bg, border].join(' ')
-})
+const triggerClasses = computed(() => [
+  'flex min-h-[56px] w-full min-w-0 items-center gap-1.5 flex-wrap',
+  'transition-[border-color,border-width] duration-150',
+  isDisabled.value ? 'cursor-not-allowed' : 'cursor-text',
+  props.leadingIcon ? 'ps-12' : 'ps-4',
+  FIELD_PADDING_END[rightInset.value],
+  props.variant === 'outlined' ? 'py-2' : ['pb-2', hasValue.value || focused.value ? 'pt-7' : 'pt-4'].join(' '),
+  fieldBoxClasses({ variant: props.variant ?? 'filled', disabled: isDisabled.value, error: hasError.value, active: focused.value }),
+].join(' '))
 
 const labelClasses = computed(() =>
   fieldLabelClasses({

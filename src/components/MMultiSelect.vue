@@ -16,7 +16,7 @@ import { computed, ref, nextTick, watch } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import MCheckbox from './MCheckbox.vue'
-import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, type FieldEndInset } from '../composables/_fieldLayout'
+import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
 
 export interface MultiSelectOption {
   label: string
@@ -150,40 +150,15 @@ function onTriggerEscape(e: KeyboardEvent) {
 // Chips wrap before the trailing controls; the label stops there too
 const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-16' : 'end-10'))
 
-const triggerClasses = computed(() => {
-  const base = [
-    'flex min-h-[56px] w-full min-w-0 items-center gap-1.5 flex-wrap outline-none',
-    'transition-[border-color,border-width] duration-150',
-    isDisabled.value ? 'cursor-not-allowed' : 'cursor-pointer',
-    props.leadingIcon ? 'ps-12' : 'ps-4',
-    FIELD_PADDING_END[rightInset.value],
-  ]
-
-  if (props.variant === 'outlined') {
-    const border = isDisabled.value
-      ? 'border-on-surface/12'
-      : highlighted.value
-        ? (hasError.value ? 'border-2 border-error' : 'border-2 border-primary')
-        : (hasError.value ? 'border-error' : 'border-outline hover:border-on-surface')
-    return [...base, 'rounded-xs border bg-transparent py-2', border].join(' ')
-  }
-
-  const border = isDisabled.value
-    ? 'border-on-surface/38'
-    : highlighted.value
-      ? (hasError.value ? 'border-b-2 border-error' : 'border-b-2 border-primary')
-      : (hasError.value ? 'border-error' : 'border-on-surface-variant hover:border-on-surface')
-  const bg = isDisabled.value
-    ? 'bg-[color-mix(in_srgb,var(--color-on-surface)_4%,var(--color-surface-container-highest))]'
-    : 'bg-surface-container-highest'
-  return [
-    ...base,
-    'rounded-t-xs border-b pb-2',
-    hasValue.value || highlighted.value ? 'pt-7' : 'pt-4',
-    bg,
-    border,
-  ].join(' ')
-})
+const triggerClasses = computed(() => [
+  'flex min-h-[56px] w-full min-w-0 items-center gap-1.5 flex-wrap outline-none',
+  'transition-[border-color,border-width] duration-150',
+  isDisabled.value ? 'cursor-not-allowed' : 'cursor-pointer',
+  props.leadingIcon ? 'ps-12' : 'ps-4',
+  FIELD_PADDING_END[rightInset.value],
+  props.variant === 'outlined' ? 'py-2' : ['pb-2', hasValue.value || highlighted.value ? 'pt-7' : 'pt-4'].join(' '),
+  fieldBoxClasses({ variant: props.variant ?? 'filled', disabled: isDisabled.value, error: hasError.value, active: highlighted.value }),
+].join(' '))
 
 const labelClasses = computed(() =>
   fieldLabelClasses({

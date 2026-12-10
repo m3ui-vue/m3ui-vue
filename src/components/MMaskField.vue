@@ -16,7 +16,7 @@ import { useSplitAttrs } from '../composables/_splitAttrs'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useDebounce } from '../composables/useDebounce'
 import { useLocale } from '../composables/useLocale'
-import { FIELD_PADDING_END, fieldLabelClasses, vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
+import { FIELD_PADDING_END, fieldLabelClasses, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
 
 export type MaskPreset = 'credit-card' | 'phone' | 'date' | 'time' | 'cpf' | 'cnpj' | 'zip'
 
@@ -180,33 +180,17 @@ const hasTrailing = computed(() => props.clearable)
 // The label and the text both stop before the trailing controls
 const rightInset = computed<FieldEndInset>(() => (hasTrailing.value ? 'end-12' : 'end-4'))
 
-const inputClasses = computed(() => {
-  const pl = props.leadingIcon ? 'ps-12' : 'ps-4'
-  const pr = FIELD_PADDING_END[rightInset.value]
-  const base = [
-    'peer block w-full text-body-large text-on-surface outline-none placeholder:text-transparent',
-    'transition-[border-color,border-width] duration-150',
-    'disabled:cursor-not-allowed disabled:text-on-surface/38',
-    hasError.value ? 'caret-error' : 'caret-primary',
-    'h-14', pl, pr,
-  ]
-  if (props.variant === 'outlined') {
-    return [...base,
-      'rounded-xs border bg-transparent py-4',
-      hasError.value
-        ? 'border-error focus:border-2 focus:border-error'
-        : 'border-outline hover:border-on-surface focus:border-2 focus:border-primary',
-      'disabled:border-on-surface/12',
-    ].join(' ')
-  }
-  return [...base,
-    'rounded-t-xs bg-surface-container-highest border-b pt-6 pb-2',
-    hasError.value
-      ? 'border-error focus:border-b-2 focus:border-error'
-      : 'border-on-surface-variant hover:border-on-surface focus:border-b-2 focus:border-primary',
-    'disabled:border-on-surface/38 disabled:bg-[color-mix(in_srgb,var(--color-on-surface)_4%,var(--color-surface-container-highest))]',
-  ].join(' ')
-})
+const inputClasses = computed(() => [
+  'peer block w-full text-body-large text-on-surface outline-none placeholder:text-transparent',
+  'transition-[border-color,border-width] duration-150',
+  'disabled:cursor-not-allowed disabled:text-on-surface/38',
+  hasError.value ? 'caret-error' : 'caret-primary',
+  'h-14',
+  props.leadingIcon ? 'ps-12' : 'ps-4',
+  FIELD_PADDING_END[rightInset.value],
+  props.variant === 'outlined' ? 'py-4' : 'pt-6 pb-2',
+  fieldBoxClasses({ variant: props.variant ?? 'filled', disabled: isDisabled.value, error: hasError.value, active: 'focus' }),
+].join(' '))
 
 const labelClasses = computed(() =>
   fieldLabelClasses({

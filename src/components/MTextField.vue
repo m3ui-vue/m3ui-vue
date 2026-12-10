@@ -22,7 +22,7 @@ import { useLocale } from '../composables/useLocale'
 import { useFieldValidation } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import { useSplitAttrs } from '../composables/_splitAttrs'
-import { FIELD_PADDING_END, fieldLabelClasses, vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
+import { FIELD_PADDING_END, fieldLabelClasses, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
 
 defineOptions({ inheritAttrs: false })
 
@@ -165,16 +165,10 @@ const inputClasses = computed(() => {
     pr,
   ];
 
+  const box = fieldBoxClasses({ variant: props.variant ?? "filled", disabled: isDisabled.value, error: hasError.value, active: "focus" });
   if (props.variant === "outlined") {
-    return [
-      ...base,
-      // A dense box is too short for 16px padding: the input centers its own line
-      dense ? "rounded-xs border bg-transparent py-0" : "rounded-xs border bg-transparent py-4",
-      hasError.value
-        ? "border-error focus:border-2 focus:border-error"
-        : "border-outline hover:border-on-surface focus:border-2 focus:border-primary",
-      "disabled:border-on-surface/12",
-    ].join(" ");
+    // A dense box is too short for 16px padding: the input centers its own line
+    return [...base, dense ? "py-0" : "py-4", box].join(" ");
   }
 
   return [
@@ -182,16 +176,13 @@ const inputClasses = computed(() => {
     // Multiline: the label's 24px band is a transparent top border rather than padding, so text scrolled up is
     // clipped below the label (at the padding box) instead of running behind it; the background still fills it
     props.multiline
-      ? "rounded-t-xs bg-surface-container-highest border-b border-t-24 border-t-transparent pb-2"
+      ? "border-t-24 border-t-transparent pb-2"
       : props.density === "compact"
-        ? "rounded-t-xs bg-surface-container-highest border-b pt-4 pb-0"
+        ? "pt-4 pb-0"
         : props.density === "comfortable"
-          ? "rounded-t-xs bg-surface-container-highest border-b pt-5 pb-1"
-          : "rounded-t-xs bg-surface-container-highest border-b pt-6 pb-2",
-    hasError.value
-      ? "border-b-error focus:border-b-2 focus:border-b-error"
-      : "border-b-on-surface-variant hover:border-b-on-surface focus:border-b-2 focus:border-b-primary",
-    "disabled:border-b-on-surface/38 disabled:bg-[color-mix(in_srgb,var(--color-on-surface)_4%,var(--color-surface-container-highest))]",
+          ? "pt-5 pb-1"
+          : "pt-6 pb-2",
+    box,
   ].join(" ");
 });
 

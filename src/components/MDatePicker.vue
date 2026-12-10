@@ -14,7 +14,7 @@ import MCalendarMonth from './_MCalendarMonth.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
 import { useDropdownPopup } from '../composables/_useDropdownPopup'
-import { OUTLINED_FLOATED_LABEL, vOverflowTitle } from '../composables/_fieldLayout'
+import { OUTLINED_FLOATED_LABEL, vOverflowTitle, fieldBoxClasses } from '../composables/_fieldLayout'
 
 const props = defineProps<{
   /** Selected date (YYYY-MM-DD, v-model) */
@@ -156,12 +156,10 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
         :aria-invalid="hasError || undefined"
         :aria-describedby="errorMessage || hint ? messageId : undefined"
         type="button"
-        class="flex h-14 w-full items-center gap-2 rounded-xs border bg-transparent px-4 text-start text-body-large transition-[border-color,border-width] duration-150"
+        class="flex h-14 w-full items-center gap-2 px-4 text-start text-body-large transition-[border-color,border-width] duration-150"
         :class="[
-          isDisabled ? 'pointer-events-none cursor-not-allowed border-on-surface/12' : 'cursor-pointer',
-          !isDisabled && (open
-            ? hasError ? 'border-2 border-error' : 'border-2 border-primary'
-            : hasError ? 'border-error' : 'border-outline hover:border-on-surface'),
+          isDisabled ? 'pointer-events-none cursor-not-allowed' : 'cursor-pointer',
+          fieldBoxClasses({ variant: 'outlined', disabled: isDisabled, error: hasError, active: open }),
         ]"
         :aria-haspopup="mode === 'modal' ? 'dialog' : undefined"
         @click="!isDisabled && (open = !open)"

@@ -17,6 +17,7 @@ import { createMenuKeys, menuItems } from '../composables/_menuKeys'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useMenuNav } from '../composables/_useMenuNav'
 import { POPUP_MARGIN, fitPopup, safeX, safeY } from '../composables/_popupPosition'
+import { isRtl } from '../composables/_rtl'
 
 defineOptions({ inheritAttrs: false })
 
@@ -49,9 +50,22 @@ const props = withDefaults(
     color?: 'standard' | 'vibrant'
     /** How fast the panel opens and closes, as a multiple of M3's spring (the same curve, played faster or slower). Default 1 */
     speed?: number
+    /**
+     * Whether it's open (v-model): false closes it; true opens it at the trigger area's start corner when nothing
+     * opened it at a point. Leave it unbound and right-clicks alone open it
+     */
+    modelValue?: boolean
   }>(),
-  { submenuMode: 'flyout', variant: 'standard', color: 'standard', speed: 1 },
+  { submenuMode: 'flyout', variant: 'standard', color: 'standard', speed: 1, modelValue: undefined },
 )
+
+const emit = defineEmits<{
+  'update:modelValue': [open: boolean]
+  /** It opened */
+  open: []
+  /** It closed */
+  close: []
+}>()
 
 const slots = useSlots()
 
@@ -65,6 +79,24 @@ const groups = computed(() => {
 const isGrouped = computed(() => !!groups.value && groups.value.length > 1)
 
 const visible = ref(false)
+const areaEl = ref<HTMLElement>()
+watch(visible, (v) => {
+  if (v !== props.modelValue) emit('update:modelValue', v)
+  if (v) emit('open')
+  else emit('close')
+})
+// v-model from outside: opening without a point uses the area's start corner
+function openFromModel() {
+  if (visible.value) return
+  const r = areaEl.value?.getBoundingClientRect()
+  if (!r) return
+  showAt(isRtl(areaEl.value) ? r.right : r.left, r.top)
+}
+watch(() => props.modelValue, (v) => {
+  if (v === true) openFromModel()
+  else if (v === false && visible.value) hide()
+})
+onMounted(() => { if (props.modelValue) openFromModel() })
 const adjustedPos = ref({ x: 0, y: 0 })
 const origin = ref('left top')
 const panelEl = ref<HTMLElement | null>(null)
@@ -224,7 +256,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div v-bind="$attrs" @contextmenu="show">
+  <div ref="areaEl" v-bind="$attrs" @contextmenu="show">
     <slot name="trigger" />
   </div>
 

@@ -61,9 +61,22 @@ const props = withDefaults(
      * Default 1; desktop-style menus feel right around 1.5 (MMenuBar's default)
      */
     speed?: number
+    /**
+     * Whether it's open (v-model, Compose's `expanded`): set it to open or close the menu from outside. Leave it
+     * unbound and the trigger alone opens it
+     */
+    modelValue?: boolean
   }>(),
-  { align: 'end', submenuMode: 'flyout', variant: 'standard', color: 'standard', maxHeight: 400, speed: 1 },
+  { align: 'end', submenuMode: 'flyout', variant: 'standard', color: 'standard', maxHeight: 400, speed: 1, modelValue: undefined },
 )
+
+const emit = defineEmits<{
+  'update:modelValue': [open: boolean]
+  /** It opened */
+  open: []
+  /** It closed (an item, Escape, Tab, a click outside, or v-model) */
+  close: []
+}>()
 
 const slots = useSlots()
 
@@ -251,7 +264,16 @@ provide('m-menu-speed', () => props.speed)
 // MenuTokens (baseline) puts the panel on surface-container; the expressive StandardMenuTokens on surface-container-low
 const panelBg = computed(() => (props.color === 'vibrant' ? 'bg-tertiary-container' : props.variant === 'expressive' ? 'bg-surface-container-low' : 'bg-surface-container'))
 provide('m-menu-nav', { mode: props.submenuMode, push: pushNav })
-defineExpose({ close, open })
+defineExpose({
+  /** Closes it */
+  close,
+  /** Opens it */
+  show,
+  /** Opens or closes it */
+  toggle,
+  /** Whether it's open (a ref) */
+  open,
+})
 
 function onOutsideClick(e: MouseEvent) {
   const t = e.target as Node
@@ -290,10 +312,22 @@ function onKeydown(e: KeyboardEvent) {
   else if (e.key === 'ArrowUp') { e.preventDefault(); items[items.length - 1]?.focus() }
 }
 
-watch(open, () => nextTick(syncTrigger))
+watch(open, (v) => {
+  nextTick(syncTrigger)
+  if (v !== props.modelValue) emit('update:modelValue', v)
+  if (v) emit('open')
+  else emit('close')
+})
+// v-model from outside
+function show() { if (!open.value) toggle() }
+watch(() => props.modelValue, (v) => {
+  if (v === true) show()
+  else if (v === false && open.value) close()
+})
 
 onMounted(() => {
   syncTrigger()
+  if (props.modelValue) show()
   document.addEventListener('mousedown', onOutsideClick)
   document.addEventListener('keydown', onKeydown)
   window.addEventListener('scroll', onScroll, true)

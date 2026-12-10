@@ -312,17 +312,17 @@ defineExpose({
           type="text"
           :value="search"
           :placeholder="!label && !hasValue ? placeholder : undefined"
-          :disabled="disabled"
+          :disabled="isDisabled"
           autocomplete="off"
           role="combobox"
           aria-autocomplete="list"
           :aria-controls="open ? `${id}-list` : undefined"
           :aria-expanded="open"
-          :aria-disabled="disabled"
+          :aria-disabled="isDisabled"
           :class="[
             'flex-1 min-w-[60px] bg-transparent text-body-large outline-none placeholder:text-on-surface-variant',
             hasError ? 'caret-error' : 'caret-primary',
-            disabled ? 'text-on-surface/38' : 'text-on-surface',
+            isDisabled ? 'text-on-surface/38' : 'text-on-surface',
           ]"
           @focus="onInputFocus"
           @blur="onInputBlur"
@@ -339,7 +339,7 @@ defineExpose({
       <!-- Clear button -->
       <button
         :aria-label="locale.clear"
-        v-if="clearable && hasValue && !disabled"
+        v-if="clearable && hasValue && !isDisabled"
         type="button"
         class="absolute end-9 top-4 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-on-surface/8 hover:text-on-surface"
         @click.stop="emit('update:modelValue', []); closeDropdown()"
@@ -355,7 +355,7 @@ defineExpose({
           class="transition-transform duration-200"
           :class="[
             open || modalOpen ? 'rotate-180' : '',
-            disabled ? 'text-on-surface/38' : 'text-on-surface-variant',
+            isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
           ]"
         />
       </div>

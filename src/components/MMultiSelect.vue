@@ -236,7 +236,7 @@ defineExpose({
 
       <button
         :aria-label="locale.clear"
-        v-if="clearable && hasValue && !disabled"
+        v-if="clearable && hasValue && !isDisabled"
         type="button"
         class="absolute end-9 top-4 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-on-surface/8 hover:text-on-surface"
         @click.stop="emit('update:modelValue', []); close()"
@@ -251,7 +251,7 @@ defineExpose({
           class="transition-transform duration-200"
           :class="[
             open || modalOpen ? 'rotate-180' : '',
-            disabled ? 'text-on-surface/38' : 'text-on-surface-variant',
+            isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
           ]"
         />
       </div>

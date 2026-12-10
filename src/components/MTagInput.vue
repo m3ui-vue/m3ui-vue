@@ -56,6 +56,8 @@ const props = withDefaults(
     required?: boolean
     /** Material Symbol icon name */
     leadingIcon?: string
+    /** Fills the leading icon (Material Symbols' FILL axis, as `MIcon`'s `filled`): Compose's samples use `Icons.Filled` */
+    leadingIconFilled?: boolean
     /**
      * Overrides the auto-detected background color used to cut the floating label out of the outlined border
      */
@@ -248,7 +250,7 @@ defineExpose({
           isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
         ]"
       >
-        <MIcon :name="leadingIcon" :size="24" />
+        <MIcon :name="leadingIcon" :size="24" :filled="leadingIconFilled" />
       </div>
 
       <!-- Trigger field -->

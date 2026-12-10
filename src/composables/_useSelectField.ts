@@ -60,6 +60,8 @@ export interface SelectFieldBaseProps {
   required?: boolean
   /** Material Symbol shown before the value */
   leadingIcon?: string
+  /** Fills the leading icon (Material Symbols' FILL axis, as `MIcon`'s `filled`): Compose's samples use `Icons.Filled` */
+  leadingIconFilled?: boolean
   /** Show a clear button that empties the selection */
   clearable?: boolean
   /** Overrides the auto-detected background color used to cut the floating label out of the outlined border */

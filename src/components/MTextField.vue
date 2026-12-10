@@ -81,6 +81,8 @@ const props = withDefaults(
     autocomplete?: string;
     /** Material Symbol shown before the input */
     leadingIcon?: string;
+    /** Fills the leading icon (Material Symbols' FILL axis, as `MIcon`'s `filled`): Compose's samples use `Icons.Filled` */
+    leadingIconFilled?: boolean;
     /** Show a clear button when the field has a value */
     clearable?: boolean;
     /**
@@ -254,7 +256,7 @@ defineExpose({
           isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
         ]"
       >
-        <MIcon :name="leadingIcon" :size="24" />
+        <MIcon :name="leadingIcon" :size="24" :filled="leadingIconFilled" />
       </div>
 
       <textarea

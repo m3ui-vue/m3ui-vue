@@ -39,6 +39,8 @@ const props = withDefaults(
     variant?: 'filled' | 'outlined'
     /** Material Symbol on the left */
     leadingIcon?: string
+    /** Fills the leading icon (Material Symbols' FILL axis, as `MIcon`'s `filled`): Compose's samples use `Icons.Filled` */
+    leadingIconFilled?: boolean
     /** Search while typing (debounced), for providers that allow it; Nominatim's public server doesn't */
     instant?: boolean
     /** The delay before an `instant` search, in ms */
@@ -280,6 +282,7 @@ defineExpose({
       :label="label ?? t.mapAddress"
       :variant="variant"
       :leading-icon="leadingIcon"
+      :leading-icon-filled="leadingIconFilled"
       :hint="hint"
       :error="fieldError"
       :required="required"

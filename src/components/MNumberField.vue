@@ -63,6 +63,8 @@ const props = withDefaults(
     required?: boolean
     /** Material Symbol icon */
     leadingIcon?: string
+    /** Fills the leading icon (Material Symbols' FILL axis, as `MIcon`'s `filled`): Compose's samples use `Icons.Filled` */
+    leadingIconFilled?: boolean
     /** Show +/- buttons */
     stepper?: boolean
     /**
@@ -219,7 +221,7 @@ defineExpose({
           isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
         ]"
       >
-        <MIcon :name="leadingIcon" :size="24" />
+        <MIcon :name="leadingIcon" :size="24" :filled="leadingIconFilled" />
       </div>
 
       <input

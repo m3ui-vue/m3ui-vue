@@ -268,7 +268,7 @@ defineExpose({
           isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
         ]"
       >
-        <MIcon :name="leadingIcon" :size="24" />
+        <MIcon :name="leadingIcon" :size="24" :filled="leadingIconFilled" />
       </div>
 
       <!-- Input trigger -->

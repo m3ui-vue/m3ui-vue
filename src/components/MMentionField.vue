@@ -85,6 +85,8 @@ const props = withDefaults(
     debounce?: number
     /** Material Symbol on the left */
     leadingIcon?: string
+    /** Fills the leading icon (Material Symbols' FILL axis, as `MIcon`'s `filled`): Compose's samples use `Icons.Filled` */
+    leadingIconFilled?: boolean
     /** Helper text below the field */
     hint?: string
     /** Error state. A string is also the message */
@@ -334,6 +336,7 @@ defineExpose({
       :auto-grow="autoGrow"
       :max-rows="maxRows"
       :leading-icon="leadingIcon"
+      :leading-icon-filled="leadingIconFilled"
       :hint="hint"
       :error="error"
       :error-label="errorLabel"

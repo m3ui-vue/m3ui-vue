@@ -33,6 +33,9 @@ const day = (n: number, current = true) => {
   const list = current ? all.slice(first) : all
   return list.find((b) => b.textContent!.trim() === String(n))!
 }
+/** A day's 40 × 40 circle (the button is the whole cell) */
+const dot = (n: number, current = true) => day(n, current).querySelector<HTMLElement>('[data-day-indicator]')!
+const band = (n: number) => day(n).querySelector<HTMLElement>('[data-range-band]')
 const title = () => document.body.querySelector<HTMLElement>('[aria-expanded]:not([aria-haspopup])')!.textContent!.trim()
 const button = (label: RegExp) =>
   [...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) => label.test(b.getAttribute('aria-label') ?? b.textContent ?? ''))!
@@ -68,14 +71,14 @@ describe.each(cases)('$name month grid', (c) => {
     await open(c, value)
     expect(title()).toMatch(/March 2026/)
     expect(days().length).toBe(42)
-    expect(day(10).className).toContain('bg-primary text-on-primary')
-    expect(day(15).className).toContain('border border-primary')
-    expect(day(20).className).toMatch(/cursor-pointer text-on-surface (rounded-full )?hover:bg-on-surface\/8/)
-    expect(days()[0].className).toContain('text-on-surface-variant/50')
+    expect(dot(10).className).toContain('bg-primary text-on-primary')
+    expect(dot(15).className).toContain('border border-primary')
+    expect(dot(20).className).toContain('text-on-surface group-hover:bg-on-surface/8')
+    expect(days()[0].querySelector('[data-day-indicator]')!.className).toContain('text-on-surface-variant/50')
     if (c.range) {
-      expect(day(13).className).toContain('bg-primary text-on-primary')
-      expect(day(11).className).toContain('bg-primary/12')
-      expect(day(11).className).not.toContain('rounded-full')
+      expect(dot(13).className).toContain('bg-primary text-on-primary')
+      expect(dot(11).className).toContain('text-on-secondary-container')
+      expect(band(11)!.className).toContain('bg-secondary-container')
     }
     for (const b of days()) expect(b.className).toContain('h-10 w-full')
   })
@@ -105,7 +108,7 @@ describe.each(cases)('$name month grid', (c) => {
   it('disables the days outside min and max', async () => {
     await open(c, c.range ? { start: null, end: null } : null, { min: '2026-03-05', max: '2026-03-25' })
     expect(day(4).disabled).toBe(true)
-    expect(day(4).className).toContain('text-on-surface/25')
+    expect(dot(4).className).toContain('text-on-surface/25')
     expect(day(26).disabled).toBe(true)
     expect(day(5).disabled).toBe(false)
   })
@@ -115,7 +118,7 @@ describe.each(cases)('$name month grid', (c) => {
     day(20).click()
     await settle()
     if (c.modal) {
-      expect(day(20).className).toContain('bg-primary text-on-primary')
+      expect(dot(20).className).toContain('bg-primary text-on-primary')
       button(/^OK$/).click()
       await settle()
     }
@@ -130,7 +133,7 @@ describe.each(cases)('$name month grid', (c) => {
     await settle()
     day(9).dispatchEvent(new MouseEvent('mouseenter'))
     await settle()
-    expect(day(7).className).toContain('bg-primary/12')
+    expect(band(7)?.dataset.edge).toBe('middle')
     day(9).click()
     await settle()
     if (c.modal) {

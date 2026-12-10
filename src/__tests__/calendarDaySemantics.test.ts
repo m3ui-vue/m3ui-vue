@@ -11,7 +11,7 @@ import MTimePicker from '../components/MTimePicker.vue'
 afterEach(() => { document.body.innerHTML = ''; vi.useRealTimers() })
 
 const tick = async () => { for (let i = 0; i < 3; i++) await nextTick() }
-const day = (n: number) => [...document.body.querySelectorAll<HTMLButtonElement>('.grid-cols-7 button')].find((b) => b.textContent?.trim() === String(n) && !b.className.includes('/50'))!
+const day = (n: number) => [...document.body.querySelectorAll<HTMLButtonElement>('.grid-cols-7 button')].find((b) => b.textContent?.trim() === String(n) && !b.querySelector('[data-day-indicator]')!.className.includes('/50'))!
 
 describe('calendar day semantics', () => {
   it('a single date: full date name, pressed when selected, today current', async () => {

@@ -57,22 +57,45 @@ function pickYear(year: number) {
   yearToggle.value?.focus()
 }
 
+const isSelected = (day: CalendarDay) => day.iso === props.start || day.iso === props.end
+
 const hovered = ref<string | null>(null)
+// The range on view, ends sorted: the end being picked is the hovered day while previewing
+const span = computed<[string, string] | null>(() => {
+  const end = props.end ?? (props.preview ? hovered.value : null)
+  if (!props.start || !end || end === props.start) return null
+  return props.start < end ? [props.start, end] : [end, props.start]
+})
 function inRange(iso: string) {
-  const end = props.end ?? hovered.value
-  if (!props.start || !end) return false
-  const lo = props.start < end ? props.start : end
-  const hi = props.start < end ? end : props.start
-  return iso > lo && iso < hi
+  return !!span.value && iso > span.value[0] && iso < span.value[1]
 }
 
+// Compose's drawRangeBackground: one band of RangeSelectionActiveIndicatorContainerColor (secondary-container),
+// RangeSelectionActiveIndicatorContainerHeight (40dp) tall, from the middle of the first day to the middle of the
+// last, running edge to edge on the weeks in between. Drawn here a cell at a time (the columns have no gap, so the
+// pieces join): the first day's piece covers its end half, the last day's its start half, every other day all of
+// it. Logical insets, so it mirrors in RTL as Compose's isRtl branch does.
+function bandEdge(iso: string): 'first' | 'last' | 'middle' | null {
+  if (!span.value) return null
+  if (iso === span.value[0]) return 'first'
+  if (iso === span.value[1]) return 'last'
+  return inRange(iso) ? 'middle' : null
+}
+const BAND = { first: 'start-1/2 end-0', last: 'start-0 end-1/2', middle: 'inset-x-0' } as const
+
+// The day's indicator, Compose's Day: a DateContainerWidth × DateContainerHeight (40 × 40dp) CornerFull circle centered
+// in the cell, which stays the hit area. Selected: primary / on-primary; today: 1dp primary outline (also in a range,
+// as Compose draws it whenever the day isn't selected); in a range: on-secondary-container text over the band
+// (SelectionDateInRangeRangeLabelTextColor); hover is the circle's state layer.
 function dayClass(day: CalendarDay) {
-  if (day.disabled) return 'cursor-not-allowed text-on-surface/25 rounded-full'
-  if (day.iso === props.start || day.iso === props.end) return 'bg-primary text-on-primary rounded-full'
-  if (inRange(day.iso)) return 'bg-primary/12 text-on-surface cursor-pointer'
-  if (isToday(day.iso)) return 'border border-primary text-primary rounded-full cursor-pointer hover:bg-primary/8'
-  if (day.current) return 'cursor-pointer text-on-surface rounded-full hover:bg-on-surface/8'
-  return 'cursor-pointer text-on-surface-variant/50 rounded-full hover:bg-on-surface/8'
+  const selected = isSelected(day)
+  const today = isToday(day.iso) && !selected ? 'border border-primary' : ''
+  if (day.disabled) return `${today} text-on-surface/25`
+  if (selected) return 'bg-primary text-on-primary'
+  if (inRange(day.iso)) return `${today} text-on-secondary-container group-hover:bg-on-secondary-container/8`
+  if (isToday(day.iso)) return `${today} text-primary group-hover:bg-primary/8`
+  if (day.current) return 'text-on-surface group-hover:bg-on-surface/8'
+  return 'text-on-surface-variant/50 group-hover:bg-on-surface/8'
 }
 
 // Each day reads as Compose's Day: a button, pressed when selected, named by its full date after its state
@@ -91,7 +114,6 @@ function dayLabel(day: CalendarDay) {
   const date = fullDate.value.format(new Date(`${day.iso}T00:00:00`))
   return state.length ? `${state.join(', ')}, ${date}` : date
 }
-const isSelected = (day: CalendarDay) => day.iso === props.start || day.iso === props.end
 
 function pick(day: CalendarDay) {
   if (!day.disabled) emit('pick', day.iso)
@@ -114,17 +136,18 @@ function pick(day: CalendarDay) {
   </div>
 
   <div class="relative">
-    <div class="mb-1 grid grid-cols-7 gap-0.5 text-center">
+    <div class="mb-1 grid grid-cols-7 text-center">
       <span v-for="wd in weekdays" :key="wd" class="py-1 text-body-large font-medium text-on-surface">{{ wd }}</span>
     </div>
 
-    <div class="grid grid-cols-7 gap-0.5">
+    <!-- No column gap: the range band's pieces must meet -->
+    <div class="grid grid-cols-7 gap-y-0.5">
       <button
         v-for="(day, i) in days"
         :key="i"
         type="button"
-        class="flex h-10 w-full items-center justify-center text-body-medium transition-colors duration-100"
-        :class="dayClass(day)"
+        class="group relative flex h-10 w-full items-center justify-center text-body-medium outline-none"
+        :class="day.disabled ? 'cursor-not-allowed' : 'cursor-pointer'"
         :aria-label="dayLabel(day)"
         :aria-pressed="isSelected(day)"
         :aria-current="isToday(day.iso) ? 'date' : undefined"
@@ -132,7 +155,19 @@ function pick(day: CalendarDay) {
         @mouseenter="preview && (hovered = day.iso)"
         @click="pick(day)"
       >
-        {{ day.date }}
+        <span
+          v-if="range && bandEdge(day.iso)"
+          data-range-band
+          :data-edge="bandEdge(day.iso)"
+          aria-hidden="true"
+          class="absolute inset-y-0 bg-secondary-container"
+          :class="BAND[bandEdge(day.iso)!]"
+        />
+        <span
+          data-day-indicator
+          class="relative flex size-10 items-center justify-center rounded-full transition-colors duration-100 group-focus-visible:outline-3 group-focus-visible:outline-solid group-focus-visible:outline-secondary group-focus-visible:outline-offset-2"
+          :class="dayClass(day)"
+        >{{ day.date }}</span>
       </button>
     </div>
 

@@ -16,7 +16,7 @@ describe('picker modals mounted open', () => {
     const w = mount(MDatePickerModal, { props: { modelValue: '2026-03-14', show: true }, attachTo: document.body })
     await nextTick()
     expect(document.body.querySelector('[role="dialog"]')!.textContent).toMatch(/14/)
-    expect(document.body.querySelector('[role="dialog"] button.bg-primary.text-on-primary')?.textContent?.trim()).toBe('14')
+    expect(document.body.querySelector('[role="dialog"] button [data-day-indicator].bg-primary.text-on-primary')?.textContent?.trim()).toBe('14')
     confirm().click(); await nextTick()
     expect(w.emitted('update:modelValue')?.[0]?.[0]).toBe('2026-03-14')
   })

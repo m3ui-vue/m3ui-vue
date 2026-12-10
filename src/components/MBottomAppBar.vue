@@ -72,6 +72,8 @@ let last = 0
 let settleTimer = 0
 let lastScroll = 0
 let target: HTMLElement | Window | null = null
+// A finger on the screen: settleAppBarBottom runs after the fling, never under a finger that's holding still
+let touching = false
 
 const limit = () => -(innerEl.value?.offsetHeight ?? 0)
 
@@ -97,12 +99,27 @@ function onScroll() {
   stopSnap()
   offset = Math.min(0, Math.max(limit(), offset - dy))
   write()
+  scheduleSettle()
+}
+
+function scheduleSettle() {
   clearTimeout(settleTimer)
-  settleTimer = window.setTimeout(settle, 150)
+  if (!touching) settleTimer = window.setTimeout(settle, 150)
+}
+
+function onTouchStart() {
+  touching = true
+  clearTimeout(settleTimer)
+  stopSnap()
+}
+function onTouchEnd() {
+  touching = false
+  scheduleSettle()
 }
 
 // settleAppBarBottom: a bar left half-way snaps to whichever end is closer, on the FastSpatial spring
 function settle() {
+  if (touching) return
   const lim = limit()
   if (!lim || offset === 0 || offset === lim) return
   snapTarget = offset / lim < 0.5 ? 0 : lim
@@ -146,10 +163,17 @@ function attach() {
   if (!target) return
   lastScroll = scrollTop()
   target.addEventListener('scroll', onScroll, { passive: true })
+  target.addEventListener('touchstart', onTouchStart, { passive: true })
+  target.addEventListener('touchend', onTouchEnd, { passive: true })
+  target.addEventListener('touchcancel', onTouchEnd, { passive: true })
 }
 
 function detach() {
   target?.removeEventListener('scroll', onScroll)
+  target?.removeEventListener('touchstart', onTouchStart)
+  target?.removeEventListener('touchend', onTouchEnd)
+  target?.removeEventListener('touchcancel', onTouchEnd)
+  touching = false
   target = null
   clearTimeout(settleTimer)
   stopSnap()
@@ -167,13 +191,17 @@ watch(() => [props.scrollBehavior, props.scrollTarget], attach)
     <!-- Bottom safe area (windowInsets) below the bar's own height, which stays fixed while it collapses -->
     <div ref="innerEl" :class="safeArea ? 'pb-(--m3-safe-bottom) ps-(--m3-safe-start) pe-(--m3-safe-end)' : ''">
       <!-- Standard: ContentPadding 4dp start/top/end (16dp minus the icon buttons' touch target).
-           Flexible: DockedToolbarTokens, 64dp tall, 16dp leading/trailing space. -->
-      <div class="flex items-center" :class="flexible ? ['h-16 px-4', arrangementClass] : 'h-20 px-1 pt-1'">
+           Flexible: DockedToolbarTokens, 64dp tall, 16dp leading/trailing space.
+           Compose's IconButtons take a 48dp box (minimumInteractiveComponentSize) around their 40dp container;
+           MIconButton's touch target doesn't take layout room, so the 4dp it would add at each end is folded into
+           the padding, as MTopAppBar does: the first and last icons sit 16dp (standard) / 28dp (flexible) from
+           the edges, as in Compose. -->
+      <div class="flex items-center" :class="flexible ? ['h-16 px-5', arrangementClass] : 'h-20 px-1 pt-1'">
         <template v-if="flexible">
           <slot />
         </template>
         <template v-else>
-          <div class="flex min-w-0 flex-1 items-center" :class="arrangementClass">
+          <div class="flex min-w-0 flex-1 items-center ps-1" :class="arrangementClass">
             <slot />
           </div>
           <!-- FAB 12dp from the top and 16dp from the end edge -->

@@ -61,6 +61,38 @@ describe('MBottomAppBar', () => {
     expect(outer.style.height).toBe('')
   })
 
+  it("insets the icons as Compose's 48dp icon button boxes do: 16dp standard, 28dp flexible", () => {
+    // 4dp ContentPadding + 4dp of the missing touch-target box, then the 40px button's 8px to its glyph
+    const standard = mount(MBottomAppBar, { slots: { default: 'A' } })
+    expect(standard.find('.h-20').classes()).toContain('px-1')
+    expect(standard.find('.justify-start').classes()).toContain('ps-1')
+    // 16dp FlexibleContentPadding + 4dp
+    const flexible = mount(MBottomAppBar, { props: { flexible: true }, slots: { default: 'A' } })
+    expect(flexible.find('.h-16').classes()).toContain('px-5')
+  })
+
+  it("exit-always: doesn't settle under a finger holding still, only once it lifts", () => {
+    vi.useFakeTimers()
+    const scroller = document.createElement('div')
+    document.body.appendChild(scroller)
+    wrapper = mount(MBottomAppBar, {
+      props: { scrollBehavior: 'exit-always', scrollTarget: scroller },
+      slots: { default: 'A' },
+      attachTo: document.body,
+    })
+    const outer = wrapper.element as HTMLElement
+    Object.defineProperty(outer.firstElementChild!, 'offsetHeight', { value: 80 })
+    scroller.dispatchEvent(new Event('touchstart'))
+    scroller.scrollTop = 20
+    scroller.dispatchEvent(new Event('scroll'))
+    expect(outer.style.height).toBe('60px')
+    vi.advanceTimersByTime(1000)
+    expect(outer.style.height).toBe('60px')
+    scroller.dispatchEvent(new Event('touchend'))
+    vi.advanceTimersByTime(1000)
+    expect(outer.style.height).toBe('')
+  })
+
   it('stays put when pinned', () => {
     const scroller = document.createElement('div')
     wrapper = mount(MBottomAppBar, { props: { scrollTarget: scroller }, slots: { default: 'A' } })

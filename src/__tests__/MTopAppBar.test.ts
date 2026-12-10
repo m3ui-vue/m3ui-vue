@@ -63,7 +63,8 @@ describe('MTopAppBar', () => {
     expect(bottomRow().style.height).toBe('18px')
     s.to(200)
     expect(el.style.height).toBe('64px')
-    const [small, big] = wrapper!.findAll('.min-w-0').map((w) => w.element as HTMLElement)
+    const small = wrapper!.find('.min-w-0').element as HTMLElement
+    const big = wrapper!.find('.items-end .min-w-0 .min-w-0').element as HTMLElement
     expect(small!.style.opacity).toBe('1')
     expect(big!.style.opacity).toBe('0')
     // Only back at the top does it expand again

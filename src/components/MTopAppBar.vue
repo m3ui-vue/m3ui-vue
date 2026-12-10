@@ -31,7 +31,10 @@ const props = withDefaults(defineProps<{
    * headline-medium / display-small title and room for a subtitle (112/136dp and 120/152dp tall)
    */
   flexible?: boolean
-  /** Medium/large only: where the title row sits (Compose's `titleHorizontalAlignment`) */
+  /**
+   * Where the title sits (Compose's `titleHorizontalAlignment`), in a small or medium/large bar; the `center` variant
+   * is always centered. Centered titles are centered on the whole bar, not between the navigation icon and the actions
+   */
   titleAlignment?: 'start' | 'center'
   /** Leading icon (e.g. menu, arrow_back) */
   navigationIcon?: string
@@ -98,6 +101,21 @@ const titleClass = computed(() => {
   return props.flexible ? 'text-headline-medium' : 'text-headline-small'
 })
 const subtitleClass = computed(() => (props.variant === 'large' ? 'text-title-medium' : 'text-label-large'))
+// The top row's title is centered on the whole bar (TopAppBarMeasurePolicy aligns it in the full width, then only
+// pushes it aside if it would run into the navigation icon or the actions)
+const centered = computed(() => props.variant === 'center' || props.titleAlignment === 'center')
+// Compose measures MediumTitleBottomPadding (24dp) / LargeTitleBottomPadding (28dp) from the last line's baseline,
+// not from the bottom of its line box: minus the text below the baseline (half the leading plus the font's descent,
+// 0.244em for Roboto) that's 16 / 20px for the headline-small / headline-medium titles, 16 / 18px for the flexible
+// headline-medium / display-small ones, and 19 / 21px when a label-large / title-medium subtitle is the last line.
+// Compose then shrinks the padding when the row is too short for title + padding (the flexible bars): here the
+// gap is a spacer that gives way first.
+const titleBottomGap = computed(() => {
+  const large = props.variant === 'large'
+  if (props.flexible && hasSubtitle.value) return large ? 21 : 19
+  if (props.flexible) return large ? 18 : 16
+  return large ? 20 : 16
+})
 
 // ── Scroll behaviors ─────────────────────────────────────────────────────────────────────────────
 // TopAppBarState: heightOffset from 0 (expanded) to heightOffsetLimit (the bottom row gone for a two-row bar,
@@ -124,6 +142,11 @@ let last = 0
 let settleTimer = 0
 let lastScroll = 0
 let target: HTMLElement | Window | null = null
+// What the snap spring moves (the bar's offset, or for exit-until-collapsed the scroll position) and how to apply it
+let snapValue = 0
+let snapApply: (v: number) => void = () => {}
+// A finger on the screen: Compose settles the bar only after the fling ends, never under a finger that's holding still
+let touching = false
 // A reversed list (flex-direction: column-reverse, a chat) starts at its bottom and its scrollTop goes negative
 // toward its top (Compose: reverseScrolling, EnterAlwaysTopAppBarWithReverseScrolling)
 let reverse = false
@@ -175,6 +198,11 @@ function stopSnap() {
 // The scroll position, clamped to the list's range (no overscroll bounce), and its distance from the list's start
 const clampedScroll = () => (reverse ? Math.min(0, scrollTop()) : Math.max(0, scrollTop()))
 
+function scheduleSettle() {
+  clearTimeout(settleTimer)
+  if (!touching) settleTimer = window.setTimeout(settle, 150)
+}
+
 function onScroll() {
   const raw = clampedScroll()
   const y = Math.abs(raw)
@@ -187,21 +215,49 @@ function onScroll() {
     // Collapses with the content and expands only as the content comes back to its top
     offset = Math.max(limit(), -y)
     write()
+    // Our own snap scrolls the content too: that mustn't restart the settle
+    if (!raf) scheduleSettle()
     return
   }
   if (props.scrollBehavior !== 'enter-always' || !dy) return
   stopSnap()
   offset = Math.min(0, Math.max(limit(), offset - dy))
   write()
-  clearTimeout(settleTimer)
-  settleTimer = window.setTimeout(settle, 150)
+  scheduleSettle()
 }
 
-// settleAppBar: a bar left half-way snaps to the closer end (TopAppBarDefaults.snapAnimationSpec, DefaultEffects)
+// The content's scroll position, as a distance from its start (negative scrollTop on a reversed list)
+function setScroll(y: number) {
+  const top = reverse ? -y : y
+  if (target instanceof Window) target.scrollTo({ top, behavior: 'instant' })
+  else if (target) target.scrollTop = top
+  onScroll()
+}
+
+// settleAppBar: a bar left half-way snaps to the closer end (TopAppBarDefaults.snapAnimationSpec, DefaultEffects).
+// exit-until-collapsed's bar follows the scroll position here, so the snap scrolls the content by what the bar
+// still has to move: the bar ends up fully open or collapsed with the content's top right under it, as in Compose
+// (where the content moves with the bar's height)
 function settle() {
+  if (touching) return
   const lim = limit()
   if (offset === 0 || offset === lim) return
-  snapTarget = offset / lim < 0.5 ? 0 : lim
+  const end = offset / lim < 0.5 ? 0 : lim
+  if (props.scrollBehavior === 'exit-until-collapsed') {
+    springTo(Math.abs(offset), Math.abs(end), setScroll)
+  } else {
+    springTo(offset, end, (v) => {
+      offset = v
+      write()
+    })
+  }
+}
+
+function springTo(from: number, to: number, apply: (v: number) => void) {
+  stopSnap()
+  snapValue = from
+  snapTarget = to
+  snapApply = apply
   last = performance.now()
   raf = requestAnimationFrame(frame)
 }
@@ -215,17 +271,30 @@ function frame(now: number) {
   while (dt > 0) {
     const h = Math.min(dt, 0.004)
     dt -= h
-    vel += (-k * (offset - snapTarget) - c * vel) * h
-    offset += vel * h
+    vel += (-k * (snapValue - snapTarget) - c * vel) * h
+    snapValue += vel * h
   }
-  if (Math.abs(offset - snapTarget) < 0.5 && Math.abs(vel) < 0.5) {
-    offset = snapTarget
-    write()
+  // Marked running while it applies, so a scroll it causes doesn't schedule another settle
+  raf = requestAnimationFrame(frame)
+  if (Math.abs(snapValue - snapTarget) < 0.5 && Math.abs(vel) < 0.5) {
+    const apply = snapApply
+    const end = snapTarget
+    apply(end)
     stopSnap()
     return
   }
-  write()
-  raf = requestAnimationFrame(frame)
+  snapApply(snapValue)
+}
+
+// The user taking over (a finger, the wheel, a scrollbar drag) stops a snap in flight
+function onTouchStart() {
+  touching = true
+  clearTimeout(settleTimer)
+  stopSnap()
+}
+function onTouchEnd() {
+  touching = false
+  scheduleSettle()
 }
 
 function resolveTarget(): HTMLElement | Window | null {
@@ -249,11 +318,24 @@ function attach() {
   }
   lastScroll = clampedScroll()
   target.addEventListener('scroll', onScroll, { passive: true })
+  if (props.scrollBehavior !== 'pinned') {
+    target.addEventListener('touchstart', onTouchStart, { passive: true })
+    target.addEventListener('touchend', onTouchEnd, { passive: true })
+    target.addEventListener('touchcancel', onTouchEnd, { passive: true })
+    target.addEventListener('wheel', stopSnap, { passive: true })
+    target.addEventListener('pointerdown', stopSnap, { passive: true })
+  }
   onScroll()
 }
 
 function detach() {
   target?.removeEventListener('scroll', onScroll)
+  target?.removeEventListener('touchstart', onTouchStart)
+  target?.removeEventListener('touchend', onTouchEnd)
+  target?.removeEventListener('touchcancel', onTouchEnd)
+  target?.removeEventListener('wheel', stopSnap)
+  target?.removeEventListener('pointerdown', stopSnap)
+  touching = false
   if (savedAnchor !== null && target instanceof HTMLElement) target.style.overflowAnchor = savedAnchor
   savedAnchor = null
   if (typeof window !== 'undefined') window.removeEventListener('resize', measureInset)
@@ -288,8 +370,10 @@ const scrolledLook = computed(() => props.elevated || (!twoRow.value && scrolled
   <!-- Direct children are the rows (consumers target `header > div > button` for the navigation button) -->
   <header
     ref="barEl"
-    class="flex w-full flex-col transition-[background-color,box-shadow]"
+    class="flex w-full flex-col"
     :class="[
+      // A two-row bar's color follows the collapse frame by frame in write(): a transition would make it lag
+      twoRow ? '' : 'transition-[background-color,box-shadow]',
       // AppBarTokens: ContainerColor=Surface/Elevation=Level0 at rest, but
       // OnScrollContainerColor=SurfaceContainer/OnScrollContainerElevation=Level2 together once
       // scrolled — `elevated` swaps both, not just the shadow. Scrolling only changes the color, as
@@ -308,8 +392,16 @@ const scrolledLook = computed(() => props.elevated || (!twoRow.value && scrolled
          Modifier.minimumInteractiveComponentSize() centering its 40dp visible container inside
          a 48dp touch target — MIconButton doesn't implement that invisible expansion, so it's
          folded into this row padding instead to land the icon glyph at the real 16dp inset.
+         The title box starts after that 48dp target (or at TopAppBarTitleInset, 12dp, without a navigation icon) and
+         has 4dp of padding of its own: with the 4dp folded in as well, the title's px-2 puts the text at 56 / 16dp.
+         A centered title is centered on the whole row: a grid with equal side columns, which give way only when the
+         navigation icon or the actions need more room (as TopAppBarMeasurePolicy shifts the title then).
          A single-row bar's row is capped by the (shrinking) bar, keeping its content centered as it hides. -->
-    <div class="flex shrink-0 items-center gap-1 px-2" :class="twoRow ? '' : 'max-h-full'" :style="{ height: `${collapsedH}px` }">
+    <div
+      class="shrink-0 items-center px-2"
+      :class="[twoRow ? '' : 'max-h-full', centered ? 'grid grid-cols-[1fr_auto_1fr] justify-items-start' : 'flex']"
+      :style="{ height: `${collapsedH}px` }"
+    >
       <!-- Navigation -->
       <slot name="navigation">
         <MIconButton
@@ -324,8 +416,8 @@ const scrolledLook = computed(() => props.elevated || (!twoRow.value && scrolled
       <!-- Title: center or small variant, with an optional subtitle -->
       <div
         v-if="!twoRow"
-        class="flex min-w-0 flex-1 flex-col justify-center px-4"
-        :class="variant === 'center' ? 'items-center text-center' : ''"
+        class="flex min-w-0 flex-1 flex-col justify-center px-2"
+        :class="centered ? 'col-start-2 row-start-1 items-center justify-self-stretch text-center' : ''"
       >
         <h1 class="w-full truncate text-title-large text-on-surface">
           <slot name="title" :expanded="false">{{ title }}</slot>
@@ -339,8 +431,8 @@ const scrolledLook = computed(() => props.elevated || (!twoRow.value && scrolled
       <div
         v-else
         ref="smallTitleEl"
-        class="flex min-w-0 flex-1 flex-col justify-center px-4"
-        :class="titleAlignment === 'center' ? 'items-center text-center' : ''"
+        class="flex min-w-0 flex-1 flex-col justify-center px-2"
+        :class="centered ? 'col-start-2 row-start-1 items-center justify-self-stretch text-center' : ''"
         style="opacity: 0"
         :aria-hidden="!collapsedHalf || undefined"
       >
@@ -354,7 +446,11 @@ const scrolledLook = computed(() => props.elevated || (!twoRow.value && scrolled
 
       <!-- Trailing actions -->
       <!-- min-w-0: an MAppBarRow in here can shrink to the room left and collapse into its ⋮ menu -->
-      <div v-if="$slots.actions" class="flex min-w-0 items-center gap-1">
+      <div
+        v-if="$slots.actions"
+        class="flex min-w-0 items-center gap-1"
+        :class="centered ? 'col-start-3 row-start-1 justify-self-end' : ''"
+      >
         <slot name="actions" />
       </div>
     </div>
@@ -362,22 +458,27 @@ const scrolledLook = computed(() => props.elevated || (!twoRow.value && scrolled
     <!-- Large title row for medium/large variants — total container height
          112dp (medium) / 152dp (large) per M3's AppBarMedium/LargeTokens, 112/136dp and 120/152dp for the
          flexible ones (without/with a subtitle). Bottom padding is MediumTitleBottomPadding=24dp /
-         LargeTitleBottomPadding=28dp. It shrinks from the top while collapsing, the title anchored to its
-         bottom and clipped as it goes. Its height is only ever written by write(): a reactive :style here
-         would be re-applied on every re-render and undo the collapse. -->
+         LargeTitleBottomPadding=28dp, from the last line's baseline (titleBottomGap). It shrinks from the top
+         while collapsing: the block inside keeps the expanded row's height, anchored to the bottom and clipped as
+         it goes, so the title moves up with the bar's bottom edge. The row's height is only ever written by write():
+         a reactive :style there would be re-applied on every re-render and undo the collapse. -->
     <div
       v-if="twoRow"
       ref="bottomRowEl"
       class="flex shrink-0 items-end overflow-hidden px-4"
-      :class="[variant === 'large' ? 'pb-7' : 'pb-6', titleAlignment === 'center' ? 'justify-center text-center' : '']"
+      :class="centered ? 'justify-center text-center' : ''"
     >
-      <div ref="bigTitleEl" class="min-w-0" :aria-hidden="collapsedHalf || undefined">
-        <h1 class="truncate text-on-surface" :class="titleClass">
-          <slot name="title" :expanded="true">{{ title }}</slot>
-        </h1>
-        <p v-if="flexible && hasSubtitle" class="truncate text-on-surface-variant" :class="subtitleClass">
-          <slot name="subtitle" :expanded="true">{{ subtitle }}</slot>
-        </p>
+      <div class="flex min-w-0 shrink-0 flex-col justify-end" :style="{ height: `${expandedH - collapsedH}px` }">
+        <div ref="bigTitleEl" class="min-w-0 shrink-0" :aria-hidden="collapsedHalf || undefined">
+          <h1 class="truncate text-on-surface" :class="titleClass">
+            <slot name="title" :expanded="true">{{ title }}</slot>
+          </h1>
+          <p v-if="flexible && hasSubtitle" class="truncate text-on-surface-variant" :class="subtitleClass">
+            <slot name="subtitle" :expanded="true">{{ subtitle }}</slot>
+          </p>
+        </div>
+        <!-- Gives way first when the row is too short for the title and the padding -->
+        <div data-title-gap :style="{ height: `${titleBottomGap}px` }" />
       </div>
     </div>
   </header>

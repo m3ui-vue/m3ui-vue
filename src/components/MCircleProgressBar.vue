@@ -5,309 +5,288 @@
  *
  * @slot default Custom content centered inside the ring. When provided, the percentage label is hidden.
  */
-import { computed, ref, watch, onMounted, onUnmounted, useId } from "vue";
+import { computed, shallowRef, watch, onMounted, onUnmounted } from "vue";
+import { createCircle, createStar, cornerRounding, Morph, type Cubic } from "shape-morph";
+import {
+  AmplitudeTween, emphasizedDecelerate, progressColors, standardEasing, targetAmplitude, type ProgressAmplitude,
+} from "../composables/_progressIndicator";
+import { shouldReduceMotion } from "../composables/motion";
 
 const props = withDefaults(
   defineProps<{
     /** Progress 0–100 (omit when indeterminate) */
     value?: number;
-    /** Spinning arc — no value needed. Identical for both variants. */
+    /** Spinning arc — no value needed. The wavy variant spins a wavy arc */
     indeterminate?: boolean;
     /** Ring color: an M3 role or any CSS color */
     color?: "primary" | "secondary" | "tertiary" | "error" | (string & {});
-    /** Track color: an M3 role or any CSS color. Default the role's container, or the ring color at 24% for a CSS color */
+    /**
+     * Track color: an M3 role or any CSS color. Default secondary-container for primary (the M3 token), another
+     * role's own container, or the ring color at 24% for a CSS color. The flat indeterminate spinner has no track
+     * unless you set one (circularIndeterminateTrackColor is transparent)
+     */
     trackColor?: string;
     /** wavy: animated bumpy ring that fades to circle near 0% and 100%; circle: smooth arc */
     variant?: "circle" | "wavy";
     /** Label text below the circle */
     label?: string;
-    /** Diameter in px — matches the real M3 WaveSize/Size tokens per variant */
+    /** Diameter in px. Default 40 (circle, CircularProgressIndicatorTokens.Size) or 48 (wavy, LargeSize) */
     size?: number;
-    /** Stroke width of the ring/wave in px, matching the real M3 token */
+    /** Stroke width of the ring/wave in px (ActiveThickness/TrackThickness: 4dp) */
     thickness?: number;
+    /** Space between the ring and the track, in px (TrackActiveSpace: 4dp) */
+    gapSize?: number;
+    /** wavy: length of one wave along the ring, in px (ActiveWaveWavelength: 15dp); sets how many waves fit */
+    wavelength?: number;
+    /** wavy: how fast the waves travel back around the ring, in px per second. Default one wavelength per second; 0 stops them */
+    waveSpeed?: number;
+    /**
+     * wavy: wave depth as a fraction (0–1), or a function of the progress (0–1, NaN while indeterminate).
+     * Default Compose's: a plain circle up to 10% and from 95%, full waves in between
+     */
+    amplitude?: ProgressAmplitude;
   }>(),
   {
     color: "primary",
     variant: "wavy",
     thickness: 4,
+    gapSize: 4,
+    wavelength: 15,
   },
 );
 
 const clampedValue = computed(() => Math.min(100, Math.max(0, props.value ?? 0)));
-
-// CircularProgressIndicatorTokens: Size=40dp (circle) / WaveSize=48dp (wavy) — the wavy
-// variant's default is intentionally larger to fit the wave amplitude without clipping.
 const effectiveSize = computed(() => props.size ?? (props.variant === "wavy" ? 48 : 40));
+const colors = computed(() => progressColors(props.color, props.trackColor));
+const isWavy = computed(() => props.variant === "wavy");
 
-const ROLES = ["primary", "secondary", "tertiary", "error"];
-const roleOr = (c: string) => (ROLES.includes(c) || c.endsWith("-container") ? `var(--color-${c})` : c);
-const svgColor = computed(() => ({
-  fill: roleOr(props.color),
-  track: props.trackColor
-    ? roleOr(props.trackColor)
-    : ROLES.includes(props.color)
-      ? `var(--color-${props.color}-container)`
-      : `color-mix(in srgb, ${props.color} 24%, transparent)`,
-}));
-
-// ── Geometry ─────────────────────────────────────────────────────────────
-const R        = 40;
-const CIRC     = 2 * Math.PI * R;
-const BUMPS    = 12;
-const SEGS     = BUMPS * 20;
-const AMP_FRAC = 0.055;
-const WAVE_START = 10;
-
-// The drawing keeps R = 40 in its own units and the viewBox is fitted around it, so `thickness` is real px and
-// the ring is size − stroke across (ProgressIndicator.kt's drawCircularIndicator insets the arc by half the stroke);
-// the wavy ring also leaves room for its amplitude. Before, the viewBox was a fixed 100 and `thickness` came out
-// at size/100 of a px (1.6px for 4 at 40px).
-const half = computed(() => {
-  const ratio = Math.min(props.thickness / effectiveSize.value, 0.45)
-  const reach = props.variant === "wavy" && !props.indeterminate ? R * (1 + AMP_FRAC) : R
-  return reach / (1 - ratio)
-})
-const viewBox = computed(() => `${(50 - half.value).toFixed(3)} ${(50 - half.value).toFixed(3)} ${(2 * half.value).toFixed(3)} ${(2 * half.value).toFixed(3)}`)
-// thickness-derived values (all scale together), in drawing units
-const strokeW = computed(() => (props.thickness * 2 * half.value) / effectiveSize.value);
-// mask must cover: stroke/2 + wave amplitude (R*AMP_FRAC) on each side + small padding
-const maskSW  = computed(() => strokeW.value + Math.ceil(2 * R * AMP_FRAC) + 2); // ≥ stroke+7
-const edgeGap = computed(() => 0.75 + strokeW.value * 0.25);
-
-// Vue computed — the TARGET arc length the animation follows
-const arcLen = computed(() => (clampedValue.value / 100) * CIRC);
-
-function easeInOut(t: number) {
-  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+// ── Indeterminate motion (ProgressIndicator.kt) ───────────────────────────
+// A 6000ms cycle: a global rotation of 1080°, plus four 90° steps (each over 300ms, then a hold until the next
+// 1500ms mark; the keyframes' EmphasizedDecelerate falls on the hold, so the steps are linear), while the sweep
+// grows 10% → 87% over 3000ms (linear) and shrinks back over 3000ms (Standard).
+const CYCLE = 6000;
+const MIN_SWEEP = 0.1, MAX_SWEEP = 0.87;
+function indeterminateSweep(t: number) {
+  return t <= CYCLE / 2
+    ? MIN_SWEEP + (MAX_SWEEP - MIN_SWEEP) * (t / (CYCLE / 2))
+    : MAX_SWEEP + (MIN_SWEEP - MAX_SWEEP) * standardEasing((t - CYCLE / 2) / (CYCLE / 2));
 }
-
-// ── All animation state as plain JS variables (no Vue refs) ───────────────
-//
-// Why plain JS and not Vue refs?
-// maskArcLen = displayedArcLen − 2*effGap.  It combines:
-//   • displayedArcLen — must follow props.value smoothly (always)
-//   • effGap          — driven by appearance/completion animations
-// If we use CSS transitions for one part and rAF for the other they fight.
-// Solution: run EVERYTHING in the same rAF tick.
-//   • displayedArcLen uses exponential smoothing (~300ms feel, matches CSS ease)
-//   • effGap changes come from the animation factors below
-// DOM is updated via template refs (setAttribute), bypassing Vue's scheduler.
-
-let displayedArcLen = 0;   // smoothly follows arcLen.value (exponential, τ=130ms)
-let appearanceF     = 0;   // 0=hidden 1=visible, animated at WAVE_START threshold
-let gapF            = 1;   // 1=open  0=closed,  animated during completion phase 1
-let collapseF       = 1;   // 1=full  0=circle,  animated during completion phase 2
-let animPhase       = 0;
-
-// Per-animation: { from, to, t0 (startTime, -1=idle), dur }
-type Anim = { from: number; to: number; t0: number; dur: number };
-const appearAnim:  Anim = { from: 0, to: 0, t0: -1, dur: 500 };
-const gapAnim:     Anim = { from: 1, to: 1, t0: -1, dur: 300 };
-const collapseAnim:Anim = { from: 1, to: 1, t0: -1, dur: 800 };
-const restoreAnim: Anim = { from: 1, to: 1, t0: -1, dur: 400 };
-
-function startAnim(a: Anim, from: number, to: number, now: number) {
-  a.from = from; a.to = to; a.t0 = now;
+function additionalRotation(t: number) {
+  const step = Math.min(3, Math.floor(t / 1500));
+  const into = t - step * 1500;
+  return step * 90 + 90 * Math.min(1, into / 300);
 }
-function tickAnim(a: Anim, now: number): number {
-  if (a.t0 < 0) return a.to;
-  const t = Math.min(1, (now - a.t0) / a.dur);
-  const v = a.from + (a.to - a.from) * easeInOut(t);
-  if (t >= 1) a.t0 = -1;
-  return v;
+// Degrees clockwise from 12 o'clock; the arc starts at 3 o'clock (CircularIndeterminateBaseRotation)
+const indeterminateRotation = (t: number) => 90 + (1080 * t) / CYCLE + (t >= CYCLE ? 360 : additionalRotation(t));
+
+// ── Wavy ring geometry (CircularWavyProgressModifiers' CircularShapes) ────
+// A RoundedPolygon circle morphing into a star with one point per wavelength around the ring (at least 5), its
+// path starting at 12 o'clock, scaled to size − stroke: the waves dip inward from the track's radius.
+let morphKey = "";
+let morph: Morph | null = null;
+let shapeKey = "";
+let shape = { d: "", length: 0 };
+function vertexCount(): number {
+  const r = effectiveSize.value / 2 - props.thickness / 2;
+  return Math.max(5, Math.round((2 * Math.PI * r) / Math.max(1, props.wavelength)));
 }
-
-// ── Watchers — write to plain JS anim objects, NOT to Vue refs ────────────
-watch(clampedValue, (v, prev) => {
-  if (props.indeterminate) return;
-  if (prev <= WAVE_START && v  >  WAVE_START) startAnim(appearAnim, appearanceF, 1, performance.now());
-  if (prev >  WAVE_START && v <= WAVE_START)  startAnim(appearAnim, appearanceF, 0, performance.now());
-
-  if (v === 100) {
-    // Snap appearance so collapse never starts mid-appear
-    appearanceF = 1; appearAnim.t0 = -1;
-    // Phase 1: close gap; tick will chain to phase 2 automatically
-    restoreAnim.t0 = -1;
-    startAnim(gapAnim, gapF, 0, performance.now());
-    collapseAnim.t0 = -1; collapseAnim.to = 1; collapseF = 1; // reset phase 2
-  } else if (prev === 100) {
-    gapAnim.t0 = -1; gapAnim.to = 1;         // clear "to===0" sentinel
-    collapseAnim.t0 = -1; collapseAnim.to = 1;
-    restoreAnim.t0 = -1;
-    // Restore gap and collapse simultaneously from wherever they are
-    startAnim(restoreAnim, Math.min(gapF, collapseF), 1, performance.now());
+function cubicLength(c: Cubic) {
+  let len = 0;
+  let prev = c.pointOnCurve(0);
+  for (let i = 1; i <= 12; i++) {
+    const p = c.pointOnCurve(i / 12);
+    len += Math.hypot(p.x - prev.x, p.y - prev.y);
+    prev = p;
   }
-});
-
-// ── Template refs for direct DOM updates ─────────────────────────────────
-const maskCircleEl  = ref<SVGCircleElement  | null>(null);
-const indetArcEl    = ref<SVGCircleElement  | null>(null);
-const rotateEl      = ref<SVGGElement       | null>(null);
-
-// Indeterminate → determinate (CircularWavyProgressModifiers, Nov 2026): from where the spinning arc is, the ring
-// rotates forward into alignment with the start of the track while the sweep eases into the progress, over
-// 300–600ms depending on the rotation left (EmphasizedDecelerate).
-const handoff = { t0: -1, dur: 0, rot: 0, sweep: 0 };
-const emphasizedDecelerate = (() => {
-  const at = (a: number, b: number, t: number) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
-  return (x: number) => {
-    let lo = 0, hi = 1;
-    for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (at(0.05, 0.1, m) < x) lo = m; else hi = m; }
-    return at(0.7, 1, (lo + hi) / 2);
-  };
-})();
-function captureHandoff() {
-  const el = indetArcEl.value;
-  if (!el || typeof getComputedStyle !== "function") return;
-  const cs = getComputedStyle(el);
-  const m = cs.transform && cs.transform !== "none" ? cs.transform.match(/matrix\(([^)]+)\)/) : null;
-  const [a, b] = m ? m[1]!.split(",").map(Number) : [1, 0];
-  const spin = (Math.atan2(b!, a!) * 180) / Math.PI;
-  const sweep = parseFloat(cs.strokeDasharray) || 0;
-  const offset = parseFloat(cs.strokeDashoffset) || 0;
-  // Where the arc starts, clockwise from 12 o'clock (the track's start)
-  const start = ((((spin + (-offset / CIRC) * 360 + 90) % 360) + 360) % 360) || 360;
-  handoff.rot = start;
-  handoff.sweep = Math.min(sweep, CIRC);
-  handoff.dur = 300 + 300 * ((360 - start) / 360);
-  handoff.t0 = performance.now();
+  return len;
 }
-const trackCircleEl = ref<SVGCircleElement  | null>(null);
-const wavePath      = ref(buildPath(R * AMP_FRAC, 0));
+function waveShape(amplitude: number) {
+  const n = vertexCount();
+  const S = effectiveSize.value, scale = S - props.thickness;
+  const key = `${n}|${S}|${props.thickness}|${amplitude.toFixed(4)}`;
+  if (key === shapeKey) return shape;
+  if (morphKey !== String(n) || !morph) {
+    morph = new Morph(
+      createCircle(n).normalized(),
+      createStar(n, 1, 0.75, cornerRounding(0.35, 0.4), cornerRounding(0.5)).normalized(),
+    );
+    morphKey = String(n);
+  }
+  const cubics = morph.asCubics(amplitude);
+  const first = cubics[0]!;
+  // Rotate about the center so the path starts at 12 o'clock (ShapeUtil.kt pathFromCubics, startAngle 270)
+  const turn = (270 - (Math.atan2(first.anchor0Y - 0.5, first.anchor0X - 0.5) * 180) / Math.PI) * (Math.PI / 180);
+  const cos = Math.cos(turn), sin = Math.sin(turn);
+  const map = (x: number, y: number) => {
+    const dx = x - 0.5, dy = y - 0.5;
+    return { x: S / 2 + (dx * cos - dy * sin) * scale, y: S / 2 + (dx * sin + dy * cos) * scale };
+  };
+  const f = (n: number) => n.toFixed(3);
+  let d = "";
+  let length = 0;
+  for (const c of cubics) {
+    const t = c.transformed(map);
+    if (!d) d = `M${f(t.anchor0X)},${f(t.anchor0Y)}`;
+    d += `C${f(t.control0X)},${f(t.control0Y)} ${f(t.control1X)},${f(t.control1Y)} ${f(t.anchor1X)},${f(t.anchor1Y)}`;
+    length += cubicLength(t);
+  }
+  shapeKey = key;
+  shape = { d: d + "Z", length };
+  return shape;
+}
 
-// ── rAF tick — single source of truth for all visual updates ─────────────
+/** An arc on the track's circle, `from` and `sweep` in degrees clockwise from 12 o'clock */
+function arc(from: number, sweep: number): string {
+  if (sweep <= 0) return "";
+  const S = effectiveSize.value, c = S / 2, r = c - props.thickness / 2;
+  const at = (deg: number) => {
+    const a = ((deg - 90) * Math.PI) / 180;
+    return `${(c + r * Math.cos(a)).toFixed(3)},${(c + r * Math.sin(a)).toFixed(3)}`;
+  };
+  if (sweep >= 359.999) return `M${at(from)}A${r},${r} 0 1 1 ${at(from + 180)}A${r},${r} 0 1 1 ${at(from)}`;
+  return `M${at(from)}A${r},${r} 0 ${sweep > 180 ? 1 : 0} 1 ${at(from + sweep)}`;
+}
+
+// ── Animation state (plain JS; one frame object assigned per rAF tick) ────
+type Mode = "determinate" | "indeterminate";
+let mode: Mode = props.indeterminate ? "indeterminate" : "determinate";
+let cycleT = 0;
+let displayed = clampedValue.value; // 0–100, eases toward the value (our plus, ~300ms to 90%)
+let waveOffset = 0;                 // 0–1 around the ring
+const handoff = { t0: -1, dur: 0, rot: 0, sweep: 0 };
+let still = false;
+const amp = new AmplitudeTween();
+const VALUE_TAU = 130;
+
+interface Frame { rotation: number; track: string; active: string; dash?: string; dashOffset?: number; length?: number; waveTurn?: number }
+
+function computeFrame(now: number): Frame {
+  const S = effectiveSize.value, stroke = props.thickness, cap = stroke / 2;
+  let rotation = 0;
+  let end: number;
+  if (mode === "indeterminate") {
+    end = indeterminateSweep(cycleT);
+    rotation = indeterminateRotation(cycleT);
+  } else if (handoff.t0 >= 0) {
+    const t = Math.min(1, (now - handoff.t0) / handoff.dur);
+    const f = emphasizedDecelerate(t);
+    end = handoff.sweep + (clampedValue.value / 100 - handoff.sweep) * f;
+    rotation = (handoff.rot + (360 - handoff.rot) * f) % 360;
+    if (t >= 1) { handoff.t0 = -1; rotation = 0; displayed = clampedValue.value; }
+  } else {
+    end = displayed / 100;
+  }
+
+  if (!isWavy.value) {
+    // ProgressIndicator.kt: the track starts gapSize past the arc's round cap, `(gap + stroke) / (π·size)` of a turn
+    const sweep = end * 360;
+    const gapSweep = ((props.gapSize + stroke) / (Math.PI * S)) * 360;
+    const g = Math.min(sweep, gapSweep);
+    const showTrack = mode === "determinate" || props.trackColor !== undefined;
+    return {
+      rotation,
+      active: arc(0, sweep),
+      track: showTrack ? arc(sweep + g, 360 - sweep - 2 * g) : "",
+    };
+  }
+
+  // Wavy: the progress is a dash along the morphing shape, the waves turning back around the ring; the track
+  // is the circle past it, gapSize + a cap away from each end (CircularProgressDrawingCache.updateDrawPaths)
+  const a = amp.step(targetAmplitude(props.amplitude, mode === "indeterminate" ? NaN : clampedValue.value / 100), now);
+  const { d, length } = waveShape(a);
+  const r = S / 2 - cap;
+  const trackLength = 2 * Math.PI * r;
+  const pStop = end * length;
+  const spacing = Math.min(pStop, cap) * 2 + Math.min(pStop, props.gapSize);
+  const tStart = end * trackLength + spacing, tStop = trackLength - spacing;
+  const toDeg = (len: number) => (len / trackLength) * 360;
+  const e = Math.min(pStop, length);
+  return {
+    rotation,
+    track: tStop > tStart ? arc(toDeg(tStart), toDeg(tStop - tStart)) : "",
+    active: e > 0 ? d : "",
+    dash: e >= length ? undefined : `${e.toFixed(3)} ${(length - e).toFixed(3)}`,
+    dashOffset: -waveOffset * length,
+    length,
+    waveTurn: -waveOffset * 360,
+  };
+}
+
+const frame = shallowRef<Frame>(computeFrame(0));
+
 let lastTime: number | null = null;
 let rafId = 0;
-const PHASE_PER_MS = (2 * Math.PI / BUMPS) / 90;
-const ARC_TAU = 130; // ms time-constant for displayedArcLen smoothing
 
 function tick(now: number) {
-  const dt = lastTime !== null ? now - lastTime : 0;
+  const dt = lastTime !== null ? Math.min(now - lastTime, 100) : 0;
   lastTime = now;
-
-  // 1. Advance wave phase (crest travels right-to-left along the ring, matching Material)
-  animPhase += dt * PHASE_PER_MS;
-
-  // 2. Smooth arc (exponential: 90% in ≈300ms, equivalent feel to CSS ease-out); right after an
-  //    indeterminate run, the handoff eases the sweep and the rotation instead
-  let rotation = 0;
-  if (handoff.t0 >= 0) {
-    const t = Math.min(1, (now - handoff.t0) / handoff.dur);
-    const f = t >= 1 ? 1 : emphasizedDecelerate(t);
-    displayedArcLen = handoff.sweep + (arcLen.value - handoff.sweep) * f;
-    rotation = handoff.rot + (360 - handoff.rot) * f;
-    if (t >= 1) { handoff.t0 = -1; rotation = 0; }
-  } else if (dt > 0) {
-    const k = 1 - Math.exp(-dt / ARC_TAU);
-    displayedArcLen += (arcLen.value - displayedArcLen) * k;
+  if (mode === "indeterminate") {
+    if (!still) cycleT = (cycleT + dt) % CYCLE;
+  } else if (handoff.t0 < 0 && dt > 0) {
+    displayed += (clampedValue.value - displayed) * (1 - Math.exp(-dt / VALUE_TAU));
   }
-  rotateEl.value?.setAttribute("transform", `rotate(${(rotation % 360).toFixed(2)}, 50, 50)`);
-
-  // 3. Advance appearance animation
-  appearanceF = tickAnim(appearAnim, now);
-
-  // 4. Advance completion sequence
-  //    Phase 1 (gap closing) chains automatically into Phase 2 (wave collapse)
-  if (gapAnim.t0 >= 0 || gapAnim.to === 0) {
-    gapF = tickAnim(gapAnim, now);
-    if (gapAnim.t0 < 0 && gapF <= 0 && collapseAnim.t0 < 0 && collapseAnim.to !== 0) {
-      // Phase 1 done — start phase 2
-      startAnim(collapseAnim, collapseF, 0, now);
-    }
+  if (isWavy.value && !still && props.wavelength > 0) {
+    // One wavelength per second at the default speed: a full turn takes one second per wave
+    const speed = props.waveSpeed ?? props.wavelength;
+    waveOffset = (waveOffset + (dt * speed) / (props.wavelength * vertexCount() * 1000)) % 1;
   }
-  if (collapseAnim.t0 >= 0 || collapseAnim.to === 0) {
-    collapseF = tickAnim(collapseAnim, now);
+  frame.value = computeFrame(now);
+  const settled = mode === "determinate" && handoff.t0 < 0 && Math.abs(displayed - clampedValue.value) < 0.01;
+  if (settled && !isWavy.value) {
+    displayed = clampedValue.value;
+    frame.value = computeFrame(now);
+    rafId = 0;
+    lastTime = null;
+    return;
   }
-
-  // 5. Advance restore animation (undoes both gap and collapse)
-  if (restoreAnim.t0 >= 0) {
-    const r = tickAnim(restoreAnim, now);
-    gapF = r; collapseF = r;
-  }
-
-  // 6. Compute derived visual values
-  const combined = appearanceF * collapseF;
-  const gap      = edgeGap.value * combined * gapF;
-  const disp     = displayedArcLen;
-  const dispGap  = CIRC - disp;
-
-  // Mask circle
-  const maskedArc = Math.max(0, disp - 2 * gap);
-  const maskAngle = -90 + (gap / CIRC) * 360;
-  const mc = maskCircleEl.value;
-  if (mc) {
-    mc.setAttribute('stroke-dasharray', `${maskedArc.toFixed(2)} ${(CIRC - maskedArc).toFixed(2)}`);
-    mc.setAttribute('transform', `rotate(${maskAngle.toFixed(3)}, 50, 50)`);
-  }
-
-  // Track circle
-  const trackLen = Math.max(0, dispGap - 2 * gap);
-  const trackOff = Math.max(0, dispGap - gap);
-  const tc = trackCircleEl.value;
-  if (tc) {
-    tc.setAttribute('stroke-dasharray', `${trackLen.toFixed(2)} ${(CIRC - trackLen).toFixed(2)}`);
-    tc.setAttribute('stroke-dashoffset', trackOff.toFixed(2));
-  }
-
-  // Wave path
-  wavePath.value = buildPath(R * AMP_FRAC * combined, animPhase);
-
   rafId = requestAnimationFrame(tick);
 }
 
-function buildPath(amp: number, phase: number): string {
-  const pts: string[] = [];
-  for (let i = 0; i <= SEGS; i++) {
-    const theta = (2 * Math.PI * i) / SEGS - Math.PI / 2;
-    const rr    = R + amp * Math.sin(BUMPS * theta + phase);
-    const x     = 50 + rr * Math.cos(theta);
-    const y     = 50 + rr * Math.sin(theta);
-    pts.push(`${i === 0 ? "M" : "L"}${x.toFixed(2)},${y.toFixed(2)}`);
-  }
-  return pts.join("") + "Z";
+function run() {
+  if (!rafId) { lastTime = null; rafId = requestAnimationFrame(tick); }
 }
-
-function startRaf() { if (!rafId) rafId = requestAnimationFrame(tick); }
-function stopRaf() {
+function stop() {
   cancelAnimationFrame(rafId);
-  rafId = 0; lastTime = null;
-  // Reset anim objects
-  appearAnim.t0 = gapAnim.t0 = collapseAnim.t0 = restoreAnim.t0 = -1;
-}
-
-function initWavy() {
-  const v = clampedValue.value;
-  displayedArcLen = arcLen.value;
-  appearanceF = 0; gapF = 1; collapseF = 1;
-  appearAnim.t0 = gapAnim.t0 = collapseAnim.t0 = restoreAnim.t0 = -1;
-  appearAnim.to = 0; gapAnim.to = 1; collapseAnim.to = 1;
-  if (v === 100) { appearanceF = 1; gapF = 0; collapseF = 0; gapAnim.to = 0; collapseAnim.to = 0; }
-  else if (v > WAVE_START) { appearanceF = 1; appearAnim.to = 1; }
+  rafId = 0;
+  lastTime = null;
 }
 
 onMounted(() => {
-  if (props.variant === "wavy" && !props.indeterminate) {
-    initWavy();
-    startRaf();
-  }
+  still = shouldReduceMotion();
+  if (mode === "indeterminate" && still) cycleT = 1500;
+  amp.target = -1;
+  frame.value = computeFrame(performance.now());
+  if (mode === "indeterminate" || isWavy.value) run();
 });
-onUnmounted(stopRaf);
-watch(() => props.variant, (v) => {
-  if (v === "wavy" && !props.indeterminate) { initWavy(); startRaf(); }
-  else stopRaf();
-});
-// Runs before the DOM update, while the spinning arc can still be read
-watch(() => props.indeterminate, (v) => {
-  if (v) { stopRaf(); handoff.t0 = -1; }
-  else if (props.variant === "wavy") {
-    initWavy();
-    captureHandoff();
-    if (handoff.t0 >= 0) displayedArcLen = handoff.sweep;
-    startRaf();
-  }
-});
+onUnmounted(stop);
 
-const maskId = useId();
+watch(clampedValue, () => run());
+watch(() => [props.variant, props.size, props.thickness, props.wavelength, props.gapSize, props.trackColor], () => {
+  frame.value = computeFrame(performance.now());
+  run();
+});
+watch(() => props.indeterminate, (v) => {
+  if (v) {
+    mode = "indeterminate";
+    cycleT = still ? 1500 : 0;
+    handoff.t0 = -1;
+  } else {
+    mode = "determinate";
+    if (isWavy.value && !still) {
+      // CircularWavyProgressModifiers' handoff: from where the spinning arc is, the ring turns forward into
+      // place while the sweep eases into the progress, over 300–600ms by the turn left (EmphasizedDecelerate)
+      const rot = indeterminateRotation(cycleT) % 360 || 360;
+      handoff.rot = rot;
+      handoff.sweep = indeterminateSweep(cycleT);
+      handoff.dur = 300 + 300 * ((360 - rot) / 360);
+      handoff.t0 = performance.now();
+    } else {
+      displayed = clampedValue.value;
+    }
+    cycleT = 0;
+  }
+  run();
+});
 </script>
 
 <template>
@@ -317,83 +296,38 @@ const maskId = useId();
     <div class="relative">
       <svg
         :width="effectiveSize" :height="effectiveSize"
-        :viewBox="viewBox"
+        :viewBox="`0 0 ${effectiveSize} ${effectiveSize}`"
         fill="none"
         role="progressbar"
         :aria-valuenow="indeterminate ? undefined : clampedValue"
         aria-valuemin="0" aria-valuemax="100"
       >
-        <!-- ── Indeterminate — same for both variants ─────────────────── -->
-        <template v-if="indeterminate">
-          <circle cx="50" cy="50" :r="R" fill="none" :stroke-width="strokeW"
-            :style="{ stroke: svgColor.track }"
+        <g :transform="`rotate(${frame.rotation.toFixed(2)}, ${effectiveSize / 2}, ${effectiveSize / 2})`">
+          <path
+            data-track
+            :d="frame.track"
+            fill="none" :stroke-width="thickness" stroke-linecap="round"
+            :style="{ stroke: colors.track }"
           />
-          <circle ref="indetArcEl" cx="50" cy="50" :r="R" fill="none" :stroke-width="strokeW"
-            stroke-linecap="round"
-            :style="{ stroke: svgColor.fill, transformOrigin: '50px 50px', animation: 'm3-cpb-spin 1.4s linear infinite, m3-cpb-arc 3s ease-in-out infinite' }"
+          <path
+            data-active
+            :d="frame.active"
+            fill="none" :stroke-width="thickness" stroke-linecap="round" stroke-linejoin="round"
+            :pathLength="frame.length"
+            :stroke-dasharray="frame.dash"
+            :stroke-dashoffset="frame.dashOffset"
+            :transform="frame.waveTurn ? `rotate(${frame.waveTurn.toFixed(3)}, ${effectiveSize / 2}, ${effectiveSize / 2})` : undefined"
+            :style="{ stroke: colors.bar }"
           />
-        </template>
+        </g>
 
-        <!-- ── Wavy variant ────────────────────────────────────────────── -->
-        <template v-else-if="variant === 'wavy'">
-          <defs>
-            <mask :id="maskId" maskUnits="userSpaceOnUse">
-              <rect x="-50" y="-50" width="200" height="200" fill="black" />
-              <circle
-                ref="maskCircleEl"
-                cx="50" cy="50" :r="R"
-                fill="none" :stroke-width="maskSW" stroke="white"
-                stroke-dasharray="0 251"
-                transform="rotate(-90, 50, 50)"
-              />
-            </mask>
-          </defs>
-
-          <g ref="rotateEl">
-            <circle
-              ref="trackCircleEl"
-              cx="50" cy="50" :r="R"
-              fill="none" :stroke-width="strokeW"
-              :style="{ stroke: svgColor.track }"
-              stroke-dasharray="251 0"
-              transform="rotate(-90, 50, 50)"
-            />
-
-            <path
-              :d="wavePath"
-              fill="none" :stroke-width="strokeW"
-              stroke-linecap="round" stroke-linejoin="round"
-              :mask="`url(#${maskId})`"
-              :style="{ stroke: svgColor.fill }"
-            />
-          </g>
-        </template>
-
-        <!-- ── Circle variant ────────────────────────────────────────── -->
-        <template v-else-if="!indeterminate">
-          <circle cx="50" cy="50" :r="R" fill="none"
-            :stroke-width="strokeW" :style="{ stroke: svgColor.track }"
-          />
-          <circle cx="50" cy="50" :r="R" fill="none"
-            :stroke-width="strokeW"
-            stroke-linecap="round"
-            :style="{
-              stroke: svgColor.fill,
-              strokeDasharray: `${arcLen.toFixed(2)} ${CIRC}`,
-              transform: 'rotate(-90deg)',
-              transformOrigin: '50px 50px',
-              transition: 'stroke-dasharray 300ms ease',
-            }"
-          />
-        </template>
-
-        <!-- Percentage label — hidden when indeterminate or slot content provided -->
+        <!-- Percentage label (our plus) — hidden when indeterminate or slot content provided -->
         <text
           v-if="!indeterminate && !$slots.default"
-          x="50" y="50"
+          :x="effectiveSize / 2" :y="effectiveSize / 2"
           text-anchor="middle" dominant-baseline="middle"
           :style="{
-            fill: svgColor.fill,
+            fill: colors.bar,
             fontSize: `${effectiveSize < 60 ? 11 : 14}px`,
             fontWeight: '600',
             fontFamily: 'var(--font-sans, Roboto, sans-serif)',
@@ -411,23 +345,3 @@ const maskId = useId();
     </div>
   </div>
 </template>
-
-<style>
-/* Continuous rotation — linear so speed never changes */
-@keyframes m3-cpb-spin {
-  from { transform: rotate(-90deg); }
-  to   { transform: rotate(270deg); }
-}
-
-/*
-  Head and tail are animated independently via dasharray + dashoffset.
-  dashoffset drifts the arc's start point backward one full circumference (251.3)
-  per cycle, so the trailing end never catches the leading end — eliminating
-  the shaking artifact that occurs when both caps converge at minimum arc size.
-*/
-@keyframes m3-cpb-arc {
-  0%   { stroke-dasharray:   5 246.3; stroke-dashoffset:    0; }
-  50%  { stroke-dasharray: 176  75.3; stroke-dashoffset:  -70; }
-  100% { stroke-dasharray:   5 246.3; stroke-dashoffset: -251.3; }
-}
-</style>

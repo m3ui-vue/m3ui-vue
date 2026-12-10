@@ -10,7 +10,12 @@ const vars = (el: Element) => {
 }
 
 describe('MProgressBar colors', () => {
-  it('uses the role and its container by default', () => {
+  it('pairs primary with secondary-container, the M3 track token', () => {
+    const w = mount(MProgressBar, { props: { value: 40 } })
+    expect(vars(w.element)).toEqual({ bar: 'var(--color-primary)', track: 'var(--color-secondary-container)' })
+  })
+
+  it('uses another role and its container', () => {
     const w = mount(MProgressBar, { props: { value: 40, color: 'tertiary' } })
     expect(vars(w.element)).toEqual({ bar: 'var(--color-tertiary)', track: 'var(--color-tertiary-container)' })
   })
@@ -70,38 +75,44 @@ describe('wavy indeterminate → determinate (Compose, Nov 2026)', () => {
     const w = mount(MProgressBar, { props: { variant: 'wavy' }, attachTo: document.body })
     await nextTick()
     step(500)
-    const paths = () => w.findAll('svg path').map((p) => p.attributes('d') ?? '')
+    const active = () => w.find('[data-active]').attributes('d') ?? ''
+    const stopR = () => Number(w.find('circle[data-stop]').attributes('r'))
     // Half a second in: the first line is on the track (the second enters at 650ms)
-    expect(paths()[1]).toMatch(/^M[\d.]+,[\d.]+L/)
+    expect(active()).toMatch(/^M[\d.]+,[\d.]+Q/)
+    expect(stopR()).toBe(0)
     await w.setProps({ value: 50 })
     // The first line still has 750ms of its cycle to go, played at up to 2.5x: about 345ms
     step(250)
-    await nextTick()
-    expect(w.find('[style*="clip-path"]').exists()).toBe(false)
+    expect(stopR()).toBe(0)
     step(150)
-    await nextTick()
-    const dot = () => (w.findAll('.rounded-full').at(-1)!.element as HTMLElement).style.scale
     step(16)
-    expect(Number(dot())).toBeLessThan(0.2)
+    // Growing from the empty track: the stop indicator grows in with it
+    expect(stopR()).toBeGreaterThan(0)
+    expect(stopR()).toBeLessThan(0.4)
     step(520)
-    expect(dot()).toBe('1')
-    expect((w.find('[style*="clip-path"]').element as HTMLElement).style.clipPath).toBe('inset(0 50.000% 0 0)')
+    expect(stopR()).toBe(2)
+    // The bar ends at the value (half of 200px)
+    const xs = [...active().matchAll(/ ([\d.]+),[\d.]+/g)].map((m) => Number(m[1]))
+    expect(xs.at(-1)).toBeCloseTo(100, 1)
     w.unmount()
   })
 
   it('MCircleProgressBar: the ring rotates forward into place within 600ms, then follows the value again', async () => {
     const w = mount(MCircleProgressBar, { props: { variant: 'wavy', indeterminate: true, value: 40 }, attachTo: document.body })
     await w.setProps({ indeterminate: false })
-    const g = () => w.find('svg g').attributes('transform')
+    const g = () => w.find('svg g').attributes('transform')!
     step(16)
-    // happy-dom has no running animation to read: the arc starts at 3 o'clock, a quarter turn in
-    expect(parseFloat(g()!.slice(7))).toBeGreaterThan(90)
+    await nextTick()
+    // The arc starts at 3 o'clock, a quarter turn in, and turns forward from there
+    expect(parseFloat(g().slice(7))).toBeGreaterThan(90)
     step(620)
-    expect(g()).toBe('rotate(0.00, 50, 50)')
-    const dash = () => parseFloat(w.find('mask circle').attributes('stroke-dasharray')!)
+    await nextTick()
+    expect(g()).toBe('rotate(0.00, 24, 24)')
+    const dash = () => parseFloat(w.find('[data-active]').attributes('stroke-dasharray')!)
     const settled = dash()
     await w.setProps({ value: 80 })
     step(16)
+    await nextTick()
     // Smoothed again, not jumping straight to the new value
     expect(dash()).toBeGreaterThan(settled)
     expect(dash()).toBeLessThan(settled + 20)
@@ -116,9 +127,9 @@ describe('wavy indeterminate → determinate (Compose, Nov 2026)', () => {
     step(100)
     await w.setProps({ value: undefined })
     step(200)
-    await nextTick()
-    expect(w.find('[style*="clip-path"]').exists()).toBe(false)
-    expect(w.findAll('svg path')[1]!.attributes('d')).toBeTruthy()
+    // Still the lines, no stop indicator, no bar grown in
+    expect(w.find('circle[data-stop]').attributes('r')).toBe('0.00')
+    expect(w.find('[data-active]').attributes('d')).toBeTruthy()
     w.unmount()
   })
 })

@@ -6,9 +6,11 @@ import MCircleProgressBar from '../components/MCircleProgressBar.vue'
 const px = (props: Record<string, unknown>) => {
   const svg = mount(MCircleProgressBar, { props }).find('svg').element
   const vb = svg.getAttribute('viewBox')!.split(' ').map(Number)
-  const c = svg.querySelector('g circle') ?? svg.querySelector('circle')!
   const scale = Number(svg.getAttribute('width')) / vb[2]!
-  return { stroke: Number(c.getAttribute('stroke-width')) * scale, ring: 2 * Number(c.getAttribute('r')) * scale }
+  const track = svg.querySelector('[data-track]')!
+  const active = svg.querySelector('[data-active]')!
+  const r = Number(/A([\d.]+),/.exec(track.getAttribute('d') || active.getAttribute('d')!)?.[1])
+  return { stroke: Number(active.getAttribute('stroke-width')) * scale, ring: 2 * r * scale }
 }
 
 describe('MCircleProgressBar thickness', () => {
@@ -23,6 +25,8 @@ describe('MCircleProgressBar thickness', () => {
     expect(r.ring).toBeCloseTo(13.5, 3)
   })
   it('keeps the px stroke on the wavy ring', () => {
-    expect(px({ value: 40, size: 48, thickness: 4 }).stroke).toBeCloseTo(4, 3)
+    const r = px({ value: 40, size: 48, thickness: 4 })
+    expect(r.stroke).toBeCloseTo(4, 3)
+    expect(r.ring).toBeCloseTo(44, 3)
   })
 })

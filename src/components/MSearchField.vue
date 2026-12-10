@@ -98,7 +98,8 @@ defineExpose({
   >
     <!-- A slotted 40px button sits 8px in and 4px from the text: its icon then lines up with the default one -->
     <span v-if="$slots.leading" class="-me-2 flex shrink-0 items-center"><slot name="leading" /></span>
-    <MIcon v-else-if="icon" :name="icon" :size="iconSize" class="shrink-0 text-on-surface-variant" />
+    <!-- SearchBarTokens.LeadingIconColor: onSurface (the trailing ones stay onSurfaceVariant) -->
+    <MIcon v-else-if="icon" :name="icon" :size="iconSize" class="shrink-0 text-on-surface" />
     <input
       ref="inputEl"
       :value="modelValue"

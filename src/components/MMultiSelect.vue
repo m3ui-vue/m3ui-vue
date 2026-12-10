@@ -17,7 +17,7 @@ import { computed, ref, nextTick, watch } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import MCheckbox from './MCheckbox.vue'
-import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
+import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, fieldLabelColor, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
 
 export interface MultiSelectOption {
   label: string
@@ -199,11 +199,7 @@ const labelClasses = computed(() =>
     leading: !!props.leadingIcon,
     right: rightInset.value,
     floated: highlighted.value || hasValue.value,
-    color: isDisabled.value
-      ? 'text-on-surface/38'
-      : highlighted.value
-        ? (hasError.value ? 'text-error' : 'text-primary')
-        : (hasError.value ? 'text-error' : 'text-on-surface-variant'),
+    color: fieldLabelColor({ variant: props.variant, disabled: isDisabled.value, error: hasError.value, active: highlighted.value }),
   }),
 )
 
@@ -220,7 +216,7 @@ defineExpose({
   <div ref="rootEl" class="flex flex-col gap-1" v-bind="rootAttrs()" @focusout="onFocusOut">
     <div
       ref="fieldEl"
-      class="relative"
+      class="group/field relative"
       :class="variant === 'outlined' ? 'mt-2' : ''"
       :style="variant === 'outlined' ? { '--field-bg': resolvedFieldBg } : undefined"
     >

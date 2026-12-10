@@ -22,7 +22,7 @@ import { useLocale } from '../composables/useLocale'
 import { useFieldValidation } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import { useSplitAttrs } from '../composables/_splitAttrs'
-import { FIELD_PADDING_END, fieldLabelClasses, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
+import { FIELD_PADDING_END, fieldLabelClasses, fieldLabelColor, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
 
 defineOptions({ inheritAttrs: false })
 
@@ -193,10 +193,7 @@ const labelClasses = computed(() =>
     right: rightInset.value,
     floated: 'peer',
     density: props.multiline ? 'default' : props.density,
-    color: [
-      hasError.value ? 'text-error peer-focus:text-error' : 'text-on-surface-variant peer-focus:text-primary',
-      'peer-disabled:text-on-surface/38',
-    ].join(' '),
+    color: fieldLabelColor({ variant: props.variant, disabled: false, error: hasError.value, active: 'peer' }),
   }),
 );
 

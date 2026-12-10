@@ -14,7 +14,7 @@ import MCalendarMonth from './_MCalendarMonth.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
 import { useDropdownPopup } from '../composables/_useDropdownPopup'
-import { OUTLINED_FLOATED_LABEL, vOverflowTitle, fieldBoxClasses } from '../composables/_fieldLayout'
+import { OUTLINED_FLOATED_LABEL, vOverflowTitle, fieldBoxClasses, fieldLabelColor } from '../composables/_fieldLayout'
 
 export interface DateRange {
   start: string | null
@@ -175,7 +175,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
 
 <template>
   <div ref="rootEl" class="flex flex-col gap-1" @focusout="onFocusOut">
-    <div ref="triggerEl" class="relative mt-2" :style="{ '--field-bg': resolvedFieldBg }">
+    <div ref="triggerEl" class="group/field relative mt-2" :style="{ '--field-bg': resolvedFieldBg }">
       <button
         :aria-invalid="hasError || undefined"
         :aria-describedby="errorMessage || hint ? messageId : undefined"
@@ -201,7 +201,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
       </button>
       <label
         v-if="label"
-        :class="[OUTLINED_FLOATED_LABEL, 'transition-colors', isDisabled ? 'text-on-surface/38' : open ? (hasError ? 'text-error' : 'text-primary') : hasError ? 'text-error' : 'text-on-surface-variant']"
+        :class="[OUTLINED_FLOATED_LABEL, 'transition-colors', fieldLabelColor({ variant: 'outlined', disabled: isDisabled, error: hasError, active: open })]"
       >
         {{ label }}<span v-if="required" class="text-error">&nbsp;*</span>
       </label>

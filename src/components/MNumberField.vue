@@ -18,7 +18,7 @@ import { useLocale } from '../composables/useLocale'
 import MIconButton from './MIconButton.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useDebounce } from '../composables/useDebounce'
-import { FIELD_PADDING_END, fieldLabelClasses, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
+import { FIELD_PADDING_END, fieldLabelClasses, fieldLabelColor, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
 
 defineOptions({ inheritAttrs: false })
 
@@ -180,10 +180,7 @@ const labelClasses = computed(() =>
     leading: !!props.leadingIcon,
     right: rightInset.value,
     floated: 'peer',
-    color: [
-      hasError.value ? 'text-error peer-focus:text-error' : 'text-on-surface-variant peer-focus:text-primary',
-      'peer-disabled:text-on-surface/38',
-    ].join(' '),
+    color: fieldLabelColor({ variant: props.variant, disabled: false, error: hasError.value, active: 'peer' }),
   }),
 )
 

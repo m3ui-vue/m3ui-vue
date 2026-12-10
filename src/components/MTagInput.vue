@@ -16,7 +16,7 @@ import { useSplitAttrs } from '../composables/_splitAttrs'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useDebounce } from '../composables/useDebounce'
 import { useLocale } from '../composables/useLocale'
-import { FIELD_PADDING_END, fieldLabelClasses, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
+import { FIELD_PADDING_END, fieldLabelClasses, fieldLabelColor, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
 
 const locale = useLocale()
 defineOptions({ inheritAttrs: false })
@@ -207,11 +207,7 @@ const labelClasses = computed(() =>
     leading: !!props.leadingIcon,
     right: rightInset.value,
     floated: focused.value || hasValue.value,
-    color: isDisabled.value
-      ? 'text-on-surface/38'
-      : focused.value
-        ? (hasError.value ? 'text-error' : 'text-primary')
-        : (hasError.value ? 'text-error' : 'text-on-surface-variant'),
+    color: fieldLabelColor({ variant: props.variant, disabled: isDisabled.value, error: hasError.value, active: focused.value }),
   }),
 )
 
@@ -237,7 +233,7 @@ defineExpose({
   <div ref="rootEl" class="flex flex-col gap-1" @focusout="onFocusOut" v-bind="rootAttrs()">
     <div
       ref="fieldEl"
-      class="relative"
+      class="group/field relative"
       :class="variant === 'outlined' ? 'mt-2' : ''"
       :style="variant === 'outlined' ? { '--field-bg': resolvedFieldBg } : undefined"
     >

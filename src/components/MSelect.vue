@@ -14,7 +14,7 @@ import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import { useSelectField, sameValue, type SelectFieldBaseProps } from '../composables/_useSelectField'
 import { useListboxNav } from '../composables/_useListboxNav'
-import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
+import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, fieldLabelColor, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
 
 export interface SelectOption {
   label: string
@@ -141,11 +141,7 @@ const labelClasses = computed(() =>
     leading: !!props.leadingIcon,
     right: rightInset.value,
     floated: isFloated.value,
-    color: isDisabled.value
-      ? 'text-on-surface/38'
-      : highlighted.value
-        ? (hasError.value ? 'text-error' : 'text-primary')
-        : (hasError.value ? 'text-error' : 'text-on-surface-variant'),
+    color: fieldLabelColor({ variant: props.variant, disabled: isDisabled.value, error: hasError.value, active: highlighted.value }),
   }),
 )
 
@@ -162,7 +158,7 @@ defineExpose({
   <div ref="rootEl" class="flex flex-col gap-1" v-bind="rootAttrs()" @focusout="onFocusOut">
     <div
       ref="fieldEl"
-      class="relative"
+      class="group/field relative"
       :class="variant === 'outlined' ? 'mt-2' : ''"
       :style="variant === 'outlined' ? { '--field-bg': resolvedFieldBg } : undefined"
     >

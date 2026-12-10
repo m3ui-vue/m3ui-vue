@@ -18,7 +18,7 @@ import MIcon from './MIcon.vue'
 import MCheckbox from './MCheckbox.vue'
 import { useDebounce } from '../composables/useDebounce'
 import type { MultiSelectOption } from './MMultiSelect.vue'
-import { FIELD_PADDING_END, fieldLabelClasses, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
+import { FIELD_PADDING_END, fieldLabelClasses, fieldLabelColor, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
 
 // Root is a fragment (field div + a sibling Teleport for the dropdown panel), so Vue can't
 // auto-apply a consumer's class/attrs to either one — forward them onto the field div below.
@@ -254,11 +254,7 @@ const labelClasses = computed(() =>
     leading: !!props.leadingIcon,
     right: rightInset.value,
     floated: isFloated.value,
-    color: isDisabled.value
-      ? 'text-on-surface/38'
-      : open.value
-        ? (hasError.value ? 'text-error' : 'text-primary')
-        : (hasError.value ? 'text-error' : 'text-on-surface-variant'),
+    color: fieldLabelColor({ variant: props.variant, disabled: isDisabled.value, error: hasError.value, active: open.value }),
   }),
 )
 
@@ -275,7 +271,7 @@ defineExpose({
   <div ref="rootEl" class="flex flex-col gap-1" v-bind="rootAttrs()" @focusout="onFocusOut">
     <div
       ref="fieldEl"
-      class="relative"
+      class="group/field relative"
       :class="variant === 'outlined' ? 'mt-2' : ''"
       :style="variant === 'outlined' ? { '--field-bg': resolvedFieldBg } : undefined"
     >

@@ -16,7 +16,7 @@
  * @event update:valid Emitted when the number becomes (in)valid for its country — powers v-model:valid
  * @event blur Focus left the field and its country list
  */
-import { fieldBoxClasses } from '../composables/_fieldLayout'
+import { fieldBoxClasses, fieldLabelColor } from '../composables/_fieldLayout'
 import MPortal from './_MPortal.vue'
 import { computed, inject, nextTick, ref, useId, watch } from 'vue'
 import { FORM_KEY, useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
@@ -377,7 +377,7 @@ defineExpose({
         class="pointer-events-none absolute truncate text-label-small"
         :class="[
           variant === 'outlined' ? 'start-3 -top-2.5 max-w-[calc(100%-1.5rem)] bg-[var(--field-bg)] px-1' : 'start-4 top-2 end-4',
-          isDisabled ? 'text-on-surface/38' : isError ? 'text-error' : 'text-on-surface-variant group-focus-within:text-primary',
+          fieldLabelColor({ variant, disabled: isDisabled, error: isError, active: 'focus-within' }),
         ]"
       >
         {{ label }}<span v-if="required" class="text-error">&nbsp;*</span>

@@ -84,6 +84,46 @@ export function fieldLabelClasses(o: FieldLabelOptions): string {
 }
 
 /**
+ * How the label knows the field is focused: `true`/`false` from the component, `'peer'` when it's the sibling
+ * after a native input (`peer-focus`, `peer-hover`, `peer-disabled`), `'focus-within'` inside a `group` that
+ * holds the input. With `true`/`false`, hover comes from a `group/field` on the element around box and label
+ */
+export type FieldLabelActive = boolean | 'peer' | 'focus-within'
+
+/**
+ * The label's color by state, from `FilledTextFieldTokens`/`OutlinedTextFieldTokens`: `onSurfaceVariant`, `primary`
+ * focused, `error` in error, 38% `onSurface` disabled; on hover (not while focused) `onErrorContainer` in error
+ * (`ErrorHoverLabelColor`) and, outlined, `onSurface` (`HoverLabelColor`; filled keeps `onSurfaceVariant`).
+ * Compose has no hover on Android: these come from the tokens, as Material Web uses them.
+ */
+export function fieldLabelColor(o: { variant?: FieldVariant; disabled: boolean; error: boolean; active: FieldLabelActive }): string {
+  const outlined = o.variant === 'outlined'
+  if (o.active === 'peer') {
+    // peer-focus and peer-disabled come after peer-hover in Tailwind's variant order: they win when both apply
+    return o.error
+      ? 'text-error peer-hover:text-on-error-container peer-focus:text-error peer-disabled:text-on-surface/38'
+      : outlined
+        ? 'text-on-surface-variant peer-hover:text-on-surface peer-focus:text-primary peer-disabled:text-on-surface/38'
+        : 'text-on-surface-variant peer-focus:text-primary peer-disabled:text-on-surface/38'
+  }
+  if (o.disabled) return 'text-on-surface/38'
+  if (o.active === 'focus-within') {
+    // focus-within comes before hover in the variant order, so the hover is written to skip a focused group
+    return o.error
+      ? 'text-error [.group:hover:not(:focus-within)_&]:text-on-error-container'
+      : outlined
+        ? 'text-on-surface-variant group-focus-within:text-primary [.group:hover:not(:focus-within)_&]:text-on-surface'
+        : 'text-on-surface-variant group-focus-within:text-primary'
+  }
+  if (o.active) return o.error ? 'text-error' : 'text-primary'
+  return o.error
+    ? 'text-error group-hover/field:text-on-error-container'
+    : outlined
+      ? 'text-on-surface-variant group-hover/field:text-on-surface'
+      : 'text-on-surface-variant'
+}
+
+/**
  * How the field's box knows it's focused: `true`/`false` when the component tracks it (an open list, a focused
  * trigger), or the CSS state that decides it on the box itself: `focus` (a native input or textarea, whose
  * `disabled` then also comes from CSS), `focus-within` (a box around the input), `focus-visible` (a button
@@ -106,19 +146,19 @@ const DISABLED_FILLED_BG_CSS = 'disabled:bg-[color-mix(in_srgb,var(--color-on-su
 const ACTIVE_OUTLINED: Record<Exclude<FieldActive, boolean>, [ok: string, error: string]> = {
   focus: ['focus:border-2 focus:border-primary', 'focus:border-2 focus:border-error'],
   'focus-within': ['focus-within:border-2 focus-within:border-primary', 'focus-within:border-2 focus-within:border-error'],
-  'focus-visible': ['focus-visible:border-2 focus-visible:border-primary', 'focus-visible:border-2'],
+  'focus-visible': ['focus-visible:border-2 focus-visible:border-primary', 'focus-visible:border-2 focus-visible:border-error'],
 }
 const ACTIVE_FILLED: Record<Exclude<FieldActive, boolean>, [ok: string, error: string]> = {
   focus: ['focus:border-b-2 focus:border-b-primary', 'focus:border-b-2 focus:border-b-error'],
   'focus-within': ['focus-within:border-b-2 focus-within:border-b-primary', 'focus-within:border-b-2 focus-within:border-b-error'],
-  'focus-visible': ['focus-visible:border-b-2 focus-visible:border-b-primary', 'focus-visible:border-b-2'],
+  'focus-visible': ['focus-visible:border-b-2 focus-visible:border-b-primary', 'focus-visible:border-b-2 focus-visible:border-b-error'],
 }
 
 /**
  * The M3 text-field box: its shape (outlined: 4dp corners all round; filled: top corners and a bottom indicator
  * on `surfaceContainerHighest`) and its indicator by state, from androidx `OutlinedTextFieldTokens` /
  * `FilledTextFieldTokens`: 1dp `outline` (filled: `onSurfaceVariant`), `onSurface` on hover, 2dp `primary`
- * focused, `error` in error, and disabled 12% (filled: 38%) `onSurface` with a 4% `onSurface` filled container.
+ * focused, `error` in error (`onErrorContainer` on hover, `ErrorHoverOutlineColor`/`ErrorHoverActiveIndicatorColor`), and disabled 12% (filled: 38%) `onSurface` with a 4% `onSurface` filled container.
  * Height, padding and cursor stay with each component.
  */
 export function fieldBoxClasses(o: FieldBoxOptions): string {
@@ -129,11 +169,11 @@ export function fieldBoxClasses(o: FieldBoxOptions): string {
   if (o.variant === 'outlined') {
     const shape = 'rounded-xs border bg-transparent'
     if (nativeDisabled) {
-      return [shape, o.error ? 'border-error' : 'border-outline hover:border-on-surface', ACTIVE_OUTLINED.focus[o.error ? 1 : 0], 'disabled:border-on-surface/12'].join(' ')
+      return [shape, o.error ? 'border-error hover:border-on-error-container' : 'border-outline hover:border-on-surface', ACTIVE_OUTLINED.focus[o.error ? 1 : 0], 'disabled:border-on-surface/12'].join(' ')
     }
     if (o.disabled) return `${shape} border-on-surface/12`
     if (o.active === true) return `${shape} ${o.error ? 'border-2 border-error' : 'border-2 border-primary'}`
-    const rest = o.error ? 'border-error' : 'border-outline hover:border-on-surface'
+    const rest = o.error ? 'border-error hover:border-on-error-container' : 'border-outline hover:border-on-surface'
     return css ? `${shape} ${rest} ${ACTIVE_OUTLINED[css][o.error ? 1 : 0]}` : `${shape} ${rest}`
   }
 
@@ -141,14 +181,14 @@ export function fieldBoxClasses(o: FieldBoxOptions): string {
   if (nativeDisabled) {
     return [
       shape,
-      o.error ? 'border-b-error' : 'border-b-on-surface-variant hover:border-b-on-surface',
+      o.error ? 'border-b-error hover:border-b-on-error-container' : 'border-b-on-surface-variant hover:border-b-on-surface',
       ACTIVE_FILLED.focus[o.error ? 1 : 0],
       'disabled:border-b-on-surface/38', DISABLED_FILLED_BG_CSS,
     ].join(' ')
   }
   if (o.disabled) return `rounded-t-xs border-b border-b-on-surface/38 ${DISABLED_FILLED_BG}`
   if (o.active === true) return `${shape} ${o.error ? 'border-b-2 border-b-error' : 'border-b-2 border-b-primary'}`
-  const rest = o.error ? 'border-b-error' : 'border-b-on-surface-variant hover:border-b-on-surface'
+  const rest = o.error ? 'border-b-error hover:border-b-on-error-container' : 'border-b-on-surface-variant hover:border-b-on-surface'
   return css ? `${shape} ${rest} ${ACTIVE_FILLED[css][o.error ? 1 : 0]}` : `${shape} ${rest}`
 }
 

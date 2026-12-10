@@ -43,3 +43,23 @@ describe('fieldBoxClasses', () => {
     lacks(fieldBoxClasses({ variant: 'outlined', disabled: true, error: false, active: 'focus-within' }), 'focus-within:border-2')
   })
 })
+
+describe('error hover (ErrorHoverOutlineColor / ErrorHoverActiveIndicatorColor: onErrorContainer)', async () => {
+  const { fieldBoxClasses: box, fieldLabelColor } = await import('../composables/_fieldLayout')
+  it('the box', () => {
+    expect(box({ variant: 'outlined', disabled: false, error: true, active: false })).toContain('hover:border-on-error-container')
+    expect(box({ variant: 'filled', disabled: false, error: true, active: 'focus' })).toContain('hover:border-b-on-error-container')
+    // focused by keyboard, an error box keeps its error color over the hover one
+    expect(box({ variant: 'outlined', disabled: false, error: true, active: 'focus-visible' })).toContain('focus-visible:border-error')
+    expect(box({ variant: 'outlined', disabled: false, error: true, active: true })).not.toContain('hover:')
+  })
+  it('the label (ErrorHoverLabelColor; HoverLabelColor onSurface outlined, onSurfaceVariant filled)', () => {
+    expect(fieldLabelColor({ variant: 'filled', disabled: false, error: true, active: false })).toBe('text-error group-hover/field:text-on-error-container')
+    expect(fieldLabelColor({ variant: 'outlined', disabled: false, error: false, active: false })).toContain('group-hover/field:text-on-surface')
+    expect(fieldLabelColor({ variant: 'filled', disabled: false, error: false, active: false })).toBe('text-on-surface-variant')
+    expect(fieldLabelColor({ variant: 'outlined', disabled: false, error: true, active: true })).toBe('text-error')
+    expect(fieldLabelColor({ variant: 'outlined', disabled: true, error: true, active: false })).toBe('text-on-surface/38')
+    expect(fieldLabelColor({ variant: 'outlined', disabled: false, error: true, active: 'peer' })).toContain('peer-hover:text-on-error-container')
+    expect(fieldLabelColor({ variant: 'outlined', disabled: false, error: true, active: 'focus-within' })).toContain('[.group:hover:not(:focus-within)_&]:text-on-error-container')
+  })
+})

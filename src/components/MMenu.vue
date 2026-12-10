@@ -9,15 +9,12 @@
  * @slot default The menu's items (MMenuItem, MMenuDivider or your own markup); `close()` closes the menu.
  */
 import MPortal from './_MPortal.vue'
-import { computed, inject, nextTick, onMounted, onUnmounted, provide, ref, useSlots, watch, type VNode, useId } from 'vue'
-import MIcon from './MIcon.vue'
-import MMenuGroupBox from './_MMenuGroupBox.vue'
-import { splitMenuGroups, RenderNodes } from '../composables/_menuGroups'
-import { useMenuMotion } from '../composables/_useMenuMotion'
+import { computed, nextTick, onMounted, ref, watch, useId } from 'vue'
+import MMenuPanelContent from './_MMenuPanelContent.vue'
+import { RenderNodes } from '../composables/_menuGroups'
 import { createMenuKeys, menuItems } from '../composables/_menuKeys'
-import { renderMenuItems, type MenuItemData } from '../composables/_menuItemData'
-import { useEscapeStack } from '../composables/_useEscapeStack'
-import { useMenuNav } from '../composables/_useMenuNav'
+import type { MenuItemData } from '../composables/_menuItemData'
+import { useMenuRoot } from '../composables/_useMenuRoot'
 import { POPUP_MARGIN, dropdownX, safeX, popupMaxWidth, safeY } from '../composables/_popupPosition'
 import { isRtl } from '../composables/_rtl'
 
@@ -93,25 +90,24 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const slots = useSlots()
+const open = ref(false)
+const triggerEl = ref<HTMLElement | null>(null)
+const dropdownEl = ref<HTMLElement | null>(null)
 
-// Splits the default slot's content into groups at each `<MMenuDivider gap />`
-// — only used by the 'expressive' variant to render independently-rounded
-// group boxes. A plain `<MMenuDivider />` (no `gap`) stays a normal in-line
-// divider inside a single group, same as 'standard'.
-// The items: `items` rendered as MMenuItems, or the slot
-const itemNodes = () => renderMenuItems(props.items ?? [], (item) => emit('select', item))
-const groups = computed(() => {
-  if (props.variant !== 'expressive') return null
-  if (props.items) return splitMenuGroups(itemNodes())
-  return splitMenuGroups((slots.default?.({ close }) ?? []) as VNode[])
+const {
+  navStack, currentNav, navBox, navSlideEnter, navSlideLeave, popNav, onNavPointerDown,
+  motion, itemNodes, groups, isGrouped, panelBg, claimSibling, releaseSibling, focusInMenu,
+} = useMenuRoot({
+  props,
+  panel: dropdownEl,
+  isOpen: () => open.value,
+  close,
+  onSelect: (item) => emit('select', item),
+  focusFirst: () => focusFirstItem(),
+  inside: (t) => !!triggerEl.value?.contains(t),
+  slotProps: () => ({ close }),
 })
-const isGrouped = computed(() => !!groups.value && groups.value.length > 1)
 
-const { navStack, currentNav, navBox, navSlideEnter, navSlideLeave, pushNav, popNav, onNavPointerDown } = useMenuNav(() => focusFirstItem())
-
-// Open/close: Compose's DropdownMenu springs, played as a Web Animation (shared with the other menu)
-const motion = useMenuMotion(() => props.speed)
 function panelEnter(el: Element, done: () => void) {
   placeY(el as HTMLElement)
   placeX(el as HTMLElement)
@@ -121,7 +117,6 @@ function panelLeave(el: Element, done: () => void) {
   motion.leave(el, done)
 }
 
-const open = ref(false)
 // The menu's panel and the trigger that names it: a menu button (APG), announced as opening a menu, expanded or not
 const menuId = `m3-menu-${useId()}`
 const triggerProps = computed(() => ({ 'aria-haspopup': 'menu' as const, 'aria-expanded': open.value, 'aria-controls': open.value ? menuId : undefined }))
@@ -135,40 +130,7 @@ function syncTrigger() {
   else t.removeAttribute('aria-controls')
   if (!t.id) t.id = `${menuId}-trigger`
 }
-const triggerEl = ref<HTMLElement | null>(null)
-const dropdownEl = ref<HTMLElement | null>(null)
 const dropStyle = ref<Record<string, string>>({})
-
-// A menu can be nested inside another MMenu/MContextMenu's slot (e.g. a
-// "Language" picker menu inside a "More options" overflow menu) — since both
-// Teleport straight to <body>, the outer one's panel DOM never contains the
-// inner one's, so the outer's outside-click check would otherwise see a click
-// inside the nested menu as "outside" and close (unmount) itself on
-// mousedown, before the inner button's own click can fire. Sharing one
-// registry of open panel elements across the whole logical (not DOM) menu
-// tree via provide/inject fixes that for arbitrary nesting depth.
-const panelRegistry = inject<Set<HTMLElement>>('m-menu-panel-registry', new Set())
-provide('m-menu-panel-registry', panelRegistry)
-
-watch(dropdownEl, (el, oldEl) => {
-  if (oldEl) panelRegistry.delete(oldEl)
-  if (el) panelRegistry.add(el)
-})
-
-onUnmounted(() => {
-  if (dropdownEl.value) panelRegistry.delete(dropdownEl.value)
-})
-
-// Separate from panelRegistry above: that one is shared all the way down the
-// nesting chain so a click inside a descendant menu never closes an ancestor.
-// This one is scoped to just this menu's *direct* children (e.g. "Language"
-// and "Color palette", both nested inside the same "More options" menu) —
-// without it, opening one no longer closes the other (since panelRegistry now
-// treats a click on either as "inside" the shared ancestor), so two sibling
-// pickers could stay open at once. Only one child of the same parent open at
-// a time, like an accordion; doesn't affect unrelated top-level menus.
-const siblingGroup = inject<{ current: (() => void) | null } | null>('m-menu-sibling-group', null)
-provide('m-menu-sibling-group', { current: null })
 
 // The vertical side and height from the trigger alone; the horizontal position needs the panel's width, so
 // placeX() sets it once the panel is in the DOM (in its enter hook, before it paints). Until then it sits at the
@@ -249,41 +211,23 @@ function onPanelKeydown(e: KeyboardEvent) {
 function toggle() {
   if (!open.value) {
     if (props.disabled) return
-    if (siblingGroup && siblingGroup.current && siblingGroup.current !== close) {
-      siblingGroup.current()
-    }
-    if (siblingGroup) siblingGroup.current = close
+    claimSibling()
     computePos()
     navStack.value = []
-  } else if (siblingGroup?.current === close) {
-    siblingGroup.current = null
+  } else {
+    releaseSibling()
   }
   open.value = !open.value
   if (open.value) focusFirstItem()
 }
 
-// Whether the focus is in this menu: its panel or one of its flyout submenus
-const focusInMenu = () => {
-  const a = document.activeElement
-  return !!a && (!!dropdownEl.value?.contains(a) || !!a.closest('.m3-submenu'))
-}
-
 function close() {
-  if (siblingGroup?.current === close) siblingGroup.current = null
+  releaseSibling()
   // Closed from inside (an item, Escape, Tab): the focus goes back to the trigger instead of being lost
   if (open.value && focusInMenu()) triggerTarget()?.focus({ preventScroll: true })
   open.value = false
 }
 
-provide('m-menu-close', close)
-provide('m-menu-color', computed(() => props.color))
-provide('m-menu-variant', computed(() => props.variant))
-// Flyout submenus open and close at the menu's speed
-provide('m-menu-speed', () => props.speed)
-provide('m-menu-choice-gap', () => props.choiceGap)
-// MenuTokens (baseline) puts the panel on surface-container; the expressive StandardMenuTokens on surface-container-low
-const panelBg = computed(() => (props.color === 'vibrant' ? 'bg-tertiary-container' : props.variant === 'expressive' ? 'bg-surface-container-low' : 'bg-surface-container'))
-provide('m-menu-nav', { mode: props.submenuMode, push: pushNav })
 defineExpose({
   /** Closes it */
   close,
@@ -294,43 +238,6 @@ defineExpose({
   /** Whether it's open (a ref) */
   open,
 })
-
-function onOutsideClick(e: MouseEvent) {
-  const t = e.target as Node
-  if (triggerEl.value?.contains(t)) return
-  for (const panel of panelRegistry) {
-    if (panel.contains(t)) return
-  }
-  if ((t as Element).closest?.('.m3-submenu')) return
-  close()
-}
-
-// Scrolling inside any panel of this menu tree (own, or a nested menu's
-// Teleported panel) isn't an "outside" scroll — same registry as onOutsideClick
-function onScroll(e: Event) {
-  if (!open.value) return
-  const t = e.target as Node
-  for (const panel of panelRegistry) {
-    if (panel.contains(t)) return
-  }
-  if ((t as Element).closest?.('.m3-submenu')) return
-  close()
-}
-
-// Escape goes through the library's stack, so a menu open in a dialog or an overlay closes alone (a pushed
-// submenu steps back first)
-useEscapeStack(() => open.value, () => (navStack.value.length ? popNav() : close()))
-
-// An item (or a flyout submenu) has the focus: its panel handles the keys
-const inMenuItem = () => { const a = document.activeElement; return !!a && !!(a.closest('[role^=menuitem]') || a.closest('.m3-submenu') || a.closest('[data-m3-menu-group-content]')) }
-
-// With the focus still outside the menu (on its trigger), the arrows take it in; inside, the panel handles them
-function onKeydown(e: KeyboardEvent) {
-  if (!open.value || inMenuItem()) return
-  const items = menuItems(dropdownEl.value)
-  if (e.key === 'ArrowDown') { e.preventDefault(); items[0]?.focus() }
-  else if (e.key === 'ArrowUp') { e.preventDefault(); items[items.length - 1]?.focus() }
-}
 
 watch(open, (v) => {
   nextTick(syncTrigger)
@@ -349,16 +256,6 @@ watch(() => props.modelValue, (v) => {
 onMounted(() => {
   syncTrigger()
   if (props.modelValue) show()
-  document.addEventListener('mousedown', onOutsideClick)
-  document.addEventListener('keydown', onKeydown)
-  window.addEventListener('scroll', onScroll, true)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('mousedown', onOutsideClick)
-  document.removeEventListener('keydown', onKeydown)
-  window.removeEventListener('scroll', onScroll, true)
-  motion.stop()
 })
 
 const origin = computed(() => `${originX.value} ${openAbove.value ? 'bottom' : 'top'}`)
@@ -404,33 +301,20 @@ const origin = computed(() => `${originX.value} ${openAbove.value ? 'bottom' : '
             :style="{ maxHeight: dropStyle.maxHeight, touchAction: currentNav ? 'pan-y' : undefined }"
             @pointerdown="onNavPointerDown"
           >
-            <Transition :css="false" @enter="navSlideEnter" @leave="navSlideLeave">
-              <div v-if="currentNav" :key="navStack.length" :data-menu-level="navStack.length">
-                <!-- Back: a header row in the menu's own item metrics, labelled like an M3 menu group, then a divider -->
-                <button
-                  type="button"
-                  role="menuitem"
-                  class="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-start text-label-large font-medium outline-none transition-colors focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3"
-                  :class="color === 'vibrant' ? 'text-on-tertiary-container hover:bg-on-tertiary-container/8' : 'text-on-surface-variant hover:bg-on-surface/8'"
-                  @click="popNav"
-                >
-                  <MIcon name="arrow_back" :size="24" class="shrink-0" />
-                  <span class="flex-1 truncate"><RenderNodes :nodes="() => currentNav?.header?.()" /></span>
-                </button>
-                <hr class="my-1 border-outline-variant" />
-                <RenderNodes :nodes="() => currentNav?.content?.()" />
-              </div>
-              <div v-else key="root">
-                <!-- Compose's grouped menu: the groups 2dp apart (MenuDefaults.GroupSpacing), with 4dp around them for their shadows -->
-                <div v-if="isGrouped" class="flex flex-col gap-0.5 p-1">
-                  <MMenuGroupBox v-for="(group, i) in groups" :key="i" :index="i" :count="groups!.length" :bg="panelBg">
-                    <RenderNodes :nodes="() => group" />
-                  </MMenuGroupBox>
-                </div>
-                <RenderNodes v-else-if="items" :nodes="itemNodes" />
-                <slot v-else :close="close" />
-              </div>
-            </Transition>
+            <MMenuPanelContent
+              :current="currentNav"
+              :depth="navStack.length"
+              :pop="popNav"
+              :slide-enter="navSlideEnter"
+              :slide-leave="navSlideLeave"
+              :groups="groups"
+              :grouped="isGrouped"
+              :bg="panelBg"
+              :color="color"
+            >
+              <RenderNodes v-if="items" :nodes="itemNodes" />
+              <slot v-else :close="close" />
+            </MMenuPanelContent>
           </div>
         </div>
       </div>

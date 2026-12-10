@@ -9,7 +9,7 @@
  * @slot actions Bottom action buttons (flex row, right-aligned)
  */
 import { vRipple } from '../directives/vRipple'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 const props = withDefaults(
   defineProps<{
@@ -17,7 +17,8 @@ const props = withDefaults(
     variant?: 'elevated' | 'filled' | 'outlined'
     /**
      * Makes the card an interactive element — hover/press elevation (varies by variant per M3), a focus
-     * ring/border on keyboard focus, and reachable/activatable via Tab + Enter/Space, not just mouse
+     * ring/border on keyboard focus, and reachable/activatable via Tab + Enter/Space, not just mouse.
+     * Controls inside it (buttons, links, fields, `data-card-action`) keep their own clicks
      */
     clickable?: boolean
     /**
@@ -26,10 +27,15 @@ const props = withDefaults(
      */
     elevated?: boolean
     /**
-     * Disabled visual state (own per-variant color, not just a dimmed one) and, when combined with clickable,
-     * blocks interaction entirely
+     * Disabled visual state (own per-variant color, not just a dimmed one, and content at 38%) and, when
+     * combined with clickable, blocks interaction entirely
      */
     disabled?: boolean
+    /**
+     * Dragged state (M3 DraggedContainerElevation: elevated Level 4, filled/outlined Level 3, plus the 16%
+     * dragged state layer). Set it while your drag code moves the card, e.g. from MDragDropList's `dragging`
+     */
+    dragged?: boolean
     /** src URL for a full-bleed header image */
     image?: string
     /** Alt text for the header image */
@@ -41,87 +47,139 @@ const props = withDefaults(
     /** Supporting text below the title */
     subtitle?: string
   }>(),
-  { variant: 'elevated', clickable: false, elevated: false, disabled: false },
+  { variant: 'elevated', clickable: false, elevated: false, disabled: false, dragged: false },
 )
+
+const emit = defineEmits<{
+  /**
+   * A click on the card. On a `clickable` card, clicks on a control inside it (a button, link, field, or
+   * anything marked `data-card-action`) don't count: that control handles its own, as in Compose
+   */
+  click: [event: MouseEvent]
+}>()
 
 const resolvedVariant = computed(() => (props.elevated ? 'elevated' : props.variant))
 
-// Expose the card's background as --field-bg so outlined text-field labels
-// inside the card automatically match without needing the fieldBg prop.
-const fieldBgByVariant: Record<string, string> = {
-  elevated: 'var(--color-surface-container-low)',
-  filled: 'var(--color-surface-container-highest)',
-  outlined: 'var(--color-surface)',
-}
-
 /*
- * M3 Card{Filled,Elevated,Outlined}Tokens: all three variants share ContainerShape =
- * CornerMedium (12px), so a flat `rounded-md` on the wrapper (below) is correct for all of
- * them already — no per-variant shape difference. Container color/border IS mutually
- * exclusive between the disabled and enabled cases on purpose (a single computed picking
- * ONE class set, never both at once): two competing `bg-*`/`border-*` utilities for the
- * same CSS property risk losing to each other based on Tailwind's compiled-CSS source
- * order rather than which one appears later in this class list — bit us for real on
- * MIconButton's `relative`/`absolute` and would bite here too with `bg-surface-variant`
- * vs `bg-surface-container-highest` fighting over `background-color`.
- *
- * Disabled colors are real per-variant token overrides (elevated swaps to plain `surface`,
- * filled to `surface-variant`), not just a dimmed version of the resting color, all at 38%
- * container opacity EXCEPT outlined, which keeps its background as-is and only dims the
- * border — to a *different* color too (`outline` at 12%, not the resting `outline-variant`).
- * The opacity is applied via Tailwind's `/38` color-opacity modifier on the background
- * color itself (`bg-surface/38`), not a `opacity-*` utility on the whole element — the
- * real Compose Card only dims the container color, not its content/text, and a plain
- * `opacity-*` class would incorrectly wash out the card's text/icons along with it.
+ * Container colors, verified against androidx Card.kt (CardDefaults.*CardColors) and
+ * {Filled,Elevated,Outlined}CardTokens. Compose composites the disabled ones over an opaque color
+ * (`.copy(alpha = 0.38f).compositeOver(...)`), so a disabled card is opaque, not see-through:
+ *  - elevated: Surface at 38% over Surface = plain `surface`
+ *  - filled:   SurfaceVariant at 38% over SurfaceContainerHighest
+ *  - outlined: background stays Surface; border is Outline at 12% over SurfaceContainerLow
+ * Content color is OnSurface, and OnSurface at 38% (DisabledAlpha) when disabled.
+ * Color/border are one class set picked per state, never two competing `bg-*`/`border-*` utilities
+ * (they'd resolve by Tailwind's compiled order, not by their order in the class list).
  */
+const FILLED_DISABLED_BG = 'color-mix(in srgb, var(--color-surface-variant) 38%, var(--color-surface-container-highest))'
+
 const containerClasses = computed(() => {
   const map = props.disabled
     ? {
-        elevated: 'bg-surface/38 shadow-none',
-        filled: 'bg-surface-variant/38',
-        outlined: 'bg-surface border border-outline/12',
+        elevated: 'bg-surface',
+        filled: 'bg-[color-mix(in_srgb,var(--color-surface-variant)_38%,var(--color-surface-container-highest))]',
+        outlined: 'bg-surface border border-[color-mix(in_srgb,var(--color-outline)_12%,var(--color-surface-container-low))]',
       }
     : {
-        elevated: 'bg-surface-container-low shadow-elevation-1',
+        elevated: 'bg-surface-container-low',
         filled: 'bg-surface-container-highest',
         outlined: 'bg-surface border border-outline-variant',
       }
   return map[resolvedVariant.value]
 })
 
+// Expose the card's background as --field-bg so outlined text-field labels
+// inside the card automatically match without needing the fieldBg prop.
+const fieldBg = computed(() => {
+  if (props.disabled) return resolvedVariant.value === 'filled' ? FILLED_DISABLED_BG : 'var(--color-surface)'
+  return {
+    elevated: 'var(--color-surface-container-low)',
+    filled: 'var(--color-surface-container-highest)',
+    outlined: 'var(--color-surface)',
+  }[resolvedVariant.value]
+})
+
 /*
- * Hover/pressed elevation differ per variant — only `elevated` goes up to Level2 on hover
- * and stays at Level1 while pressed; `filled`/`outlined` only reach Level1 on hover and
- * drop back to flat (Level0/`shadow-none`) while pressed, they never match elevated's
- * pressed-but-still-elevated Level1. Focus indicator also differs: elevated/filled get a
- * `secondary` ring (FocusIndicatorColor) since they have no border to repurpose; outlined
- * instead darkens its own border to `on-surface` (FocusOutlineColor) rather than adding a
- * separate ring on top of the border it already has.
+ * Elevation per state (CardDefaults.cardElevation / elevatedCardElevation / outlinedCardElevation):
+ *
+ *            rest  hover  focus  pressed  dragged  disabled
+ *  elevated   1     2      1      1        4        1
+ *  filled     0     1      0      0        3        0
+ *  outlined   0     0      0      0        3        0
+ *
+ * Outlined: OutlinedCardTokens says hover Level1, but `outlinedCardElevation()` defaults hovered, pressed and
+ * focused to `defaultElevation` (Level0), so the composable never lifts it. A disabled elevated card keeps
+ * Level1. Pressed is tracked in JS, not with CSS :active (which every ancestor of a pressed nested button
+ * matches), and a pressed or dragged card drops the `hover:` class, which would outrank the plain one.
  */
-const clickableClasses: Record<string, string> = {
-  elevated: 'hover:shadow-elevation-2 active:shadow-elevation-1 focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:outline-offset-2',
-  filled: 'hover:shadow-elevation-1 active:shadow-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:outline-offset-2',
-  outlined: 'hover:shadow-elevation-1 active:shadow-none focus-visible:outline-none focus-visible:border-on-surface',
+const ELEVATION: Record<'elevated' | 'filled' | 'outlined', { rest: string; hover: string; pressed: string; dragged: string; disabled: string }> = {
+  elevated: { rest: 'shadow-elevation-1', hover: 'hover:shadow-elevation-2', pressed: 'shadow-elevation-1', dragged: 'shadow-elevation-4', disabled: 'shadow-elevation-1' },
+  filled: { rest: 'shadow-none', hover: 'hover:shadow-elevation-1', pressed: 'shadow-none', dragged: 'shadow-elevation-3', disabled: 'shadow-none' },
+  outlined: { rest: 'shadow-none', hover: '', pressed: 'shadow-none', dragged: 'shadow-elevation-3', disabled: 'shadow-none' },
 }
 
-// State layer (StateLayerTokens: 8% hover, 10% focus and press), same before:-pseudo pattern as MButton/MFab.
-// Needed because the card has a real background to preserve underneath — unlike
-// MListItem, a plain hover:bg-on-surface/8 here would replace the card's own tone.
-const stateLayerClasses =
+/*
+ * Focus indicator: Compose's Card draws none (a web plus); these follow the tokens. Elevated/filled get a
+ * `secondary` ring (FocusIndicatorColor); outlined darkens its own border to `on-surface` (FocusOutlineColor).
+ */
+const FOCUS: Record<'elevated' | 'filled' | 'outlined', string> = {
+  elevated: 'focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:outline-offset-2',
+  filled: 'focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:outline-offset-2',
+  outlined: 'focus-visible:outline-none focus-visible:border-on-surface',
+}
+
+// State layer (StateLayerTokens: 8% hover, 10% focus and press, 16% dragged), same before:-pseudo pattern as
+// MButton/MFab. Needed because the card has a real background to preserve underneath.
+const STATE_LAYER =
   'relative ' +
   "before:content-[''] before:pointer-events-none before:absolute before:inset-0 " +
-  'before:bg-on-surface before:opacity-0 before:transition-opacity before:duration-150 ' +
-  'hover:before:opacity-[0.08] focus-visible:before:opacity-[0.1] active:before:opacity-[0.1]'
+  'before:bg-on-surface before:opacity-0 before:transition-opacity before:duration-150'
 
 const isInteractive = computed(() => props.clickable && !props.disabled)
+const isDragged = computed(() => props.dragged && !props.disabled)
+const pressed = ref(false)
 
-// A plain div has no native :disabled/keyboard behavior — role="button" + tabindex make it
-// reachable and identifiable, and Enter/Space here replicate a real button's activation
-// keys by just triggering a native click on the root, so whatever @click listener the
-// consumer attached (via plain attribute fallthrough, since MCard doesn't declare an emit
-// for this) fires exactly as it would for a mouse click, with no separate code path needed.
+const stateClasses = computed(() => {
+  const v = resolvedVariant.value
+  const e = ELEVATION[v]
+  if (props.disabled) return e.disabled
+  if (isDragged.value) return [e.dragged, STATE_LAYER, 'before:opacity-[0.16]', props.clickable ? FOCUS[v] : '']
+  if (!isInteractive.value) return e.rest
+  if (pressed.value) return [e.pressed, STATE_LAYER, 'before:opacity-[0.1]', FOCUS[v]]
+  return [e.rest, e.hover, STATE_LAYER, 'hover:before:opacity-[0.08] focus-visible:before:opacity-[0.1]', FOCUS[v]]
+})
+
+// Controls inside the card (MButton, MIconButton, MSwitch, links, fields…) handle their own press and click
+const NESTED_CONTROL =
+  'button, a[href], input, select, textarea, label, [role="button"], [role="link"], [role="checkbox"], [role="switch"], [role="radio"], [contenteditable], [data-card-action]'
+function onNestedControl(e: Event) {
+  const root = e.currentTarget as HTMLElement
+  const control = (e.target as Element | null)?.closest?.(NESTED_CONTROL)
+  return !!control && control !== root && root.contains(control)
+}
+
+function onPointerDown(e: PointerEvent) {
+  if (!isInteractive.value || e.button !== 0 || onNestedControl(e)) return
+  pressed.value = true
+  const release = () => {
+    pressed.value = false
+    window.removeEventListener('pointerup', release)
+    window.removeEventListener('pointercancel', release)
+  }
+  window.addEventListener('pointerup', release)
+  window.addEventListener('pointercancel', release)
+}
+
+function onClick(e: MouseEvent) {
+  if (props.clickable && (props.disabled || onNestedControl(e))) return
+  emit('click', e)
+}
+
+// A plain div has no native keyboard behavior: role="button" + tabindex make it reachable, and Enter/Space
+// trigger a native click on the root. Only for keys pressed on the card itself: Enter on a button inside the
+// card used to fire the card's click and cancel the button's own.
 function onKeydown(event: KeyboardEvent) {
-  if (!isInteractive.value) return
+  if (!isInteractive.value || event.target !== event.currentTarget) return
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault()
     ;(event.currentTarget as HTMLElement).click()
@@ -135,13 +193,18 @@ function onKeydown(event: KeyboardEvent) {
     class="overflow-hidden rounded-md transition-shadow duration-150"
     :class="[
       containerClasses,
-      isInteractive ? ['cursor-pointer', clickableClasses[resolvedVariant], stateLayerClasses] : '',
+      stateClasses,
+      disabled ? 'text-on-surface/38' : 'text-on-surface',
+      isInteractive ? 'cursor-pointer' : '',
       disabled ? 'cursor-not-allowed pointer-events-none' : '',
     ]"
-    :style="{ '--field-bg': fieldBgByVariant[resolvedVariant] }"
+    :style="{ '--field-bg': fieldBg }"
     :role="clickable ? 'button' : undefined"
     :tabindex="isInteractive ? 0 : undefined"
     :aria-disabled="clickable && disabled ? 'true' : undefined"
+    :data-dragged="isDragged ? '' : undefined"
+    @pointerdown="onPointerDown"
+    @click="onClick"
     @keydown="onKeydown"
   >
     <!-- Optional header image -->
@@ -159,8 +222,8 @@ function onKeydown(event: KeyboardEvent) {
       <slot name="header" />
     </div>
     <div v-else-if="title" class="px-4 pt-4 pb-2">
-      <h3 class="text-title-large font-medium text-on-surface">{{ title }}</h3>
-      <p v-if="subtitle" class="mt-1 text-body-medium text-on-surface-variant">{{ subtitle }}</p>
+      <h3 class="text-title-large font-medium">{{ title }}</h3>
+      <p v-if="subtitle" class="mt-1 text-body-medium" :class="disabled ? '' : 'text-on-surface-variant'">{{ subtitle }}</p>
     </div>
 
     <slot />

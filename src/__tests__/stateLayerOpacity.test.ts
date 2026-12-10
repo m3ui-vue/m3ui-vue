@@ -21,7 +21,6 @@ describe('state layer opacities', () => {
     ['MButton', () => mount(MButton, { slots: { default: 'Go' } }).html()],
     ['MIconButton', () => mount(MIconButton, { props: { icon: 'add', label: 'Add' } }).html()],
     ['MFab', () => mount(MFab, { props: { icon: 'add' } }).html()],
-    ['MCard', () => mount(MCard, { props: { clickable: true }, slots: { default: 'Card' } }).html()],
     ['MChip', () => mount(MChip, { props: { clickable: true }, slots: { default: 'Chip' } }).html()],
     ['MToggleButton', () => mount(MToggleButton, { props: { modelValue: false }, slots: { default: 'Bold' } }).html()],
     ['MSegmentedButton', () => mount(MSegmentedButton, { props: { modelValue: 'a', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] } }).html()],
@@ -45,6 +44,18 @@ describe('state layer opacities', () => {
     expect(out).toContain('peer-focus-visible:opacity-[0.1]')
     expect(out).toContain('group-active:opacity-[0.1]')
     expect(out).not.toContain('opacity-[0.12]')
+  })
+
+  // MCard tracks press in JS (CSS :active also matches when a button inside the card is pressed)
+  it('MCard: 10% on keyboard focus and press', async () => {
+    const w = mount(MCard, { props: { clickable: true }, slots: { default: 'Card' } })
+    expect(w.html()).toContain('focus-visible:before:opacity-[0.1]')
+    w.element.dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true }))
+    await nextTick()
+    expect(w.element.className.split(' ')).toContain('before:opacity-[0.1]')
+    expect(w.html()).not.toContain('opacity-[0.12]')
+    window.dispatchEvent(new PointerEvent('pointerup'))
+    w.unmount()
   })
 
   it('MMenuItem: a plain item is tinted 8% hovered, 10% focused or pressed', () => {

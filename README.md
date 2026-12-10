@@ -499,6 +499,61 @@ Install only the packages you need:
 | `MPdfViewer` | `pdfjs-dist` |
 | `MPdfSigner` | `pdfjs-dist pdf-lib` |
 
+## Roadmap
+
+What's coming. It's a plan, not a promise: items can move between versions, and anything that would put stability at risk waits.
+
+### 2.0.0 — Consolidation and new primitives
+
+The current round. Breaking changes are allowed here, and each one will be listed in the changelog.
+
+- **Up to date with the latest Material 3.** Every component is checked against Google's Compose Material 3 source, including the expressive additions. Examples: expressive menus with titled groups and multi-select, expressive selects and text fields, press shape morph on buttons and icon buttons, a full FAB family redesign, the vibrant time picker, more indicator and pull-to-refresh variants, floating toolbar exit on scroll and overflow menus.
+- **Comfortable APIs.** Everything a component does should be reachable through props, slots and events, never by reaching into its internals.
+- **Less duplicated code.** Logic repeated across components moves into shared internals: dropdown popups, the select family, field styling, menu motion, overflow menus.
+- **New primitives, shared with existing components.** MZoomable, MInfiniteCanvas, MSelectionBox and MResizable, extracted from the zoom, selection and resize code that MFlow, MFloorPlan, MDrawCanvas, MWindow and others already have.
+- **New components, as many as fit:**
+  - General: MVirtualGrid, MPropertyGrid, MTreeSelect, MCascader, MSwipeActions, reorderable tabs, MScrollSpy, MContextualToolbar.
+  - Gaming: MInventoryGrid, MHealthBar, MExperienceBar, MCooldown.
+  - Engineering: MGauge, MThermometer, MSignalMeter.
+  - DevTools: MLogViewer, MPropertyInspector.
+
+### 2.1.0 — Software and DevOps
+
+MGitGraph, MHexEditor, MFileExplorer, MFilePicker, MApiRequest, MApiResponse, MNetworkWaterfall, MDependencyGraph, MProcessMonitor, MTestRunner, MPipelineViewer, MDockLayout, MEditorTabs, MShortcutEditor, MMarquee.
+
+### 2.2.0 — AI
+
+MChatComposer, MChatThread, MModelSelector, MTokenMeter, MToolCall, MAgentCard, MAgentGraph, MSourceCitation, MPromptEditor, MConversationTree, MTaskExecution, MApprovalRequest, MResponseCompare, MStreamingText.
+
+### 2.3.0 — Gaming and creativity
+
+MSkillTree, MEquipmentPanel, MAchievementCard, MLeaderboard, MQuestTracker, MGamepadMapper, MVirtualGamepad, MCharacterStats, MDialogueBox, MChessboard, MEqualizer, MLayerEditor.
+
+### 2.4.0 — Science and education
+
+Builds on the math family from 1.19.0 (MMath, MMathField, MFunctionPlot, MMatrix): MGeometryCanvas, MProofViewer, MGraphTheory, MAutomaton, MTruthTable, MNumberLine, MUnitInput, MPeriodicTable, MMoleculeViewer, MFlashcard, MFlashcardDeck.
+
+### 2.5.0 — Commerce, logistics and food service
+
+MProductGallery, MPriceDisplay, MShoppingCart, MOrderTracker, MStockIndicator, MInvoice, MShippingLabel, MWarehouseGrid, MMenuCatalog, MRecipeScaler, MKitchenDisplay, MTipSelector, plus restaurant table map presets for MFloorPlan.
+
+### 2.6.0 — Health and wellness (provisional)
+
+MSleepChart, MActivityRings, MWorkoutBuilder, MNutritionLabel, MMacroChart, MHealthTimeline. These are UI components, not medical devices.
+
+### Later
+
+Architecture, construction and real estate (blueprints, measurements, room planning, 3D models, 360° panoramas). These need domain research and validation with professionals first.
+
+### What every new component has to meet
+
+- A consistent, documented API.
+- No avoidable duplicated logic.
+- Accessibility, keyboard, themes, RTL, and a layout that adapts to its space.
+- Functional and regression tests.
+- Checked performance and bundle size.
+- Examples and an API reference for humans and AI agents.
+
 ## About this project
 
 M3UI Vue started as a set of components I built for my own projects. Over time it grew

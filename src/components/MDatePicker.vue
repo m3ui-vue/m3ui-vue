@@ -6,15 +6,13 @@
  */
 import MPortal from './_MPortal.vue'
 import MDatePickerModal from './MDatePickerModal.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, watchEffect } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
-import MIcon from './MIcon.vue'
+import MPickerTrigger from './_MPickerTrigger.vue'
 import MCalendarMonth from './_MCalendarMonth.vue'
-import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
 import { useDropdownPopup } from '../composables/_useDropdownPopup'
-import { OUTLINED_FLOATED_LABEL, TONAL_FLOATED_LABEL, vOverflowTitle, fieldBoxClasses, fieldLabelColor } from '../composables/_fieldLayout'
 
 const props = defineProps<{
   /** Selected date (YYYY-MM-DD, v-model) */
@@ -99,9 +97,13 @@ const isDisabled = validation.disabled
 const { hasError, message: errorMessage, messageId } = validation
 
 const open = ref(false)
+const trigger = ref<InstanceType<typeof MPickerTrigger> | null>(null)
+// The field's box (the panel's anchor), mirrored as soon as the trigger has rendered it
 const triggerEl = ref<HTMLElement | null>(null)
+watchEffect(() => {
+  triggerEl.value = trigger.value?.field ?? null
+}, { flush: 'sync' })
 const panelEl = ref<HTMLElement | null>(null)
-const { resolvedFieldBg } = useFieldBg(triggerEl, () => props.fieldBg)
 
 const viewDate = ref(props.modelValue ? new Date(props.modelValue + 'T00:00:00') : new Date())
 watch(() => props.modelValue, (v) => {
@@ -153,41 +155,25 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
 <template>
   <div ref="rootEl" class="flex flex-col gap-1" @focusout="onFocusOut">
     <!-- Trigger -->
-    <div ref="triggerEl" class="group/field relative" :class="tonal ? '' : 'mt-2'" :style="tonal ? undefined : { '--field-bg': resolvedFieldBg }">
-      <button
-        :aria-invalid="hasError || undefined"
-        :aria-describedby="errorMessage || hint ? messageId : undefined"
-        type="button"
-        class="flex h-14 w-full items-center gap-2 px-4 text-start text-body-large transition-[border-color,border-width] duration-150"
-        :class="[
-          isDisabled ? 'pointer-events-none cursor-not-allowed' : 'cursor-pointer',
-          fieldBoxClasses({ variant: 'outlined', tonal, disabled: isDisabled, error: hasError, active: open }),
-        ]"
-        aria-haspopup="dialog"
-        :aria-expanded="open"
-        @click="!isDisabled && (open = !open)"
-      >
-        <MIcon name="calendar_today" :size="24" class="shrink-0" :class="isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant'" />
-        <span v-overflow-title v-if="displayValue" class="min-w-0 truncate flex-1" :class="[tonal && label ? 'pt-4' : '', isDisabled ? 'text-on-surface/38' : 'text-on-surface']">{{ displayValue }}</span>
-        <span v-overflow-title v-else class="min-w-0 truncate flex-1" :class="[tonal && label ? 'pt-4' : '', isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant']">{{ placeholder || label || localeStrings.selectDate }}</span>
-        <MIcon
-          v-if="modelValue"
-          name="close"
-          :size="18"
-          class="shrink-0 cursor-pointer text-on-surface-variant hover:text-on-surface"
-          @click.stop="clear"
-        />
-      </button>
-      <label
-        v-if="label"
-        :class="[tonal ? `${TONAL_FLOATED_LABEL} start-12` : OUTLINED_FLOATED_LABEL, 'transition-colors', fieldLabelColor({ variant: 'outlined', tonal, disabled: isDisabled, error: hasError, active: open })]"
-      >
-        {{ label }}<span v-if="required" class="text-error">&nbsp;*</span>
-      </label>
-    </div>
-
-    <p v-if="errorMessage" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorMessage }}</p>
-    <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
+    <MPickerTrigger
+      ref="trigger"
+      :label="label"
+      :required="required"
+      :tonal="tonal"
+      :disabled="isDisabled"
+      :error="hasError"
+      :open="open"
+      :value="displayValue"
+      :placeholder="placeholder || label || localeStrings.selectDate"
+      icon="calendar_today"
+      :clearable="!!modelValue"
+      :error-message="errorMessage"
+      :hint="hint"
+      :message-id="messageId"
+      :field-bg="fieldBg"
+      @toggle="open = !open"
+      @clear="clear"
+    />
 
     <!-- Calendar dropdown -->
     <MPortal>

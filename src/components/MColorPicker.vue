@@ -8,16 +8,15 @@
  */
 import MPortal from './_MPortal.vue'
 import MColorPickerModal from './MColorPickerModal.vue'
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, ref, watch, watchEffect } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import MColorPanel from './_MColorPanel.vue'
-import { useFieldBg } from '../composables/useFieldBg'
+import MPickerTrigger from './_MPickerTrigger.vue'
 import { useLocale } from '../composables/useLocale'
 import { useDropdownPopup } from '../composables/_useDropdownPopup'
 import { defaultColorPresets, normalizeHex, pushRecentColor } from '../composables/_colorUtils'
-import { OUTLINED_FLOATED_LABEL, TONAL_FLOATED_LABEL, vOverflowTitle, fieldBoxClasses, fieldLabelColor } from '../composables/_fieldLayout'
 
 const props = withDefaults(defineProps<{
   /** Selected color in hex format (v-model). `#rrggbb`, or `#rrggbbaa` when `alpha` is on and the color isn't opaque. */
@@ -92,11 +91,16 @@ const { hasError, message: errorMessage, messageId } = validation
 const t = useLocale()
 
 const open = ref(false)
+const trigger = ref<InstanceType<typeof MPickerTrigger> | null>(null)
+// The field's box (the panel's anchor) and its button, mirrored as soon as the trigger has rendered them
 const triggerEl = ref<HTMLElement | null>(null)
 const buttonEl = ref<HTMLButtonElement | null>(null)
+watchEffect(() => {
+  triggerEl.value = trigger.value?.field ?? null
+  buttonEl.value = trigger.value?.button ?? null
+}, { flush: 'sync' })
 const panelEl = ref<HTMLElement | null>(null)
 const colorPanel = ref<InstanceType<typeof MColorPanel> | null>(null)
-const { resolvedFieldBg } = useFieldBg(triggerEl, () => props.fieldBg)
 
 // The value when the panel opened: shown as the "before" half of the preview, and compared on close to
 // decide whether the color goes into the recents
@@ -162,45 +166,40 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
 
 <template>
   <div ref="rootEl" class="flex flex-col gap-1" @focusout="onFocusOut">
-    <div ref="triggerEl" class="group/field relative" :class="tonal ? '' : 'mt-2'" :style="tonal ? undefined : { '--field-bg': resolvedFieldBg }">
-      <button
-        ref="buttonEl"
-        :aria-invalid="hasError || undefined"
-        :aria-describedby="errorMessage || hint ? messageId : undefined"
-        type="button"
-        aria-haspopup="dialog"
-        :aria-expanded="open"
-        :disabled="isDisabled"
-        class="flex h-14 w-full items-center gap-3 px-4 text-start text-body-large outline-none transition-[border-color,border-width] duration-150"
-        :class="[
-          isDisabled ? 'cursor-not-allowed' : 'cursor-pointer',
-          fieldBoxClasses({ variant: 'outlined', tonal, disabled: isDisabled, error: hasError, active: open || 'focus-visible' }),
-        ]"
-        @click="open = !open"
-      >
+    <MPickerTrigger
+      ref="trigger"
+      :label="label"
+      :required="required"
+      :tonal="tonal"
+      :disabled="isDisabled"
+      :error="hasError"
+      :open="open"
+      :value="modelValue"
+      value-class="font-mono"
+      :gap="3"
+      native-disabled
+      :error-message="errorMessage"
+      :hint="hint"
+      :message-id="messageId"
+      :field-bg="fieldBg"
+      @toggle="open = !open"
+    >
+      <template #leading>
         <span
           class="m3-cp-swatch h-6 w-6 shrink-0 rounded-full"
           :class="isDisabled ? 'opacity-38' : ''"
           :style="{ background: `linear-gradient(${modelValue}, ${modelValue}), repeating-conic-gradient(#d4d4d4 0 25%, #fff 0 50%) 0 0 / 8px 8px` }"
         />
-        <span v-overflow-title class="min-w-0 truncate flex-1 font-mono" :class="[tonal && label ? 'pt-4' : '', isDisabled ? 'text-on-surface/38' : 'text-on-surface']">{{ modelValue }}</span>
+      </template>
+      <template #trailing>
         <MIcon
           name="palette"
           :size="24"
           class="shrink-0 transition-colors"
           :class="isDisabled ? 'text-on-surface/38' : open ? (hasError ? 'text-error' : 'text-primary') : 'text-on-surface-variant'"
         />
-      </button>
-      <label
-        v-if="label"
-        :class="[tonal ? `${TONAL_FLOATED_LABEL} start-13` : OUTLINED_FLOATED_LABEL, 'transition-colors', fieldLabelColor({ variant: 'outlined', tonal, disabled: isDisabled, error: hasError, active: open })]"
-      >
-        {{ label }}<span v-if="required" class="text-error">&nbsp;*</span>
-      </label>
-    </div>
-
-    <p v-if="errorMessage" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorMessage }}</p>
-    <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
+      </template>
+    </MPickerTrigger>
 
     <MPortal>
       <Transition name="m3-cp-drop">

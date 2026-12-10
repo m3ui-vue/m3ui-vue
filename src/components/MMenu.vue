@@ -275,7 +275,7 @@ const origin = computed(() => `${originX.value} ${openAbove.value ? 'bottom' : '
         role="menu"
         :aria-labelledby="triggerTarget()?.id || undefined"
         @keydown="onPanelKeydown"
-        class="fixed z-500 min-w-48"
+        class="fixed z-500"
         :class="[
           variant === 'expressive' ? 'rounded-lg' : 'rounded-xs',
           isGrouped ? '' : 'shadow-elevation-2',

@@ -91,3 +91,14 @@ describe('items prop groups', () => {
     w.unmount()
   })
 })
+
+describe('menu width (DropdownMenuItemDefaultMinWidth / MaxWidth)', () => {
+  it('items are 112–280dp wide and the panel just wraps them (no fixed 192px minimum)', async () => {
+    const w = await open({}, () => [h(MMenuItem, { class: 'it' }, () => 'Cut')])
+    const item = document.querySelector<HTMLElement>('.it')!
+    expect(item.className).toMatch(/min-w-\[112px\]/)
+    expect(item.className).toMatch(/max-w-\[280px\]/)
+    expect(document.querySelector<HTMLElement>('[role=menu]')!.className).not.toMatch(/\bmin-w-48\b/)
+    w.unmount()
+  })
+})

@@ -337,8 +337,11 @@ function onSubPointerLeave(e: PointerEvent) {
 </script>
 
 <template>
+  <!-- Compose sizes every item between DropdownMenuItemDefaultMinWidth (112dp) and MaxWidth (280dp); the
+       panel just wraps its widest item -->
   <div
     ref="itemEl"
+    class="min-w-[112px] max-w-[280px]"
     :data-m3-menu-choice="selectable || undefined"
     @pointerenter="onPointerEnter"
     @pointerleave="onPointerLeave"
@@ -434,7 +437,7 @@ function onSubPointerLeave(e: PointerEvent) {
           role="menu"
           @keydown="onSubKeydown"
           :aria-labelledby="controlId"
-          class="m3-submenu min-w-44"
+          class="m3-submenu"
           :class="[expressive ? 'rounded-lg' : 'rounded-xs', subGrouped ? '' : 'shadow-elevation-2']"
           :style="subStyle"
           @pointerleave="onSubPointerLeave"

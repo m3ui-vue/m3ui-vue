@@ -218,7 +218,7 @@ defineExpose({ show, showAt, hide })
         role="menu"
         tabindex="-1"
         @keydown="onPanelKeydown"
-        class="fixed z-[500] min-w-48 outline-none"
+        class="fixed z-[500] outline-none"
         :class="[
           variant === 'expressive' ? 'rounded-lg' : 'rounded-xs',
           isGrouped ? '' : 'shadow-elevation-2',

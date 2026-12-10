@@ -31,7 +31,8 @@ describe('MSearchBar fullscreen-contained', () => {
     wrapper = mount(MSearchBar, { props: { variant: 'fullscreen-contained', expanded: true }, attachTo: document.body })
     await nextTick()
     const panel = document.body.querySelector('.fixed.inset-0')!
-    expect(panel.classList).toContain('bg-surface-container-low')
+    expect(panel.querySelector('[data-sv-surface]')!.classList).toContain('bg-surface-container-low')
+    expect(panel.classList).not.toContain('bg-surface-container-high')
     expect(panel.querySelector('.rounded-full.bg-surface-container-high')).not.toBeNull()
     expect(panel.querySelector('.h-px')).toBeNull()
   })

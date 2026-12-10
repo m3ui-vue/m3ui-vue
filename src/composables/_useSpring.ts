@@ -21,6 +21,8 @@ export const FAST_EFFECTS: SpringSpec = live('fastEffects')
 export const DEFAULT_EFFECTS: SpringSpec = live('defaultEffects')
 /** MotionSchemeKeyTokens.DefaultSpatial in the app's scheme */
 export const DEFAULT_SPATIAL: SpringSpec = live('defaultSpatial')
+/** MotionSchemeKeyTokens.SlowSpatial in the app's scheme */
+export const SLOW_SPATIAL: SpringSpec = live('slowSpatial')
 
 const SUBSTEP = 0.004
 

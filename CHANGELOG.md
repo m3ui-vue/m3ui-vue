@@ -15,6 +15,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MColorPicker's panel is placed like the other dropdown pickers: against the field's start edge, its right edge right to left
 
 ### Fixed
+- MPhoneInput's disabled filled box has the 4% container of the other disabled fields
 - MMultiSelect's and MMultiAutocomplete's modal lists are dialogs for assistive technology (`role="dialog"`, `aria-modal`, titled by the label), like MSelect's and MAutocomplete's
 
 ## [1.19.0] - 2026-12-07

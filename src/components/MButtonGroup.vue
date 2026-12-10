@@ -3,6 +3,8 @@ export interface ButtonGroupOption<T = unknown> {
   value: T
   label?: string
   icon?: string
+  /** Accessible name of an icon-only option (no `label`) */
+  ariaLabel?: string
   /** Icon while selected (default: `icon`, filled) */
   checkedIcon?: string
   disabled?: boolean
@@ -21,6 +23,7 @@ import { computed, ref } from 'vue'
 import MIcon from './MIcon.vue'
 import { FAST_SPATIAL, useSpring } from '../composables/_useSpring'
 import { vRipple } from '../directives/vRipple'
+import { logicalKey } from '../composables/_rtl'
 import { toggleColorClasses, toggleDisabledClasses, type ToggleVariant } from '../composables/_toggleColors'
 
 const props = withDefaults(defineProps<{
@@ -125,6 +128,36 @@ function colorsFor(selected: boolean) {
 }
 
 const buttons: (HTMLElement | null)[] = []
+
+// ── Single select is a radio group (Compose's samples give each ToggleButton Role.RadioButton): one tab stop, on
+// the selected button (else the first enabled one), and the arrows move to the next enabled button and select it,
+// as WAI-ARIA's radio group pattern. Multi select stays a row of toggle buttons (aria-pressed), each a tab stop.
+const radio = computed(() => !props.multiSelect)
+const tabStop = computed(() => {
+  const sel = props.options.findIndex((o) => !o.disabled && isSelected(o.value))
+  return sel >= 0 ? sel : props.options.findIndex((o) => !o.disabled)
+})
+
+function onKeydown(e: KeyboardEvent) {
+  if (!radio.value) return
+  const key = logicalKey(e, e.currentTarget as Element)
+  const n = props.options.length
+  const from = buttons.findIndex((b) => b === document.activeElement)
+  if (from < 0) return
+  let step = 0
+  if (key === 'ArrowRight' || key === 'ArrowDown') step = 1
+  else if (key === 'ArrowLeft' || key === 'ArrowUp') step = -1
+  else return
+  e.preventDefault()
+  for (let k = 1; k <= n; k++) {
+    const i = (from + step * k + n * k) % n
+    const opt = props.options[i]!
+    if (opt.disabled) continue
+    buttons[i]?.focus()
+    if (!isSelected(opt.value)) emit('update:modelValue', opt.value as M)
+    return
+  }
+}
 const pressedIndex = ref(-1)
 
 function onPointerDown(e: PointerEvent, i: number) {
@@ -231,7 +264,8 @@ useSpring(
   <div
     class="inline-flex"
     :class="variant === 'standard' ? 'gap-3' : 'gap-0.5'"
-    role="group"
+    :role="radio ? 'radiogroup' : 'group'"
+    @keydown="onKeydown"
   >
     <button
       v-for="(opt, i) in options"
@@ -245,7 +279,11 @@ useSpring(
         colorsFor(isSelected(opt.value)),
       ]"
       :disabled="opt.disabled"
-      :aria-pressed="isSelected(opt.value)"
+      :role="radio ? 'radio' : undefined"
+      :aria-checked="radio ? isSelected(opt.value) : undefined"
+      :aria-pressed="radio ? undefined : isSelected(opt.value)"
+      :tabindex="radio ? (i === tabStop ? 0 : -1) : undefined"
+      :aria-label="opt.label ? undefined : opt.ariaLabel"
       v-ripple="{ disabled: opt.disabled, color: rippleColor }"
       @pointerdown="onPointerDown($event, i)"
       @pointerup="onPointerUp"

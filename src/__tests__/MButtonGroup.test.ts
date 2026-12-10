@@ -92,3 +92,31 @@ describe('MButtonGroup buttonVariant', () => {
     w.unmount()
   })
 })
+
+describe('MButtonGroup a11y', () => {
+  const options = [{ value: 'a', label: 'A' }, { value: 'b', label: 'B', disabled: true }, { value: 'c', label: 'C' }]
+  it('single select: a radio group with one tab stop, arrows select the next enabled option', async () => {
+    const w = mount(MButtonGroup, { props: { modelValue: 'a', options, 'onUpdate:modelValue': (v: unknown) => w.setProps({ modelValue: v as string }) }, attachTo: document.body })
+    expect(w.attributes('role')).toBe('radiogroup')
+    const btns = w.findAll('button')
+    expect(btns.map((b) => b.attributes('role'))).toEqual(['radio', 'radio', 'radio'])
+    expect(btns.map((b) => b.attributes('aria-checked'))).toEqual(['true', 'false', 'false'])
+    expect(btns.map((b) => b.attributes('tabindex'))).toEqual(['0', '-1', '-1'])
+    ;(btns[0]!.element as HTMLElement).focus()
+    await btns[0]!.trigger('keydown', { key: 'ArrowRight' })
+    expect(w.props('modelValue')).toBe('c')
+    expect(document.activeElement).toBe(btns[2]!.element)
+    await btns[2]!.trigger('keydown', { key: 'ArrowRight' })
+    expect(w.props('modelValue')).toBe('a')
+    w.unmount()
+  })
+  it('multi select: toggle buttons, icon-only ones named by ariaLabel', () => {
+    const w = mount(MButtonGroup, { props: { modelValue: ['a'], multiSelect: true, options: [{ value: 'a', icon: 'format_bold', ariaLabel: 'Bold' }] } })
+    expect(w.attributes('role')).toBe('group')
+    const b = w.find('button')
+    expect(b.attributes('aria-pressed')).toBe('true')
+    expect(b.attributes('role')).toBeUndefined()
+    expect(b.attributes('aria-label')).toBe('Bold')
+    w.unmount()
+  })
+})

@@ -12,6 +12,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import { useLocale, formatMessage } from '../composables/useLocale'
+import { fieldBoxClasses } from '../composables/_fieldLayout'
 
 const props = withDefaults(
   defineProps<{
@@ -29,6 +30,11 @@ const props = withDefaults(
     masked?: boolean
     /** Visual style */
     variant?: 'filled' | 'outlined'
+    /**
+     * M3 Expressive tonal look (Compose's `TextFieldDefaults.tonalColors()` with `roundedShape`): 12dp boxes, filled on
+     * surface-container without an indicator line, or outlined in outline-variant
+     */
+    tonal?: boolean
     /** Error state. A string is also the message (`:error="errors.x"`) */
     error?: boolean | string
     /** Error message shown when error is true */
@@ -62,6 +68,7 @@ const props = withDefaults(
     type: 'numeric',
     masked: false,
     variant: 'filled',
+    tonal: false,
     disabled: false,
     autoFocus: false,
   },
@@ -215,21 +222,9 @@ const boxClasses = computed(() => {
     'disabled:cursor-not-allowed disabled:text-on-surface/38',
     hasError.value ? 'caret-error' : 'caret-primary',
   ]
-  if (props.variant === 'outlined') {
-    return [...base,
-      'rounded-xs border bg-transparent text-on-surface',
-      hasError.value
-        ? 'border-error focus:border-2 focus:border-error'
-        : 'border-outline hover:border-on-surface focus:border-2 focus:border-primary',
-      'disabled:border-on-surface/12',
-    ].join(' ')
-  }
-  return [...base,
-    'rounded-t-xs bg-surface-container-highest border-b text-on-surface',
-    hasError.value
-      ? 'border-error focus:border-b-2 focus:border-error'
-      : 'border-on-surface-variant hover:border-on-surface focus:border-b-2 focus:border-primary',
-    'disabled:border-on-surface/38 disabled:bg-[color-mix(in_srgb,var(--color-on-surface)_4%,var(--color-surface-container-highest))]',
+  // The same box as every field (_fieldLayout): filled/outlined, or tonal (12dp corners, surface-container)
+  return [...base, 'text-on-surface',
+    fieldBoxClasses({ variant: props.variant, tonal: props.tonal, disabled: isDisabled.value, error: hasError.value, active: 'focus' }),
   ].join(' ')
 })
 

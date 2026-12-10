@@ -14,13 +14,14 @@ import MSelectChips from './_MSelectChips.vue'
 import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD } from '../composables/_selectMenuStyle'
 import MSelectOption from './_MSelectOption.vue'
 import { useSelectField, sameValue, type SelectFieldBaseProps } from '../composables/_useSelectField'
-import { computed, ref, watch, nextTick } from 'vue'
+import { computed, ref, watch, nextTick, watchEffect } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import MCheckbox from './MCheckbox.vue'
 import { useDebounce } from '../composables/useDebounce'
 import type { MultiSelectOption } from './MMultiSelect.vue'
-import { FIELD_PADDING_END, fieldLabelClasses, fieldLabelColor, fieldLayoutVariant, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
+import { type FieldEndInset} from '../composables/_fieldLayout'
+import MFieldShell from './_MFieldShell.vue'
 
 // Root is a fragment (field div + a sibling Teleport for the dropdown panel), so Vue can't
 // auto-apply a consumer's class/attrs to either one — forward them onto the field div below.
@@ -248,25 +249,13 @@ const isFloated = computed(() => hasValue.value || active.value)
 // Chips wrap before the trailing controls; the label stops there too
 const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-16' : 'end-10'))
 
-const layout = computed(() => fieldLayoutVariant(props.variant, props.tonal))
 const triggerClasses = computed(() => [
   'flex min-h-[56px] w-full min-w-0 items-center gap-1.5 flex-wrap',
   'transition-[border-color,border-width] duration-150',
-  props.leadingIcon ? 'ps-12' : 'ps-4',
-  FIELD_PADDING_END[rightInset.value],
-  layout.value === 'outlined' ? 'py-2' : ['pb-2', isFloated.value ? 'pt-7' : 'pt-4'].join(' '),
-  fieldBoxClasses({ variant: props.variant ?? 'filled', disabled: isDisabled.value, error: hasError.value, active: active.value, tonal: props.tonal }),
 ].join(' '))
+// The box's padding by layout (the rest of the box, the label and the icon come from _MFieldShell)
+const shellPadding = computed(() => ({ outlined: 'py-2', filled: ['pb-2', isFloated.value ? 'pt-7' : 'pt-4'].join(' ') }))
 
-const labelClasses = computed(() =>
-  fieldLabelClasses({
-    variant: layout.value,
-    leading: !!props.leadingIcon,
-    right: rightInset.value,
-    floated: isFloated.value,
-    color: fieldLabelColor({ variant: props.variant, disabled: isDisabled.value, error: hasError.value, active: active.value, tonal: props.tonal }),
-  }),
-)
 
 defineExpose({
   /** Checks its rules and shows the result; resolves to whether they pass */
@@ -275,32 +264,46 @@ defineExpose({
   resetValidation: validation.resetValidation,
 })
 
+// rootEl / fieldEl (the dropdown's anchor, focus-leave) are the shell's root and box. Followed through its exposed
+// refs, synchronously: the shell sets them after this component's own refs, and a list opening must find them
+const shellRef = ref<InstanceType<typeof MFieldShell> | null>(null)
+watchEffect(() => {
+  rootEl.value = shellRef.value?.root ?? null
+  fieldEl.value = shellRef.value?.field ?? null
+}, { flush: 'sync' })
 </script>
 
 <template>
-  <div ref="rootEl" class="flex flex-col gap-1" v-bind="rootAttrs()" @focusout="onFocusOut">
-    <div
-      ref="fieldEl"
-      class="group/field relative"
-      :class="layout === 'outlined' ? 'mt-2' : ''"
-      :style="layout === 'outlined' ? { '--field-bg': resolvedFieldBg } : undefined"
-    >
-      <!-- Leading icon -->
-      <div
-        v-if="leadingIcon"
-        class="pointer-events-none absolute start-3.5 flex"
-        :class="[
-          layout === 'filled' ? 'top-4.5' : 'top-4',
-          isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
-        ]"
-      >
-        <MIcon :name="leadingIcon" :size="24" :filled="leadingIconFilled" />
-      </div>
-
+  <MFieldShell
+    ref="shellRef"
+    v-bind="rootAttrs()"
+    :variant="variant"
+    :tonal="tonal"
+    :label-position="labelPosition"
+    :label-always-minimized="labelAlwaysMinimized"
+    :label="label"
+    :required="required"
+    :input-id="controlId()"
+    :leading-icon="leadingIcon"
+    :leading-icon-filled="leadingIconFilled"
+    :disabled="isDisabled"
+    :error="hasError"
+    :right-inset="rightInset"
+    :field-bg="fieldBg"
+    :floated="isFloated"
+    :label-active="active"
+    :box-active="active"
+    :has-message="!!(errorMessage || hint)"
+    :padding="shellPadding"
+    @focusout="onFocusOut"
+  >
+    <template #default="{ boxClass, boxStyle }">
       <!-- Trigger field with chips and inline input -->
       <div
+        :style="boxStyle"
         :class="[
           triggerClasses,
+          boxClass,
           isDisabled ? 'pointer-events-none' : 'cursor-text',
         ]"
         @click="inputEl?.focus()"
@@ -336,12 +339,9 @@ defineExpose({
           @keydown="onKeydown"
         />
       </div>
+    </template>
 
-      <!-- Floating label -->
-      <label :for="controlId()" :class="labelClasses">
-        {{ label }}<span v-if="required" class="text-error">&nbsp;*</span>
-      </label>
-
+    <template #trailing>
       <!-- Clear button -->
       <button
         :aria-label="locale.clear"
@@ -365,11 +365,13 @@ defineExpose({
           ]"
         />
       </div>
-    </div>
+    </template>
 
-    <p v-if="errorMessage" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorMessage }}</p>
+    <template #after>
+  <p v-if="errorMessage" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorMessage }}</p>
     <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
-  </div>
+    </template>
+  </MFieldShell>
 
   <!-- Docked dropdown -->
   <MPortal>

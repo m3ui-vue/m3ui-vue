@@ -30,6 +30,13 @@ export interface SelectFieldBaseProps {
   /** The expressive look (Compose's `roundedShape` + `tonalColors()`): 12dp corners all round; filled on `surface-container` with no indicator line, outlined with an `outline-variant` border and its label inside the box */
   tonal?: boolean
   /**
+   * Where the label sits (Compose's TextFieldLabelPosition): `'inside'` the box (filled's default, and a tonal outlined
+   * field's), `'cutout'` into the outlined border (outlined's default), or `'above'` the box, always small
+   */
+  labelPosition?: 'inside' | 'cutout' | 'above'
+  /** Keeps the label small even when nothing is selected and the field is unfocused (Compose's `isAlwaysMinimized`) */
+  labelAlwaysMinimized?: boolean
+  /**
    * The docked list in M3 Expressive's look (Compose's ExposedDropdownMenuSample): 16dp corners on
    * `surface-container-low`, options shaped by their place, the selected ones on `tertiary-container` with a check.
    * `false` for the baseline menu (4dp corners, flat rows)

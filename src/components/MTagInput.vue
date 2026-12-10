@@ -8,15 +8,15 @@
  * @event update:modelValue Emitted whenever a tag is added or removed — powers v-model
  * @event debounced Emitted debounce ms after the tag list stops changing (only when debounce > 0)
  */
-import { computed, ref, useId } from 'vue'
+import { computed, ref, useId, watchEffect } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import { useSplitAttrs } from '../composables/_splitAttrs'
-import { useFieldBg } from '../composables/useFieldBg'
 import { useDebounce } from '../composables/useDebounce'
 import { useLocale } from '../composables/useLocale'
-import { FIELD_PADDING_END, fieldLabelClasses, fieldLabelColor, fieldLayoutVariant, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
+import { vOverflowTitle, type FieldEndInset} from '../composables/_fieldLayout'
+import MFieldShell from './_MFieldShell.vue'
 
 const locale = useLocale()
 defineOptions({ inheritAttrs: false })
@@ -33,6 +33,13 @@ const props = withDefaults(
     variant?: 'filled' | 'outlined'
     /** The expressive look (Compose's `roundedShape` + `tonalColors()`): 12dp corners all round; filled on `surface-container` with no indicator line, outlined with an `outline-variant` border and its label inside the box */
     tonal?: boolean
+    /**
+     * Where the label sits (Compose's TextFieldLabelPosition): `'inside'` the box (filled's default, and a tonal outlined
+     * field's), `'cutout'` into the outlined border (outlined's default), or `'above'` the box, always small
+     */
+    labelPosition?: 'inside' | 'cutout' | 'above'
+    /** Keeps the label small even when nothing is selected and the field is unfocused (Compose's `isAlwaysMinimized`) */
+    labelAlwaysMinimized?: boolean
     /** Disables the field */
     disabled?: boolean
     /** Error state. A string is also the message (`:error="errors.x"`) */
@@ -118,7 +125,6 @@ const focused = ref(false)
 const inputValue = ref('')
 const fieldEl = ref<HTMLElement | null>(null)
 const inputEl = ref<HTMLInputElement | null>(null)
-const { resolvedFieldBg } = useFieldBg(fieldEl, () => props.fieldBg)
 
 const { debounced: emitDebounced, cancel: cancelDebounce } = useDebounce((v: string[]) => emit('debounced', v), props.debounce)
 
@@ -195,26 +201,14 @@ function focusInput() {
 // Chips wrap before the trailing controls; the label stops there too
 const rightInset = computed<FieldEndInset>(() => ('end-10'))
 
-const layout = computed(() => fieldLayoutVariant(props.variant, props.tonal))
 const triggerClasses = computed(() => [
   'flex min-h-[56px] w-full min-w-0 items-center gap-1.5 flex-wrap',
   'transition-[border-color,border-width] duration-150',
   isDisabled.value ? 'cursor-not-allowed' : 'cursor-text',
-  props.leadingIcon ? 'ps-12' : 'ps-4',
-  FIELD_PADDING_END[rightInset.value],
-  layout.value === 'outlined' ? 'py-2' : ['pb-2', hasValue.value || focused.value ? 'pt-7' : 'pt-4'].join(' '),
-  fieldBoxClasses({ variant: props.variant ?? 'filled', disabled: isDisabled.value, error: hasError.value, active: focused.value, tonal: props.tonal }),
 ].join(' '))
+// The box's padding by layout (the rest of the box, the label and the icon come from _MFieldShell)
+const shellPadding = computed(() => ({ outlined: 'py-2', filled: ['pb-2', hasValue.value || focused.value ? 'pt-7' : 'pt-4'].join(' ') }))
 
-const labelClasses = computed(() =>
-  fieldLabelClasses({
-    variant: layout.value,
-    leading: !!props.leadingIcon,
-    right: rightInset.value,
-    floated: focused.value || hasValue.value,
-    color: fieldLabelColor({ variant: props.variant, disabled: isDisabled.value, error: hasError.value, active: focused.value, tonal: props.tonal }),
-  }),
-)
 
 defineExpose({
   /** Checks its rules and shows the result; resolves to whether they pass */
@@ -232,30 +226,44 @@ defineExpose({
   /** Selects part of its text (e.g. a file name without its extension) */
   setSelectionRange: (start: number, end: number, direction?: 'forward' | 'backward' | 'none') => inputEl.value?.setSelectionRange(start, end, direction),
 })
+// rootEl / fieldEl (the dropdown's anchor, focus-leave) are the shell's root and box. Followed through its exposed
+// refs, synchronously: the shell sets them after this component's own refs, and a list opening must find them
+const shellRef = ref<InstanceType<typeof MFieldShell> | null>(null)
+watchEffect(() => {
+  rootEl.value = shellRef.value?.root ?? null
+  fieldEl.value = shellRef.value?.field ?? null
+}, { flush: 'sync' })
 </script>
 
 <template>
-  <div ref="rootEl" class="flex flex-col gap-1" @focusout="onFocusOut" v-bind="rootAttrs()">
-    <div
-      ref="fieldEl"
-      class="group/field relative"
-      :class="layout === 'outlined' ? 'mt-2' : ''"
-      :style="layout === 'outlined' ? { '--field-bg': resolvedFieldBg } : undefined"
-    >
-      <div
-        v-if="leadingIcon"
-        class="pointer-events-none absolute start-3.5 flex"
-        :class="[
-          layout === 'filled' ? 'top-4.5' : 'top-4',
-          isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
-        ]"
-      >
-        <MIcon :name="leadingIcon" :size="24" :filled="leadingIconFilled" />
-      </div>
-
+  <MFieldShell
+    ref="shellRef"
+    v-bind="rootAttrs()"
+    :variant="variant"
+    :tonal="tonal"
+    :label-position="labelPosition"
+    :label-always-minimized="labelAlwaysMinimized"
+    :label="label"
+    :required="required"
+    :input-id="id"
+    :leading-icon="leadingIcon"
+    :leading-icon-filled="leadingIconFilled"
+    :disabled="isDisabled"
+    :error="hasError"
+    :right-inset="rightInset"
+    :field-bg="fieldBg"
+    :floated="focused || hasValue"
+    :label-active="focused"
+    :box-active="focused"
+    :has-message="!!(errorMessage || hint)"
+    :padding="shellPadding"
+    @focusout="onFocusOut"
+  >
+    <template #default="{ boxClass, boxStyle }">
       <!-- Trigger field -->
       <div
-        :class="triggerClasses"
+        :class="[triggerClasses, boxClass]"
+        :style="boxStyle"
         @click="focusInput"
       >
         <span
@@ -301,11 +309,9 @@ defineExpose({
           @blur="onBlur"
         />
       </div>
+    </template>
 
-      <label :for="id" :class="labelClasses">
-        {{ label }}<span v-if="required" class="text-error">&nbsp;*</span>
-      </label>
-
+    <template #trailing>
       <button
         :aria-label="locale.clear"
         v-if="clearable && hasValue && !isDisabled"
@@ -315,9 +321,11 @@ defineExpose({
       >
         <MIcon name="close" :size="18" />
       </button>
-    </div>
+    </template>
 
-    <p v-if="errorMessage" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorMessage }}</p>
+    <template #after>
+  <p v-if="errorMessage" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorMessage }}</p>
     <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
-  </div>
+    </template>
+  </MFieldShell>
 </template>

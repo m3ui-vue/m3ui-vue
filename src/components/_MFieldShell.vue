@@ -211,7 +211,7 @@ const affixClasses = computed(() => [
 const fieldBgEl = ref<HTMLElement | null>(null)
 const { resolvedFieldBg } = useFieldBg(fieldBgEl, () => props.fieldBg)
 
-defineExpose({ root: rootEl, layout, labelPos })
+defineExpose({ root: rootEl, field: fieldBgEl, layout, labelPos })
 </script>
 
 <template>

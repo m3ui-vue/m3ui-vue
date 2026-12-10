@@ -11,9 +11,9 @@
  */
 import { TOUCH_TARGET } from '../composables/_touchTarget'
 import { vRipple } from '../directives/vRipple'
-import { ref } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
+import { DEFAULT_SPATIAL, useSpring } from "../composables/_useSpring";
 import { useSplitAttrs } from '../composables/_splitAttrs'
-import MIcon from "./MIcon.vue";
 import { useFieldValidation } from "../composables/_useFieldValidation";
 import type { ValidateOn, ValidationRule } from "../composables/validation";
 
@@ -49,6 +49,11 @@ const props = withDefaults(
     validateDebounce?: number;
     /** The key of this field in its `MForm` */
     name?: string;
+    /**
+     * The checkmark's line ends: `square` (Compose's default checkmark stroke) or `round`, with round joins too
+     * (Compose's `checkmarkStroke = Stroke(cap = StrokeCap.Round, join = StrokeJoin.Round)`, CheckboxRoundedStrokesSample)
+     */
+    strokeCap?: "square" | "round";
   }>(),
   { indeterminate: false, disabled: false, color: "primary" },
 );
@@ -105,6 +110,49 @@ const checkedBgClasses: Record<string, string> = {
 
 // CheckboxTokens' error state: Error container / OnError icon when ticked, Error outline when not
 const errorCheckedClasses = "border-error bg-error text-on-error";
+
+// The checkmark, drawn as Checkbox.kt's drawCheck: a path from the left point through the cross to the right one
+// (fractions of the box), traced to `checkFraction` and pulled flat into the indeterminate dash by
+// `crossCenterGravitation`. Both on DefaultSpatial; checking draws it in, unchecking snaps it away 100ms later
+// (SnapAnimationDelay) while the colors fade, and from unchecked the dash/check shape snaps before it draws.
+const BOX = 18;
+const checkPath = ref<SVGPathElement | null>(null);
+const state = computed(() => (props.indeterminate ? "ind" : props.modelValue ? "on" : "off"));
+// 0–100 so useSpring's settle threshold (0.05) is fine-grained
+const fractionTarget = ref(state.value === "off" ? 0 : 100);
+const gravityTarget = ref(state.value === "ind" ? 100 : 0);
+let fraction = fractionTarget.value;
+let gravity = gravityTarget.value;
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+function drawCheck() {
+  const el = checkPath.value;
+  if (!el) return;
+  const g = gravity / 100;
+  const pt = (x: number, y: number) => `${(x * BOX).toFixed(3)} ${(y * BOX).toFixed(3)}`;
+  el.setAttribute("d", `M${pt(0.2, 0.5)}L${pt(lerp(0.4, 0.5, g), lerp(0.7, 0.5, g))}L${pt(0.8, lerp(0.3, 0.5, g))}`);
+  const f = Math.min(1, Math.max(0, fraction / 100));
+  el.style.strokeDashoffset = String(1 - f);
+  el.style.visibility = f < 0.005 ? "hidden" : "";
+}
+const fractionSpring = useSpring(() => [fractionTarget.value], (v) => { fraction = v[0]!; drawCheck(); }, DEFAULT_SPATIAL);
+const gravitySpring = useSpring(() => [gravityTarget.value], (v) => { gravity = v[0]!; drawCheck(); }, DEFAULT_SPATIAL);
+let offTimer: ReturnType<typeof setTimeout> | undefined;
+watch(state, (to, from) => {
+  clearTimeout(offTimer);
+  if (to === "off") {
+    offTimer = setTimeout(() => {
+      fractionTarget.value = 0;
+      gravityTarget.value = 0;
+      fractionSpring.snap();
+      gravitySpring.snap();
+    }, 100);
+    return;
+  }
+  gravityTarget.value = to === "ind" ? 100 : 0;
+  if (from === "off") gravitySpring.snap();
+  fractionTarget.value = 100;
+});
+onUnmounted(() => clearTimeout(offTimer));
 
 defineExpose({
   /** Checks its rules and shows the result; resolves to whether they pass */
@@ -193,12 +241,23 @@ defineExpose({
               : (modelValue || indeterminate ? checkedClasses[color] : 'border-on-surface-variant text-transparent group-hover:border-on-surface group-active:border-on-surface')
         "
       >
-        <MIcon
-          :name="indeterminate ? 'remove' : 'check'"
-          :size="18"
-          class="transition-[opacity,transform] duration-150"
-          :class="modelValue || indeterminate ? 'scale-100 opacity-100' : 'scale-0 opacity-0'"
-        />
+        <!-- The 18px box, border included: -inset-0.5 reaches past the 2px border the span draws -->
+        <svg
+          class="pointer-events-none absolute -inset-0.5"
+          :viewBox="`0 0 ${BOX} ${BOX}`"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            ref="checkPath"
+            stroke="currentColor"
+            stroke-width="2"
+            :stroke-linecap="strokeCap === 'round' ? 'round' : 'square'"
+            :stroke-linejoin="strokeCap === 'round' ? 'round' : 'miter'"
+            pathLength="1"
+            stroke-dasharray="1 1"
+          />
+        </svg>
       </span>
     </span>
     <span v-if="label || $slots.default || description || errorMessage" class="flex flex-col">

@@ -125,8 +125,15 @@ async function showAt(x: number, y: number) {
   const ox = left === x ? 'left' : left === x - w ? 'right' : `${Math.min(w, Math.max(0, x - left))}px`
   const oy = top === y ? 'top' : top === y - h ? 'bottom' : `${Math.min(h, Math.max(0, y - top))}px`
   origin.value = `${ox} ${oy}`
-  focusableItems()[0]?.focus()
+  // From the keyboard (the Menu key, Shift+F10) the first item takes the focus, with its ring; from a pointer the
+  // panel does, so the arrow keys still work but no item looks focused (Chrome showed the ring on the first item
+  // the first time, as programmatic focus with nothing focused before counts as keyboard focus)
+  if (performance.now() - menuKeyAt < 500) focusableItems()[0]?.focus()
+  else el.focus({ preventScroll: true })
 }
+
+// When the keyboard last asked for a context menu
+let menuKeyAt = -Infinity
 
 function focusableItems() {
   if (!panelEl.value) return []
@@ -178,6 +185,7 @@ function onDocMouseDown(e: MouseEvent) {
 useEscapeStack(() => visible.value, () => (navStack.value.length ? popNav() : hide()))
 
 function onKeydown(e: KeyboardEvent) {
+  if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) menuKeyAt = performance.now()
   if (!visible.value) return
   if (e.key === 'ArrowDown') { e.preventDefault(); moveFocus(1) }
   else if (e.key === 'ArrowUp') { e.preventDefault(); moveFocus(-1) }
@@ -218,7 +226,8 @@ onUnmounted(() => {
       <div
         v-if="visible"
         ref="panelEl"
-        class="fixed z-[500] min-w-48"
+        tabindex="-1"
+        class="fixed z-[500] min-w-48 outline-none"
         :class="[
           variant === 'expressive' ? 'rounded-lg' : 'rounded-xs',
           isGrouped ? '' : 'shadow-elevation-2',

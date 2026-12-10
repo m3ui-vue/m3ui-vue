@@ -17,7 +17,7 @@ import { computed, ref, nextTick, watch } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import MCheckbox from './MCheckbox.vue'
-import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, fieldLabelColor, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
+import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, fieldLabelColor, fieldLayoutVariant, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
 
 export interface MultiSelectOption {
   label: string
@@ -183,23 +183,24 @@ function onTriggerEscape(e: KeyboardEvent) {
 // Chips wrap before the trailing controls; the label stops there too
 const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-16' : 'end-10'))
 
+const layout = computed(() => fieldLayoutVariant(props.variant, props.tonal))
 const triggerClasses = computed(() => [
   'flex min-h-[56px] w-full min-w-0 items-center gap-1.5 flex-wrap outline-none',
   'transition-[border-color,border-width] duration-150',
   isDisabled.value ? 'cursor-not-allowed' : 'cursor-pointer',
   props.leadingIcon ? 'ps-12' : 'ps-4',
   FIELD_PADDING_END[rightInset.value],
-  props.variant === 'outlined' ? 'py-2' : ['pb-2', hasValue.value || highlighted.value ? 'pt-7' : 'pt-4'].join(' '),
-  fieldBoxClasses({ variant: props.variant ?? 'filled', disabled: isDisabled.value, error: hasError.value, active: highlighted.value }),
+  layout.value === 'outlined' ? 'py-2' : ['pb-2', hasValue.value || highlighted.value ? 'pt-7' : 'pt-4'].join(' '),
+  fieldBoxClasses({ variant: props.variant ?? 'filled', disabled: isDisabled.value, error: hasError.value, active: highlighted.value, tonal: props.tonal }),
 ].join(' '))
 
 const labelClasses = computed(() =>
   fieldLabelClasses({
-    variant: props.variant,
+    variant: layout.value,
     leading: !!props.leadingIcon,
     right: rightInset.value,
     floated: highlighted.value || hasValue.value,
-    color: fieldLabelColor({ variant: props.variant, disabled: isDisabled.value, error: hasError.value, active: highlighted.value }),
+    color: fieldLabelColor({ variant: props.variant, disabled: isDisabled.value, error: hasError.value, active: highlighted.value, tonal: props.tonal }),
   }),
 )
 
@@ -217,14 +218,14 @@ defineExpose({
     <div
       ref="fieldEl"
       class="group/field relative"
-      :class="variant === 'outlined' ? 'mt-2' : ''"
-      :style="variant === 'outlined' ? { '--field-bg': resolvedFieldBg } : undefined"
+      :class="layout === 'outlined' ? 'mt-2' : ''"
+      :style="layout === 'outlined' ? { '--field-bg': resolvedFieldBg } : undefined"
     >
       <div
         v-if="leadingIcon"
         class="pointer-events-none absolute start-3.5"
         :class="[
-          variant === 'filled' ? 'top-4.5' : 'top-4',
+          layout === 'filled' ? 'top-4.5' : 'top-4',
           isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
         ]"
       >

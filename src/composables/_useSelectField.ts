@@ -27,6 +27,8 @@ export interface SelectFieldBaseProps {
   placeholder?: string
   /** Visual style */
   variant?: 'filled' | 'outlined'
+  /** The expressive look (Compose's `roundedShape` + `tonalColors()`): 12dp corners all round; filled on `surface-container` with no indicator line, outlined with an `outline-variant` border and its label inside the box */
+  tonal?: boolean
   /** Dropdown mode: docked (inline) or modal (dialog) */
   mode?: 'docked' | 'modal'
   /** Disables the field */

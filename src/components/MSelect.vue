@@ -14,7 +14,7 @@ import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import { useSelectField, sameValue, type SelectFieldBaseProps } from '../composables/_useSelectField'
 import { useListboxNav } from '../composables/_useListboxNav'
-import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, fieldLabelColor, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
+import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, fieldLabelColor, fieldLayoutVariant, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
 
 export interface SelectOption {
   label: string
@@ -124,24 +124,25 @@ function closeModal() { modalOpen.value = false }
 // The value and the label stop before the clear button and the arrow
 const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-16' : 'end-10'))
 
+const layout = computed(() => fieldLayoutVariant(props.variant, props.tonal))
 const triggerClasses = computed(() => [
   'flex h-14 w-full min-w-0 items-center text-body-large outline-none transition-[border-color,border-width] duration-150',
   isDisabled.value ? 'cursor-not-allowed' : 'cursor-pointer',
   props.leadingIcon ? 'ps-12' : 'ps-4',
   FIELD_PADDING_END[rightInset.value],
-  props.variant === 'outlined' ? '' : 'pt-6 pb-2',
-  fieldBoxClasses({ variant: props.variant ?? 'filled', disabled: isDisabled.value, error: hasError.value, active: highlighted.value }),
+  layout.value === 'outlined' ? '' : 'pt-6 pb-2',
+  fieldBoxClasses({ variant: props.variant ?? 'filled', disabled: isDisabled.value, error: hasError.value, active: highlighted.value, tonal: props.tonal }),
 ].join(' '))
 
 const isFloated = computed(() => hasValue.value || highlighted.value)
 
 const labelClasses = computed(() =>
   fieldLabelClasses({
-    variant: props.variant,
+    variant: layout.value,
     leading: !!props.leadingIcon,
     right: rightInset.value,
     floated: isFloated.value,
-    color: fieldLabelColor({ variant: props.variant, disabled: isDisabled.value, error: hasError.value, active: highlighted.value }),
+    color: fieldLabelColor({ variant: props.variant, disabled: isDisabled.value, error: hasError.value, active: highlighted.value, tonal: props.tonal }),
   }),
 )
 
@@ -159,15 +160,15 @@ defineExpose({
     <div
       ref="fieldEl"
       class="group/field relative"
-      :class="variant === 'outlined' ? 'mt-2' : ''"
-      :style="variant === 'outlined' ? { '--field-bg': resolvedFieldBg } : undefined"
+      :class="layout === 'outlined' ? 'mt-2' : ''"
+      :style="layout === 'outlined' ? { '--field-bg': resolvedFieldBg } : undefined"
     >
       <!-- Leading icon -->
       <div
         v-if="leadingIcon"
         class="pointer-events-none absolute start-3.5"
         :class="[
-          variant === 'filled' ? 'top-4.5' : 'top-4',
+          layout === 'filled' ? 'top-4.5' : 'top-4',
           isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
         ]"
       >

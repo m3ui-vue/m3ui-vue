@@ -15,7 +15,7 @@ import MIcon from './MIcon.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
 import { useDropdownPopup } from '../composables/_useDropdownPopup'
-import { OUTLINED_FLOATED_LABEL, vOverflowTitle, fieldBoxClasses, fieldLabelColor } from '../composables/_fieldLayout'
+import { OUTLINED_FLOATED_LABEL, TONAL_FLOATED_LABEL, vOverflowTitle, fieldBoxClasses, fieldLabelColor } from '../composables/_fieldLayout'
 
 const props = withDefaults(defineProps<{
   /** Selected time (HH:MM, v-model) */
@@ -26,6 +26,8 @@ const props = withDefaults(defineProps<{
   placeholder?: string
   /** Disables the picker */
   disabled?: boolean
+  /** The expressive look (Compose's `roundedShape` + `tonalColors()`): 12dp corners all round, an `outline-variant` border and the label inside the box */
+  tonal?: boolean
   /** Error state. A string is also the message (`:error="errors.x"`) */
   error?: boolean | string
   /** Error message shown when error is true */
@@ -137,7 +139,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
 
 <template>
   <div ref="rootEl" class="flex flex-col gap-1" @focusout="onFocusOut">
-    <div ref="triggerEl" class="group/field relative mt-2" :style="{ '--field-bg': resolvedFieldBg }">
+    <div ref="triggerEl" class="group/field relative" :class="tonal ? '' : 'mt-2'" :style="tonal ? undefined : { '--field-bg': resolvedFieldBg }">
       <button
         :aria-invalid="hasError || undefined"
         :aria-describedby="errorMessage || hint ? messageId : undefined"
@@ -145,15 +147,15 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
         class="flex h-14 w-full items-center gap-2 px-4 text-start text-body-large transition-[border-color,border-width] duration-150"
         :class="[
           isDisabled ? 'pointer-events-none cursor-not-allowed' : 'cursor-pointer',
-          fieldBoxClasses({ variant: 'outlined', disabled: isDisabled, error: hasError, active: open }),
+          fieldBoxClasses({ variant: 'outlined', tonal, disabled: isDisabled, error: hasError, active: open }),
         ]"
         aria-haspopup="dialog"
         :aria-expanded="open"
         @click="!isDisabled && (open = !open)"
       >
         <MIcon name="schedule" :size="24" class="shrink-0" :class="isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant'" />
-        <span v-overflow-title v-if="displayValue" class="min-w-0 truncate flex-1 font-mono" :class="isDisabled ? 'text-on-surface/38' : 'text-on-surface'">{{ displayValue }}</span>
-        <span v-overflow-title v-else class="min-w-0 truncate flex-1" :class="isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant'">{{ label || placeholder || locale.selectTime }}</span>
+        <span v-overflow-title v-if="displayValue" class="min-w-0 truncate flex-1 font-mono" :class="[tonal && label ? 'pt-4' : '', isDisabled ? 'text-on-surface/38' : 'text-on-surface']">{{ displayValue }}</span>
+        <span v-overflow-title v-else class="min-w-0 truncate flex-1" :class="[tonal && label ? 'pt-4' : '', isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant']">{{ label || placeholder || locale.selectTime }}</span>
         <MIcon
           v-if="modelValue"
           name="close"
@@ -164,7 +166,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
       </button>
       <label
         v-if="label"
-        :class="[OUTLINED_FLOATED_LABEL, 'transition-colors', fieldLabelColor({ variant: 'outlined', disabled: isDisabled, error: hasError, active: open })]"
+        :class="[tonal ? `${TONAL_FLOATED_LABEL} start-12` : OUTLINED_FLOATED_LABEL, 'transition-colors', fieldLabelColor({ variant: 'outlined', tonal, disabled: isDisabled, error: hasError, active: open })]"
       >
         {{ label }}<span v-if="required" class="text-error">&nbsp;*</span>
       </label>

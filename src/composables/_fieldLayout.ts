@@ -239,6 +239,9 @@ export function fieldBoxClasses(o: FieldBoxOptions): string {
   return css ? `${shape} ${rest} ${ACTIVE_FILLED[css][o.error ? 1 : 0]}` : `${shape} ${rest}`
 }
 
+/** A label always floated inside a tonal box (the picker triggers with `tonal`); its start inset depends on the leading icon */
+export const TONAL_FLOATED_LABEL = 'pointer-events-none absolute top-2 end-4 truncate text-label-small'
+
 /** A label always floated on an outlined border (the picker triggers): cut before the far corner */
 export const OUTLINED_FLOATED_LABEL =
   'pointer-events-none absolute -top-2.5 start-3 max-w-[calc(100%-1.5rem)] truncate bg-(--field-bg) px-1 text-label-small'

@@ -18,7 +18,7 @@ import { useLocale } from '../composables/useLocale'
 import MIconButton from './MIconButton.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useDebounce } from '../composables/useDebounce'
-import { FIELD_PADDING_END, fieldLabelClasses, fieldLabelColor, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
+import { FIELD_PADDING_END, fieldLabelClasses, fieldLabelColor, fieldLayoutVariant, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
 
 defineOptions({ inheritAttrs: false })
 
@@ -32,6 +32,8 @@ const props = withDefaults(
     label: string
     /** Visual style */
     variant?: 'filled' | 'outlined'
+    /** The expressive look (Compose's `roundedShape` + `tonalColors()`): 12dp corners all round; filled on `surface-container` with no indicator line, outlined with an `outline-variant` border and its label inside the box */
+    tonal?: boolean
     /** Minimum allowed value */
     min?: number
     /** Maximum allowed value */
@@ -162,6 +164,7 @@ function onKeydown(e: KeyboardEvent) {
 // The label and the text both stop before the trailing controls
 const rightInset = computed<FieldEndInset>(() => (props.stepper ? 'end-24' : 'end-4'))
 
+const layout = computed(() => fieldLayoutVariant(props.variant, props.tonal))
 const inputClasses = computed(() => [
   'peer block w-full text-body-large text-on-surface outline-none placeholder:text-transparent',
   'transition-[border-color,border-width] duration-150',
@@ -170,17 +173,17 @@ const inputClasses = computed(() => [
   'h-14',
   props.leadingIcon ? 'ps-12' : 'ps-4',
   FIELD_PADDING_END[rightInset.value],
-  props.variant === 'outlined' ? 'py-4' : 'pt-6 pb-2',
-  fieldBoxClasses({ variant: props.variant ?? 'filled', disabled: isDisabled.value, error: hasError.value, active: 'focus' }),
+  layout.value === 'outlined' ? 'py-4' : 'pt-6 pb-2',
+  fieldBoxClasses({ variant: props.variant ?? 'filled', disabled: isDisabled.value, error: hasError.value, active: 'focus', tonal: props.tonal }),
 ].join(' '))
 
 const labelClasses = computed(() =>
   fieldLabelClasses({
-    variant: props.variant,
+    variant: layout.value,
     leading: !!props.leadingIcon,
     right: rightInset.value,
     floated: 'peer',
-    color: fieldLabelColor({ variant: props.variant, disabled: false, error: hasError.value, active: 'peer' }),
+    color: fieldLabelColor({ variant: props.variant, disabled: false, error: hasError.value, active: 'peer', tonal: props.tonal }),
   }),
 )
 
@@ -205,14 +208,14 @@ defineExpose({
     <div
       ref="fieldBgEl"
       class="relative"
-      :class="variant === 'outlined' ? 'mt-2' : ''"
-      :style="variant === 'outlined' ? { '--field-bg': resolvedFieldBg } : undefined"
+      :class="layout === 'outlined' ? 'mt-2' : ''"
+      :style="layout === 'outlined' ? { '--field-bg': resolvedFieldBg } : undefined"
     >
       <div
         v-if="leadingIcon"
         class="pointer-events-none absolute start-3.5"
         :class="[
-          variant === 'filled' ? 'top-4.5' : 'top-4',
+          layout === 'filled' ? 'top-4.5' : 'top-4',
           isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
         ]"
       >

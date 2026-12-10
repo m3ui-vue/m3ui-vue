@@ -5,6 +5,7 @@
  * @event update:modelValue Emitted with the picked time.
  */
 import MPortal from './_MPortal.vue'
+import MTimePickerModal from './MTimePickerModal.vue'
 import { computed, ref, watch } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
@@ -48,6 +49,8 @@ const props = withDefaults(defineProps<{
   use24h?: boolean
   /** Overrides the auto-detected background color used to cut the floating label out of the border */
   fieldBg?: string
+  /** How it opens: a panel under the field (`docked`), or the same picker as a dialog (`modal`, its `MTimePickerModal`) */
+  mode?: 'docked' | 'modal'
 }>(), { minuteStep: 5, use24h: true })
 
 const locale = useLocale()
@@ -76,7 +79,7 @@ const { hasError, message: errorMessage, messageId } = validation
 const open = ref(false)
 const triggerEl = ref<HTMLElement | null>(null)
 const panelEl = ref<HTMLElement | null>(null)
-const mode = ref<'hour' | 'minute'>('hour')
+const unit = ref<'hour' | 'minute'>('hour')
 const { resolvedFieldBg } = useFieldBg(triggerEl, () => props.fieldBg)
 
 const parsed = computed(() => {
@@ -103,7 +106,7 @@ function pad(n: number) { return String(n).padStart(2, '0') }
 
 function selectHour(h: number) {
   selectedHour.value = h
-  mode.value = 'minute'
+  unit.value = 'minute'
   emit('update:modelValue', `${pad(h)}:${pad(selectedMinute.value)}`)
 }
 
@@ -111,7 +114,7 @@ function selectMinute(m: number) {
   selectedMinute.value = m
   emit('update:modelValue', `${pad(selectedHour.value)}:${pad(m)}`)
   open.value = false
-  mode.value = 'hour'
+  unit.value = 'hour'
 }
 
 function clear() {
@@ -125,7 +128,7 @@ const displayValue = computed(() => {
 
 // Under the field (above it when it doesn't fit), following it while open; a click outside or Escape closes it
 const { style: dropPos } = useDropdownPopup({
-  open: () => open.value,
+  open: () => open.value && props.mode !== 'modal',
   anchor: triggerEl,
   popup: panelEl,
   close: () => (open.value = false),
@@ -133,7 +136,7 @@ const { style: dropPos } = useDropdownPopup({
 
 watch(open, (v) => {
   if (v) {
-    mode.value = 'hour'
+    unit.value = 'hour'
     selectedHour.value = parsed.value.h
     selectedMinute.value = parsed.value.m
   }
@@ -167,6 +170,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
             ? hasError ? 'border-2 border-error' : 'border-2 border-primary'
             : hasError ? 'border-error' : 'border-outline hover:border-on-surface'),
         ]"
+        :aria-haspopup="mode === 'modal' ? 'dialog' : undefined"
         @click="!isDisabled && (open = !open)"
       >
         <MIcon name="schedule" :size="24" class="shrink-0" :class="isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant'" />
@@ -199,7 +203,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
         leave-to-class="opacity-0 -translate-y-1 scale-[0.98]"
       >
         <div
-          v-if="open"
+          v-if="open && mode !== 'modal'"
           ref="panelEl"
           class="fixed z-500 w-[280px] rounded-[28px] bg-surface-container-high shadow-elevation-3"
           :style="dropPos"
@@ -209,8 +213,8 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
             <button
               type="button"
               class="rounded-lg px-3 py-2 font-mono text-headline-medium transition-colors"
-              :class="mode === 'hour' ? 'bg-primary-container text-on-primary-container cursor-default' : 'cursor-pointer text-on-surface-variant hover:bg-on-surface/8'"
-              @click="mode = 'hour'"
+              :class="unit === 'hour' ? 'bg-primary-container text-on-primary-container cursor-default' : 'cursor-pointer text-on-surface-variant hover:bg-on-surface/8'"
+              @click="unit = 'hour'"
             >
               {{ pad(selectedHour) }}
             </button>
@@ -218,8 +222,8 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
             <button
               type="button"
               class="rounded-lg px-3 py-2 font-mono text-headline-medium transition-colors"
-              :class="mode === 'minute' ? 'bg-primary-container text-on-primary-container cursor-default' : 'cursor-pointer text-on-surface-variant hover:bg-on-surface/8'"
-              @click="mode = 'minute'"
+              :class="unit === 'minute' ? 'bg-primary-container text-on-primary-container cursor-default' : 'cursor-pointer text-on-surface-variant hover:bg-on-surface/8'"
+              @click="unit = 'minute'"
             >
               {{ pad(selectedMinute) }}
             </button>
@@ -227,7 +231,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
 
           <!-- Grid -->
           <div class="p-3">
-            <div v-if="mode === 'hour'" class="grid grid-cols-6 gap-1">
+            <div v-if="unit === 'hour'" class="grid grid-cols-6 gap-1">
               <button
                 v-for="h in hours"
                 :key="h"
@@ -264,5 +268,16 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
         </div>
       </Transition>
     </MPortal>
+    <!-- mode="modal": the picker's dialog instead of the panel -->
+    <MTimePickerModal
+      v-if="mode === 'modal'"
+      :show="open"
+      :model-value="modelValue"
+      :use24h="use24h"
+      :minute-step="minuteStep"
+      :title="label || undefined"
+      @update:show="open = $event"
+      @update:model-value="emit('update:modelValue', $event)"
+    />
   </div>
 </template>

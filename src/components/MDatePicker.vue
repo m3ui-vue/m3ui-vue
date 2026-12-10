@@ -5,6 +5,7 @@
  * @event update:modelValue Emitted with the picked date.
  */
 import MPortal from './_MPortal.vue'
+import MDatePickerModal from './MDatePickerModal.vue'
 import { computed, ref, watch } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
@@ -63,6 +64,8 @@ const props = defineProps<{
   prevMonthLabel?: string
   /** Aria label for the next-month button — defaults to the current locale's string */
   nextMonthLabel?: string
+  /** How it opens: a panel under the field (`docked`), or the same picker as a dialog (`modal`, its `MDatePickerModal`) */
+  mode?: 'docked' | 'modal'
 }>()
 
 const localeStrings = useLocale()
@@ -120,7 +123,7 @@ const displayValue = computed(() => {
 
 // Under the field (above it when it doesn't fit), following it while open; a click outside or Escape closes it
 const { style: dropPos } = useDropdownPopup({
-  open: () => open.value,
+  open: () => open.value && props.mode !== 'modal',
   anchor: triggerEl,
   popup: panelEl,
   close: () => (open.value = false),
@@ -160,6 +163,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
             ? hasError ? 'border-2 border-error' : 'border-2 border-primary'
             : hasError ? 'border-error' : 'border-outline hover:border-on-surface'),
         ]"
+        :aria-haspopup="mode === 'modal' ? 'dialog' : undefined"
         @click="!isDisabled && (open = !open)"
       >
         <MIcon name="calendar_today" :size="24" class="shrink-0" :class="isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant'" />
@@ -193,7 +197,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
         leave-to-class="opacity-0 -translate-y-1 scale-[0.98]"
       >
         <div
-          v-if="open"
+          v-if="open && mode !== 'modal'"
           ref="panelEl"
           class="fixed z-500 w-[360px] rounded-[28px] bg-surface-container-high p-4 shadow-elevation-3"
           :style="dropPos"
@@ -213,5 +217,18 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
         </div>
       </Transition>
     </MPortal>
+    <!-- mode="modal": the picker's dialog instead of the panel -->
+    <MDatePickerModal
+      v-if="mode === 'modal'"
+      :show="open"
+      :model-value="modelValue"
+      :min="min"
+      :max="max"
+      :year-range="yearRange"
+      :locale="resolvedLocale"
+      :title="label || undefined"
+      @update:show="open = $event"
+      @update:model-value="emit('update:modelValue', $event)"
+    />
   </div>
 </template>

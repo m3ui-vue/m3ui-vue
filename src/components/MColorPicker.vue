@@ -7,6 +7,7 @@
  * @event update:modelValue Emitted with the picked color, live while dragging or typing.
  */
 import MPortal from './_MPortal.vue'
+import MColorPickerModal from './MColorPickerModal.vue'
 import { nextTick, ref, watch } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
@@ -56,6 +57,8 @@ const props = withDefaults(defineProps<{
   hint?: string
   /** Overrides the auto-detected background color used to cut the floating label out of the border */
   fieldBg?: string
+  /** How it opens: a panel under the field (`docked`), or the same picker as a dialog (`modal`, its `MColorPickerModal`) */
+  mode?: 'docked' | 'modal'
 }>(), {
   presets: () => defaultColorPresets,
   alpha: false,
@@ -106,7 +109,7 @@ function close(refocus = false) {
 // Under the field (above it when it doesn't fit), following it while open; a click outside closes it, and Escape, or a
 // back button, closes it and gives the focus back to the field, before a dialog around it
 const { style: dropPos, place } = useDropdownPopup({
-  open: () => open.value,
+  open: () => open.value && props.mode !== 'modal',
   anchor: triggerEl,
   popup: panelEl,
   close: () => close(),
@@ -127,7 +130,9 @@ function onPanelFocusOut(e: FocusEvent) {
   close()
 }
 
+// In a dialog (mode="modal") MColorPickerModal keeps the original and the recent colors itself
 watch(open, async (v) => {
+  if (props.mode === 'modal') return
   if (v) {
     original.value = normalizeHex(props.modelValue)
     await nextTick()
@@ -202,7 +207,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
     <MPortal>
       <Transition name="m3-cp-drop">
         <div
-          v-if="open"
+          v-if="open && mode !== 'modal'"
           ref="panelEl"
           role="dialog"
           :aria-label="label || t.selectColor"
@@ -224,6 +229,20 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
         </div>
       </Transition>
     </MPortal>
+    <!-- mode="modal": the picker's dialog instead of the panel -->
+    <MColorPickerModal
+      v-if="mode === 'modal'"
+      :show="open"
+      :model-value="modelValue"
+      :presets="presets"
+      :alpha="alpha"
+      :recent="recent"
+      :recent-limit="recentLimit"
+      :eyedropper="eyedropper"
+      :title="label || undefined"
+      @update:show="open = $event"
+      @update:model-value="emit('update:modelValue', $event)"
+    />
   </div>
 </template>
 

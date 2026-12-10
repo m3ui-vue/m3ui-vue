@@ -16,6 +16,13 @@ const radius = (el: Element) => (el as HTMLElement).style.borderRadius
 describe('MButtonGroup', () => {
   const options = [{ value: 'a', label: 'One' }, { value: 'b', label: 'Two' }, { value: 'c', label: 'Three' }]
 
+  it("unselected buttons use ToggleButton's colors (SurfaceContainer / OnSurfaceVariant)", () => {
+    wrapper = mount(MButtonGroup, { props: { modelValue: 'a', options } })
+    const [on, off] = wrapper.findAll('button')
+    expect(off!.classes()).toEqual(expect.arrayContaining(['bg-surface-container', 'text-on-surface-variant']))
+    expect(on!.classes()).toEqual(expect.arrayContaining(['bg-primary', 'text-on-primary']))
+  })
+
   it('connected: 8px inner corners, 4px while pressed, a pill when selected', async () => {
     wrapper = mount(MButtonGroup, { props: { modelValue: 'c', options, variant: 'connected' }, attachTo: document.body })
     const [a, b, c] = wrapper.findAll('button').map((x) => x.element)

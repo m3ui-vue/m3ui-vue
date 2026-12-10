@@ -106,7 +106,8 @@ const selectedColors = computed(() => {
   return map[props.color] ?? map.primary
 })
 
-const unselectedColors = 'bg-surface-container-highest text-on-surface'
+// ToggleButton's (Filled) unchecked colors: FilledButtonTokens.UnselectedContainerColor / UnselectedLabelTextColor
+const unselectedColors = 'bg-surface-container text-on-surface-variant'
 
 
 const buttons: (HTMLElement | null)[] = []

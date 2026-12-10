@@ -59,6 +59,17 @@ describe('MMarkdown', () => {
     expect(lines.map((l) => l.classes().includes('m3-line-hl'))).toEqual([false, true, false, true, true])
   })
 
+  it('marked lines stay siblings when a highlighted token spans several lines', async () => {
+    const w = await render('```js {1}\n/* a\nb */\nlet x\n```')
+    const code = w.find('pre code').element
+    const lines = [...code.children]
+    expect(lines.map((l) => l.className)).toEqual(['m3-code-line m3-line-hl', 'm3-code-line', 'm3-code-line'])
+    expect(lines.map((l) => l.textContent)).toEqual(['/* a\n', 'b */\n', 'let x\n'])
+    // The comment keeps its color on both of its lines
+    expect(lines[0]!.querySelector('.hljs-comment')!.textContent).toBe('/* a')
+    expect(lines[1]!.querySelector('.hljs-comment')!.textContent).toBe('b */')
+  })
+
   it('an unknown language is escaped as plain text', async () => {
     const w = await render('```nope\n<b>x</b>\n```')
     expect(w.find('pre code b').exists()).toBe(false)

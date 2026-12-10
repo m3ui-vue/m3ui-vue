@@ -47,6 +47,24 @@ function parseCodeInfo(info: string) {
   return { lang, copy, lines }
 }
 
+// Highlighted HTML split into lines, each well formed: a token spanning lines (a block comment, a template
+// string) is closed at the end of each line and reopened on the next, so wrapping every line in its own span
+// keeps the lines siblings instead of nesting them
+function splitHighlightedLines(html: string): string[] {
+  const out: string[] = []
+  const open: string[] = []
+  for (const line of html.split('\n')) {
+    let text = open.join('')
+    for (const m of line.matchAll(/<span[^>]*>|<\/span>/g)) {
+      if (m[0] === '</span>') open.pop()
+      else open.push(m[0])
+    }
+    text += line + '</span>'.repeat(open.length)
+    out.push(text)
+  }
+  return out
+}
+
 onMounted(async () => {
   const { default: MarkdownIt } = await import('markdown-it')
 
@@ -78,7 +96,7 @@ onMounted(async () => {
     }
 
     if (lines.length > 0) {
-      const codeLines = highlighted.split('\n')
+      const codeLines = splitHighlightedLines(highlighted)
       if (codeLines.length && codeLines[codeLines.length - 1] === '') codeLines.pop()
       highlighted = codeLines.map((line, i) => {
         const cls = lines.includes(i + 1) ? ' m3-line-hl' : ''

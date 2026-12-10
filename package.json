@@ -134,6 +134,7 @@
     "build:types": "vue-tsc -p tsconfig.build.json",
     "build:css": "cp -r src/styles dist/",
     "build:api": "node scripts/generate-api.mjs",
+    "dups": "node scripts/find-duplicates.mjs",
     "generate:contrast": "node scripts/generate-contrast-palettes.mjs",
     "test": "vitest run",
     "test:watch": "vitest",

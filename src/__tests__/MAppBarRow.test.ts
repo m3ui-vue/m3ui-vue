@@ -53,6 +53,7 @@ describe('MAppBarRow', () => {
     expect(labels.some((t) => t?.includes('Favorite'))).toBe(true)
     expect(labels.some((t) => t?.includes('Delete'))).toBe(true)
     expect(labels.some((t) => t?.includes('Edit'))).toBe(false)
+    expect(labels.find((t) => t?.includes('Delete'))).toContain('delete') // its icon
   })
 
   it('a toggle flipped from the menu calls onCheckedChange and emits toggle', async () => {

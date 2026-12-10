@@ -166,10 +166,10 @@ function toggle(item: T, checked: boolean) {
         <template #default="{ close }">
           <template v-for="(item, i) in hiddenItems" :key="keyOf(item, visibleCount + i)">
             <slot v-if="item.custom" name="menu-item" :item="item" :close="close" />
-            <!-- Text only, as Compose's DropdownMenuItem for an overflowing item; a toggle also shows its check (Compose
-                 shows no state there) -->
+            <!-- With their icons (Compose's DropdownMenuItem shows only the label here); a toggle also shows its state -->
             <MMenuItem
               v-else-if="item.checked !== undefined"
+              :icon="item.icon"
               :checked="item.checked"
               :disabled="item.disabled"
               :keep-open="false"
@@ -177,7 +177,7 @@ function toggle(item: T, checked: boolean) {
             >
               {{ item.label }}
             </MMenuItem>
-            <MMenuItem v-else :disabled="item.disabled" @click="click(item)">{{ item.label }}</MMenuItem>
+            <MMenuItem v-else :icon="item.icon" :disabled="item.disabled" @click="click(item)">{{ item.label }}</MMenuItem>
           </template>
         </template>
       </MMenu>

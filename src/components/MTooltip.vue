@@ -6,9 +6,10 @@
  * @slot default The trigger element the tooltip is anchored to
  * @slot content Rich-tooltip body content (only used when rich is true)
  * @slot actions Rich-tooltip action buttons row (only used when rich is true)
+ * @event update:modelValue Emitted when it opens or closes, by user input or by code (v-model)
  */
 import MPortal from './_MPortal.vue'
-import { nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { CARET_SIZE, caretStyle, createTooltipTrigger, placeTooltip, type TooltipPlacement } from '../composables/_tooltipTrigger'
 
 defineOptions({ inheritAttrs: false })
@@ -33,9 +34,27 @@ const props = withDefaults(defineProps<{
    * default 16×8dp triangle, or its own `{ width, height }` in px
    */
   caret?: boolean | { width: number; height: number }
-}>(), { placement: 'top', delay: 600, rich: false, caret: false })
+  /**
+   * Whether it's shown (v-model; Compose's `TooltipState.isVisible`, its initial value `initialIsVisible`). Hover,
+   * focus and long press still open and close it, and update the model
+   */
+  modelValue?: boolean
+  /**
+   * Compose's `isPersistent`: it stays until a touch or click outside it, Escape, or code (`dismiss()`, the
+   * model) hides it. The pointer leaving doesn't, nor the 1.5s after a long press; on scroll it follows its
+   * trigger. Use it for a rich tooltip with actions. Without it, `show()` from code hides it after 1.5s
+   */
+  persistent?: boolean
+  /**
+   * Compose's `enableUserInput`: `false` turns off hover, focus and long press, leaving the tooltip to code
+   * (`show()`/`dismiss()` or the model)
+   */
+  userInput?: boolean
+}>(), { placement: 'top', delay: 600, rich: false, caret: false, modelValue: undefined, persistent: false, userInput: true })
 
-const visible = ref(false)
+const emit = defineEmits<{ 'update:modelValue': [boolean] }>()
+
+const visible = ref(props.modelValue ?? false)
 const tipEl = ref<HTMLElement>()
 const triggerEl = ref<HTMLElement>()
 const tipStyle = ref<Record<string, string>>({})
@@ -44,18 +63,61 @@ const caretBox = ref<Record<string, string> | null>(null)
 // Hover, long press, keyboard focus, Escape and scroll: see _tooltipTrigger.ts (shared with v-tooltip)
 let trigger: ReturnType<typeof createTooltipTrigger> | undefined
 
+// BasicTooltipDefaults.TooltipDuration: how long show() keeps a non-persistent tooltip up
+const SHOW_DURATION = 1500
+let autoHide: ReturnType<typeof setTimeout> | undefined
+
+function setVisible(v: boolean) {
+  clearTimeout(autoHide)
+  if (visible.value === v) return
+  visible.value = v
+  emit('update:modelValue', v)
+}
+
 async function open() {
-  visible.value = true
+  setVisible(true)
   await nextTick()
   reposition()
 }
+
+function close() {
+  setVisible(false)
+}
+
+/** Shows it now, as Compose's TooltipState.show(): a non-persistent one hides itself after 1.5s */
+async function show() {
+  trigger?.cancel()
+  await open()
+  if (!props.persistent) autoHide = setTimeout(close, SHOW_DURATION)
+}
+
+/** Hides it, as Compose's TooltipState.dismiss() */
+function dismiss() {
+  trigger?.cancel()
+  close()
+}
+
+watch(() => props.modelValue, (v) => {
+  if (v === undefined || v === visible.value) return
+  if (v) open()
+  else dismiss()
+})
+
+watch(visible, async (v) => {
+  if (v) {
+    trigger?.opened()
+    // Opened from the model before it was laid out
+    await nextTick()
+    reposition()
+  } else trigger?.closed()
+})
 
 function onTipEnter() {
   if (props.rich) trigger?.cancel()
 }
 
 function onTipLeave() {
-  if (props.rich) trigger?.closeNow()
+  if (props.rich && !props.persistent && props.userInput) trigger?.closeNow()
 }
 
 function reposition() {
@@ -78,11 +140,31 @@ onMounted(() => {
     rich: () => props.rich,
     visible: () => visible.value,
     open,
-    close: () => { visible.value = false },
+    close,
     tip: () => tipEl.value,
+    persistent: () => props.persistent,
+    userInput: () => props.userInput,
+    reposition,
   })
+  // initialIsVisible
+  if (visible.value) {
+    trigger.opened()
+    nextTick(reposition)
+  }
 })
-onUnmounted(() => trigger?.destroy())
+onUnmounted(() => {
+  clearTimeout(autoHide)
+  trigger?.destroy()
+})
+
+defineExpose({
+  /** Shows it now (Compose's `TooltipState.show()`); without `persistent` it hides itself after 1.5s */
+  show,
+  /** Hides it (Compose's `TooltipState.dismiss()`) */
+  dismiss,
+  /** Whether it's shown (Compose's `TooltipState.isVisible`) */
+  isVisible: visible,
+})
 </script>
 
 <template>

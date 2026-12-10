@@ -108,3 +108,92 @@ describe('MTooltip input (Compose BasicTooltip)', () => {
     expect(tip()).toBeNull()
   })
 })
+
+describe('MTooltip manual control (Compose TooltipState)', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    vi.useFakeTimers()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const mountTip = (props: Record<string, unknown> = {}) => mount(MTooltip, {
+    props: { text: 'Change type', ...props },
+    slots: { default: () => h('button', { class: 'btn' }, 'T') },
+    attachTo: document.body,
+  })
+  type Api = { show: () => Promise<void>; dismiss: () => void; isVisible: boolean }
+
+  it('v-model opens and closes it, and user input updates the model', async () => {
+    const w = mountTip({ modelValue: true })
+    await nextTick()
+    expect(tip()).not.toBeNull()
+    await w.setProps({ modelValue: false })
+    await nextTick()
+    expect(tip()).toBeNull()
+    const trigger = w.find('span').element as HTMLElement
+    trigger.dispatchEvent(pointer('pointerenter', 'mouse'))
+    vi.advanceTimersByTime(600)
+    await nextTick()
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual([true])
+    trigger.dispatchEvent(pointer('pointerleave', 'mouse'))
+    await nextTick()
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual([false])
+  })
+
+  it('show() hides a non-persistent tooltip after 1.5s; dismiss() hides it at once', async () => {
+    const w = mountTip()
+    const vm = w.vm as unknown as Api
+    await vm.show()
+    expect(tip()).not.toBeNull()
+    expect(vm.isVisible).toBe(true)
+    vi.advanceTimersByTime(1500)
+    await nextTick()
+    expect(tip()).toBeNull()
+    await vm.show()
+    vm.dismiss()
+    await nextTick()
+    expect(tip()).toBeNull()
+    expect(vm.isVisible).toBe(false)
+  })
+
+  it('a persistent tooltip stays when the pointer leaves and closes on a click outside', async () => {
+    const w = mountTip({ persistent: true })
+    const trigger = w.find('span').element as HTMLElement
+    trigger.dispatchEvent(pointer('pointerenter', 'mouse'))
+    vi.advanceTimersByTime(600)
+    await nextTick()
+    await nextTick()
+    trigger.dispatchEvent(pointer('pointerleave', 'mouse'))
+    vi.advanceTimersByTime(5000)
+    await nextTick()
+    expect(tip()).not.toBeNull()
+    tip()!.dispatchEvent(pointer('pointerdown', 'mouse'))
+    await nextTick()
+    expect(tip()).not.toBeNull()
+    document.body.dispatchEvent(pointer('pointerdown', 'mouse'))
+    await nextTick()
+    expect(tip()).toBeNull()
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual([false])
+  })
+
+  it('a persistent show() from code doesn\'t time out', async () => {
+    const w = mountTip({ persistent: true })
+    await (w.vm as unknown as Api).show()
+    vi.advanceTimersByTime(10000)
+    await nextTick()
+    expect(tip()).not.toBeNull()
+  })
+
+  it('userInput: false ignores hover and long press, but code still opens it', async () => {
+    const w = mountTip({ userInput: false })
+    const trigger = w.find('span').element as HTMLElement
+    trigger.dispatchEvent(pointer('pointerenter', 'mouse'))
+    w.find('.btn').element.dispatchEvent(pointer('pointerdown', 'touch'))
+    vi.advanceTimersByTime(1000)
+    await nextTick()
+    expect(tip()).toBeNull()
+    await w.setProps({ modelValue: true })
+    await nextTick()
+    expect(tip()).not.toBeNull()
+  })
+})

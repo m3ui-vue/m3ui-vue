@@ -6,6 +6,10 @@
  * the finger lifts (BasicTooltipDefaults.TooltipDuration); focus only from the keyboard. Escape hides it (and
  * stops there, so a dialog around it stays open), and so does any scroll. A rich tooltip closes a moment after
  * the pointer leaves (so it can move onto the tooltip), and after a long press stays until a touch outside it.
+ *
+ * `persistent` is Compose's TooltipState.isPersistent: the pointer leaving doesn't hide it, nor the time after a long
+ * press; a touch or click outside it (`opened()` arms that, for any way it opened) or Escape does. `userInput: false`
+ * is BasicTooltipBox's enableUserInput = false: hover, long press and focus don't open it, only code does.
  */
 
 import { safeBounds } from './_popupPosition'
@@ -102,6 +106,12 @@ export interface TooltipTriggerOptions {
   close: () => void
   /** The tooltip's element while shown: a touch on it doesn't close a rich tooltip */
   tip: () => HTMLElement | null | undefined
+  /** Compose's isPersistent: stays until a touch outside, Escape or code hides it */
+  persistent?: () => boolean
+  /** Compose's enableUserInput: `false` leaves opening it to code */
+  userInput?: () => boolean
+  /** A persistent tooltip follows its trigger on scroll instead of closing */
+  reposition?: () => void
 }
 
 export function createTooltipTrigger(el: HTMLElement, o: TooltipTriggerOptions) {
@@ -110,6 +120,10 @@ export function createTooltipTrigger(el: HTMLElement, o: TooltipTriggerOptions) 
   let press: { id: number, x: number, y: number, timer: ReturnType<typeof setTimeout> } | null = null
   let longPressed = false
   const rich = () => o.rich?.() ?? false
+  const persistent = () => o.persistent?.() ?? false
+  const input = () => o.userInput?.() ?? true
+  // Shown by keyboard focus: losing it hides even a persistent one (Compose's keyboardBehavior)
+  let focusShown = false
 
   function cancel() {
     clearTimeout(showTimer)
@@ -121,6 +135,7 @@ export function createTooltipTrigger(el: HTMLElement, o: TooltipTriggerOptions) 
   }
   function hide() {
     cancel()
+    if (persistent() && o.visible()) return
     if (rich()) hideTimer = setTimeout(o.close, RICH_HIDE_DELAY)
     else o.close()
   }
@@ -128,12 +143,22 @@ export function createTooltipTrigger(el: HTMLElement, o: TooltipTriggerOptions) 
     cancel()
     o.close()
   }
+  // Any way it opened (hover, focus, long press, code), a touch or click outside it hides it, as Compose's Popup
+  // onDismissRequest. Armed once it's open, so the press that opened it doesn't count
+  function opened() {
+    document.removeEventListener('pointerdown', onOutsideTouch, true)
+    document.addEventListener('pointerdown', onOutsideTouch, true)
+  }
+  function closed() {
+    focusShown = false
+    document.removeEventListener('pointerdown', onOutsideTouch, true)
+  }
 
   function onPointerEnter(e: PointerEvent) {
-    if (e.pointerType === 'mouse') show()
+    if (e.pointerType === 'mouse' && input()) show()
   }
   function onPointerLeave(e: PointerEvent) {
-    if (e.pointerType === 'mouse') hide()
+    if (e.pointerType === 'mouse' && input()) hide()
   }
 
   function endPress() {
@@ -144,7 +169,7 @@ export function createTooltipTrigger(el: HTMLElement, o: TooltipTriggerOptions) 
     window.removeEventListener('pointercancel', onPressCancel)
   }
   function onPointerDown(e: PointerEvent) {
-    if (e.pointerType === 'mouse') return
+    if (e.pointerType === 'mouse' || !input()) return
     endPress()
     longPressed = false
     press = {
@@ -170,14 +195,14 @@ export function createTooltipTrigger(el: HTMLElement, o: TooltipTriggerOptions) 
     if (!longPressed) return
     cancel()
     // A rich tooltip may hold actions to tap: it stays until a touch outside it (Compose's persistent tooltips)
-    if (rich()) document.addEventListener('pointerdown', onOutsideTouch, true)
+    if (rich() || persistent()) opened()
     else hideTimer = setTimeout(o.close, TOUCH_DURATION)
   }
   function onOutsideTouch(e: PointerEvent) {
     const t = e.target as Node
     if (o.tip()?.contains(t) || el.contains(t)) return
     document.removeEventListener('pointerdown', onOutsideTouch, true)
-    o.close()
+    if (o.visible()) closeNow()
   }
   // The browser took the touch (a scroll)
   function onPressCancel(e: PointerEvent) {
@@ -197,9 +222,19 @@ export function createTooltipTrigger(el: HTMLElement, o: TooltipTriggerOptions) 
   }
 
   function onFocusIn(e: FocusEvent) {
+    if (!input()) return
     let keyboard = true
     try { keyboard = (e.target as Element).matches(':focus-visible') } catch { /* no :focus-visible: show */ }
-    if (keyboard) show()
+    if (keyboard) {
+      focusShown = true
+      show()
+    }
+  }
+  function onFocusOut() {
+    if (focusShown && persistent()) {
+      focusShown = false
+      closeNow()
+    } else hide()
   }
   function onKeyDown(e: KeyboardEvent) {
     if (e.key === 'Escape' && o.visible()) {
@@ -209,7 +244,9 @@ export function createTooltipTrigger(el: HTMLElement, o: TooltipTriggerOptions) 
     }
   }
   function onScroll() {
-    if (o.visible()) closeNow()
+    if (!o.visible()) return
+    if (persistent() && o.reposition) o.reposition()
+    else closeNow()
   }
 
   el.addEventListener('pointerenter', onPointerEnter)
@@ -218,7 +255,7 @@ export function createTooltipTrigger(el: HTMLElement, o: TooltipTriggerOptions) 
   el.addEventListener('click', onClickCapture, true)
   el.addEventListener('contextmenu', onContextMenu)
   el.addEventListener('focusin', onFocusIn)
-  el.addEventListener('focusout', hide)
+  el.addEventListener('focusout', onFocusOut)
   el.addEventListener('keydown', onKeyDown)
   window.addEventListener('scroll', onScroll, true)
 
@@ -227,6 +264,10 @@ export function createTooltipTrigger(el: HTMLElement, o: TooltipTriggerOptions) 
     cancel,
     /** Closes it at once */
     closeNow,
+    /** It's open (by any means): a touch outside will hide it */
+    opened,
+    /** It closed (by any means) */
+    closed,
     destroy() {
       cancel()
       endPress()
@@ -237,7 +278,7 @@ export function createTooltipTrigger(el: HTMLElement, o: TooltipTriggerOptions) 
       el.removeEventListener('click', onClickCapture, true)
       el.removeEventListener('contextmenu', onContextMenu)
       el.removeEventListener('focusin', onFocusIn)
-      el.removeEventListener('focusout', hide)
+      el.removeEventListener('focusout', onFocusOut)
       el.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('scroll', onScroll, true)
     },

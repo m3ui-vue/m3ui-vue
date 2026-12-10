@@ -92,4 +92,78 @@ describe('vTooltip', () => {
     el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     expect(shown(el)).toBeNull()
   })
+
+  describe('caret', () => {
+    // Trigger and tooltip boxes, as tooltipCaret.test.ts mocks them (happy-dom has no layout)
+    const box = { left: 100, top: 300, width: 40, height: 40 }
+    const rect = (r: typeof box) =>
+      ({ ...r, right: r.left + r.width, bottom: r.top + r.height, x: r.left, y: r.top, toJSON: () => ({}) }) as DOMRect
+    let spy: { mockRestore: () => void }
+    beforeEach(() => {
+      Object.assign(box, { left: 100, top: 300, width: 40, height: 40 })
+      spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        if (this.getAttribute('role') === 'tooltip') return rect({ left: 0, top: 0, width: 80, height: 32 })
+        if (this.classList.contains('btn')) return rect(box)
+        return rect({ left: 0, top: 0, width: 0, height: 0 })
+      })
+    })
+    afterEach(() => spy.mockRestore())
+    const caretOf = (el: Element) => shown(el)!.querySelector<HTMLElement>('span[aria-hidden="true"]')
+
+    it('draws none unless asked, leaving the tooltip as before', () => {
+      const { el } = host(() => ({ text: 'Save' }))
+      el.dispatchEvent(pointer('pointerenter', 'mouse'))
+      vi.advanceTimersByTime(600)
+      expect(shown(el)!.children.length).toBe(0)
+      expect(shown(el)!.textContent).toBe('Save')
+    })
+
+    it('points at the element middle from the edge facing it, in the tooltip color', () => {
+      const { el } = host(() => ({ text: 'Save', caret: true }))
+      el.dispatchEvent(pointer('pointerenter', 'mouse'))
+      vi.advanceTimersByTime(600)
+      const c = caretOf(el)!
+      expect(shown(el)!.textContent).toBe('Save')
+      expect(c.className).toContain('bg-inverse-surface')
+      // tooltip at left 80 (centered on 100..140): the middle 120 is 40px in, the caret 16 wide
+      expect(c.style.left).toBe('32px')
+      expect(c.style.top).toBe('100%')
+      expect(c.style.width).toBe('16px')
+      expect(c.style.height).toBe('8px')
+      expect(c.style.clipPath).toBe('polygon(0 0, 100% 0, 50% 100%)')
+    })
+
+    it('flips with the tooltip, and follows it when it repositions', async () => {
+      box.top = 10
+      const text = ref('Save')
+      const { el } = host(() => ({ text: text.value, caret: true }))
+      el.dispatchEvent(pointer('pointerenter', 'mouse'))
+      vi.advanceTimersByTime(600)
+      let c = caretOf(el)!
+      expect(c.style.bottom).toBe('100%')
+      expect(c.style.clipPath).toBe('polygon(50% 0, 100% 100%, 0 100%)')
+
+      box.top = 300
+      text.value = 'Saved'
+      await nextTick()
+      expect(shown(el)!.querySelectorAll('span').length).toBe(1)
+      c = caretOf(el)!
+      expect(c.style.top).toBe('100%')
+      expect(c.style.bottom).toBe('')
+      expect(c.style.clipPath).toBe('polygon(0 0, 100% 0, 50% 100%)')
+    })
+
+    it('beside the element, halfway down; takes a custom size', () => {
+      box.left = 300
+      const { el } = host(() => ({ text: 'Save', placement: 'left', caret: { width: 20, height: 10 } }))
+      el.dispatchEvent(pointer('pointerenter', 'mouse'))
+      vi.advanceTimersByTime(600)
+      const c = caretOf(el)!
+      expect(c.style.left).toBe('100%')
+      expect(c.style.top).toBe('6px')
+      expect(c.style.width).toBe('10px')
+      expect(c.style.height).toBe('20px')
+      expect(c.style.clipPath).toBe('polygon(0 0, 100% 50%, 0 100%)')
+    })
+  })
 })

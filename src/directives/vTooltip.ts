@@ -1,6 +1,6 @@
 import type { Directive } from 'vue'
 import { applySchemeOf } from '../composables/_schemeScope'
-import { createTooltipTrigger, placeTooltip, type TooltipPlacement } from '../composables/_tooltipTrigger'
+import { CARET_SIZE, caretStyle, createTooltipTrigger, placeTooltip, type TooltipPlacement } from '../composables/_tooltipTrigger'
 
 /** Options for `v-tooltip`. */
 export interface TooltipOptions {
@@ -12,6 +12,12 @@ export interface TooltipOptions {
   delay?: number
   /** Never shows while true. */
   disabled?: boolean
+  /**
+   * A caret pointing at the element (Compose's `caretShape`, `TooltipDefaults.caretShape()`): `true` for the
+   * default 16×8dp (`TooltipDefaults.caretSize`), or a `{ width, height }` in px. It follows the tooltip when it
+   * flips to the other side. Off by default, like Compose.
+   */
+  caret?: boolean | { width: number; height: number }
 }
 
 /** `v-tooltip` value: the text, or an options object. */
@@ -54,9 +60,20 @@ function open(el: HTMLElement, state: TooltipState) {
     tip.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 150 })
   }
   tip.textContent = text
-  const { top, left } = placeTooltip(el, tip, placement)
-  tip.style.top = `${top}px`
-  tip.style.left = `${left}px`
+  const pos = placeTooltip(el, tip, placement)
+  tip.style.top = `${pos.top}px`
+  tip.style.left = `${pos.left}px`
+  if (state.options.caret) {
+    // Same geometry as MTooltip's caret; part of the tooltip's shape in Compose, so the container color
+    const caret = document.createElement('span')
+    caret.setAttribute('aria-hidden', 'true')
+    caret.className = 'absolute bg-inverse-surface'
+    const rect = tip.getBoundingClientRect()
+    const radius = parseFloat(getComputedStyle(tip).borderTopLeftRadius) || 0
+    const size = state.options.caret === true ? CARET_SIZE : state.options.caret
+    Object.assign(caret.style, caretStyle(el, pos, { width: rect.width, height: rect.height, radius }, size))
+    tip.appendChild(caret)
+  }
   addDescribedBy(el, state.id)
 }
 
@@ -87,7 +104,7 @@ function removeDescribedBy(el: HTMLElement, id: string) {
 
 /**
  * MTooltip's plain tooltip on any element, without wrapping it: `v-tooltip="'Save'"` or
- * `v-tooltip="{ text, placement, delay, disabled }"`. Shows after a delay on mouse hover, on keyboard focus, and
+ * `v-tooltip="{ text, placement, delay, disabled, caret }"`. Shows after a delay on mouse hover, on keyboard focus, and
  * on a long press on touch (swallowing that press's click, hiding 1.5s after the finger lifts); Escape and
  * scrolling hide it. Registered globally as `v-tooltip` by `createM3UI()`; import `vTooltip` to use it without
  * the plugin.

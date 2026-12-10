@@ -8,19 +8,12 @@
  * @event update:modelValue Emitted with the selected option's value (`null` when the clear button empties it).
  */
 import MPortal from './_MPortal.vue'
-import { computed, ref, useId, watch } from 'vue'
-import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
+import MSelectModal from './_MSelectModal.vue'
+import { computed, ref } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
-import { useSplitAttrs } from '../composables/_splitAttrs'
-import MIconButton from './MIconButton.vue'
-import { useFieldBg } from '../composables/useFieldBg'
-import { useLocale } from '../composables/useLocale'
-import { useDropdownPopup } from '../composables/_useDropdownPopup'
-import { containWheel, useScrollLock } from '../composables/_useScrollLock'
-import { useEscapeStack } from '../composables/_useEscapeStack'
+import { useSelectField, sameValue, type SelectFieldBaseProps } from '../composables/_useSelectField'
 import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
-import { useModalLayer } from '../composables/_useModalLayer'
 
 export interface SelectOption {
   label: string
@@ -33,50 +26,11 @@ export interface SelectOption {
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
-  defineProps<{
+  defineProps<SelectFieldBaseProps & {
     /** Selected value (any type — v-model) */
     modelValue: unknown
     /** The options to choose from; see `SelectOption`. */
     options: SelectOption[]
-    /** Field label */
-    label?: string
-    /** Placeholder when no value selected */
-    placeholder?: string
-    /** Visual style */
-    variant?: 'filled' | 'outlined'
-    /** Dropdown mode: docked (inline) or modal (dialog) */
-    mode?: 'docked' | 'modal'
-    /** Disables the select */
-    disabled?: boolean
-    /** Error state. A string is also the message (`:error="errors.x"`) */
-    error?: boolean | string
-    /** Error message shown when error is true */
-    errorLabel?: string
-    /**
-     * Validation rules: functions `(value, ctx) => true | 'message'` (may be async; see the built-in `required`,
-     * `email`, `minLength`…) or a Standard Schema (zod, valibot…). Checked in order; the first failure is shown
-     */
-    rules?: ValidationRule | ValidationRule[]
-    /** When the rules are checked and shown: on leaving the field (default; live after that), while typing, or only on submit (`MForm`) */
-    validateOn?: ValidateOn
-    /** Wait this long (ms) after the value stops changing before re-checking (one request for an async rule, not one per key). Defaults to its `MForm`'s */
-    validateDebounce?: number
-    /** The key of this field in its `MForm`'s values, errors and schema */
-    name?: string
-    /** Hint text below the field */
-    hint?: string
-    /** Marks as required — adds a red asterisk after the label */
-    required?: boolean
-    /** Material Symbol shown before the trigger */
-    leadingIcon?: string
-    /** Show a clear button to reset the selection */
-    clearable?: boolean
-    /**
-     * Overrides the auto-detected background color used to cut the floating label out of the outlined border
-     */
-    fieldBg?: string
-    /** Text shown when options is empty — defaults to the current locale's string */
-    noResultsText?: string
   }>(),
   {
     modelValue: undefined,
@@ -90,65 +44,28 @@ const props = withDefaults(
 
 const emit = defineEmits<{ blur: []; 'update:modelValue': [unknown] }>()
 
-const rootEl = ref<HTMLElement | null>(null)
-const validation = useFieldValidation({
-  value: () => props.modelValue,
-  rules: () => props.rules,
-  required: () => props.required,
-  error: () => props.error,
-  errorLabel: () => props.errorLabel,
-  name: () => props.name,
-  validateOn: () => props.validateOn,
-  validateDebounce: () => props.validateDebounce,
-  disabled: () => props.disabled,
-  focus: () => { fieldEl.value?.querySelector<HTMLElement>('[tabindex]')?.focus() },
-  el: () => fieldEl.value,
-  setValue: (v) => emit('update:modelValue', v as unknown),
-})
-/** Its own `disabled` or its MForm's */
-const isDisabled = validation.disabled
-const { hasError, message: errorMessage, messageId } = validation
-
-const locale = useLocale()
-const id = useId()
-const { rootAttrs, inputAttrs, attrId } = useSplitAttrs()
-/** The trigger's id: the consumer's `id` if given (so `<label for>` works), else the generated one */
-const controlId = () => attrId() ?? id
-// Ours (the message below the field) plus any the consumer passed
-function describedBy() {
-  return [errorMessage.value || props.hint ? messageId : '', inputAttrs()['aria-describedby']].filter(Boolean).join(' ') || undefined
+function closeAll() {
+  open.value = false
+  modalOpen.value = false
 }
+const {
+  validation, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
+  listId, optionId, open, modalOpen, expanded, layer, rootEl, fieldEl, dropdownEl, resolvedFieldBg, dropPos, onFocusOut,
+} = useSelectField(props, {
+  setValue: (v) => emit('update:modelValue', v),
+  control: () => fieldEl.value?.querySelector<HTMLElement>('[tabindex]'),
+  validationEl: () => fieldEl.value,
+  close: closeAll,
+  onBlur: () => emit('blur'),
+})
+const eq = sameValue
 // ARIA combobox + listbox: the trigger names itself by the label and points at the open list and its selected option
 const labelId = `${id}-label`
-const listId = `${id}-list`
-const optionId = (i: number) => `${id}-opt-${i}`
 const selectedIndex = computed(() => props.options.findIndex((o) => eq(o.value, props.modelValue)))
-const open = ref(false)
-const modalOpen = ref(false)
-const layer = useModalLayer(modalOpen)
 // Focused (from the keyboard too) looks like open: M3's focused field, 2dp primary indicator and primary label,
 // instead of the browser's own outline
 const focused = ref(false)
-const highlighted = computed(() => open.value || modalOpen.value || focused.value)
-const fieldEl = ref<HTMLElement | null>(null)
-const { resolvedFieldBg } = useFieldBg(fieldEl, () => props.fieldBg)
-const dropdownEl = ref<HTMLElement | null>(null)
-// The list drops under the field, as wide as it (above it when it doesn't fit), follows it while open and closes on
-// a click outside. Escape is handled below with the modal list
-const { style: dropPos, place } = useDropdownPopup({
-  open: () => open.value,
-  anchor: fieldEl,
-  popup: dropdownEl,
-  close: () => (open.value = false),
-  width: 'anchor',
-  escape: false,
-})
-
-function eq(a: unknown, b: unknown): boolean {
-  if (a === b) return true
-  if (typeof a !== 'object' || typeof b !== 'object' || a == null || b == null) return false
-  return JSON.stringify(a) === JSON.stringify(b)
-}
+const highlighted = computed(() => expanded.value || focused.value)
 
 const hasValue = computed(() => props.modelValue != null && props.modelValue !== '')
 const selectedLabel = computed(
@@ -195,14 +112,6 @@ function onKeydown(e: KeyboardEvent) {
     if (prev) emit('update:modelValue', prev.value)
   }
 }
-
-useScrollLock(modalOpen)
-// An open list (dropdown or modal) is a surface: Escape, or a back button, closes it first, before a dialog it was
-// opened from
-useEscapeStack(() => open.value || modalOpen.value, () => {
-  open.value = false
-  modalOpen.value = false
-})
 
 function closeModal() { modalOpen.value = false }
 
@@ -261,11 +170,6 @@ defineExpose({
   resetValidation: validation.resetValidation,
 })
 
-// Last: it watches `open`, declared above
-const onFocusOut = useFocusLeave(() => rootEl.value, () => {
-  validation.onBlur()
-  emit('blur')
-}, () => open.value)
 </script>
 
 <template>
@@ -400,81 +304,49 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
     </Transition>
 
     <!-- Modal -->
-    <Transition name="m3-select-modal">
-      <div
-        v-if="modalOpen && mode === 'modal'"
-        class="fixed inset-0 flex items-center justify-center bg-scrim/32 p-4" :style="{ zIndex: layer }" @wheel="containWheel"
-        @click.self="closeModal"
-      >
-        <div
-          class="select-modal-box flex max-h-[80vh] w-full max-w-sm flex-col overflow-hidden rounded-[28px] bg-surface-container-high shadow-elevation-3"
-          role="dialog"
-          aria-modal="true"
-          :aria-labelledby="`${id}-dialog-title`"
-        >
-          <!-- Header -->
-          <div class="flex items-center justify-between px-6 pt-6 pb-4">
-            <h2 :id="`${id}-dialog-title`" class="text-headline-small text-on-surface">{{ label || placeholder }}</h2>
-            <MIconButton icon="close" :label="locale.close" @click="closeModal" />
+    <MSelectModal
+      :open="modalOpen && mode === 'modal'"
+      :title="label || placeholder"
+      :layer="layer"
+      :close-label="locale.close"
+      @close="closeModal"
+    >
+      <template #default="{ titleId }">
+        <!-- Options list -->
+        <div :id="listId" role="listbox" :aria-labelledby="titleId" class="flex-1 overflow-y-auto py-2">
+          <div
+            v-for="(opt, i) in options"
+            :id="optionId(i)"
+            :key="i"
+            role="option"
+            :aria-selected="eq(opt.value, modelValue)"
+            :aria-disabled="opt.disabled || undefined"
+            class="flex cursor-pointer items-center gap-4 px-6 py-3.5 text-body-large transition-colors"
+            :class="[
+              opt.disabled
+                ? 'cursor-not-allowed opacity-38 text-on-surface'
+                : 'text-on-surface hover:bg-on-surface/8',
+              eq(opt.value, modelValue) ? 'bg-secondary-container' : '',
+            ]"
+            @click="select(opt)"
+          >
+            <MIcon
+              :name="eq(opt.value, modelValue) ? 'radio_button_checked' : 'radio_button_unchecked'"
+              :size="20"
+              :class="eq(opt.value, modelValue) ? 'text-on-secondary-container' : 'text-on-surface-variant'"
+            />
+            <span :class="eq(opt.value, modelValue) ? 'text-on-secondary-container font-medium' : ''">
+              {{ opt.label }}
+            </span>
           </div>
-
-          <div class="h-px bg-outline-variant" />
-
-          <!-- Options list -->
-          <div :id="listId" role="listbox" :aria-labelledby="`${id}-dialog-title`" class="flex-1 overflow-y-auto py-2">
-            <div
-              v-for="(opt, i) in options"
-              :id="optionId(i)"
-              :key="i"
-              role="option"
-              :aria-selected="eq(opt.value, modelValue)"
-              :aria-disabled="opt.disabled || undefined"
-              class="flex cursor-pointer items-center gap-4 px-6 py-3.5 text-body-large transition-colors"
-              :class="[
-                opt.disabled
-                  ? 'cursor-not-allowed opacity-38 text-on-surface'
-                  : 'text-on-surface hover:bg-on-surface/8',
-                eq(opt.value, modelValue) ? 'bg-secondary-container' : '',
-              ]"
-              @click="select(opt)"
-            >
-              <MIcon
-                :name="eq(opt.value, modelValue) ? 'radio_button_checked' : 'radio_button_unchecked'"
-                :size="20"
-                :class="eq(opt.value, modelValue) ? 'text-on-secondary-container' : 'text-on-surface-variant'"
-              />
-              <span :class="eq(opt.value, modelValue) ? 'text-on-secondary-container font-medium' : ''">
-                {{ opt.label }}
-              </span>
-            </div>
-            <p
-              v-if="!options.length"
-              class="px-6 py-4 text-center text-body-medium text-on-surface-variant"
-            >
-              {{ resolvedNoResultsText }}
-            </p>
-          </div>
+          <p
+            v-if="!options.length"
+            class="px-6 py-4 text-center text-body-medium text-on-surface-variant"
+          >
+            {{ resolvedNoResultsText }}
+          </p>
         </div>
-      </div>
-    </Transition>
+      </template>
+    </MSelectModal>
   </MPortal>
 </template>
-
-<style scoped>
-.m3-select-modal-enter-active,
-.m3-select-modal-leave-active {
-  transition: opacity 0.15s ease;
-}
-.m3-select-modal-enter-from,
-.m3-select-modal-leave-to {
-  opacity: 0;
-}
-.m3-select-modal-enter-active .select-modal-box,
-.m3-select-modal-leave-active .select-modal-box {
-  transition: transform 0.15s ease;
-}
-.m3-select-modal-enter-from .select-modal-box,
-.m3-select-modal-leave-to .select-modal-box {
-  transform: scale(0.95);
-}
-</style>

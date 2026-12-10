@@ -76,6 +76,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MTopAppBar `titleAlignment="center"` on the small bar too (Compose's `TopAppBar(titleHorizontalAlignment)`)
 - MListDetail / MSupportingPane: Compose's Levitate adapt strategy (`detailAdapt`/`extraAdapt`/`singlePane="levitate"`, `levitateAlign`, `levitateScrim`, `levitateWidth`/`levitateHeight`): in one-pane mode the pane floats over the other with a scrim, Escape or a scrim click dismisses it
 - Fields: `labelAlignment` / `labelExpandedAlignment` (Compose's label `minimizedAlignment`/`expandedAlignment`) on every field; picker fields (MDatePicker, MDateRangePicker, MTimePicker, MColorPicker) take `variant="filled"` and `labelPosition`; wrapper fields (MAddressField, MMentionField, MMathField, MCronField, MCreditCardInput, MCountrySelect, MTimezoneSelect) pass the field look props on to their inner field
+- `--m3-min-interactive-size` (default 48px; `0px` on a container turns the minimum interactive size off for its subtree, as Compose's LocalMinimumInteractiveComponentSize)
 
 ### Changed
 - **MCircleProgressBar draws `thickness` in real px** (4px by default, as M3's 4dp), with the ring spanning `size − thickness`: it used to come out at size/100 of the value (1.6px at 40px), so every circular indicator is now thicker. Fixes MPullToRefresh's arrow-variant spinner looking thinner and lighter than its arrow
@@ -136,6 +137,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **MListDetail / MSupportingPane resize: a fling coasts and settles to the nearest anchor, a drag that rests before lifting doesn't fling, the handle's touch target is 48px**
 - **Fields: the focused 2dp indicator no longer grows the box by 1px (inset shadow); MCronField's time picker follows the field's variant (filled by default)**
 - MMenu and MContextMenu share their root logic (`_useMenuRoot`, `_MMenuPanelContent`), no behavior change
+- **Minimum interactive size takes layout room, as Compose's `minimumInteractiveComponentSize`: 40/32px icon buttons occupy 48×48; xs/sm buttons, button group items, toggle buttons, segmented buttons and typed chips 48px of height; standalone checkbox/radio/switch and the small FAB 48×48. App bar actions are 48px apart, MBottomAppBar `fixed` leaves 40px between buttons, MToolbar items have no gap and a docked toolbar defaults to `align="between"`; date picker month arrows are 40px and the mode toggle sits 16px in**
+- **Fields place icons and label as Compose's TextFieldLayout: leading icon 12dp in with text and expanded label at 52dp; an outlined label floats to the 16dp start padding (the outlined expanded label sits at 16dp like the text); trailing icons, arrows, clear/reveal buttons and steppers sit in 48dp boxes flush with the end edge (text stops at 52px, 100px with two); MTagInput without `clearable` keeps no trailing room**
+- **A field label slides between different expanded and minimized alignments (inside the box and cut into the outlined border, the notch follows it) instead of jumping**
+- **Select options keep 8dp between the check and the text (28px check slot), as menus**
+- **MScrollable / `v-scrollbar` thumb color switches instantly on hover/press**
 
 ### Fixed
 - MFab: a large extended FAB that started collapsed kept its collapsed start padding after expanding, and in right-to-left the padding animated on the wrong side

@@ -44,6 +44,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MColorPicker's panel is placed like the other dropdown pickers: against the field's start edge, its right edge right to left
 
 ### Fixed
+- The leading icon of a field (MTextField and the other fields with `leadingIcon`) sat 3.5px above the middle in `comfortable`/`compact` density and multiline: its box was as tall as a text line, not as the icon
 - MTopAppBar's scroll behaviors did nothing over a reversed list (`flex-direction: column-reverse`, a chat that starts at its newest message): its `scrollTop` is negative and was clamped to 0. It's now read from the list's start, as Compose's `EnterAlwaysTopAppBarWithReverseScrolling`: the scrolled color away from the newest message, hiding as you scroll toward it. The list takes the hidden bar's room (it's anchored to its bottom, so nothing on screen moves); while followed, the list gets `overflow-anchor: none`, since Chrome's scroll anchoring made the bar jump
 - MAppBarRow / MAppBarColumn with `maxItemCount` asked for the room of every item, the hidden ones too, so in a top app bar's `#actions` the title shrank to nothing; they now ask only for what they can show (`maxItemCount - 1` items and the ⋮)
 - **MButtonGroup disabled options use ToggleButton's disabled colors** (`on-surface` at 10% container, 38% content) instead of dimming the whole button to 38%

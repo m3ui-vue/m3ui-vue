@@ -16,6 +16,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MColorPicker's panel is placed like the other dropdown pickers: against the field's start edge, its right edge right to left
 
 ### Fixed
+- Inside a disabled MForm, MMultiSelect and MMultiAutocomplete kept a full-color arrow, input text and clear button, and MMultiAutocomplete's input wasn't `aria-disabled`; MSlider's range thumbs stayed focusable and weren't announced disabled. A disabled single-thumb MSlider also left the tab order (it was still focusable)
 - MDatePickerModal, MDateRangePickerModal and MTimePickerModal mounted already open (`show` true from the start, e.g. behind a `v-if`) showed today / 12:00 instead of their value, and confirming without a change returned that
 - MContextMenu opened with a right click or a long press no longer shows a focus ring on its first item (it did on the first open in Chrome): the panel takes the focus and the arrow keys go to the items; opened from the keyboard (Menu key, Shift+F10) the first item is focused as before
 - MPhoneInput's disabled filled box has the 4% container of the other disabled fields

@@ -9,7 +9,7 @@
  * @event debounced Emitted debounce ms after the user stops typing the search query (only when debounce > 0)
  */
 import MPortal from './_MPortal.vue'
-import { computed, ref, useId, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { computed, ref, useId, watch, nextTick } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
@@ -19,8 +19,7 @@ import MIconButton from './MIconButton.vue'
 import MCheckbox from './MCheckbox.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
-import { useFollowAnchor } from '../composables/_useFollowAnchor'
-import { safeY } from '../composables/_popupPosition'
+import { useDropdownPopup } from '../composables/_useDropdownPopup'
 import { useDebounce } from '../composables/useDebounce'
 import type { MultiSelectOption } from './MMultiSelect.vue'
 import { containWheel, useScrollLock } from '../composables/_useScrollLock'
@@ -137,7 +136,16 @@ const fieldEl = ref<HTMLElement | null>(null)
 const inputEl = ref<HTMLInputElement | null>(null)
 const { resolvedFieldBg } = useFieldBg(fieldEl, () => props.fieldBg)
 const dropdownEl = ref<HTMLElement | null>(null)
-const dropPos = ref({ top: '0px', left: '0px', width: '0px' })
+// The list drops under the field, as wide as it (above it when it doesn't fit), follows it while open and closes on
+// a click outside. Escape is handled below with the modal list
+const { style: dropPos, place } = useDropdownPopup({
+  open: () => open.value,
+  anchor: fieldEl,
+  popup: dropdownEl,
+  close: () => closeDropdown(),
+  width: 'anchor',
+  escape: false,
+})
 const filterQuery = ref('')
 const modalFilterQuery = ref('')
 
@@ -222,21 +230,6 @@ function removeChip(value: unknown, e: Event) {
   nextTick(() => inputEl.value?.focus())
 }
 
-function computeDropPos() {
-  if (!fieldEl.value) return
-  const rect = fieldEl.value.getBoundingClientRect()
-  // Inside the part of the window clear of the system bars (safe areas)
-  const [top, bottom] = safeY()
-  const spaceBelow = bottom - rect.bottom - 8
-  const dropH = Math.min(240, filteredOptions.value.length * 52 + 8)
-  const openAbove = spaceBelow < dropH && rect.top - top > dropH
-  dropPos.value = {
-    top: openAbove ? `${rect.top - 4 - dropH}px` : `${rect.bottom + 4}px`,
-    left: `${rect.left}px`,
-    width: `${rect.width}px`,
-  }
-}
-
 const modalFilteredOptions = computed(() => {
   let opts = props.options
   if (props.hideSelected) {
@@ -254,7 +247,6 @@ function openDropdown() {
     modalSearch.value = ''
     return
   }
-  computeDropPos()
   open.value = true
   highlightIndex.value = -1
 }
@@ -288,17 +280,8 @@ function onInput(e: Event) {
   updateSearch((e.target as HTMLInputElement).value)
   if (!open.value) openDropdown()
   highlightIndex.value = -1
-  nextTick(computeDropPos)
+  nextTick(place)
 }
-
-function onOutsideClick(e: MouseEvent) {
-  if (modalOpen.value) return
-  const t = e.target as Node
-  if (!fieldEl.value?.contains(t) && !dropdownEl.value?.contains(t)) closeDropdown()
-}
-
-// Stays on its field while the page or a container scrolls, the window/zoom changes or the field resizes
-useFollowAnchor({ open: () => open.value, anchor: fieldEl, popup: dropdownEl, place: computeDropPos, close: closeDropdown })
 
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
@@ -358,15 +341,8 @@ function getEnabledIndex(opt: MultiSelectOption): number {
   return filteredOptions.value.filter((o) => !o.disabled).indexOf(opt)
 }
 
-onMounted(() => {
-  document.addEventListener('mousedown', onOutsideClick)
-})
-onUnmounted(() => {
-  document.removeEventListener('mousedown', onOutsideClick)
-})
-
 watch(filteredOptions, () => {
-  if (open.value) nextTick(computeDropPos)
+  if (open.value) nextTick(place)
 })
 
 const isFloated = computed(() => hasValue.value || open.value)

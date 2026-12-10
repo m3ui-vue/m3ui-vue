@@ -9,7 +9,7 @@
  * @event update:modelValue Emitted with the new array of selected values.
  */
 import MPortal from './_MPortal.vue'
-import { computed, ref, useId, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { computed, ref, useId, nextTick, watch } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
@@ -19,8 +19,7 @@ import MIconButton from './MIconButton.vue'
 import MCheckbox from './MCheckbox.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
-import { useFollowAnchor } from '../composables/_useFollowAnchor'
-import { safeY } from '../composables/_popupPosition'
+import { useDropdownPopup } from '../composables/_useDropdownPopup'
 import { containWheel, useScrollLock } from '../composables/_useScrollLock'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
@@ -147,7 +146,16 @@ const fieldEl = ref<HTMLElement | null>(null)
 const { resolvedFieldBg } = useFieldBg(fieldEl, () => props.fieldBg)
 const dropdownEl = ref<HTMLElement | null>(null)
 const searchInput = ref<HTMLInputElement | null>(null)
-const dropPos = ref({ top: '0px', left: '0px', width: '0px' })
+// The list drops under the field, as wide as it (above it when it doesn't fit), follows it while open and closes on
+// a click outside. Escape is handled below with the modal list
+const { style: dropPos, place } = useDropdownPopup({
+  open: () => open.value,
+  anchor: fieldEl,
+  popup: dropdownEl,
+  close: () => close(),
+  width: 'anchor',
+  escape: false,
+})
 
 function eq(a: unknown, b: unknown): boolean {
   if (a === b) return true
@@ -210,20 +218,6 @@ function removeChip(value: unknown, e: Event) {
   emit('update:modelValue', props.modelValue.filter((v) => !eq(v, value)))
 }
 
-function computeDropPos() {
-  if (!fieldEl.value) return
-  const rect = fieldEl.value.getBoundingClientRect()
-  // Above when it doesn't fit below and does there, inside the part of the window clear of the system bars
-  const [top, bottom] = safeY()
-  const dropH = Math.min(240, dropdownEl.value?.scrollHeight ?? props.options.length * 48 + 8)
-  const openAbove = bottom - rect.bottom - 8 < dropH && rect.top - top > dropH
-  dropPos.value = {
-    top: openAbove ? `${rect.top - 4 - dropH}px` : `${rect.bottom + 4}px`,
-    left: `${rect.left}px`,
-    width: `${rect.width}px`,
-  }
-}
-
 async function openDropdown() {
   if (isDisabled.value) return
   if (props.mode === 'modal') {
@@ -231,7 +225,6 @@ async function openDropdown() {
     modalSearch.value = ''
     return
   }
-  computeDropPos()
   open.value = true
   search.value = ''
   await nextTick()
@@ -264,22 +257,6 @@ function onTriggerEscape(e: KeyboardEvent) {
   if (open.value || modalOpen.value) e.stopPropagation()
   close()
 }
-
-function onOutsideClick(e: MouseEvent) {
-  if (modalOpen.value) return
-  const t = e.target as Node
-  if (!fieldEl.value?.contains(t) && !dropdownEl.value?.contains(t)) close()
-}
-
-// Stays on its field while the page or a container scrolls, the window/zoom changes or the field resizes
-useFollowAnchor({ open: () => open.value, anchor: fieldEl, popup: dropdownEl, place: computeDropPos, close: close })
-
-onMounted(() => {
-  document.addEventListener('mousedown', onOutsideClick)
-})
-onUnmounted(() => {
-  document.removeEventListener('mousedown', onOutsideClick)
-})
 
 // Chips wrap before the trailing controls; the label stops there too
 const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-16' : 'end-10'))

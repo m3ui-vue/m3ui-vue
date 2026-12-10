@@ -7,16 +7,14 @@
  * @event update:modelValue Emitted with the picked color, live while dragging or typing.
  */
 import MPortal from './_MPortal.vue'
-import { nextTick, onUnmounted, ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import MColorPanel from './_MColorPanel.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
-import { useFollowAnchor } from '../composables/_useFollowAnchor'
-import { safeBounds } from '../composables/_popupPosition'
-import { useEscapeStack } from '../composables/_useEscapeStack'
+import { useDropdownPopup } from '../composables/_useDropdownPopup'
 import { defaultColorPresets, normalizeHex, pushRecentColor } from '../composables/_colorUtils'
 import { OUTLINED_FLOATED_LABEL, vOverflowTitle } from '../composables/_fieldLayout'
 
@@ -93,30 +91,11 @@ const triggerEl = ref<HTMLElement | null>(null)
 const buttonEl = ref<HTMLButtonElement | null>(null)
 const panelEl = ref<HTMLElement | null>(null)
 const colorPanel = ref<InstanceType<typeof MColorPanel> | null>(null)
-const dropPos = ref({ top: '0px', left: '0px' })
 const { resolvedFieldBg } = useFieldBg(triggerEl, () => props.fieldBg)
 
 // The value when the panel opened: shown as the "before" half of the preview, and compared on close to
 // decide whether the color goes into the recents
 const original = ref('')
-
-const GAP = 4
-const MARGIN = 8
-
-function computeDropPos() {
-  if (!triggerEl.value) return
-  const rect = triggerEl.value.getBoundingClientRect()
-  const w = panelEl.value?.offsetWidth ?? 312
-  const ph = panelEl.value?.offsetHeight ?? 480
-  // Inside the part of the window clear of the system bars (safe areas)
-  const b = safeBounds()
-  const below = b.bottom - rect.bottom - GAP - MARGIN
-  const top = below >= ph || rect.top - b.top - GAP - MARGIN < ph
-    ? Math.max(b.top + MARGIN, Math.min(rect.bottom + GAP, b.bottom - ph - MARGIN))
-    : rect.top - GAP - ph
-  const left = Math.max(b.left + MARGIN, Math.min(rect.left, b.right - w - MARGIN))
-  dropPos.value = { top: `${top}px`, left: `${left}px` }
-}
 
 function close(refocus = false) {
   if (!open.value) return
@@ -124,16 +103,15 @@ function close(refocus = false) {
   if (refocus) buttonEl.value?.focus()
 }
 
-function onOut(e: MouseEvent) {
-  const target = e.target as Node
-  if (triggerEl.value?.contains(target) || panelEl.value?.contains(target)) return
-  close()
-}
-
-// Stays on its field while the page or a container scrolls, the window/zoom changes or the field resizes
-useFollowAnchor({ open: () => open.value, anchor: triggerEl, popup: panelEl, place: computeDropPos, close: () => close() })
-// Escape anywhere, or a back button, closes the panel first, before a dialog around the field
-useEscapeStack(open, () => close(true))
+// Under the field (above it when it doesn't fit), following it while open; a click outside closes it, and Escape, or a
+// back button, closes it and gives the focus back to the field, before a dialog around it
+const { style: dropPos, place } = useDropdownPopup({
+  open: () => open.value,
+  anchor: triggerEl,
+  popup: panelEl,
+  close: () => close(),
+  escape: () => close(true),
+})
 
 function onPanelKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
@@ -152,20 +130,13 @@ function onPanelFocusOut(e: FocusEvent) {
 watch(open, async (v) => {
   if (v) {
     original.value = normalizeHex(props.modelValue)
-    computeDropPos()
     await nextTick()
-    computeDropPos()
+    place()
     colorPanel.value?.focus()
-    setTimeout(() => document.addEventListener('mousedown', onOut), 0)
   } else {
-    document.removeEventListener('mousedown', onOut)
     const picked = normalizeHex(props.modelValue)
     if (props.recent && picked && picked !== original.value) pushRecentColor(picked, props.recentLimit)
   }
-})
-
-onUnmounted(() => {
-  document.removeEventListener('mousedown', onOut)
 })
 
 defineExpose({

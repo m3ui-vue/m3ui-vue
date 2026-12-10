@@ -17,17 +17,14 @@
  * @event blur Focus left the field and its country list
  */
 import MPortal from './_MPortal.vue'
-import { computed, inject, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, inject, nextTick, ref, useId, watch } from 'vue'
 import { FORM_KEY, useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import { useSplitAttrs } from '../composables/_splitAttrs'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
-import { useFollowAnchor } from '../composables/_useFollowAnchor'
-import { POPUP_MARGIN, dropdownX, fitPopup, safeX, safeY } from '../composables/_popupPosition'
-import { isRtl } from '../composables/_rtl'
-import { useEscapeStack } from '../composables/_useEscapeStack'
+import { useDropdownPopup } from '../composables/_useDropdownPopup'
 import {
   flagEmoji,
   formatNational,
@@ -247,7 +244,6 @@ const buttonEl = ref<HTMLButtonElement>()
 const panelEl = ref<HTMLElement>()
 const searchEl = ref<HTMLInputElement>()
 const listEl = ref<HTMLElement>()
-const panelPos = ref<Record<string, string>>({})
 
 const { resolvedFieldBg } = useFieldBg(fieldEl, () => props.fieldBg)
 
@@ -290,18 +286,6 @@ const lastPinned = computed(() => {
   options.value.forEach((o, i) => { if (o.pinned) last = i })
   return last
 })
-
-function place() {
-  const anchor = fieldEl.value?.getBoundingClientRect()
-  const panel = panelEl.value
-  if (!anchor || !panel) return
-  const width = Math.max(anchor.width, 280)
-  panel.style.width = `${width}px`
-  const h = panel.offsetHeight
-  const left = dropdownX(anchor, width, safeX(), 'start', undefined, isRtl())
-  const top = fitPopup([anchor.bottom + 4, anchor.top - 4 - h], h, safeY(), POPUP_MARGIN)
-  panelPos.value = { left: `${left}px`, top: `${top}px`, width: `${width}px` }
-}
 
 async function openList() {
   if (isDisabled.value) return
@@ -346,24 +330,16 @@ function onSearchKey(e: KeyboardEvent) {
 
 watch(search, () => { active.value = 0 })
 
-useEscapeStack(open, () => closeList())
-
-function onDocDown(e: MouseEvent) {
-  const target = e.target as Node
-  if (panelEl.value?.contains(target) || buttonEl.value?.contains(target)) return
-  closeList(false)
-}
-// Stays on its field while the page or a container scrolls, the window/zoom changes or the field resizes
-useFollowAnchor({ open: () => open.value, anchor: fieldEl, popup: panelEl, place: place, close: () => closeList(false) })
-watch(open, (v) => {
-  if (v) {
-    document.addEventListener('mousedown', onDocDown)
-  } else {
-    document.removeEventListener('mousedown', onDocDown)
-  }
-})
-onBeforeUnmount(() => {
-  document.removeEventListener('mousedown', onDocDown)
+// The country list drops under the field, at least 280px wide (above it when it doesn't fit), follows it while open,
+// and closes on a click outside the list and the country button; Escape closes it and refocuses the button
+const { style: panelPos, place } = useDropdownPopup({
+  open: () => open.value,
+  anchor: fieldEl,
+  popup: panelEl,
+  close: () => closeList(false),
+  width: (field) => Math.max(field.width, 280),
+  inside: () => [panelEl.value, buttonEl.value],
+  escape: () => closeList(),
 })
 
 // Last: it watches `open`, declared above

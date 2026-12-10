@@ -21,8 +21,7 @@ import MSpinner from './MSpinner.vue'
 import MTextField from './MTextField.vue'
 import { useLocale } from '../composables/useLocale'
 import { useEscapeStack } from '../composables/_useEscapeStack'
-import { useFollowAnchor } from '../composables/_useFollowAnchor'
-import { POPUP_MARGIN, fitPopup, safeY } from '../composables/_popupPosition'
+import { useDropdownPopup } from '../composables/_useDropdownPopup'
 import { nominatimProvider, placeIcon, type MapSearchProvider, type MapSearchResult } from '../composables/mapSearch'
 
 // The root is the field plus a teleported list: attributes go on the field
@@ -115,7 +114,6 @@ const wrapEl = ref<HTMLElement>()
 const listEl = ref<HTMLElement>()
 // The field's box (MTextField's first child), without its hint
 const anchorEl = computed(() => (wrapEl.value?.firstElementChild?.firstElementChild as HTMLElement | null) ?? null)
-const listPos = ref<Record<string, string>>({})
 
 const longEnough = computed(() => text.value.trim().length >= props.minLength)
 /** "Press Enter to search": typed enough, not searched for this text yet, and no search while typing */
@@ -223,17 +221,18 @@ useEscapeStack(() => open.value, () => (open.value = false))
 
 const visible = computed(() => open.value && (loading.value || searched.value || showHint.value))
 
-// The list hangs under the field, as wide as it, or above it when there's no room
-function place() {
-  const anchor = anchorEl.value?.getBoundingClientRect()
-  const list = listEl.value
-  if (!anchor || !list) return
-  const h = list.offsetHeight
-  const top = fitPopup([anchor.bottom + 4, anchor.top - 4 - h], h, safeY(), POPUP_MARGIN)
-  listPos.value = { top: `${top}px`, left: `${anchor.left}px`, width: `${anchor.width}px` }
-}
+// The list hangs under the field, as wide as it (above it when there's no room), and follows it. Focus leaving the
+// field closes it (onFocusOut), and Escape (above)
+const { style: listPos, place } = useDropdownPopup({
+  open: () => visible.value,
+  anchor: anchorEl,
+  popup: listEl,
+  close: () => (open.value = false),
+  width: 'anchor',
+  closeOnOutside: false,
+  escape: false,
+})
 watch([visible, results, loading], () => nextTick(place))
-useFollowAnchor({ open: () => visible.value, anchor: anchorEl, popup: listEl, place, close: () => (open.value = false) })
 
 // The input as an ARIA combobox pointing at its list and the result the arrows are on
 watchEffect(() => {

@@ -135,6 +135,9 @@ describe('popups inside the safe areas', () => {
     const rect = { top: h - 186, bottom: h - 130, left: 16, right: 316, width: 300, height: 56, x: 16, y: h - 186 }
     const original = HTMLElement.prototype.getBoundingClientRect
     HTMLElement.prototype.getBoundingClientRect = () => ({ ...rect, toJSON: () => rect }) as DOMRect
+    // The list is placed from its measured height (happy-dom has no layout): two 52px options plus padding
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 112 })
     try {
       const open = async () => {
         wrapper = mount(MSelect, { props: { modelValue: 'a', label: 'L', options: navItems }, attachTo: document.body })
@@ -154,6 +157,7 @@ describe('popups inside the safe areas', () => {
       expect(await open()).toBeLessThan(rect.top)
     } finally {
       HTMLElement.prototype.getBoundingClientRect = original
+      if (height) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height)
     }
   })
 

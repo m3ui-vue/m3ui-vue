@@ -9,7 +9,8 @@
  * Open: arrows move (no wrap), Home/End, PageUp/PageDown (10 options), typing jumps to the next option starting with
  * what was typed (repeating a letter cycles through the options starting with it); Enter, Space or Alt+ArrowUp pick
  * the active option. Tab closes without a change; Escape is left to the component (its escape stack).
- * Disabled options are skipped.
+ * Disabled options are skipped. With `editable` (keys from a search box) the text keys stay with the input; with
+ * `multiple`, picking toggles an option and the list stays open.
  */
 import { computed, ref, watch, type Ref } from 'vue'
 
@@ -27,6 +28,13 @@ export interface ListboxNavOptions {
   listEl: Ref<HTMLElement | null>
   /** The DOM id of the option at this index */
   optionId: (index: number) => string
+  /**
+   * Keys come from a text input (a search box): letters, Space, Home and End stay with the input (no typeahead), and
+   * nothing is active until an arrow moves it
+   */
+  editable?: boolean
+  /** Several can be picked: picking leaves the list open, and Alt+ArrowUp only closes it */
+  multiple?: boolean
 }
 
 const PAGE = 10
@@ -54,7 +62,7 @@ export function useListboxNav(o: ListboxNavOptions) {
 
   // Each time it opens the active option starts on the selected one (or none, until a key moves it)
   watch(o.isOpen, (open) => {
-    if (open) active.value = enabled(o.selected()) ? o.selected() : -1
+    if (open) active.value = !o.editable && enabled(o.selected()) ? o.selected() : -1
     else fromKeyboard.value = false
   })
 
@@ -72,7 +80,9 @@ export function useListboxNav(o: ListboxNavOptions) {
     if (!list || !el) return
     const top = el.offsetTop
     const bottom = top + el.offsetHeight
-    if (top < list.scrollTop) list.scrollTop = top
+    // A sticky header (a search box) covers the top of the list: the list says how much in its scroll-padding-top
+    const pad = parseFloat(getComputedStyle(list).scrollPaddingTop) || 0
+    if (top - pad < list.scrollTop) list.scrollTop = top - pad
     else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight
   }
 
@@ -105,7 +115,8 @@ export function useListboxNav(o: ListboxNavOptions) {
         e.preventDefault()
         o.open()
         // The open watcher put it on the selected option; a key that names another one moves it there
-        queueMicrotask(() => moveTo(i))
+        // (with a search box, nothing is active until an arrow moves into the list)
+        if (!o.editable) queueMicrotask(() => moveTo(i))
         return true
       }
       switch (e.key) {
@@ -126,11 +137,11 @@ export function useListboxNav(o: ListboxNavOptions) {
         return true
       case 'ArrowUp':
         e.preventDefault()
-        if (e.altKey) { if (cur >= 0) o.pick(cur); else o.close(); return true }
+        if (e.altKey) { if (cur >= 0 && !o.multiple) o.pick(cur); else o.close(); return true }
         moveTo(cur < 0 ? last() : step(cur - 1, -1) >= 0 ? step(cur - 1, -1) : cur)
         return true
-      case 'Home': e.preventDefault(); moveTo(first()); return true
-      case 'End': e.preventDefault(); moveTo(last()); return true
+      case 'Home': if (o.editable) return false; e.preventDefault(); moveTo(first()); return true
+      case 'End': if (o.editable) return false; e.preventDefault(); moveTo(last()); return true
       case 'PageDown': {
         e.preventDefault()
         const target = Math.min(o.options().length - 1, Math.max(cur, 0) + PAGE)
@@ -148,6 +159,7 @@ export function useListboxNav(o: ListboxNavOptions) {
         if (cur >= 0) o.pick(cur); else o.close()
         return true
       case ' ':
+        if (o.editable) return false
         e.preventDefault()
         // A space inside a typed word ("new y…") is part of it
         if (typed && performance.now() - typedAt <= TYPEAHEAD_MS) { const i = typeahead(' '); if (i >= 0) moveTo(i); return true }
@@ -157,7 +169,7 @@ export function useListboxNav(o: ListboxNavOptions) {
         o.close()
         return false
     }
-    if (isChar(e)) {
+    if (isChar(e) && !o.editable) {
       e.preventDefault()
       const i = typeahead(e.key)
       if (i >= 0) moveTo(i)

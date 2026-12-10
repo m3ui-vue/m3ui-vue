@@ -12,6 +12,7 @@ import MPortal from './_MPortal.vue'
 import MSelectModal from './_MSelectModal.vue'
 import MSelectChips from './_MSelectChips.vue'
 import { useSelectField, sameValue, type SelectFieldBaseProps } from '../composables/_useSelectField'
+import { useListboxNav } from '../composables/_useListboxNav'
 import { computed, ref, nextTick, watch } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
@@ -60,7 +61,7 @@ const emit = defineEmits<{ blur: []; 'update:modelValue': [unknown[]] }>()
 
 const {
   validation, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
-  open, modalOpen, expanded, layer, rootEl, fieldEl, dropdownEl, resolvedFieldBg, dropPos, onFocusOut,
+  listId, optionId, open, modalOpen, expanded, layer, rootEl, fieldEl, dropdownEl, resolvedFieldBg, dropPos, onFocusOut,
 } = useSelectField(props, {
   setValue: (v) => emit('update:modelValue', v as unknown[]),
   control: () => fieldEl.value?.querySelector<HTMLElement>('[tabindex]'),
@@ -76,6 +77,7 @@ const highlighted = computed(() => expanded.value || focused.value)
 const modalSearch = ref('')
 const search = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
+const triggerEl = ref<HTMLElement | null>(null)
 
 function includes(arr: unknown[], val: unknown): boolean {
   return arr.some((v) => eq(v, val))
@@ -125,6 +127,8 @@ async function openDropdown() {
 }
 
 function close() {
+  // Closing from inside the list (its search box) gives the focus back to the field, not to the page
+  if (dropdownEl.value?.contains(document.activeElement)) triggerEl.value?.focus()
   open.value = false
   modalOpen.value = false
   search.value = ''
@@ -140,6 +144,35 @@ const modalFilteredOptions = computed(() => {
   const q = modalSearch.value.toLowerCase()
   return opts.filter((o) => o.label.toLowerCase().includes(q))
 })
+
+// The docked list's keyboard (a multi-select listbox, as MSelect's): the arrows move an active option, Enter or Space
+// checks or unchecks it and the list stays open. Without a search box the field keeps the focus; with one, the search
+// box does, and letters, Space, Home and End stay with its text
+const nav = useListboxNav({
+  options: () => filteredOptions.value,
+  isOpen: () => open.value,
+  open: () => { openDropdown() },
+  close: () => close(),
+  selected: () => filteredOptions.value.findIndex((o) => includes(props.modelValue, o.value)),
+  pick: (i) => { const opt = filteredOptions.value[i]; if (opt && !opt.disabled) toggle(opt.value) },
+  listEl: dropdownEl,
+  optionId,
+  multiple: true,
+  get editable() { return !!props.searchable },
+})
+// A new search starts with nothing active, as an editable combobox
+watch(search, () => nav.setActive(-1))
+
+function onTriggerKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') return onTriggerEscape(e)
+  // Keys on a chip's remove button are the chip's
+  if (e.target !== e.currentTarget || isDisabled.value) return
+  if (props.mode === 'modal' || (open.value && props.searchable)) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (open.value || modalOpen.value) close(); else openDropdown() }
+    return
+  }
+  nav.onKeydown(e)
+}
 
 function onTriggerEscape(e: KeyboardEvent) {
   // Used to close the list: keep it from also closing a dialog around the select
@@ -206,19 +239,19 @@ defineExpose({
       <div
         v-bind="inputAttrs()"
         :id="controlId()"
+        ref="triggerEl"
         :class="triggerClasses"
-        role="button"
+        :role="searchable ? 'button' : 'combobox'"
         :tabindex="isDisabled ? -1 : 0"
         :aria-invalid="hasError || undefined"
         :aria-describedby="describedBy()"
         :aria-expanded="open || modalOpen"
-        :aria-haspopup="true"
-        :aria-controls="open ? `${id}-list` : undefined"
+        aria-haspopup="listbox"
+        :aria-controls="open ? listId : undefined"
+        :aria-activedescendant="!searchable && mode === 'docked' ? nav.activeId.value : undefined"
         :aria-labelledby="label ? `${id}-label` : undefined"
         @click="open ? close() : openDropdown()"
-        @keydown.enter.prevent="open ? close() : openDropdown()"
-        @keydown.space.prevent="open ? close() : openDropdown()"
-        @keydown.escape="onTriggerEscape"
+        @keydown="onTriggerKeydown"
         @focus="focused = true"
         @blur="focused = false"
       >
@@ -275,6 +308,7 @@ defineExpose({
         v-if="open && mode === 'docked'"
         ref="dropdownEl"
         class="fixed z-500 max-h-60 overflow-auto rounded-xs bg-surface-container shadow-elevation-2"
+        :class="searchable ? 'scroll-pt-14' : ''"
         :style="dropPos"
       >
         <div v-if="searchable" class="sticky top-0 z-10 bg-surface-container px-3 py-2">
@@ -284,26 +318,42 @@ defineExpose({
               ref="searchInput"
               v-model="search"
               type="text"
+              role="combobox"
+              aria-expanded="true"
+              aria-autocomplete="list"
+              :aria-controls="listId"
+              :aria-activedescendant="nav.activeId.value"
+              :aria-label="searchPlaceholder ?? locale.search"
+              @keydown="nav.onKeydown"
               :placeholder="searchPlaceholder ?? locale.search"
               class="w-full bg-transparent text-body-medium text-on-surface outline-none placeholder:text-on-surface-variant"
             />
           </div>
         </div>
 
-        <div :id="`${id}-list`" role="group" :aria-label="label || undefined" class="flex flex-col py-1">
-          <label
+        <div :id="listId" role="listbox" aria-multiselectable="true" :aria-label="label || undefined" class="flex flex-col py-1">
+          <div
             v-for="(opt, i) in filteredOptions"
+            :id="optionId(i)"
             :key="i"
+            role="option"
+            :aria-selected="includes(modelValue, opt.value)"
+            :aria-disabled="opt.disabled || undefined"
             class="flex cursor-pointer items-center gap-3 px-4 py-2 hover:bg-on-surface/8"
-            :class="opt.disabled ? 'cursor-not-allowed opacity-38' : ''"
+            :class="[
+              opt.disabled ? 'cursor-not-allowed opacity-38' : '',
+              // The keyboard's active option: the focus ring of a menu item (MMenuItem's focus-visible)
+              nav.fromKeyboard.value && nav.active.value === i ? 'outline-3 outline-solid outline-secondary -outline-offset-3' : '',
+            ]"
+            @click="!opt.disabled && toggle(opt.value)"
+            @pointermove="!opt.disabled && nav.active.value !== i && nav.setActive(i)"
           >
-            <MCheckbox
-              :model-value="includes(modelValue, opt.value)"
-              :disabled="opt.disabled"
-              @update:model-value="!opt.disabled && toggle(opt.value)"
-            />
+            <!-- Only the look of a checkbox: the option is what's focused, read and clicked -->
+            <span inert class="pointer-events-none flex">
+              <MCheckbox :model-value="includes(modelValue, opt.value)" :disabled="opt.disabled" />
+            </span>
             <span class="text-body-large text-on-surface">{{ opt.label }}</span>
-          </label>
+          </div>
           <slot v-if="filteredOptions.length === 0" name="no-results">
             <p class="px-4 py-3 text-center text-body-small text-on-surface-variant">
               {{ noResultsText ?? locale.noResults }}

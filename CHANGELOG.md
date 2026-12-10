@@ -8,6 +8,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [2.0.0] - Unreleased
 
 ### Added
+- MMenu and MContextMenu `items`: build the menu from data instead of slot content, with a `select` event. Entries are `MenuItemData` (exported), the same as MMenuBar's (`MenuBarItem` is now an alias of it), which also gain `to` / `href` / `target`, `trailingIcon`, `supportingText`, `keepOpen` and `divider: 'gap'` (an expressive group split)
 - MMenuItem `trailingIcon` and a `#trailing` slot (Compose's `trailingIcon` / `trailingContent`: a badge, a counter), and `href` / `target` for plain links
 - MMenu and MContextMenu `v-model` (whether it's open, Compose's `expanded`) to open or close them from outside, and `open` / `close` events. MContextMenu opened by v-model appears at its area's start corner. MMenu also exposes `show()` and `toggle()` beside `close()`
 - Menu keyboard (MMenu, MContextMenu, flyout submenus) per the WAI-ARIA APG menu: Home / End, typeahead (a repeated letter cycles), → (← right to left) or Enter / Space on an item with a submenu opens it with the focus on its first item, ← / Escape leave a submenu back to its item, Tab closes the menu. Closing from inside gives the focus back to the trigger (MContextMenu: to what had it before). Before, only ↓ / ↑ worked and submenus couldn't be reached from the keyboard

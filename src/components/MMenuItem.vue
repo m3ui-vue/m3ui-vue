@@ -25,6 +25,8 @@ import { isRtl } from '../composables/_rtl'
 import { FAST_EFFECTS, FAST_SPATIAL, useSpring } from '../composables/_useSpring'
 import { fitPopup, safeX, safeY, popupMaxWidth } from '../composables/_popupPosition'
 import { useMenuMotion } from '../composables/_useMenuMotion'
+import { createMenuKeys, menuItems } from '../composables/_menuKeys'
+import { useEscapeStack } from '../composables/_useEscapeStack'
 
 const props = withDefaults(defineProps<{
   /** Material Symbol icon name */
@@ -221,6 +223,36 @@ function transformOrigin(a: DOMRect, m: { left: number, top: number, right: numb
 function subEnter(el: Element, done: () => void) {
   placeSub(el)
   subMotion.enter(el, done)
+  // Opened from the keyboard: its first item takes the focus
+  if (focusSubOnOpen) {
+    focusSubOnOpen = false
+    menuItems(el as HTMLElement)[0]?.focus()
+  }
+}
+
+// The submenu's keys (APG): arrows, Home/End and typeahead inside it; the inline-start arrow and Escape leave it,
+// back to its item; Tab closes the whole menu
+let focusSubOnOpen = false
+const subKeys = createMenuKeys()
+const subEl = ref<HTMLElement>()
+function closeSub() {
+  showSub.value = false
+  controlEl.value && (controlEl.value instanceof HTMLElement ? controlEl.value : controlEl.value.$el).focus()
+}
+function onSubKeydown(e: KeyboardEvent) {
+  if (e.key === 'Tab') return menuClose?.()
+  if (subKeys.onKey(e, subEl.value, closeSub)) e.stopPropagation()
+}
+useEscapeStack(() => showSub.value, closeSub)
+
+// The inline-end arrow on this item (_menuKeys) opens its submenu with the focus in it
+function openSubFromKeyboard() {
+  if (!hasChildren.value || props.disabled) return
+  if (nav?.mode === 'push') return nav.push({ icon: props.icon, header: slots.default, content: slots.children })
+  if (showSub.value) return menuItems(subEl.value)[0]?.focus()
+  focusSubOnOpen = true
+  positionSub()
+  showSub.value = true
 }
 
 function toggleSub() {
@@ -232,13 +264,15 @@ function toggleSub() {
   showSub.value = true
 }
 
-function handleClick() {
+function handleClick(e: MouseEvent) {
   if (props.disabled) return
 
   if (hasChildren.value) {
     if (nav?.mode === 'push') {
       nav.push({ icon: props.icon, header: slots.default, content: slots.children })
     } else {
+      // Enter / Space (a click with no pointer) also move the focus into the submenu
+      if (!showSub.value && e.detail === 0) focusSubOnOpen = true
       toggleSub()
     }
     return
@@ -320,6 +354,7 @@ function onSubPointerLeave(e: PointerEvent) {
       :aria-haspopup="hasChildren ? 'menu' : undefined"
       :aria-expanded="hasChildren ? showSub : undefined"
       @click="handleClick"
+      @m3-menu-open-sub="openSubFromKeyboard"
     >
       <!-- -me-3 cancels the flex gap, so the label sits flush while the slot is closed -->
       <span v-if="slidingIcon" ref="iconSlotEl" class="-me-3 flex shrink-0 overflow-hidden" style="width: 0; opacity: 0">
@@ -341,11 +376,11 @@ function onSubPointerLeave(e: PointerEvent) {
         :class="iconClass"
       />
       <span v-if="supportingText" class="flex min-w-0 flex-1 flex-col">
-        <span><slot /></span>
+        <span data-m3-menu-label><slot /></span>
         <!-- SegmentedMenuTokens.ItemSupportingTextFont; on-surface-variant, or the selected item's own color -->
         <span class="text-body-medium font-normal" :class="selectable && on ? '' : mutedClass">{{ supportingText }}</span>
       </span>
-      <span v-else class="flex-1"><slot /></span>
+      <span v-else class="flex-1" data-m3-menu-label><slot /></span>
       <span v-if="shortcut && !hasChildren" class="ms-4 shrink-0 text-label-small opacity-60" :class="mutedClass">{{ shortcut }}</span>
       <MIcon v-if="hasChildren" name="chevron_right" :size="iconSize" class="shrink-0" :class="mutedClass" />
     </component>
@@ -355,7 +390,9 @@ function onSubPointerLeave(e: PointerEvent) {
       <Transition :css="false" @enter="subEnter" @leave="subMotion.leave">
         <div
           v-if="showSub"
+          ref="subEl"
           role="menu"
+          @keydown="onSubKeydown"
           :aria-labelledby="controlId"
           class="m3-submenu min-w-44"
           :class="[expressive ? 'rounded-lg' : 'rounded-xs', subGrouped ? '' : 'shadow-elevation-2']"

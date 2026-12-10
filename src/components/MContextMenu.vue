@@ -13,6 +13,7 @@ import MIcon from './MIcon.vue'
 import MMenuGroupBox from './_MMenuGroupBox.vue'
 import { splitMenuGroups, RenderNodes } from '../composables/_menuGroups'
 import { useMenuMotion } from '../composables/_useMenuMotion'
+import { createMenuKeys, menuItems } from '../composables/_menuKeys'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useMenuNav } from '../composables/_useMenuNav'
 import { POPUP_MARGIN, fitPopup, safeX, safeY } from '../composables/_popupPosition'
@@ -90,7 +91,7 @@ onUnmounted(() => {
 const siblingGroup = inject<{ current: (() => void) | null } | null>('m-menu-sibling-group', null)
 provide('m-menu-sibling-group', { current: null })
 
-const { navStack, currentNav, navBox, navSlideEnter, navSlideLeave, pushNav, popNav, onNavPointerDown } = useMenuNav(() => focusableItems()[0]?.focus())
+const { navStack, currentNav, navBox, navSlideEnter, navSlideLeave, pushNav, popNav, onNavPointerDown } = useMenuNav(() => menuItems(panelEl.value)[0]?.focus())
 
 // Open/close: Compose's DropdownMenu springs, played as a Web Animation (shared with the other menu)
 const motion = useMenuMotion(() => props.speed)
@@ -103,6 +104,10 @@ function panelLeave(el: Element, done: () => void) {
 
 async function showAt(x: number, y: number) {
   origin.value = 'left top'
+  if (!visible.value) {
+    const a = document.activeElement as HTMLElement | null
+    returnFocus = a && a !== document.body && !a.closest('[role=menu]') ? a : null
+  }
   if (siblingGroup && siblingGroup.current && siblingGroup.current !== hide) {
     siblingGroup.current()
   }
@@ -129,29 +134,22 @@ async function showAt(x: number, y: number) {
   // From the keyboard (the Menu key, Shift+F10) the first item takes the focus, with its ring; from a pointer the
   // panel does, so the arrow keys still work but no item looks focused (Chrome showed the ring on the first item
   // the first time, as programmatic focus with nothing focused before counts as keyboard focus)
-  if (performance.now() - menuKeyAt < 500) focusableItems()[0]?.focus()
+  if (performance.now() - menuKeyAt < 500) menuItems(panelEl.value)[0]?.focus()
   else el.focus({ preventScroll: true })
 }
 
 // When the keyboard last asked for a context menu
 let menuKeyAt = -Infinity
 
-function focusableItems() {
-  if (!panelEl.value) return []
-  return Array.from(
-    panelEl.value.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]'),
-  )
+const keys = createMenuKeys()
+function onPanelKeydown(e: KeyboardEvent) {
+  // Tab leaves the menu: it closes and the focus goes back where it was before it opened (APG)
+  if (e.key === 'Tab') return hide()
+  if (keys.onKey(e, panelEl.value, navStack.value.length ? popNav : undefined)) e.stopPropagation()
 }
 
-function moveFocus(dir: 1 | -1) {
-  const items = focusableItems()
-  if (!items.length) return
-  const idx = items.indexOf(document.activeElement as HTMLElement)
-  const next = idx === -1
-    ? (dir === 1 ? items[0] : items[items.length - 1])
-    : items[(idx + dir + items.length) % items.length]
-  next?.focus()
-}
+// Where the focus was when it opened, to give it back on close
+let returnFocus: HTMLElement | null = null
 
 function show(e: MouseEvent) {
   e.preventDefault()
@@ -160,6 +158,8 @@ function show(e: MouseEvent) {
 
 function hide() {
   if (siblingGroup?.current === hide) siblingGroup.current = null
+  const a = document.activeElement
+  if (visible.value && a && (panelEl.value?.contains(a) || a.closest('.m3-submenu'))) returnFocus?.focus({ preventScroll: true })
   visible.value = false
 }
 
@@ -187,11 +187,15 @@ function onDocMouseDown(e: MouseEvent) {
 // submenu steps back first)
 useEscapeStack(() => visible.value, () => (navStack.value.length ? popNav() : hide()))
 
+// An item (or a flyout submenu) has the focus: its panel handles the keys
+const inMenuItem = () => { const a = document.activeElement; return !!a && !!(a.closest('[role^=menuitem]') || a.closest('.m3-submenu') || a.closest('[data-m3-menu-group-content]')) }
+
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) menuKeyAt = performance.now()
-  if (!visible.value) return
-  if (e.key === 'ArrowDown') { e.preventDefault(); moveFocus(1) }
-  else if (e.key === 'ArrowUp') { e.preventDefault(); moveFocus(-1) }
+  if (!visible.value || inMenuItem()) return
+  const items = menuItems(panelEl.value)
+  if (e.key === 'ArrowDown') { e.preventDefault(); items[0]?.focus() }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); items[items.length - 1]?.focus() }
 }
 
 // Scrolling inside its own panel or a nested menu's panel shouldn't close it
@@ -231,6 +235,7 @@ onUnmounted(() => {
         ref="panelEl"
         role="menu"
         tabindex="-1"
+        @keydown="onPanelKeydown"
         class="fixed z-[500] min-w-48 outline-none"
         :class="[
           variant === 'expressive' ? 'rounded-lg' : 'rounded-xs',

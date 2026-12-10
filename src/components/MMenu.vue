@@ -14,6 +14,7 @@ import MIcon from './MIcon.vue'
 import MMenuGroupBox from './_MMenuGroupBox.vue'
 import { splitMenuGroups, RenderNodes } from '../composables/_menuGroups'
 import { useMenuMotion } from '../composables/_useMenuMotion'
+import { createMenuKeys, menuItems } from '../composables/_menuKeys'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useMenuNav } from '../composables/_useMenuNav'
 import { POPUP_MARGIN, dropdownX, safeX, popupMaxWidth, safeY } from '../composables/_popupPosition'
@@ -203,25 +204,15 @@ function placeX(el: HTMLElement) {
   el.style.transformOrigin = `${fromEdge} ${openAbove.value ? 'bottom' : 'top'}`
 }
 
-function focusableItems() {
-  if (!dropdownEl.value) return []
-  return Array.from(
-    dropdownEl.value.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]'),
-  )
-}
-
 function focusFirstItem() {
-  nextTick(() => focusableItems()[0]?.focus())
+  nextTick(() => menuItems(dropdownEl.value)[0]?.focus())
 }
 
-function moveFocus(dir: 1 | -1) {
-  const items = focusableItems()
-  if (!items.length) return
-  const idx = items.indexOf(document.activeElement as HTMLElement)
-  const next = idx === -1
-    ? (dir === 1 ? items[0] : items[items.length - 1])
-    : items[(idx + dir + items.length) % items.length]
-  next?.focus()
+const keys = createMenuKeys()
+function onPanelKeydown(e: KeyboardEvent) {
+  // Tab leaves the menu: it closes, the focus goes back to the trigger and Tab moves on from there (APG)
+  if (e.key === 'Tab') return close()
+  if (keys.onKey(e, dropdownEl.value, navStack.value.length ? popNav : undefined)) e.stopPropagation()
 }
 
 function toggle() {
@@ -239,8 +230,16 @@ function toggle() {
   if (open.value) focusFirstItem()
 }
 
+// Whether the focus is in this menu: its panel or one of its flyout submenus
+const focusInMenu = () => {
+  const a = document.activeElement
+  return !!a && (!!dropdownEl.value?.contains(a) || !!a.closest('.m3-submenu'))
+}
+
 function close() {
   if (siblingGroup?.current === close) siblingGroup.current = null
+  // Closed from inside (an item, Escape, Tab): the focus goes back to the trigger instead of being lost
+  if (open.value && focusInMenu()) triggerTarget()?.focus({ preventScroll: true })
   open.value = false
 }
 
@@ -280,10 +279,15 @@ function onScroll(e: Event) {
 // submenu steps back first)
 useEscapeStack(() => open.value, () => (navStack.value.length ? popNav() : close()))
 
+// An item (or a flyout submenu) has the focus: its panel handles the keys
+const inMenuItem = () => { const a = document.activeElement; return !!a && !!(a.closest('[role^=menuitem]') || a.closest('.m3-submenu') || a.closest('[data-m3-menu-group-content]')) }
+
+// With the focus still outside the menu (on its trigger), the arrows take it in; inside, the panel handles them
 function onKeydown(e: KeyboardEvent) {
-  if (!open.value) return
-  if (e.key === 'ArrowDown') { e.preventDefault(); moveFocus(1) }
-  else if (e.key === 'ArrowUp') { e.preventDefault(); moveFocus(-1) }
+  if (!open.value || inMenuItem()) return
+  const items = menuItems(dropdownEl.value)
+  if (e.key === 'ArrowDown') { e.preventDefault(); items[0]?.focus() }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); items[items.length - 1]?.focus() }
 }
 
 watch(open, () => nextTick(syncTrigger))
@@ -318,6 +322,7 @@ const origin = computed(() => `${originX.value} ${openAbove.value ? 'bottom' : '
         ref="dropdownEl"
         role="menu"
         :aria-labelledby="triggerTarget()?.id || undefined"
+        @keydown="onPanelKeydown"
         class="fixed z-500 min-w-48"
         :class="[
           variant === 'expressive' ? 'rounded-lg' : 'rounded-xs',

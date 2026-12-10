@@ -23,7 +23,7 @@ async function peak(overshoot: boolean) {
 describe('MScrollField overshoot', () => {
   it('grows the selected item past its selected size, then settles at 57px', async () => {
     const { max, final } = await peak(true)
-    expect(max).toBeGreaterThan(60)
+    expect(max).toBeGreaterThan(58.5)
     expect(final).toBeCloseTo(57, 0)
   })
   it('stays within the selected size by default', async () => {

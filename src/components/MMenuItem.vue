@@ -137,8 +137,9 @@ const iconClass = computed(() => {
   if (!vibrant.value) return 'text-on-surface-variant'
   return props.disabled ? 'text-on-tertiary-container' : 'text-on-tertiary-container group-hover:text-tertiary group-active:text-tertiary'
 })
-// Plain items take the baseline list metrics (24dp icons); selectable ones SegmentedMenuTokens' 20dp
-const iconSize = computed(() => (selectable.value ? 20 : 24))
+// Plain items of a standard menu take the baseline list metrics (24dp icons); selectable ones, and every item of an
+// expressive menu, SegmentedMenuTokens' 20dp
+const iconSize = computed(() => (selectable.value || expressive.value ? 20 : 24))
 const mutedClass = computed(() => (vibrant.value ? 'text-on-tertiary-container' : 'text-on-surface-variant'))
 const nav = inject<{
   mode: 'flyout' | 'push'
@@ -275,7 +276,7 @@ function onSubPointerLeave(e: PointerEvent) {
       class="group flex items-center gap-3 text-start transition-colors outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3"
       :class="selectable
         ? [
-          'relative mx-1 w-[calc(100%-0.5rem)] px-3 py-2.5 text-body-large duration-150 before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-current before:opacity-0 before:transition-opacity',
+          'relative mx-1 w-[calc(100%-0.5rem)] px-3 py-3 text-label-large font-medium duration-150 before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-current before:opacity-0 before:transition-opacity',
           on
             ? (vibrant ? 'bg-tertiary text-on-tertiary' : 'bg-tertiary-container text-on-tertiary-container')
             : (vibrant ? 'text-on-tertiary-container' : 'text-on-surface'),
@@ -283,8 +284,10 @@ function onSubPointerLeave(e: PointerEvent) {
         ]
         : [
           // Compose's DropdownMenuItem (AndroidMenu.android.kt → DropdownMenuItemContent): 48dp tall, 12dp sides,
-          // labelLarge, 24dp icons, 12dp between icon and text
-          'min-h-12 w-full px-3 py-2 text-label-large font-medium',
+          // labelLarge, 24dp icons, 12dp between icon and text. In an expressive menu, the shaped one
+          // (DropdownMenuItem(shape) → Menu.kt's DropdownMenuItemContent): 4dp in from the sides, 4dp corners, 44dp
+          expressive ? 'mx-1 w-[calc(100%-0.5rem)] rounded-xs px-3 py-3' : 'min-h-12 w-full px-3 py-2',
+          'text-label-large font-medium',
           disabled ? ['cursor-not-allowed opacity-[0.38]', vibrant ? 'text-on-tertiary-container' : 'text-on-surface'] : 'cursor-pointer',
           !disabled && danger ? 'text-error hover:bg-error/8 focus-visible:bg-error/10 active:bg-error/10' : '',
           !disabled && !danger

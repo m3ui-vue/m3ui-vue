@@ -32,10 +32,24 @@ describe('standard menu item metrics', () => {
     w.unmount()
   })
 
-  it('selectable items keep the segmented metrics (bodyLarge, 20dp icon)', async () => {
+  it('selectable items: the shaped item metrics (labelLarge, 20dp icon, 12dp padding)', async () => {
     const w = await open('standard', () => [h(MMenuItem, { class: 'sel', icon: 'edit', selected: true }, () => 'Edit')])
     const c = control('sel')
-    expect(c.className).toContain('text-body-large')
+    expect(c.className).toContain('text-label-large')
+    expect(c.className).toMatch(/\bpy-3\b/)
+    expect(c.querySelector('.material-symbols-outlined')!.getAttribute('style')).toContain('20px')
+    w.unmount()
+  })
+})
+
+describe('expressive menu item metrics', () => {
+  it('plain items sit 4dp in, with 4dp corners, 20dp icons and labelLarge', async () => {
+    const w = await open('expressive', () => [h(MMenuItem, { class: 'plain', icon: 'edit' }, () => 'Edit')])
+    const c = control('plain')
+    expect(c.className).toMatch(/\bmx-1\b/)
+    expect(c.className).toMatch(/\brounded-xs\b/)
+    expect(c.className).toMatch(/\bpy-3\b/)
+    expect(c.className).toContain('text-label-large')
     expect(c.querySelector('.material-symbols-outlined')!.getAttribute('style')).toContain('20px')
     w.unmount()
   })

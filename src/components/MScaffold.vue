@@ -11,12 +11,18 @@
  * @slot default The content, which scrolls between the bars: `{ scrollTarget }`
  * @slot bottomBar A bottom app bar, navigation bar or toolbar
  * @slot fab The floating action button
+ * @slot snackbar Draws the snackbar instead of the default one (Compose's `SnackbarHost(snackbar = ...)`): `{ data,
+ *   performAction, dismiss }`, where `data` is the shown one's `{ message, actionLabel, withDismissAction, duration,
+ *   actionOnNewLine }`. It still appears one at a time, animated, above the bottom bar
  * @event snackbar Emitted when a snackbar closes, with how: `'action'` or `'dismissed'`
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import MIconButton from './MIconButton.vue'
 import { useLocale } from '../composables/useLocale'
 import { vRipple } from '../directives/vRipple'
+import { createPausableTimers, usePauseOnHover } from '../composables/_pausableTimers'
+import { playSamples, prefersReducedMotion, sampleAt, sampleSpring } from '../composables/_springAnimation'
+import { FAST_EFFECTS, FAST_SPATIAL } from '../composables/_useSpring'
 
 export interface ScaffoldSnackbarOptions {
   /** A text button on the snackbar; pressing it resolves `showSnackbar()` with `'action'` */
@@ -25,8 +31,12 @@ export interface ScaffoldSnackbarOptions {
   withDismissAction?: boolean
   /** `'short'` (4s), `'long'` (10s), `'indefinite'` (until acted on or dismissed) or ms. Defaults to short, or indefinite with an action */
   duration?: 'short' | 'long' | 'indefinite' | number
+  /** Puts the action (and the close button) on its own line under the message, for a long action label or message */
+  actionOnNewLine?: boolean
 }
 export type ScaffoldSnackbarResult = 'action' | 'dismissed'
+/** The snackbar on screen, as the `#snackbar` slot gets it (Compose's `SnackbarVisuals`) */
+export interface ScaffoldSnackbarData extends ScaffoldSnackbarOptions { message: string }
 
 const props = withDefaults(defineProps<{
   /** Where the FAB sits: start, center or end 16dp above the bottom bar, or `end-overlay`, over the bottom bar */
@@ -40,6 +50,7 @@ defineSlots<{
   default?: (props: { scrollTarget: HTMLElement | null }) => unknown
   bottomBar?: () => unknown
   fab?: () => unknown
+  snackbar?: (props: { data: ScaffoldSnackbarData; performAction: () => void; dismiss: () => void }) => unknown
 }>()
 
 const t = useLocale()
@@ -80,7 +91,16 @@ interface Shown extends ScaffoldSnackbarOptions { id: number; message: string; r
 const current = shallowRef<Shown | null>(null)
 const queue: Shown[] = []
 let nextId = 1
-let timer: ReturnType<typeof setTimeout> | undefined
+// Held while the pointer is over the snackbar or focus is in it: the web's stand-in for Android's
+// accessibility-adjusted timeout (see _pausableTimers.ts)
+const timer = createPausableTimers()
+const hold = usePauseOnHover(snackbarEl, () => (current.value ? 1 : 0), timer.pause, timer.resume)
+const currentData = computed<ScaffoldSnackbarData | null>(() => {
+  const c = current.value
+  if (!c) return null
+  const { id: _id, resolve: _resolve, ...data } = c
+  return data
+})
 
 function durationMs(s: Shown) {
   const d = s.duration ?? (s.actionLabel ? 'indefinite' : 'short')
@@ -93,17 +113,17 @@ function showNext() {
   current.value = next
   nextTick(() => { snackbarHeight.value = snackbarEl.value?.offsetHeight ?? 0 })
   const ms = durationMs(next)
-  if (ms > 0) timer = setTimeout(() => close('dismissed'), ms)
+  if (ms > 0) timer.set(0, ms, () => close('dismissed'))
 }
 function close(result: ScaffoldSnackbarResult) {
   const s = current.value
   if (!s) return
-  clearTimeout(timer)
+  timer.clear(0)
   current.value = null
   snackbarHeight.value = 0
   s.resolve(result)
   emit('snackbar', result)
-  // The next one waits for this one's 75ms fade out (Compose fades one out before the next comes in)
+  // The next one comes in 100ms later, while this one still fades out (Compose cross-fades them in one Box)
   setTimeout(showNext, 100)
 }
 
@@ -119,10 +139,47 @@ function dismissSnackbar() { close('dismissed') }
 
 onBeforeUnmount(() => {
   observer?.disconnect()
-  clearTimeout(timer)
+  timer.clear(0)
   current.value?.resolve('dismissed')
   queue.splice(0).forEach((s) => s.resolve('dismissed'))
 })
+
+// SnackbarHost's FadeInFadeOutWithScale: opacity on the FastEffects spring, scale between 0.8 and 1 on FastSpatial,
+// both ways. Played as Web Animations (_springAnimation.ts); with reduced motion only the fade.
+const SCALE_FROM = 0.8
+const running = new WeakMap<Element, { opacity: number[]; scale: number[]; anims: (Animation | null)[] }>()
+
+function animate(el: HTMLElement, show: boolean, done: () => void) {
+  // Starts from wherever an interrupted one was
+  const prev = running.get(el)
+  let opacity = show ? 0 : 1
+  let scale = show ? SCALE_FROM : 1
+  if (prev) {
+    const t = prev.anims[0]?.currentTime
+    opacity = sampleAt(prev.opacity, t)
+    if (prev.anims[1]) scale = sampleAt(prev.scale, prev.anims[1].currentTime)
+    prev.anims.forEach((a) => a?.cancel())
+  }
+  const reduce = prefersReducedMotion()
+  const o = sampleSpring(opacity, show ? 1 : 0, 0, FAST_EFFECTS, 0.001)
+  const sc = reduce ? [] : sampleSpring(scale, show ? 1 : SCALE_FROM, 0, FAST_SPATIAL, 0.001)
+  el.style.opacity = show ? '' : '0'
+  if (!reduce) el.style.transform = show ? '' : `scale(${SCALE_FROM})`
+  const anims = [
+    playSamples(el, o, (v) => ({ opacity: String(v) })),
+    reduce ? null : playSamples(el, sc, (v) => ({ transform: `scale(${v})` })),
+  ]
+  // Two animations on one element: opacity and transform don't fight, each keyframe sets only its own
+  const entry = { opacity: o, scale: sc, anims }
+  running.set(el, entry)
+  Promise.all(anims.map((a) => a?.finished)).then(() => {
+    if (running.get(el) !== entry) return
+    running.delete(el)
+    done()
+  }, () => {})
+}
+const onSnackbarEnter = (el: Element, done: () => void) => animate(el as HTMLElement, true, done)
+const onSnackbarLeave = (el: Element, done: () => void) => animate(el as HTMLElement, false, done)
 
 defineExpose({ showSnackbar, dismissSnackbar })
 </script>
@@ -149,35 +206,61 @@ defineExpose({ showSnackbar, dismissSnackbar })
       <slot name="fab" />
     </div>
 
-    <!-- SnackbarTokens: inverse-surface, 4dp corners, elevation 3; 48dp single line, 68dp two lines -->
+    <!-- SnackbarHost: 12dp around the snackbar; the outgoing one fades out in the same spot as the next comes in -->
     <div
-      class="pointer-events-none absolute inset-x-0 z-3 flex justify-center p-3"
+      class="pointer-events-none absolute inset-x-0 z-3 grid items-end justify-items-center p-3"
       :style="{ bottom: `${bottomBarHeight}px` }"
       aria-live="polite"
     >
-      <Transition name="m3-scaffold-snackbar">
+      <Transition :css="false" @enter="onSnackbarEnter" @leave="onSnackbarLeave">
         <div
-          v-if="current"
+          v-if="current && currentData"
           ref="snackbarEl"
           :key="current.id"
-          class="pointer-events-auto flex min-h-12 w-full max-w-[600px] items-center gap-2 rounded-xs bg-inverse-surface py-1 ps-4 pe-2 text-inverse-on-surface shadow-elevation-3"
-          role="status"
+          class="m3-scaffold-snackbar pointer-events-auto col-start-1 row-start-1 w-full max-w-[600px]"
+          @mouseenter="hold.enter"
+          @mouseleave="hold.leave"
+          @focusin="hold.focusIn"
+          @focusout="hold.focusOut"
         >
-          <span class="min-w-0 flex-1 py-2.5 text-body-medium">{{ current.message }}</span>
-          <button
-            v-if="current.actionLabel"
-            v-ripple
-            type="button"
-            class="relative shrink-0 rounded-full px-3 py-2.5 text-label-large text-inverse-primary hover:bg-inverse-primary/8 focus-visible:bg-inverse-primary/10 focus-visible:outline-none active:bg-inverse-primary/10"
-            @click="close('action')"
-          >{{ current.actionLabel }}</button>
-          <MIconButton
-            v-if="current.withDismissAction"
-            icon="close"
-            :label="t.close"
-            class="shrink-0 text-inverse-on-surface"
-            @click="close('dismissed')"
-          />
+          <slot name="snackbar" :data="currentData" :perform-action="() => close('action')" :dismiss="() => close('dismissed')">
+            <!-- SnackbarTokens: inverse-surface, 4dp corners, elevation 3, 48dp tall at least. Snackbar.kt: 16dp at
+                 the start, 14dp above and below the text; 8dp at the end, none beside the close button (its own 48dp
+                 touch target spaces it) -->
+            <div
+              class="flex min-h-12 w-full rounded-xs bg-inverse-surface ps-4 text-inverse-on-surface shadow-elevation-3"
+              :class="[
+                current.actionOnNewLine && current.actionLabel ? 'flex-col' : 'items-center gap-2',
+                current.withDismissAction ? 'pe-1' : 'pe-2',
+              ]"
+              role="status"
+            >
+              <span
+                class="min-w-0 py-3.5 text-body-medium"
+                :class="current.actionOnNewLine && current.actionLabel ? 'pe-2' : 'flex-1'"
+              >{{ current.message }}</span>
+              <div
+                v-if="current.actionLabel || current.withDismissAction"
+                class="flex shrink-0 items-center"
+                :class="current.actionOnNewLine && current.actionLabel ? 'self-end pb-1' : ''"
+              >
+                <button
+                  v-if="current.actionLabel"
+                  v-ripple
+                  type="button"
+                  class="relative shrink-0 rounded-full px-3 py-2.5 text-label-large text-inverse-primary hover:bg-inverse-primary/8 focus-visible:bg-inverse-primary/10 focus-visible:outline-none active:bg-inverse-primary/10"
+                  @click="close('action')"
+                >{{ current.actionLabel }}</button>
+                <MIconButton
+                  v-if="current.withDismissAction"
+                  icon="close"
+                  :label="t.close"
+                  class="shrink-0 text-inverse-on-surface"
+                  @click="close('dismissed')"
+                />
+              </div>
+            </div>
+          </slot>
         </div>
       </Transition>
     </div>
@@ -198,19 +281,5 @@ defineExpose({ showSnackbar, dismissSnackbar })
 /* The FAB makes way for a snackbar with the emphasized easing; on its way down it waits for the fade out */
 .m3-scaffold-fab {
   transition: transform 300ms cubic-bezier(0.2, 0, 0, 1);
-}
-/* SnackbarHost's FadeInFadeOut: in over 150ms from 80% scale, out over 75ms */
-.m3-scaffold-snackbar-enter-active {
-  transition: opacity 150ms linear, transform 150ms cubic-bezier(0.2, 0, 0, 1);
-}
-.m3-scaffold-snackbar-leave-active {
-  transition: opacity 75ms linear;
-}
-.m3-scaffold-snackbar-enter-from {
-  opacity: 0;
-  transform: scale(0.8);
-}
-.m3-scaffold-snackbar-leave-to {
-  opacity: 0;
 }
 </style>

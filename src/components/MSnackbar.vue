@@ -3,7 +3,8 @@
  * Renders the toasts shown with `useToast()`. It's mounted for you the first time `useToast()` is called, so you
  * don't place it yourself; its position comes from `useToast().position`.
  */
-import { computed } from "vue";
+import { computed, ref } from "vue";
+import { usePauseOnHover } from "../composables/_pausableTimers";
 import { useToast } from "../composables/useToast";
 import MIcon from "./MIcon.vue";
 import MSpinner from "./MSpinner.vue";
@@ -16,7 +17,11 @@ const props = defineProps<{
 
 const locale = useLocale()
 
-const { toasts, position, dismiss } = useToast();
+const { toasts, position, dismiss, paused, pause, resume } = useToast();
+
+// Nothing closes while the pointer is over the stack or focus is in it (see _pausableTimers.ts)
+const stackEl = ref<HTMLElement | null>(null);
+const hold = usePauseOnHover(stackEl, () => toasts.value.length, pause, resume);
 
 const isTop = computed(() => position.value.startsWith("top"));
 
@@ -95,7 +100,17 @@ const getVariantStyle = (variant: string): VariantStyle =>
 <template>
   <!-- A polite live region from the start (as Compose's SnackbarHost: LiveRegionMode.Polite), so screen readers
        read each new toast as it appears. Not role="status": that implies aria-atomic and would reread them all -->
-  <div :class="containerClass" aria-live="polite" aria-relevant="additions text" aria-atomic="false">
+  <div
+    ref="stackEl"
+    :class="containerClass"
+    aria-live="polite"
+    aria-relevant="additions text"
+    aria-atomic="false"
+    @mouseenter="hold.enter"
+    @mouseleave="hold.leave"
+    @focusin="hold.focusIn"
+    @focusout="hold.focusOut"
+  >
     <TransitionGroup :name="isTop ? 'm3-toast-top' : 'm3-toast-bot'">
       <div v-for="t in toasts" :key="t.id" class="toast-row relative w-full min-w-64 max-w-xs">
         <Transition name="m3-badge">
@@ -161,7 +176,7 @@ const getVariantStyle = (variant: string): VariantStyle =>
             v-if="t.duration > 0"
             class="absolute end-0 bottom-0 start-0 h-0.5 origin-left m3-rtl:origin-right"
             :class="t.color ? 'bg-white/30' : getVariantStyle(t.variant).progress"
-            :style="{ animation: `m3-toast-progress ${t.duration}ms linear forwards` }"
+            :style="{ animation: `m3-toast-progress ${t.duration}ms linear forwards`, animationPlayState: paused ? 'paused' : 'running' }"
           />
         </div>
       </div>

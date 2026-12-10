@@ -1,3 +1,4 @@
+import { createPausableTimers } from './_pausableTimers'
 import { ref, createApp, h, watch } from 'vue'
 import MSnackbar from '../components/MSnackbar.vue'
 
@@ -24,7 +25,9 @@ export interface Toast {
 
 let nextId = 1
 let mounted = false
-const timers = new Map<number, ReturnType<typeof setTimeout>>()
+const timers = createPausableTimers()
+// True while the host is hovered or has focus: every auto-dismiss waits (see _pausableTimers.ts)
+const paused = ref(false)
 
 const toasts = ref<Toast[]>([])
 const position = ref<ToastPosition>('bottom-center')
@@ -41,8 +44,7 @@ function ensureMounted() {
 }
 
 function dismiss(id: number) {
-  const timer = timers.get(id)
-  if (timer) { clearTimeout(timer); timers.delete(id) }
+  timers.clear(id)
   toasts.value = toasts.value.filter((t) => t.id !== id)
 }
 
@@ -75,10 +77,7 @@ function show(
     )
     if (existing) {
       existing.count++
-      const old = timers.get(existing.id)
-      if (old) clearTimeout(old)
-      if (existing.duration > 0)
-        timers.set(existing.id, setTimeout(() => dismiss(existing.id), existing.duration))
+      if (existing.duration > 0) timers.set(existing.id, existing.duration, () => dismiss(existing.id))
       return existing.id
     }
   }
@@ -86,7 +85,7 @@ function show(
   const id = nextId++
   const duration = isLoading ? 0 : (opts.duration ?? (variant === 'error' ? 6000 : 4000))
   toasts.value.push({ id, message, description: opts.description, variant, duration, loading: isLoading, action: opts.action, icon: opts.icon, color: opts.color, count: 1 })
-  if (duration > 0) timers.set(id, setTimeout(() => dismiss(id), duration))
+  if (duration > 0) timers.set(id, duration, () => dismiss(id))
   enforceMax()
   return id
 }
@@ -109,12 +108,11 @@ function update(id: number, patch: Partial<Omit<Toast, 'id'>>) {
   if (!t) return
   Object.assign(t, patch)
   if ('loading' in patch && !patch.loading) {
-    const timer = timers.get(id)
-    if (timer) clearTimeout(timer)
+    timers.clear(id)
     const dur = patch.duration ?? 4000
     if (dur > 0) {
       t.duration = dur
-      timers.set(id, setTimeout(() => dismiss(id), dur))
+      timers.set(id, dur, () => dismiss(id))
     }
   }
 }
@@ -128,6 +126,16 @@ const error = (msg: string, opts?: ToastOptions) => show(msg, 'error', opts ?? {
 const warning = (msg: string, opts?: ToastOptions) => show(msg, 'warning', opts ?? {})
 const info = (msg: string, opts?: ToastOptions) => show(msg, 'info', opts ?? {})
 
+/** Holds every auto-dismiss (the host calls it while hovered or focused); `resume()` picks up where they were */
+function pause() {
+  paused.value = true
+  timers.pause()
+}
+function resume() {
+  paused.value = false
+  timers.resume()
+}
+
 export function useToast() {
-  return { toasts, position, max, show, success, error, warning, info, loading, update, dismiss }
+  return { toasts, position, max, paused, show, success, error, warning, info, loading, update, dismiss, pause, resume }
 }

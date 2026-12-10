@@ -1,11 +1,16 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { usePauseOnHover } from '../composables/_pausableTimers'
 import { useNotification } from '../composables/useNotification'
 import { useLocale } from '../composables/useLocale'
 import MIcon from './MIcon.vue'
 import MSpinner from './MSpinner.vue'
 
-const { notifications, position, dismiss } = useNotification()
+const { notifications, position, dismiss, pause, resume } = useNotification()
+
+// Nothing closes while the pointer is over the stack or focus is in it (see _pausableTimers.ts)
+const stackEl = ref<HTMLElement | null>(null)
+const hold = usePauseOnHover(stackEl, () => notifications.value.length, pause, resume)
 const locale = useLocale()
 
 const isTop = computed(() => position.value.startsWith('top'))
@@ -52,7 +57,17 @@ const getStyle = (variant: string) => variantStyles[variant] ?? variantStyles.in
 <template>
   <!-- A polite live region from the start (as Compose's SnackbarHost: LiveRegionMode.Polite), so screen readers
        read each new notification as it appears. Not role="status": that implies aria-atomic and would reread them all -->
-  <div :class="containerClass" aria-live="polite" aria-relevant="additions text" aria-atomic="false">
+  <div
+    ref="stackEl"
+    :class="containerClass"
+    aria-live="polite"
+    aria-relevant="additions text"
+    aria-atomic="false"
+    @mouseenter="hold.enter"
+    @mouseleave="hold.leave"
+    @focusin="hold.focusIn"
+    @focusout="hold.focusOut"
+  >
     <TransitionGroup :name="isTop ? 'm3-notif-top' : 'm3-notif-bot'">
       <div v-for="n in notifications" :key="n.id" class="notif-row relative w-full min-w-56 max-w-sm">
         <Transition name="m3-badge">

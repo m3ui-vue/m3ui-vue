@@ -229,7 +229,7 @@ export type { NavigationSuiteItem, NavigationSuiteLayout } from './components/MN
 export { default as MListDetail } from './components/MListDetail.vue'
 export { default as MSupportingPane } from './components/MSupportingPane.vue'
 export { default as MScaffold } from './components/MScaffold.vue'
-export type { ScaffoldSnackbarOptions, ScaffoldSnackbarResult } from './components/MScaffold.vue'
+export type { ScaffoldSnackbarOptions, ScaffoldSnackbarResult, ScaffoldSnackbarData } from './components/MScaffold.vue'
 export { default as MVirtualList } from './components/MVirtualList.vue'
 export { default as MCommentThread } from './components/MCommentThread.vue'
 export type { CommentItem, CommentAuthor } from './components/_commentThread'

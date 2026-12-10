@@ -203,11 +203,18 @@ describe('pane resizing', () => {
       slots: { list: '<p class="list">list</p>', detail: '<p class="detail">detail</p>' },
       attachTo: document.body,
     })
+  // Pointer events at given times (ms): synthetic ones are dispatched microseconds apart, a fling of millions of px/s
+  const at = (type: string, clientX: number, t: number) => {
+    const e = new PointerEvent(type, { clientX, button: 0, bubbles: true })
+    Object.defineProperty(e, 'timeStamp', { value: t })
+    return e
+  }
+  // A drag that stops before the release (no fling)
   const drag = async (handle: HTMLElement, dx: number) => {
-    handle.dispatchEvent(new PointerEvent('pointerdown', { clientX: 500, button: 0, bubbles: true }))
-    handle.dispatchEvent(new PointerEvent('pointermove', { clientX: 500 + dx / 2, bubbles: true }))
-    handle.dispatchEvent(new PointerEvent('pointermove', { clientX: 500 + dx, bubbles: true }))
-    handle.dispatchEvent(new PointerEvent('pointerup', { clientX: 500 + dx, bubbles: true }))
+    handle.dispatchEvent(at('pointerdown', 500, 1000))
+    handle.dispatchEvent(at('pointermove', 500 + dx / 2, 1200))
+    handle.dispatchEvent(at('pointermove', 500 + dx, 1400))
+    handle.dispatchEvent(at('pointerup', 500 + dx, 1600))
     await nextTick()
   }
 
@@ -222,6 +229,42 @@ describe('pane resizing', () => {
     await drag(handle!, 100)
     expect(list!.style.width).toBe('488px')
     expect(w.emitted('resize')![0]).toEqual(['50%'])
+    w.unmount()
+  })
+
+  it('a fling carries on before settling: the anchor closest to where it would stop', async () => {
+    const w = listDetail()
+    await nextTick()
+    const [list, handle] = Array.from(w.element.children) as HTMLElement[]
+    // 360 → 380 in 20ms, released while moving: 1000px/s, which coasts to ~630: '50%' (488), not the next anchor (412)
+    handle!.dispatchEvent(at('pointerdown', 500, 1000))
+    handle!.dispatchEvent(at('pointermove', 510, 1010))
+    handle!.dispatchEvent(at('pointermove', 520, 1020))
+    handle!.dispatchEvent(at('pointerup', 520, 1020))
+    await nextTick()
+    expect(list!.style.width).toBe('488px')
+    // Resting 50ms before lifting is no fling (VelocityTracker's 40ms): 488 → 520 settles back to 488
+    handle!.dispatchEvent(at('pointerdown', 500, 2000))
+    handle!.dispatchEvent(at('pointermove', 516, 2050))
+    handle!.dispatchEvent(at('pointermove', 532, 2080))
+    handle!.dispatchEvent(at('pointerup', 532, 2130))
+    await nextTick()
+    expect(list!.style.width).toBe('488px')
+    w.unmount()
+  })
+
+  it('the handle has a 48dp touch target, kept inside the layout at an edge', async () => {
+    const w = listDetail()
+    await nextTick()
+    const handle = w.element.children[1] as HTMLElement
+    const hit = () => handle.querySelector('span[aria-hidden]')!.className
+    expect(hit()).toContain('-start-3 -end-3')
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+    await nextTick()
+    expect(hit()).toContain('start-0 -end-6')
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+    await nextTick()
+    expect(hit()).toContain('-start-6 end-0')
     w.unmount()
   })
 
@@ -353,6 +396,148 @@ describe('extra pane', () => {
     expect([shown(paneOf(w as never, 'main')), shown(paneOf(w as never, 'sup')), paneOf(w as never, 'ex').style.display]).toEqual([false, false, ''])
     await w.setProps({ showExtra: false })
     expect(paneOf(w as never, 'ex').style.display).toBe('none')
+    w.unmount()
+  })
+})
+
+describe('levitated panes', () => {
+  const finish = (el: Element) => el.getAnimations().forEach((a) => a.finish())
+  const settle = async () => {
+    await nextTick()
+    await nextTick()
+  }
+  const escape = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+
+  const listDetail = (props = {}) =>
+    mount(MListDetail, {
+      props: { detailAdapt: 'levitate', ...props },
+      slots: {
+        list: '<p class="list">list</p>',
+        detail: `<template #detail="{ levitated }"><p class="detail">{{ levitated }}</p></template>`,
+        extra: '<p class="ex">extra</p>',
+      },
+      attachTo: document.body,
+    })
+  const paneOf = (w: { find: (s: string) => { element: Element } }, cls: string) => w.find(`.${cls}`).element.parentElement as HTMLElement
+
+  it('MListDetail: one pane, the detail floats over the list with a scrim, on the modal layer', async () => {
+    const w = listDetail()
+    await resize(700)
+    await w.setProps({ showDetail: true })
+    await settle()
+    const list = paneOf(w, 'list')
+    const detail = paneOf(w, 'detail')
+    // The list stays the pane under it instead of hiding
+    expect(list.hasAttribute('inert')).toBe(false)
+    expect(detail.hasAttribute('inert')).toBe(false)
+    expect(w.find('.detail').text()).toBe('true')
+    // Compose's default levitated size (360×420dp), centered, above the scrim
+    expect(detail.style.width).toBe('360px')
+    expect(detail.style.height).toBe('420px')
+    expect(detail.className).toContain('my-auto mx-auto')
+    expect(Number(detail.style.zIndex)).toBeGreaterThan(200)
+    const scrim = detail.previousElementSibling as HTMLElement
+    expect(scrim.className).toContain('bg-scrim/32')
+    // Fades in (PaneMotion.EnterAsModal)
+    expect(detail.getAnimations().length).toBeGreaterThan(0)
+    finish(detail)
+    finish(scrim)
+
+    scrim.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(w.emitted('update:showDetail')![0]).toEqual([false])
+    await w.setProps({ showDetail: false })
+    await settle()
+    // Fades out in place, then goes back to its hidden spot
+    expect(detail.hasAttribute('inert')).toBe(true)
+    expect(detail.style.width).toBe('360px')
+    finish(detail)
+    finish(scrim)
+    await settle()
+    expect(detail.classList.contains('m3-ld-detail-hidden')).toBe(true)
+    expect(detail.style.width).toBe('')
+    expect(w.find('.bg-scrim\\/32').exists()).toBe(false)
+
+    // Escape dismisses it too
+    await w.setProps({ showDetail: true })
+    await settle()
+    escape()
+    expect(w.emitted('update:showDetail')![1]).toEqual([false])
+    w.unmount()
+  })
+
+  it('MListDetail: alignment, no scrim, and two panes side by side as before', async () => {
+    const w = listDetail({ showDetail: true, levitateAlign: 'bottom-end', levitateScrim: false, levitateWidth: '100%', levitateHeight: '50%' })
+    await resize(700)
+    await settle()
+    const detail = paneOf(w, 'detail')
+    expect(detail.className).toContain('mt-auto')
+    expect(detail.className).toContain('ms-auto')
+    expect(detail.style.height).toBe('50%')
+    expect(w.find('.bg-scrim\\/32').exists()).toBe(false)
+    await resize(1000)
+    await settle()
+    expect(detail.style.width).toBe('')
+    expect(detail.className).toContain('flex-1')
+    expect(w.find('.detail').text()).toBe('false')
+    w.unmount()
+  })
+
+  it('MListDetail: a levitated extra pane floats over the detail', async () => {
+    const w = listDetail({ detailAdapt: 'hide', extraAdapt: 'levitate', showDetail: true, showExtra: true })
+    await resize(700)
+    await settle()
+    expect(paneOf(w, 'detail').hasAttribute('inert')).toBe(false)
+    expect(paneOf(w, 'list').hasAttribute('inert')).toBe(true)
+    const extra = paneOf(w, 'ex')
+    expect(extra.hasAttribute('inert')).toBe(false)
+    expect(extra.style.width).toBe('360px')
+    escape()
+    expect(w.emitted('update:showExtra')![0]).toEqual([false])
+    w.unmount()
+  })
+
+  const supporting = (props = {}) =>
+    mount(MSupportingPane, {
+      props: { singlePane: 'levitate', ...props },
+      slots: {
+        main: '<p class="main">main</p>',
+        supporting: `<template #supporting="{ levitated }"><p class="sup">{{ levitated }}</p></template>`,
+        extra: '<p class="ex">extra</p>',
+      },
+      attachTo: document.body,
+    })
+
+  it("MSupportingPane: singlePane='levitate' floats the supporting pane over the main one while open", async () => {
+    const w = supporting()
+    await resize(500)
+    expect(w.find('.sup').exists()).toBe(false)
+    await w.setProps({ open: true })
+    await settle()
+    expect(w.find('.sup').text()).toBe('true')
+    const pane = paneOf(w, 'sup')
+    expect(pane.style.width).toBe('360px')
+    expect(Number(pane.style.zIndex)).toBeGreaterThan(200)
+    // Pinned to the visible part of the column, which doesn't scroll under the scrim
+    expect(pane.parentElement!.parentElement!.className).toContain('sticky')
+    expect(w.classes()).toContain('overflow-hidden')
+    expect(paneOf(w, 'main').classList.contains('hidden')).toBe(false)
+    escape()
+    expect(w.emitted('update:open')![0]).toEqual([false])
+    // Two panes: beside the main one as before
+    await resize(1000)
+    await settle()
+    expect(w.find('.sup').text()).toBe('false')
+    w.unmount()
+  })
+
+  it('MSupportingPane: a levitated extra pane leaves the main pane in place', async () => {
+    const w = supporting({ singlePane: 'below', extraAdapt: 'levitate', showExtra: true })
+    await resize(500)
+    await settle()
+    expect(paneOf(w, 'main').classList.contains('hidden')).toBe(false)
+    expect(paneOf(w, 'ex').style.width).toBe('360px')
+    w.find('.bg-scrim\\/32').element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(w.emitted('update:showExtra')![0]).toEqual([false])
     w.unmount()
   })
 })

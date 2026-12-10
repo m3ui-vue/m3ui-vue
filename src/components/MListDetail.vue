@@ -5,19 +5,22 @@
  * detail sliding in over the list when you open an item and back out on `back()`. It measures its own width, so
  * it adapts inside a column or a dialog too. Both panes stay mounted, so the list keeps its scroll position. It
  * has no default size: give it a height so each pane scrolls on its own. With `resizable`, a drag handle between
- * the panes resizes the list, settling to the closest anchor (M3's pane expansion).
+ * the panes resizes the list, settling to the closest anchor (M3's pane expansion). With `detail-adapt="levitate"` (or
+ * `extra-adapt`), a one-pane layout floats that pane over the others instead of replacing them (M3's levitate
+ * adapt strategy), over a scrim that dismisses it like Escape does.
  *
  * @slot list The list pane. Scrolls on its own and keeps its scroll position while the detail is open
- * @slot detail The detail pane. back() returns to the list; show a back button only when !twoPane
- * @slot extra An optional third pane with supplementary content (a task list, a mini calendar…), shown while `showExtra` is true: beside the other two from 1200px, beside the detail from 840px, alone below that. close() hides it
- * @event update:showDetail Emitted with false when the detail slot calls back()
- * @event update:showExtra Emitted with false when the extra slot calls close()
+ * @slot detail The detail pane. back() returns to the list; show a back button only when !twoPane. `levitated` is true while it floats over the list
+ * @slot extra An optional third pane with supplementary content (a task list, a mini calendar…), shown while `showExtra` is true: beside the other two from 1200px, beside the detail from 840px, alone below that (or floating over the others with `extra-adapt="levitate"`). close() hides it
+ * @event update:showDetail Emitted with false when the detail slot calls back(), or a levitated detail is dismissed (scrim, Escape)
+ * @event update:showExtra Emitted with false when the extra slot calls close(), or a levitated extra pane is dismissed (scrim, Escape)
  * @event resize Emitted with the anchor a pane resize settled to
  */
 import { computed, ref, useSlots } from 'vue'
 import MDragHandle from './MDragHandle.vue'
 import { useWindowSizeClass } from '../composables/useWindowSizeClass'
 import { usePaneResize, type PaneAnchor } from '../composables/_usePaneResize'
+import { LEVITATE_HEIGHT, LEVITATE_WIDTH, levitateAlignClasses, useLevitatedPane, type LevitateAlign } from '../composables/_useLevitatedPane'
 import { useLocale } from '../composables/useLocale'
 
 /*
@@ -42,16 +45,28 @@ const props = withDefaults(defineProps<{
   anchors?: PaneAnchor[]
   /** Remembers the resized width in localStorage under this key. Without it, a resize lasts until the page reloads. */
   resizeKey?: string
-}>(), { showDetail: false, showExtra: false, resizable: false })
+  /** One pane, detail open: `'hide'` shows the detail instead of the list; `'levitate'` floats it over the list (M3's `AdaptStrategy.Levitate`). */
+  detailAdapt?: 'hide' | 'levitate'
+  /** One pane, extra pane open: `'hide'` shows it instead of the others; `'levitate'` floats it over them. */
+  extraAdapt?: 'hide' | 'levitate'
+  /** Where a levitated pane sits in the layout. `start`/`end` follow the text direction. */
+  levitateAlign?: LevitateAlign
+  /** A scrim behind a levitated pane: blocks the panes under it (focus stays in the levitated one) and dismisses it on click. */
+  levitateScrim?: boolean
+  /** Levitated pane width, capped to the layout. Defaults to M3's 360px. */
+  levitateWidth?: string
+  /** Levitated pane height, capped to the layout. Defaults to M3's 420px. */
+  levitateHeight?: string
+}>(), { showDetail: false, showExtra: false, resizable: false, detailAdapt: 'hide', extraAdapt: 'hide', levitateAlign: 'center', levitateScrim: true })
 
 const emit = defineEmits<{ 'update:showDetail': [boolean]; 'update:showExtra': [boolean]; resize: [PaneAnchor] }>()
 
 defineSlots<{
   list?: (props: { twoPane: boolean }) => unknown
   /** `back()` returns to the list (sets `showDetail` to false). */
-  detail?: (props: { twoPane: boolean; back: () => void }) => unknown
+  detail?: (props: { twoPane: boolean; back: () => void; levitated: boolean }) => unknown
   /** `close()` hides the extra pane (sets `showExtra` to false). */
-  extra?: (props: { twoPane: boolean; close: () => void }) => unknown
+  extra?: (props: { twoPane: boolean; close: () => void; levitated: boolean }) => unknown
 }>()
 const slots = useSlots()
 
@@ -95,11 +110,56 @@ const resize = usePaneResize({
 })
 const listCollapsed = computed(() => resizing.value && resize.collapsed.value === 'pane')
 const detailCollapsed = computed(() => resizing.value && resize.collapsed.value === 'other')
+// The handle's touch target: 48dp centered on it, shifted inward when it sits at an edge of the layout
+// (ThreePaneScaffold's measureAndPlaceDragHandleIfNeeded keeps the whole 48dp inside)
+const handleHit = computed(() =>
+  resize.collapsed.value === 'pane' ? 'start-0 -end-6' : resize.collapsed.value === 'other' ? '-start-6 end-0' : '-start-3 -end-3',
+)
 
-// One pane: both stay mounted (the list keeps its scroll position and the detail its state),
-// the hidden one is moved aside, made invisible and `inert`.
-const listHidden = computed(() => (!twoPane.value && (props.showDetail || extraOpen.value)) || listOut.value || listCollapsed.value)
-const detailHidden = computed(() => (!twoPane.value && (!props.showDetail || extraOpen.value)) || detailCollapsed.value)
+// One pane: which pane fills the layout (calculateThreePaneScaffoldValue): the current destination,
+// unless its strategy is to levitate, then the one before it. A levitated pane floats on top.
+const extraBase = computed(() => extraOpen.value && props.extraAdapt !== 'levitate')
+const detailBase = computed(() => !extraBase.value && props.showDetail && props.detailAdapt !== 'levitate')
+const extraFloats = computed(() => !twoPane.value && extraOpen.value && props.extraAdapt === 'levitate')
+// A pane that can only levitate stays hidden when it isn't the current destination
+const detailFloats = computed(() => !twoPane.value && !extraOpen.value && props.showDetail && props.detailAdapt === 'levitate')
+
+const detailEl = ref<HTMLElement>()
+const extraEl = ref<HTMLElement>()
+const detailScrimEl = ref<HTMLElement>()
+const extraScrimEl = ref<HTMLElement>()
+const detailLev = useLevitatedPane({
+  active: () => detailFloats.value,
+  snap: () => twoPane.value,
+  pane: detailEl,
+  scrim: detailScrimEl,
+  modal: () => props.levitateScrim,
+  dismiss: back,
+})
+const extraLev = useLevitatedPane({
+  active: () => extraFloats.value,
+  snap: () => twoPane.value,
+  pane: extraEl,
+  scrim: extraScrimEl,
+  modal: () => props.levitateScrim,
+  dismiss: closeExtra,
+})
+const detailLevitated = computed(() => detailLev.shown.value && !twoPane.value)
+const extraLevitated = computed(() => extraLev.shown.value && !twoPane.value)
+const levitateClass = computed(() => [levitateAlignClasses(props.levitateAlign), 'rounded-lg bg-surface-container-highest shadow-elevation-5'])
+const levitateStyle = (layer: number) => ({
+  width: props.levitateWidth ?? LEVITATE_WIDTH,
+  height: props.levitateHeight ?? LEVITATE_HEIGHT,
+  maxWidth: '100%',
+  maxHeight: '100%',
+  zIndex: layer,
+})
+
+// One pane: all stay mounted (the list keeps its scroll position and the detail its state),
+// the hidden ones are moved aside, made invisible and `inert`.
+const listHidden = computed(() => (!twoPane.value && (extraBase.value || detailBase.value)) || listOut.value || listCollapsed.value)
+const detailHidden = computed(() => (!twoPane.value && !detailBase.value && !detailFloats.value) || detailCollapsed.value)
+const extraHidden = computed(() => (twoPane.value ? !extraOpen.value : !extraBase.value && !extraFloats.value))
 </script>
 
 <template>
@@ -125,34 +185,57 @@ const detailHidden = computed(() => (!twoPane.value && (!props.showDetail || ext
       :aria-valuenow="resize.position.value"
       aria-valuemin="0"
       aria-valuemax="100"
-      class="group flex w-6 shrink-0 cursor-col-resize items-center justify-center outline-none"
+      class="group relative z-1 flex w-6 shrink-0 cursor-col-resize items-center justify-center outline-none"
       style="touch-action: none"
       v-on="resize.handlers"
     >
+      <!-- The 48dp touch target (minimumInteractiveComponentSize) reaches 12dp into each pane, and stays 48dp at an edge -->
+      <span class="absolute inset-y-0" :class="handleHit" aria-hidden="true" />
       <MDragHandle
         :dragging="resize.dragging.value"
         class="group-focus-visible:[&>span]:outline-2 group-focus-visible:[&>span]:outline-offset-2 group-focus-visible:[&>span]:outline-secondary"
       />
     </div>
     <div
-      class="min-h-0 min-w-0 flex-1 overflow-auto"
-      :class="twoPane ? detailCollapsed && 'invisible' : ['m3-ld-pane absolute inset-0', detailHidden && 'm3-ld-detail-hidden']"
+      v-if="detailLevitated && levitateScrim"
+      ref="detailScrimEl"
+      class="absolute inset-0 bg-scrim/32"
+      :class="!detailFloats && 'pointer-events-none'"
+      :style="{ zIndex: detailLev.layer.value }"
+      aria-hidden="true"
+      @click="back"
+    />
+    <div
+      ref="detailEl"
+      class="min-h-0 min-w-0 overflow-auto"
+      :class="detailLevitated ? levitateClass : ['flex-1', twoPane ? detailCollapsed && 'invisible' : ['m3-ld-pane absolute inset-0', detailHidden && 'm3-ld-detail-hidden', detailLev.instant.value && 'm3-ld-instant']]"
+      :style="detailLevitated ? levitateStyle(detailLev.layer.value) : undefined"
       :inert="detailHidden || undefined"
       :aria-hidden="detailHidden || undefined"
     >
-      <slot name="detail" :two-pane="twoPane" :back="back" />
+      <slot name="detail" :two-pane="twoPane" :back="back" :levitated="detailFloats" />
     </div>
     <template v-if="$slots.extra">
       <!-- With resizing the root has no gap: the handle is the first spacer, this the second -->
       <div v-if="extraInRow && resizing" class="w-6 shrink-0" aria-hidden="true" />
       <div
+        v-if="extraLevitated && levitateScrim"
+        ref="extraScrimEl"
+        class="absolute inset-0 bg-scrim/32"
+        :class="!extraFloats && 'pointer-events-none'"
+        :style="{ zIndex: extraLev.layer.value }"
+        aria-hidden="true"
+        @click="closeExtra"
+      />
+      <div
+        ref="extraEl"
         class="min-h-0 overflow-auto"
-        :class="twoPane ? ['shrink-0', !extraOpen && 'hidden'] : ['m3-ld-pane absolute inset-0', !extraOpen && 'm3-ld-detail-hidden']"
-        :style="extraInRow ? { width: extraW } : undefined"
-        :inert="!extraOpen || undefined"
-        :aria-hidden="!extraOpen || undefined"
+        :class="extraLevitated ? levitateClass : twoPane ? ['shrink-0', !extraOpen && 'hidden'] : ['m3-ld-pane absolute inset-0', extraHidden && 'm3-ld-detail-hidden', extraLev.instant.value && 'm3-ld-instant']"
+        :style="extraInRow ? { width: extraW } : extraLevitated ? levitateStyle(extraLev.layer.value) : undefined"
+        :inert="extraHidden || undefined"
+        :aria-hidden="extraHidden || undefined"
       >
-        <slot name="extra" :two-pane="twoPane" :close="closeExtra" />
+        <slot name="extra" :two-pane="twoPane" :close="closeExtra" :levitated="extraFloats" />
       </div>
     </template>
   </div>
@@ -183,6 +266,10 @@ const detailHidden = computed(() => (!twoPane.value && (!props.showDetail || ext
     transform 0.4s cubic-bezier(0.2, 0, 0, 1),
     opacity 0.2s linear 0.2s,
     visibility 0s 0.4s;
+}
+/* Back in place after a levitated pane's exit fade: hidden right away, no slide */
+.m3-ld-instant {
+  transition: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .m3-ld-pane,

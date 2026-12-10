@@ -4,9 +4,12 @@ import { isRtl, logicalKey } from './_rtl'
 
 /**
  * Pane resizing for the two-pane adaptive layouts (MListDetail, MSupportingPane), after androidx
- * material3-adaptive's `PaneExpansionState`: the user drags the handle in the 24dp spacer; on release the pane
- * settles to the closest anchor, or, flung past 200px/s, to the closest anchor in the fling's direction
- * (`getPositionOfTheClosestAnchor`), with Compose's default anchoring spring (dampingRatio 0.8, stiffness 380).
+ * material3-adaptive's `PaneExpansionState`: the user drags the handle in the 24dp spacer; on release the fling
+ * carries on (`settleToAnchorIfNeeded` runs the scrollable fling first) and the pane settles to the anchor closest
+ * to where it would stop; a fling that runs into an edge with velocity to spare (still past 200px/s) settles to
+ * the closest anchor in its direction (`getPositionOfTheClosestAnchor`). Compose's default anchoring spring
+ * (dampingRatio 0.8, stiffness 380). The fling is an exponential decay (like MCarousel's), approximating
+ * Android's spline-based one, and it isn't played on its own: the spring starts at the release with its velocity.
  * A tap or Enter on the handle goes to the next wider anchor (the first one after the widest).
  *
  * Departure: Compose's anchors place the end of the *first* pane; here they're the width of the side pane
@@ -23,6 +26,8 @@ const DAMPING = 0.8
 const VELOCITY_THRESHOLD = 200
 const SUBSTEP = 0.004
 const TAP_SLOP = 4
+/** Exponential fling decay rate (1/s): a release at v px/s would travel v / FLING_FRICTION px */
+const FLING_FRICTION = 4
 
 export function usePaneResize(o: {
   /** The resized pane */
@@ -169,10 +174,15 @@ let busy = false // dragging or settling: the watcher below leaves the width alo
   function settleAnchor(velocity: number): PaneAnchor {
     const list = anchors()
     const max = avail()
+    // Where the fling stops, and the velocity left if it hits an edge first (v - k·distance for an exponential decay)
+    let at = px + velocity / FLING_FRICTION
+    let left = 0
+    if (at > max) { left = velocity - FLING_FRICTION * (max - px); at = max }
+    else if (at < 0) { left = velocity + FLING_FRICTION * px; at = 0 }
     const cost = (a: PaneAnchor) => {
-      const delta = resolve(a) - px
-      if (velocity >= VELOCITY_THRESHOLD) return delta < 0 ? max - delta : delta
-      if (velocity <= -VELOCITY_THRESHOLD) return delta > 0 ? max + delta : -delta
+      const delta = resolve(a) - at
+      if (left >= VELOCITY_THRESHOLD) return delta < 0 ? max - delta : delta
+      if (left <= -VELOCITY_THRESHOLD) return delta > 0 ? max + delta : -delta
       return Math.abs(delta)
     }
     return list.reduce((best, a) => (cost(a) < cost(best) ? a : best), list[0]!)
@@ -229,12 +239,13 @@ let busy = false // dragging or settling: the watcher below leaves the width alo
       animateTo(nextAnchor())
       return
     }
-    // Velocity over the last ~100ms of movement
-    const recent = samples.filter((s) => e.timeStamp - s.t <= 100)
-    const first = recent[0] ?? samples[0]!
+    // Velocity over the last 100ms of movement (VelocityTracker's horizon); none once the pointer has rested
+    // 40ms before lifting (AssumePointerMoveStoppedMilliseconds)
     const last = samples[samples.length - 1]!
-    const dt = (last.t - first.t) / 1000
-    const velocity = dt > 0 ? (last.px - first.px) / dt : 0
+    const recent = samples.filter((s) => e.timeStamp - s.t <= 100)
+    const first = recent[0]
+    const dt = first ? (last.t - first.t) / 1000 : 0
+    const velocity = dt > 0 && e.timeStamp - last.t <= 40 ? (last.px - first!.px) / dt : 0
     animateTo(settleAnchor(velocity), velocity)
   }
   function onPointerCancel() {

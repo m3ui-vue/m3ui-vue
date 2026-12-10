@@ -8,6 +8,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [2.0.0] - Unreleased
 
 ### Added
+- MToolbar `hideOnScroll` and `hideDirection` (bottom / top / start / end): the whole toolbar follows the scroll off an edge and back, settling to the nearer end when the scroll stops (Compose's `exitAlwaysScrollBehavior`). Keyboard focus inside brings it back and keeps it shown and expanded, with `collapseOnScroll` too
 - MMenu / MContextMenu `choiceGap` (not M3, off by default): 2dp between consecutive selectable / checkable items, so several on ones don't touch (Compose stacks them flush)
 - MMenu `disabled`: neither the trigger nor `v-model` opens it, and disabling an open menu closes it
 - MContextMenu `maxHeight`, `disabled` (the browser's own menu shows instead) and `longPress`

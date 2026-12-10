@@ -10,6 +10,7 @@
  */
 import MPortal from './_MPortal.vue'
 import MSelectModal from './_MSelectModal.vue'
+import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD, selectOptionClasses, selectOptionRadius } from '../composables/_selectMenuStyle'
 import { useSelectField, sameValue, type SelectFieldBaseProps } from '../composables/_useSelectField'
 import { computed, ref, watch, nextTick } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
@@ -35,6 +36,7 @@ const props = withDefaults(
     modelValue: undefined,
     variant: 'filled',
     mode: 'docked',
+    expressiveMenu: true,
     disabled: false,
     required: false,
     clearable: false,
@@ -350,7 +352,8 @@ defineExpose({
         ref="dropdownEl"
         role="listbox"
         :aria-label="label || undefined"
-        class="fixed z-500 max-h-60 overflow-auto rounded-xs bg-surface-container py-1 shadow-elevation-2"
+        class="fixed z-500 max-h-60 overflow-auto shadow-elevation-2"
+        :class="expressiveMenu ? `${SELECT_PANEL_EXPRESSIVE} py-2` : `${SELECT_PANEL_STANDARD} py-1`"
         :style="dropPos"
       >
         <div
@@ -361,23 +364,25 @@ defineExpose({
           :aria-selected="eq(opt.value, modelValue)"
           :aria-disabled="opt.disabled || undefined"
           data-option
-          class="flex cursor-pointer items-center gap-3 px-4 py-3 text-body-large"
-          :class="[
-            opt.disabled
-              ? 'cursor-not-allowed opacity-38 text-on-surface'
-              : 'text-on-surface hover:bg-on-surface/8',
-            eq(opt.value, modelValue) ? 'bg-secondary-container text-on-secondary-container font-medium' : '',
-            getEnabledIndex(opt) === highlightIndex && !opt.disabled ? 'bg-on-surface/12' : '',
-          ]"
+          :class="expressiveMenu
+            ? selectOptionClasses({ on: eq(opt.value, modelValue), disabled: opt.disabled, highlighted: getEnabledIndex(opt) === highlightIndex })
+            : [
+              'flex cursor-pointer items-center gap-3 px-4 py-3 text-body-large',
+              opt.disabled ? 'cursor-not-allowed opacity-38 text-on-surface' : 'text-on-surface hover:bg-on-surface/8',
+              eq(opt.value, modelValue) ? 'bg-secondary-container text-on-secondary-container font-medium' : '',
+              getEnabledIndex(opt) === highlightIndex && !opt.disabled ? 'bg-on-surface/12' : '',
+            ]"
+          :style="expressiveMenu ? { borderRadius: selectOptionRadius(i, filteredOptions.length, eq(opt.value, modelValue)) } : undefined"
           @mousedown.prevent="select(opt)"
         >
           <MIcon
             v-if="eq(opt.value, modelValue)"
             name="check"
-            :size="18"
-            class="shrink-0 text-on-secondary-container"
+            :size="expressiveMenu ? 20 : 18"
+            class="shrink-0"
+            :class="expressiveMenu ? '' : 'text-on-secondary-container'"
           />
-          <span v-else class="w-[18px] shrink-0" />
+          <span v-else-if="!expressiveMenu" class="w-[18px] shrink-0" />
           {{ opt.label }}
         </div>
         <p

@@ -35,8 +35,8 @@ describe('MMultiSelect keyboard', () => {
     const list = document.body.querySelector('[role="listbox"]')!
     expect(list.getAttribute('aria-multiselectable')).toBe('true')
     expect(list.querySelectorAll('[role="option"]').length).toBe(4)
-    // the checkbox is only a look: it isn't focusable
-    expect(list.querySelector('[inert] input')).not.toBeNull()
+    // expressive (default): checked items, no checkbox; the baseline menu's checkbox is only a look (see selectExpressiveMenu.test)
+    expect(list.querySelector('input[type="checkbox"]')).toBeNull()
   })
 
   it('arrows move (past disabled), Enter and Space toggle and keep it open', async () => {

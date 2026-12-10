@@ -29,6 +29,12 @@ export interface SelectFieldBaseProps {
   variant?: 'filled' | 'outlined'
   /** The expressive look (Compose's `roundedShape` + `tonalColors()`): 12dp corners all round; filled on `surface-container` with no indicator line, outlined with an `outline-variant` border and its label inside the box */
   tonal?: boolean
+  /**
+   * The docked list in M3 Expressive's look (Compose's ExposedDropdownMenuSample): 16dp corners on
+   * `surface-container-low`, options shaped by their place, the selected ones on `tertiary-container` with a check.
+   * `false` for the baseline menu (4dp corners, flat rows)
+   */
+  expressiveMenu?: boolean
   /** Dropdown mode: docked (inline) or modal (dialog) */
   mode?: 'docked' | 'modal'
   /** Disables the field */

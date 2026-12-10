@@ -364,6 +364,8 @@ watch(() => [props.variant, props.flexible, hasSubtitle.value, props.collapsedHe
 
 // Single row: elevated, or scrolled under while a scroll behavior is set
 const scrolledLook = computed(() => props.elevated || (!twoRow.value && scrolled.value))
+// TopAppBarTitleInset: without a navigation icon the title box starts 12dp in (the row's 4dp + this 8dp)
+const titleInset = computed(() => (props.navigationIcon || slots.navigation ? '' : 'ms-2'))
 </script>
 
 <template>
@@ -388,17 +390,18 @@ const scrolledLook = computed(() => props.elevated || (!twoRow.value && scrolled
     ]"
   >
     <!-- Top row — 64dp per M3's TopAppBarSmall/collapsed-Medium/collapsed-Large tokens.
-         px-2: TopAppBarHorizontalPadding (4dp) + the 4dp IconButton() gets for free from
-         Modifier.minimumInteractiveComponentSize() centering its 40dp visible container inside
-         a 48dp touch target — MIconButton doesn't implement that invisible expansion, so it's
-         folded into this row padding instead to land the icon glyph at the real 16dp inset.
-         The title box starts after that 48dp target (or at TopAppBarTitleInset, 12dp, without a navigation icon) and
-         has 4dp of padding of its own: with the 4dp folded in as well, the title's px-2 puts the text at 56 / 16dp.
+         px-1: TopAppBarHorizontalPadding (4dp) at both ends. IconButton()s take a 48dp box
+         (Modifier.minimumInteractiveComponentSize()) around their 40dp container, and so does MIconButton (its
+         minimum-interactive margin), which lands the navigation icon's glyph at 16dp and puts the actions 48dp
+         apart with no gap (the actions are a plain Row in Compose).
+         The title box starts after the navigation box (4dp + its content), or at TopAppBarTitleInset, 12dp, without
+         one (max(TopAppBarTitleInset, navigation): an 8px start margin after the row's 4dp). The title box then has
+         4dp of padding of its own, which puts the text at 56 / 16dp.
          A centered title is centered on the whole row: a grid with equal side columns, which give way only when the
          navigation icon or the actions need more room (as TopAppBarMeasurePolicy shifts the title then).
          A single-row bar's row is capped by the (shrinking) bar, keeping its content centered as it hides. -->
     <div
-      class="shrink-0 items-center px-2"
+      class="shrink-0 items-center px-1"
       :class="[twoRow ? '' : 'max-h-full', centered ? 'grid grid-cols-[1fr_auto_1fr] justify-items-start' : 'flex']"
       :style="{ height: `${collapsedH}px` }"
     >
@@ -416,8 +419,8 @@ const scrolledLook = computed(() => props.elevated || (!twoRow.value && scrolled
       <!-- Title: center or small variant, with an optional subtitle -->
       <div
         v-if="!twoRow"
-        class="flex min-w-0 flex-1 flex-col justify-center px-2"
-        :class="centered ? 'col-start-2 row-start-1 items-center justify-self-stretch text-center' : ''"
+        class="flex min-w-0 flex-1 flex-col justify-center px-1"
+        :class="centered ? 'col-start-2 row-start-1 items-center justify-self-stretch text-center' : titleInset"
       >
         <h1 class="w-full truncate text-title-large text-on-surface">
           <slot name="title" :expanded="false">{{ title }}</slot>
@@ -431,8 +434,8 @@ const scrolledLook = computed(() => props.elevated || (!twoRow.value && scrolled
       <div
         v-else
         ref="smallTitleEl"
-        class="flex min-w-0 flex-1 flex-col justify-center px-2"
-        :class="centered ? 'col-start-2 row-start-1 items-center justify-self-stretch text-center' : ''"
+        class="flex min-w-0 flex-1 flex-col justify-center px-1"
+        :class="centered ? 'col-start-2 row-start-1 items-center justify-self-stretch text-center' : titleInset"
         style="opacity: 0"
         :aria-hidden="!collapsedHalf || undefined"
       >
@@ -448,7 +451,7 @@ const scrolledLook = computed(() => props.elevated || (!twoRow.value && scrolled
       <!-- min-w-0: an MAppBarRow in here can shrink to the room left and collapse into its ⋮ menu -->
       <div
         v-if="$slots.actions"
-        class="flex min-w-0 items-center gap-1"
+        class="flex min-w-0 items-center"
         :class="centered ? 'col-start-3 row-start-1 justify-self-end' : ''"
       >
         <slot name="actions" />

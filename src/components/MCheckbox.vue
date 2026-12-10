@@ -9,9 +9,9 @@
  * @event update:modelValue Emitted with the new checked state.
  * @event blur Emitted when the checkbox loses focus
  */
-import { TOUCH_TARGET } from '../composables/_touchTarget'
+import { MIN_INTERACTIVE, TOUCH_TARGET, minInteractiveVars } from '../composables/_touchTarget'
 import { vRipple } from '../directives/vRipple'
-import { computed, onUnmounted, ref, watch } from "vue";
+import { computed, onUnmounted, ref, useSlots, watch } from "vue";
 import { DEFAULT_SPATIAL, useSpring } from "../composables/_useSpring";
 import { useSplitAttrs } from '../composables/_splitAttrs'
 import { useFieldValidation } from "../composables/_useFieldValidation";
@@ -160,6 +160,9 @@ defineExpose({
   /** Hides its validation error (until the next check) */
   resetValidation: validation.resetValidation,
 });
+// No label, description or message: a standalone checkbox (see the template)
+const slots = useSlots()
+const alone = computed(() => !props.label && !slots.default && !props.description && !errorMessage.value)
 </script>
 
 <template>
@@ -174,10 +177,16 @@ defineExpose({
       (40-18)/2 = 11px per side, so it doesn't push the label text over.
     -->
     <!-- With a message under the text, the box lines up with the text's first line instead of the middle -->
+    <!--
+      Alone (no label, description or message), it's Compose's Checkbox with an onCheckedChange, which applies
+      Modifier.minimumInteractiveComponentSize(): it takes 48x48 in the layout (MIN_INTERACTIVE, a margin from
+      theme.css), the 40px state layer centered in it. With a label it's the toggleable row's Checkbox (no
+      onCheckedChange, no minimum): the row is the control.
+    -->
     <span
-      class="relative -m-[11px] inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-      :class="TOUCH_TARGET"
-      :style="errorMessage ? { marginTop: '-8px' } : undefined"
+      class="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+      :class="[TOUCH_TARGET, alone ? MIN_INTERACTIVE : '-m-[11px]']"
+      :style="alone ? minInteractiveVars(40, 40, { w: 18, h: 18 }) : errorMessage ? { marginTop: '-8px' } : undefined"
     >
       <!--
         Input must stay nested INSIDE this `relative` span (a true sibling of the state-layer

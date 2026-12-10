@@ -196,7 +196,8 @@ watch(() => [props.scrollBehavior, props.scrollTarget, props.transparent], attac
       scrollBehavior === 'enter-always' ? 'sticky top-0 z-10' : '',
     ]"
   >
-    <!-- AppBarWithSearch: 4dp outside the navigation icon and the actions; the search bar 8dp from them and
+    <!-- AppBarWithSearch: 4dp outside the navigation icon and the actions; the search bar 8dp from their 48dp boxes
+         (MIconButton takes one too, its minimum-interactive margin; the actions are a plain Row) and
          4dp from the top and bottom (SearchBarAsTopBarPadding, AppBarWithSearchVerticalPadding), at most
          720dp wide and centered -->
     <div ref="rowEl" class="flex h-16 items-center px-1">
@@ -228,7 +229,7 @@ watch(() => [props.scrollBehavior, props.scrollTarget, props.transparent], attac
           <slot />
         </MSearchBar>
       </div>
-      <div v-if="$slots.actions" class="flex min-w-0 items-center gap-1" style="color: var(--color-on-surface-variant)">
+      <div v-if="$slots.actions" class="flex min-w-0 items-center" style="color: var(--color-on-surface-variant)">
         <slot name="actions" />
       </div>
     </div>

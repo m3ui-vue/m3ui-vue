@@ -468,6 +468,45 @@
   }
 }
 
+/* M3's minimum interactive size (Compose's Modifier.minimumInteractiveComponentSize()): an interactive element
+   smaller than 48px (a 40px icon button, a 32px chip) takes at least 48x48 in the layout, its visible box centered
+   in it, through a margin. The element sets its own box size inline (--m3-mi-w / --m3-mi-h, and --m3-mi-rest-w /
+   --m3-mi-rest-h for the room it takes with no minimum, when that isn't its box). --m3-min-interactive-size is
+   Compose's LocalMinimumInteractiveComponentSize: 48px by default, inherited, so `--m3-min-interactive-size: 0px`
+   on a container turns the minimum off inside it. In the base layer so a margin utility on the element still wins */
+@property --m3-mi-w {
+  syntax: '*';
+  inherits: false;
+}
+@property --m3-mi-h {
+  syntax: '*';
+  inherits: false;
+}
+@property --m3-mi-rest-w {
+  syntax: '*';
+  inherits: false;
+}
+@property --m3-mi-rest-h {
+  syntax: '*';
+  inherits: false;
+}
+@layer base {
+  .m3-min-interactive {
+    margin-block: calc(
+      (max(var(--m3-min-interactive-size, 48px), var(--m3-mi-rest-h, var(--m3-mi-h, 48px))) - var(--m3-mi-h, 48px)) / 2
+    );
+    margin-inline: calc(
+      (max(var(--m3-min-interactive-size, 48px), var(--m3-mi-rest-w, var(--m3-mi-w, 48px))) - var(--m3-mi-w, 48px)) / 2
+    );
+  }
+  /* Elements whose width follows their content (buttons, chips): only the height */
+  .m3-min-interactive-block {
+    margin-block: calc(
+      (max(var(--m3-min-interactive-size, 48px), var(--m3-mi-rest-h, var(--m3-mi-h, 48px))) - var(--m3-mi-h, 48px)) / 2
+    );
+  }
+}
+
 /* MParticles: a positioned box the canvas fills; size it from outside (h-64, absolute inset-0…) */
 @layer base {
   .m3-particles {

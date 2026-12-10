@@ -154,7 +154,7 @@ defineExpose({
       v-if="cam.status.value === 'live' && cam.canSwitch.value"
       icon="cameraswitch"
       :label="t.cameraSwitch"
-      class="absolute right-2 top-2 text-[#fff]"
+      class="absolute right-1 top-1 text-[#fff]"
       @click="cam.switchCamera()"
     />
 

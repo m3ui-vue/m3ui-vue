@@ -37,7 +37,7 @@ describe('MTopAppBar vs AppBar.kt', () => {
     const row = w.find('header > div')
     expect(row.classes()).not.toContain('gap-1')
     const title = w.find('h1').element.parentElement!
-    expect(title.classList).toContain('px-2')
+    expect(title.classList).toContain('px-1')
     expect(title.classList).not.toContain('px-4')
   })
 

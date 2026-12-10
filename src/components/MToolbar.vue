@@ -35,9 +35,10 @@ const props = withDefaults(defineProps<{
   /** Where the #fab slot renders relative to the toolbar body */
   fabPosition?: 'start' | 'end' | 'none'
   /**
-   * Item alignment along the main axis. `between` is the docked toolbar's default arrangement in Compose
-   * (`FlexibleHorizontalArrangement`), `fixed` its other one: centered, 32px apart
-   * (`FlexibleFixedHorizontalArrangement`)
+   * Item alignment along the main axis. Default `between` for a docked toolbar, Compose's default arrangement
+   * (`FlexibleHorizontalArrangement`, SpaceBetween), and `center` for a floating one. `fixed` is the docked one's
+   * other arrangement: centered, 32px between the items' 48px boxes, so 40px between icon buttons
+   * (`FlexibleFixedHorizontalArrangement`). `start` and `end` are extras
    */
   align?: 'start' | 'center' | 'end' | 'between' | 'fixed'
   /**
@@ -72,7 +73,7 @@ const props = withDefaults(defineProps<{
   orientation: 'horizontal',
   color: 'surface',
   fabPosition: 'none',
-  align: 'center',
+  align: undefined,
   divider: false,
   safeArea: false,
   collapseOnScroll: false,
@@ -95,6 +96,7 @@ const colorClasses = computed(() => {
   return map[props.color] ?? map.surface
 })
 
+const align = computed(() => props.align ?? (props.variant === 'floating' ? 'center' : 'between'))
 const alignClass = computed(() => {
   const map: Record<string, string> = {
     start: 'justify-start',
@@ -103,12 +105,13 @@ const alignClass = computed(() => {
     between: 'justify-between',
     fixed: 'justify-center',
   }
-  return map[props.align] ?? 'justify-center'
+  return map[align.value] ?? 'justify-center'
 })
 
-// Space between items: 4dp (FloatingToolbarTokens.ContainerBetweenSpace, DockedToolbarTokens.ContainerMinSpacing),
-// 32dp with align="fixed" (DockedToolbarTokens.ContainerMaxSpacing)
-const gapClass = computed(() => (props.align === 'fixed' ? 'gap-8' : 'gap-1'))
+// Space between items: none, as Compose's toolbars lay their content out in plain Rows/Columns (its icon buttons
+// are 48dp apart through their minimum interactive size, and so are MIconButtons); 32dp with align="fixed"
+// (FlexibleFixedHorizontalArrangement's spacedBy(DockedToolbarTokens.ContainerMaxSpacing))
+const gapClass = computed(() => (align.value === 'fixed' ? 'gap-8' : ''))
 const isVertical = computed(() => props.orientation === 'vertical')
 const floating = computed(() => props.variant === 'floating')
 const hasFab = computed(() => !!slots.fab && props.fabPosition !== 'none')
@@ -429,11 +432,11 @@ const clipStart = startCollapsed ? { [props.orientation === 'vertical' ? 'height
           :style="floating ? clipStart : undefined"
           :inert="hidden || undefined"
         >
-          <div ref="leadInner" class="flex shrink-0 items-center" :class="[gapClass, isVertical ? 'flex-col pb-1' : 'flex-row pe-1']">
+          <div ref="leadInner" class="flex shrink-0 items-center" :class="[gapClass, isVertical ? 'flex-col' : 'flex-row']">
             <slot name="leading" />
           </div>
         </div>
-        <div class="flex items-center" :class="[gapClass, isVertical ? 'flex-col' : 'flex-row']">
+        <div data-toolbar-center class="flex items-center" :class="[gapClass, isVertical ? 'flex-col' : 'flex-row']">
           <slot />
         </div>
         <div
@@ -444,7 +447,7 @@ const clipStart = startCollapsed ? { [props.orientation === 'vertical' ? 'height
           :style="floating ? clipStart : undefined"
           :inert="hidden || undefined"
         >
-          <div ref="trailInner" class="flex shrink-0 items-center" :class="[gapClass, isVertical ? 'flex-col pt-1' : 'flex-row ps-1']">
+          <div ref="trailInner" class="flex shrink-0 items-center" :class="[gapClass, isVertical ? 'flex-col' : 'flex-row']">
             <slot name="trailing" />
           </div>
         </div>

@@ -29,7 +29,7 @@ describe('MToolbar', () => {
       props: { variant: 'floating' },
       slots: { leading: button('back'), default: button('add'), trailing: button('more') },
     })
-    const [lead, , trail] = wrapper.findAll('.overflow-hidden, .gap-1.flex-row:not(.shrink-0)').map((x) => x.element as HTMLElement)
+    const [lead, , trail] = wrapper.findAll('.overflow-hidden, [data-toolbar-center]').map((x) => x.element as HTMLElement)
     expect(wrapper.text()).toBe('backaddmore')
     expect(lead!.style.width).toBe('')
     await wrapper.setProps({ expanded: false })
@@ -86,7 +86,7 @@ describe('MToolbar', () => {
       props: { variant: 'floating' },
       slots: { leading: button('back'), default: button('add') },
     })
-    sizes(wrapper, { '.pe-1': 96 })
+    sizes(wrapper, { '.overflow-hidden > div': 96 })
     const lead = wrapper.find('.overflow-hidden').element as HTMLElement
     await wrapper.setProps({ expanded: false })
     await new Promise((r) => setTimeout(r, 120))

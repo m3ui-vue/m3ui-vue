@@ -8,7 +8,7 @@
  *
  * @event update:modelValue Emitted with `value` when the radio is selected.
  */
-import { TOUCH_TARGET } from '../composables/_touchTarget'
+import { MIN_INTERACTIVE, TOUCH_TARGET, minInteractiveVars } from '../composables/_touchTarget'
 import { computed, ref, useId } from "vue";
 import { useSplitAttrs } from '../composables/_splitAttrs'
 import { vRipple } from "../directives/vRipple";
@@ -76,6 +76,8 @@ const iconColorClasses = computed(() => {
   if (isChecked.value) return checkedColor[props.color];
   return "text-on-surface-variant group-hover:text-on-surface group-active:text-on-surface peer-focus-visible:text-on-surface";
 });
+// No label or description: a standalone radio button (see the template)
+const alone = computed(() => !props.label && !props.description)
 </script>
 
 <template>
@@ -92,7 +94,17 @@ const iconColorClasses = computed(() => {
       focus, not just hover/press) plus the icon color darkening above. So no focus-ring
       span here, just `peer-focus-visible:` added to this same state-layer's opacity.
     -->
-    <span class="relative -m-2.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full" :class="TOUCH_TARGET">
+    <!--
+      Alone (no label or description), it's Compose's RadioButton with an onClick, which applies
+      Modifier.minimumInteractiveComponentSize(): it takes 48x48 in the layout (MIN_INTERACTIVE, a margin from
+      theme.css), the 40px state layer centered in it. With a label it's the selectable row's RadioButton (no onClick,
+      no minimum): the row is the control.
+    -->
+    <span
+      class="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+      :class="[TOUCH_TARGET, alone ? MIN_INTERACTIVE : '-m-2.5']"
+      :style="alone ? minInteractiveVars(40, 40, { w: 20, h: 20 }) : undefined"
+    >
       <!--
         Input stays nested inside this `relative` span (a true sibling of the state-layer
         span below, satisfying `peer-*`'s sibling-combinator requirement) rather than hoisted

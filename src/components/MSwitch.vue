@@ -12,6 +12,7 @@
  * @event blur Emitted when the switch loses focus
  */
 import { computed, ref, useSlots } from 'vue'
+import { MIN_INTERACTIVE_BLOCK, minInteractiveVars } from '../composables/_touchTarget'
 import { useSplitAttrs } from '../composables/_splitAttrs'
 import { isRtl } from '../composables/_rtl'
 import { vRipple } from '../directives/vRipple'
@@ -282,6 +283,8 @@ defineExpose({
   /** Hides its validation error (until the next check) */
   resetValidation: validation.resetValidation,
 })
+// No label, description or message: a standalone switch (see the template)
+const alone = computed(() => !props.label && !props.description && !errorMessage.value)
 </script>
 
 <template>
@@ -295,7 +298,17 @@ defineExpose({
     @pointercancel="onPointerEnd"
     @click.capture="onClickCapture"
   >
-    <span class="relative -my-2 inline-flex h-12 shrink-0 items-center">
+    <!--
+      Alone (no label, description or message), it's Compose's Switch with an onCheckedChange, which applies
+      Modifier.minimumInteractiveComponentSize(): it takes 48px of height in the layout (this 48px box, through
+      MIN_INTERACTIVE_BLOCK). With a label it's the toggleable row's Switch (no minimum): the box gives back 8px above
+      and below.
+    -->
+    <span
+      class="relative inline-flex h-12 shrink-0 items-center"
+      :class="alone ? MIN_INTERACTIVE_BLOCK : '-my-2'"
+      :style="alone ? minInteractiveVars(null, 48, { h: 32 }) : undefined"
+    >
       <span
         class="relative inline-flex h-8 w-[52px] touch-pan-y items-center rounded-full border-2 transition-colors duration-200"
         :class="modelValue ? trackClasses[color] : 'border-outline bg-surface-container-highest'"

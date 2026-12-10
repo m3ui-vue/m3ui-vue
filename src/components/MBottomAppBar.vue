@@ -17,7 +17,8 @@ const props = withDefaults(defineProps<{
   flexible?: boolean
   /**
    * How the actions are spread: `start` (the standard bar's), `between` (the flexible bar's default),
-   * `around`, `evenly`, or `fixed` (centered, 32px apart: FlexibleFixedHorizontalArrangement)
+   * `around`, `evenly`, or `fixed` (centered, 32px between their 48px boxes, so 40px between icon buttons:
+   *   FlexibleFixedHorizontalArrangement)
    */
   arrangement?: 'start' | 'between' | 'around' | 'evenly' | 'fixed'
   /** Container color: surface-container, or a color's container for a vibrant bar */
@@ -192,16 +193,16 @@ watch(() => [props.scrollBehavior, props.scrollTarget], attach)
     <div ref="innerEl" :class="safeArea ? 'pb-(--m3-safe-bottom) ps-(--m3-safe-start) pe-(--m3-safe-end)' : ''">
       <!-- Standard: ContentPadding 4dp start/top/end (16dp minus the icon buttons' touch target).
            Flexible: DockedToolbarTokens, 64dp tall, 16dp leading/trailing space.
-           Compose's IconButtons take a 48dp box (minimumInteractiveComponentSize) around their 40dp container;
-           MIconButton's touch target doesn't take layout room, so the 4dp it would add at each end is folded into
-           the padding, as MTopAppBar does: the first and last icons sit 16dp (standard) / 28dp (flexible) from
-           the edges, as in Compose. -->
-      <div class="flex items-center" :class="flexible ? ['h-16 px-5', arrangementClass] : 'h-20 px-1 pt-1'">
+           Compose's IconButtons take a 48dp box (minimumInteractiveComponentSize) around their 40dp container, and
+           so does MIconButton (its minimum-interactive margin): the first and last icons sit 16dp (standard) /
+           28dp (flexible) from the edges, and next to each other 48dp apart (40dp between them with `fixed`), as in
+           Compose. -->
+      <div class="flex items-center" :class="flexible ? ['h-16 px-4', arrangementClass] : 'h-20 px-1 pt-1'">
         <template v-if="flexible">
           <slot />
         </template>
         <template v-else>
-          <div class="flex min-w-0 flex-1 items-center ps-1" :class="arrangementClass">
+          <div class="flex min-w-0 flex-1 items-center" :class="arrangementClass">
             <slot />
           </div>
           <!-- FAB 12dp from the top and 16dp from the end edge -->

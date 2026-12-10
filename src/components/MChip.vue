@@ -11,7 +11,7 @@
  * @event update:selected Filter and input chips: emitted on click with the new selected state — powers
  *   v-model:selected
  */
-import { TOUCH_TARGET } from '../composables/_touchTarget'
+import { MIN_INTERACTIVE_BLOCK, TOUCH_TARGET, minInteractiveVars } from '../composables/_touchTarget'
 import { vRipple } from '../directives/vRipple'
 import { computed, ref, useSlots } from 'vue'
 import MIcon from './MIcon.vue'
@@ -192,6 +192,10 @@ const interactiveClasses =
   'before:bg-current before:opacity-0 before:transition-opacity before:duration-150 ' +
   'hover:before:opacity-[0.08] focus-visible:before:opacity-[0.1] active:before:opacity-[0.1] ' +
   'focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3'
+// Chip.kt's chips are Surface(onClick)s, which apply Modifier.minimumInteractiveComponentSize(): the 32px chip takes
+// 48px of height in the layout, centered in it (a margin from theme.css; a margin utility on the chip or
+// `--m3-min-interactive-size: 0px` on a container turns it off). Only the height: a chip is wider than 48px
+const typedMinInteractive = minInteractiveVars(null, 32)
 </script>
 
 <template>
@@ -199,7 +203,8 @@ const interactiveClasses =
     v-if="type"
     ref="typedEl"
     class="relative inline-flex h-8 items-center align-middle text-label-large transition-[background-color,box-shadow,color] has-[button:focus-visible]:outline-3 has-[button:focus-visible]:outline-solid has-[button:focus-visible]:outline-secondary has-[button:focus-visible]:-outline-offset-3"
-    :class="[typedContainer, type === 'assist' || type === 'suggestion' ? 'rounded-sm' : 'rounded-md']"
+    :class="[MIN_INTERACTIVE_BLOCK, typedContainer, type === 'assist' || type === 'suggestion' ? 'rounded-sm' : 'rounded-md']"
+    :style="typedMinInteractive"
   >
     <!-- Typed chip: the container is a span so an input chip's remove button can sit beside (not inside) the
          main button; the main button's state layer (before:) covers the whole chip -->

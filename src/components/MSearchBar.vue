@@ -440,10 +440,12 @@ const headerClass = computed(() =>
         >
           <div :class="headerClass">
             <!-- The back button's icon 16dp from the edge and the text 16dp after it (SearchViewTokens LeadingSpace,
-                 LeadingLeadingIconIconLabelSpace); contained and with gap, the row is the bar's pill -->
+                 LeadingLeadingIconIconLabelSpace): 4px of padding plus the button's 4px minimum-interactive margin
+                 before its 40px container, and its end margin pulled in to -8px; contained and with gap, the row is
+                 the bar's pill -->
             <div
               data-sv-field
-              class="flex h-14 items-center gap-4 ps-2 pe-4"
+              class="flex h-14 items-center gap-4 ps-1 pe-4"
               :class="contained || gap ? 'rounded-full bg-surface-container-high' : ''"
             >
               <MIconButton

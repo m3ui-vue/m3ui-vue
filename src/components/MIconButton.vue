@@ -9,6 +9,7 @@ import { computed, ref } from 'vue'
 import MIcon from './MIcon.vue'
 import { vRipple } from '../directives/vRipple'
 import { DEFAULT_EFFECTS, useSpring } from '../composables/_useSpring'
+import { MIN_INTERACTIVE, minInteractiveVars } from '../composables/_touchTarget'
 
 const props = withDefaults(
   defineProps<{
@@ -195,9 +196,11 @@ function onClick() {
  * per-variant Hovered/PressedColor tokens, which are all just the content color at a fixed
  * opacity (8% hover, 10% focus and press), the same universal state-layer pattern across every variant.
  */
-// M3's minimum touch target (minimumInteractiveComponentSize, 48dp): on a touch screen (pointer: coarse) an invisible
-// box centered on the button, so the 32px and 40px sizes still take a 48px tap. Not with a mouse: there it would only
-// widen the hover and overlap neighbors in dense toolbars. Needs the button not to clip (no overflow-hidden): the state layer
+// M3's minimum interactive size (IconButton.kt's Modifier.minimumInteractiveComponentSize(), 48dp): a 32px or 40px
+// button takes 48x48 in the layout, its container centered in it (MIN_INTERACTIVE, a margin from theme.css; a margin
+// utility on the button or `--m3-min-interactive-size: 0px` on a container turns it off). On a touch screen
+// (pointer: coarse) an invisible box of at least 48px centered on the button also takes the tap (Compose expands the
+// touch bounds the same way, for touch only). Needs the button not to clip (no overflow-hidden): the state layer
 // rounds itself instead, and the ripple clips in its own layer.
 const base =
   'relative inline-flex shrink-0 items-center justify-center transition-colors duration-150 cursor-pointer ' +
@@ -276,8 +279,8 @@ const variantClasses = computed(() => {
     :aria-label="label || undefined"
     :aria-pressed="isToggle ? checked : undefined"
     :disabled="disabled"
-    :class="[base, shapeClass, variantClasses, disabledContainerClasses]"
-    :style="[{ width: `${containerWidth}px`, height: `${resolved.px}px` }, colorStyle]"
+    :class="[base, MIN_INTERACTIVE, shapeClass, variantClasses, disabledContainerClasses]"
+    :style="[{ width: `${containerWidth}px`, height: `${resolved.px}px`, ...minInteractiveVars(containerWidth, resolved.px) }, colorStyle]"
     v-ripple="{ disabled, color: rippleColor }"
     @pointerdown="onPointerDown"
     @pointerup="onPointerUp"

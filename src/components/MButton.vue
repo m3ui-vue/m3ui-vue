@@ -10,6 +10,7 @@ import { DEFAULT_EFFECTS, useSpring } from '../composables/_useSpring'
 import MSpinner from './MSpinner.vue'
 import MIcon from './MIcon.vue'
 import { vRipple } from '../directives/vRipple'
+import { MIN_INTERACTIVE_BLOCK, minInteractiveVars } from '../composables/_touchTarget'
 
 const NAMED_COLORS = ['primary', 'error'] as const
 type NamedColor = (typeof NAMED_COLORS)[number]
@@ -108,14 +109,17 @@ const isError = computed(() => props.color === 'error')
 const ROLE = /^(on-)?(primary|secondary|tertiary|error|surface|surface-variant|inverse-surface|inverse-primary)(-container|-variant)?$/
 const style = computed(() => {
   const c = props.contentColor
-  if (!c || props.disabled || props.loading) return customStyle.value
-  return { ...customStyle.value, color: ROLE.test(c) ? `var(--color-${c})` : c }
+  const mi = minInteractiveVars(null, s.value.height)
+  if (!c || props.disabled || props.loading) return { ...mi, ...customStyle.value }
+  return { ...mi, ...customStyle.value, color: ROLE.test(c) ? `var(--color-${c})` : c }
 })
 
-// M3's minimum touch target (minimumInteractiveComponentSize, 48dp): on a touch screen (pointer: coarse) an invisible
-// box centered on the button, so the 32px and 40px sizes still take a 48px tap. Not with a mouse: there it would only
-// widen the hover and overlap neighbors in dense toolbars. Needs the button not to clip (no overflow-hidden): the state layer
-// rounds itself instead, and the ripple clips in its own layer.
+// M3's minimum interactive size (Button.kt's Surface(onClick) applies Modifier.minimumInteractiveComponentSize(),
+// 48dp): the 32px and 40px sizes take 48px of height in the layout, the button centered in it (MIN_INTERACTIVE_BLOCK,
+// a margin from theme.css; a margin utility on the button or `--m3-min-interactive-size: 0px` on a container turns
+// it off). Only the height: a button's width follows its label and is wider than 48px anyway. On a touch screen
+// (pointer: coarse) an invisible box of at least 48px centered on the button also takes the tap. Needs the button
+// not to clip (no overflow-hidden): the state layer rounds itself instead, and the ripple clips in its own layer.
 const base =
   'relative inline-flex items-center justify-center font-medium ' +
   'whitespace-nowrap transition-[box-shadow,background-color,color] duration-150 select-none cursor-pointer ' +
@@ -241,7 +245,7 @@ const variantClasses = computed(() => {
     :to="to || undefined"
     :type="to ? undefined : type"
     :disabled="disabled || loading"
-    :class="[base, shapeClass, sizeClasses, px, variantClasses, disabledContainerClasses]"
+    :class="[base, MIN_INTERACTIVE_BLOCK, shapeClass, sizeClasses, px, variantClasses, disabledContainerClasses]"
     :style="style"
     v-ripple="{ disabled: disabled || loading, color: rippleColor }"
     @pointerdown="press(true)"

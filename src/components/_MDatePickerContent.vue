@@ -146,10 +146,11 @@ const endText = computed(() => fmt(props.end))
               <template v-else>{{ startText ?? placeholder }}</template>
             </slot>
           </div>
-          <!-- DisplayModeToggleButton: Icons.Filled.Edit / Icons.Filled.DateRange -->
+          <!-- DisplayModeToggleButton: Icons.Filled.Edit / Icons.Filled.DateRange, with DatePickerModeTogglePadding
+               (12dp end and bottom) around its 48dp box: 16px margins past its 40px container -->
           <MIconButton
             v-if="showModeToggle"
-            class="me-3 mb-3 text-on-surface-variant"
+            class="me-4 mb-4 text-on-surface-variant"
             :icon="mode === 'picker' ? 'edit' : 'date_range'"
             :label="mode === 'picker' ? t.dateToggleInput : t.dateToggleCalendar"
             @click="toggleMode"

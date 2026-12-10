@@ -135,7 +135,7 @@ defineExpose({
     <!-- Live: switch, shutter -->
     <div v-if="cam.status.value === 'live' && !shot" class="absolute inset-x-0 bottom-0 flex items-center justify-center gap-8 bg-gradient-to-t from-[#000]/60 to-transparent px-4 pb-4 pt-10">
       <MIconButton v-if="cam.canSwitch.value" icon="cameraswitch" :label="t.cameraSwitch" class="text-[#fff]" @click="cam.switchCamera()" />
-      <span v-else class="size-10" />
+      <span v-else class="size-12" />
       <button
         type="button"
         class="grid size-16 cursor-pointer place-items-center rounded-full border-4 border-[#fff] transition-transform active:scale-90 focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-[#fff]"

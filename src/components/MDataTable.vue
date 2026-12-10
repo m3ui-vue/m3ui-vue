@@ -595,7 +595,8 @@ function colStyle(col: DataTableColumn) {
                 ]"
                 @click="selectable && selectOnRowClick ? toggleRow(row) : emit('rowClick', row)"
               >
-                <td v-if="hasExpand()" class="px-2" :class="dense ? 'py-1' : 'py-2'" @click.stop>
+                <!-- No 48px minimum interactive room for the 28px expand button: the rows keep their (dense) height -->
+                <td v-if="hasExpand()" class="px-2 [--m3-min-interactive-size:0px]" :class="dense ? 'py-1' : 'py-2'" @click.stop>
                   <MIconButton
                     icon="expand_more"
                     :label="expandLabel ?? locale.expand"

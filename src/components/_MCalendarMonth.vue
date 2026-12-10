@@ -138,9 +138,11 @@ function pick(day: CalendarDay) {
       :action="yearPicker ? t.dateSwitchToDay : t.dateSwitchToYear"
       @toggle="yearPicker = !yearPicker"
     />
+    <!-- MonthsNavigation: two default IconButtons (40dp, in 48dp boxes) side by side, so the next arrow's container
+         sits 4dp in from the row's end -->
     <div v-if="!yearPicker" class="flex">
-      <MIconButton icon="chevron_left" :label="prevLabel ?? t.previousMonth" :size="36" @click="prevMonth" />
-      <MIconButton icon="chevron_right" :label="nextLabel ?? t.nextMonth" :size="36" @click="nextMonth" />
+      <MIconButton icon="chevron_left" :label="prevLabel ?? t.previousMonth" @click="prevMonth" />
+      <MIconButton icon="chevron_right" :label="nextLabel ?? t.nextMonth" @click="nextMonth" />
     </div>
   </div>
 

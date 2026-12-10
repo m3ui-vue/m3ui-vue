@@ -95,8 +95,8 @@ watch(() => [props.scrollbar, props.scrollbarFade, props.direction], attach, { f
   width: 100%;
   height: 100%;
   border-radius: 9999px;
-  /* Outline at 70% (NonInteractiveScrollbarDefaults; the interactive one goes 80% hovered, 95% pressed) */
+  /* Outline at 70% (NonInteractiveScrollbarDefaults; the interactive one goes 80% hovered, 95% pressed). The
+     color switches at once, as InteractiveScrollbar.kt draws colors.thumbColor(...) straight, with no transition */
   background: color-mix(in srgb, var(--m3-scrollbar-thumb, var(--color-outline)) var(--m3-thumb-alpha, 70%), transparent);
-  transition: background-color 150ms linear;
 }
 </style>

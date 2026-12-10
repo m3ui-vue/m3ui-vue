@@ -261,7 +261,8 @@ onUnmounted(() => {
                 compiled CSS, not by order in the class attribute — so an external `absolute`
                 can silently lose to that internal `relative` instead of overriding it.
               -->
-              <div v-if="closable && !persistent" class="absolute end-4 top-4">
+              <!-- end-3/top-3: the button's own 4px minimum-interactive margin puts its 40px container 16px in -->
+              <div v-if="closable && !persistent" class="absolute end-3 top-3">
                 <MIconButton icon="close" :label="closeLabel ?? locale.close" data-dialog-close @click="close" />
               </div>
               <!--
@@ -347,7 +348,7 @@ onUnmounted(() => {
         <div
           v-else
           data-dialog-header
-          class="flex h-14 shrink-0 items-center gap-2 px-2 transition-[background-color] duration-200"
+          class="flex h-14 shrink-0 items-center gap-2 ps-1 pe-2 transition-[background-color] duration-200"
           :class="[fsHeaderScrolled && 'bg-surface-container', dividers === 'always' && 'border-b border-surface-variant']"
         >
           <MIconButton
@@ -355,6 +356,7 @@ onUnmounted(() => {
             icon="close"
             :label="closeLabel ?? locale.close"
             :content-color="titleContentColor ?? 'on-surface'"
+            class="me-0"
             data-dialog-close
             @click="close"
           />

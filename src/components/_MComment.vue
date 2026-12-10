@@ -73,7 +73,7 @@ function startReply() {
         <span class="flex-1" />
         <MMenu v-if="canEdit && !editing" align="end">
           <template #trigger>
-            <MIconButton icon="more_vert" :label="t.commentActions" size="xs" class="-my-2 shrink-0" />
+            <MIconButton icon="more_vert" :label="t.commentActions" size="xs" class="-my-2 mx-0 shrink-0" />
           </template>
           <MMenuItem icon="edit" @click="ctx.replyTo.value = null; ctx.editing.value = comment.id">{{ t.commentEdit }}</MMenuItem>
           <MMenuItem icon="delete" @click="ctx.remove(comment)">{{ t.commentDelete }}</MMenuItem>

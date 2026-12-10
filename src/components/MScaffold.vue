@@ -267,13 +267,13 @@ defineExpose({ showSnackbar, dismissSnackbar })
         >
           <slot name="snackbar" :data="currentData" :perform-action="() => close('action')" :dismiss="() => close('dismissed')">
             <!-- SnackbarTokens: inverse-surface, 4dp corners, elevation 3, 48dp tall at least. Snackbar.kt: 16dp at
-                 the start, 14dp above and below the text; 8dp at the end, none beside the close button (its own 48dp
-                 touch target spaces it) -->
+                 the start, 14dp above and below the text; 8dp at the end, none beside the close button (its 48dp
+                 minimum interactive size spaces it, as MIconButton's margin does here) -->
             <div
               class="flex min-h-12 w-full rounded-xs bg-inverse-surface ps-4 text-inverse-on-surface shadow-elevation-3"
               :class="[
                 current.actionOnNewLine && current.actionLabel ? 'flex-col' : 'items-center gap-2',
-                current.withDismissAction ? 'pe-1' : 'pe-2',
+                current.withDismissAction ? '' : 'pe-2',
               ]"
               role="status"
             >

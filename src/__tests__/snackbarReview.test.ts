@@ -42,7 +42,9 @@ describe('MScaffold snackbar (Snackbar.kt / SnackbarHost.kt)', () => {
     await nextTick()
     let box = wrapper.find('[role="status"]')
     expect(box.classes()).not.toContain('flex-col')
-    expect(box.classes()).toContain('pe-1')
+    // The close MIconButton's own 48px box (its minimum-interactive margin) spaces it from the edge
+    expect(box.classes()).not.toContain('pe-1')
+    expect(box.classes()).not.toContain('pe-2')
     s.dismissSnackbar()
     await new Promise((r) => setTimeout(r, 150))
     s.showSnackbar('Saved')

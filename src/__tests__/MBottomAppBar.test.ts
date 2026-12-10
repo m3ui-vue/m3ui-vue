@@ -62,13 +62,13 @@ describe('MBottomAppBar', () => {
   })
 
   it("insets the icons as Compose's 48dp icon button boxes do: 16dp standard, 28dp flexible", () => {
-    // 4dp ContentPadding + 4dp of the missing touch-target box, then the 40px button's 8px to its glyph
+    // 4dp ContentPadding, then MIconButton's 4dp minimum-interactive margin and the 40px button's 8px to its glyph
     const standard = mount(MBottomAppBar, { slots: { default: 'A' } })
     expect(standard.find('.h-20').classes()).toContain('px-1')
-    expect(standard.find('.justify-start').classes()).toContain('ps-1')
-    // 16dp FlexibleContentPadding + 4dp
+    expect(standard.find('.justify-start').classes()).not.toContain('ps-1')
+    // 16dp FlexibleContentPadding (+ the same 4dp margin)
     const flexible = mount(MBottomAppBar, { props: { flexible: true }, slots: { default: 'A' } })
-    expect(flexible.find('.h-16').classes()).toContain('px-5')
+    expect(flexible.find('.h-16').classes()).toContain('px-4')
   })
 
   it("exit-always: doesn't settle under a finger holding still, only once it lifts", () => {

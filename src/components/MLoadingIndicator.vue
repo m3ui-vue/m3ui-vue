@@ -33,8 +33,14 @@ const props = withDefaults(
      * indeterminate loop
      */
     progress?: number | null;
+    /**
+     * Whether a `progress` change eases in (the default) or is drawn right away, as Compose's determinate
+     * `LoadingIndicator` itself does. Turn it off when the value already follows something live, like a finger
+     * (MPullToRefresh does)
+     */
+    animateProgress?: boolean;
   }>(),
-  { size: 48, contained: false, color: "primary", progress: null },
+  { size: 48, contained: false, color: "primary", progress: null, animateProgress: true },
 );
 
 const locale = useLocale();
@@ -218,6 +224,9 @@ function startLoop() {
   pathEl.value?.setAttribute("d", buildPath(shapes[0]!, shapes[0]!, 0));
   rafId = requestAnimationFrame(tick);
 }
+
+// Not animated: jump to each new value (registered after useSpring's own watcher, so this cancels its frame)
+watch(coerced, () => { if (determinate.value && !props.animateProgress) progressSpring.snap() });
 
 // Switching modes: the loop stops for a progress and restarts without one
 watch(determinate, (d) => {

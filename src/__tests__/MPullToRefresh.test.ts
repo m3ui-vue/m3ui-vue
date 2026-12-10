@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import MPullToRefresh from '../components/MPullToRefresh.vue'
 
@@ -24,8 +25,8 @@ describe('MPullToRefresh (touch)', () => {
     const { wrapper, scrollEl } = mountPtr()
     touch(scrollEl, 'touchstart', 100)
     const move1 = touch(scrollEl, 'touchmove', 120)
-    const move2 = touch(scrollEl, 'touchmove', 200)
-    touch(scrollEl, 'touchend', 200)
+    const move2 = touch(scrollEl, 'touchmove', 300)
+    touch(scrollEl, 'touchend', 300)
     expect(move1.defaultPrevented).toBe(true)
     expect(move2.defaultPrevented).toBe(true)
     expect(wrapper.emitted('refresh')).toHaveLength(1)
@@ -97,9 +98,9 @@ describe('MPullToRefresh (mouse)', () => {
     pointer(row, 'pointerdown', 100)
     pointer(scrollEl, 'pointermove', 102)
     expect(captured).toHaveLength(0)
-    pointer(scrollEl, 'pointermove', 200)
+    pointer(scrollEl, 'pointermove', 300)
     expect(captured).toHaveLength(1)
-    pointer(scrollEl, 'pointerup', 200)
+    pointer(scrollEl, 'pointerup', 300)
     expect(wrapper.emitted('refresh')).toHaveLength(1)
     wrapper.unmount()
   })
@@ -151,6 +152,128 @@ describe('MPullToRefresh (scroll)', () => {
     show.value = true
     await nextTick()
     expect(el.scrollTop).toBe(300)
+    wrapper.unmount()
+  })
+})
+
+describe('MPullToRefresh (Compose port)', () => {
+  function mountWith(props: Record<string, unknown> = {}, slots: Record<string, string> = {}) {
+    const wrapper = mount(MPullToRefresh, {
+      props,
+      slots: { default: '<div>list</div>', ...slots },
+      attachTo: document.body,
+    })
+    const scrollEl = wrapper.find('.overflow-y-auto').element
+    const box = () => wrapper.find('[data-ptr-indicator]').element as HTMLElement
+    return { wrapper, scrollEl, box }
+  }
+  function pull(el: Element, to: number) {
+    touch(el, 'touchstart', 100)
+    touch(el, 'touchmove', 101)
+    touch(el, 'touchmove', to)
+  }
+
+  it('halves the finger travel against an 80px threshold, like PositionalThreshold and DragMultiplier', () => {
+    const { wrapper, scrollEl, box } = mountWith()
+    pull(scrollEl, 260) // 160px of finger = exactly the threshold, not past it
+    // IndicatorBox: translationY = distanceFraction × IndicatorMaxDistance − height
+    expect(box().style.transform).toBe('translateY(calc(80.00px - 100%))')
+    touch(scrollEl, 'touchend', 260)
+    expect(wrapper.emitted('refresh')).toBeUndefined()
+    pull(scrollEl, 262)
+    touch(scrollEl, 'touchend', 262)
+    expect(wrapper.emitted('refresh')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('follows with tension past the threshold, at most twice IndicatorMaxDistance', () => {
+    const { wrapper, scrollEl, box } = mountWith()
+    pull(scrollEl, 100 + 240) // adjusted 120 = 150%: 1 + 0.5 − 0.25/4 = 1.4375
+    expect(box().style.transform).toBe('translateY(calc(115.00px - 100%))')
+    pull(scrollEl, 100 + 2000)
+    expect(box().style.transform).toBe('translateY(calc(160.00px - 100%))')
+    wrapper.unmount()
+  })
+
+  it('goes back up when the handler does not start a refresh, so the next pull works', async () => {
+    const { wrapper, scrollEl } = mountWith()
+    pull(scrollEl, 300)
+    touch(scrollEl, 'touchend', 300)
+    await nextTick()
+    pull(scrollEl, 300)
+    touch(scrollEl, 'touchend', 300)
+    expect(wrapper.emitted('refresh')).toHaveLength(2)
+    wrapper.unmount()
+  })
+
+  it('loading (default): a 48px contained indicator whose shape follows the pull without lag', async () => {
+    const { wrapper, scrollEl } = mountWith()
+    pull(scrollEl, 140)
+    await nextTick()
+    touch(scrollEl, 'touchmove', 180) // fraction 0.5
+    await nextTick()
+    const bar = wrapper.find('[role="progressbar"]')
+    expect(bar.attributes('aria-valuenow')).toBe('50')
+    expect((bar.element as HTMLElement).style.width).toBe('48px')
+    // Drawn right away (animateProgress off): -progress × 180°
+    expect((bar.find('svg').element as SVGElement).style.transform).toBe('rotate(-90.00deg)')
+    wrapper.unmount()
+  })
+
+  it('arrow: a raised surface-container-high circle with the arc and arrow, then a spinner', async () => {
+    const { wrapper, scrollEl, box } = mountWith({ variant: 'arrow' })
+    expect(box().classList.contains('bg-surface-container-high')).toBe(true)
+    expect(box().style.width).toBe('40px')
+    expect(box().style.boxShadow).toBe('none')
+    pull(scrollEl, 260)
+    await nextTick()
+    expect(box().style.boxShadow).toBe('var(--shadow-elevation-2)')
+    const arrow = wrapper.find('[data-ptr-arrow]')
+    expect(arrow.exists()).toBe(true)
+    const [arc, head] = arrow.findAll('path')
+    expect(arc!.attributes('d')).toMatch(/^M .* A 6.75 6.75 0 1 1 /) // 288° of arc at the threshold
+    expect(head!.attributes('d')).toMatch(/^M /)
+    touch(scrollEl, 'touchend', 262)
+    await wrapper.setProps({ refreshing: true })
+    expect(wrapper.findComponent({ name: 'MCircleProgressBar' }).exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('scale: grows with the pull through LinearOutSlowInEasing, full size while refreshing', async () => {
+    const { wrapper, scrollEl, box } = mountWith({ variant: 'scale' })
+    expect(box().style.transform).toMatch(/^scale\(0\.0000\) /)
+    pull(scrollEl, 180) // fraction 0.5
+    const s = Number(box().style.transform.match(/^scale\(([\d.]+)\)/)![1])
+    expect(s).toBeGreaterThan(0.7) // LinearOutSlowIn(0.5) ≈ 0.78
+    expect(s).toBeLessThan(0.85)
+    touch(scrollEl, 'touchend', 180)
+    await wrapper.setProps({ refreshing: true })
+    expect(box().style.transform).toMatch(/^scale\(1\.0000\) /)
+    wrapper.unmount()
+  })
+
+  it('linear: a bar across the top that fills with the pull, indeterminate while refreshing', async () => {
+    const { wrapper, scrollEl } = mountWith({ variant: 'linear' })
+    expect(wrapper.find('[data-ptr-linear]').exists()).toBe(true)
+    expect(wrapper.findComponent({ name: 'MProgressBar' }).exists()).toBe(false)
+    pull(scrollEl, 180)
+    await nextTick()
+    expect(wrapper.findComponent({ name: 'MProgressBar' }).props('value')).toBe(50)
+    touch(scrollEl, 'touchend', 180)
+    await wrapper.setProps({ refreshing: true })
+    expect(wrapper.findComponent({ name: 'MProgressBar' }).props('indeterminate')).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('#indicator slot gets the pull fraction and the refreshing state, inside the sliding box', async () => {
+    const { wrapper, scrollEl, box } = mountWith({}, {
+      indicator: '<template #indicator="{ progress, refreshing }"><i class="mine">{{ progress }}|{{ refreshing }}</i></template>',
+    })
+    pull(scrollEl, 180)
+    await nextTick()
+    expect(wrapper.find('.mine').text()).toBe('0.5|false')
+    expect(box().style.transform).toBe('translateY(calc(40.00px - 100%))')
+    expect(wrapper.findComponent({ name: 'MLoadingIndicator' }).exists()).toBe(false)
     wrapper.unmount()
   })
 })

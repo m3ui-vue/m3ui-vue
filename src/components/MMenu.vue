@@ -9,6 +9,7 @@
 import MPortal from './_MPortal.vue'
 import { computed, inject, nextTick, onMounted, onUnmounted, provide, ref, useSlots, watch, type VNode } from 'vue'
 import MIcon from './MIcon.vue'
+import MMenuGroupBox from './_MMenuGroupBox.vue'
 import { splitMenuGroups, RenderNodes } from '../composables/_menuGroups'
 import { useMenuMotion } from '../composables/_useMenuMotion'
 import { useEscapeStack } from '../composables/_useEscapeStack'
@@ -317,7 +318,8 @@ const origin = computed(() => `${originX.value} ${openAbove.value ? 'bottom' : '
         >
           <div
             ref="navBox"
-            class="relative overflow-x-hidden overflow-y-auto overscroll-contain py-2"
+            class="relative overflow-x-hidden overflow-y-auto overscroll-contain"
+            :class="isGrouped && !currentNav ? '' : 'py-2'"
             :style="{ maxHeight: dropStyle.maxHeight, touchAction: currentNav ? 'pan-y' : undefined }"
             @pointerdown="onNavPointerDown"
           >
@@ -337,12 +339,11 @@ const origin = computed(() => `${originX.value} ${openAbove.value ? 'bottom' : '
                 <RenderNodes :nodes="() => currentNav?.content?.()" />
               </div>
               <div v-else key="root">
-                <div v-if="isGrouped" class="flex flex-col gap-1 px-1.5">
-                  <div v-for="(group, i) in groups" :key="i" class="rounded-lg shadow-elevation-2">
-                    <div class="overflow-hidden rounded-lg" :class="panelBg">
-                      <RenderNodes :nodes="() => group" />
-                    </div>
-                  </div>
+                <!-- Compose's grouped menu: the groups 2dp apart (MenuDefaults.GroupSpacing), with 4dp around them for their shadows -->
+                <div v-if="isGrouped" class="flex flex-col gap-0.5 p-1">
+                  <MMenuGroupBox v-for="(group, i) in groups" :key="i" :index="i" :count="groups!.length" :bg="panelBg">
+                    <RenderNodes :nodes="() => group" />
+                  </MMenuGroupBox>
                 </div>
                 <slot v-else :close="close" />
               </div>

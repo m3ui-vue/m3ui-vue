@@ -20,6 +20,7 @@ import { vRipple } from '../directives/vRipple'
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, useSlots, watch, type VNode } from 'vue'
 import { splitMenuGroups, RenderNodes } from '../composables/_menuGroups'
 import MIcon from './MIcon.vue'
+import MMenuGroupBox from './_MMenuGroupBox.vue'
 import { isRtl } from '../composables/_rtl'
 import { FAST_EFFECTS, FAST_SPATIAL, useSpring } from '../composables/_useSpring'
 import { fitPopup, safeX, safeY, popupMaxWidth } from '../composables/_popupPosition'
@@ -335,13 +336,12 @@ function onSubPointerLeave(e: PointerEvent) {
         >
           <!-- overflow-hidden lives here, separate from shadow-elevation-2 above —
                overflow-hidden clips an element's own box-shadow too -->
-          <div class="overflow-hidden py-2" :class="[expressive ? 'rounded-lg' : 'rounded-xs', subGrouped ? '' : panelBg]">
-            <div v-if="subGrouped" class="flex flex-col gap-1 px-1.5">
-              <div v-for="(group, i) in subGroups" :key="i" class="rounded-lg shadow-elevation-2">
-                <div class="overflow-hidden rounded-lg" :class="panelBg">
-                  <RenderNodes :nodes="() => group" />
-                </div>
-              </div>
+          <div class="overflow-hidden" :class="[expressive ? 'rounded-lg' : 'rounded-xs', subGrouped ? '' : ['py-2', panelBg]]">
+            <!-- Compose's grouped menu: the groups 2dp apart (MenuDefaults.GroupSpacing), with 4dp around them for their shadows -->
+            <div v-if="subGrouped" class="flex flex-col gap-0.5 p-1">
+              <MMenuGroupBox v-for="(group, i) in subGroups" :key="i" :index="i" :count="subGroups!.length" :bg="panelBg">
+                <RenderNodes :nodes="() => group" />
+              </MMenuGroupBox>
             </div>
             <slot v-else name="children" />
           </div>

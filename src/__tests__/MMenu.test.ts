@@ -272,7 +272,7 @@ describe('MMenu flyout submenus follow the variant', () => {
     const w = await openSub('expressive')
     const sub = document.querySelector('.m3-submenu')!
     expect(sub.className).toContain('rounded-lg')
-    expect(sub.querySelectorAll('.rounded-lg.shadow-elevation-2')).toHaveLength(2)
+    expect(sub.querySelectorAll('[data-m3-menu-group].shadow-elevation-2')).toHaveLength(2)
     expect(sub.querySelector('hr')).toBeNull()
     w.unmount()
   })

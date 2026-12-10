@@ -64,7 +64,10 @@ const props = withDefaults(defineProps<{
   padding?: { filled?: string; outlined?: string }
   /** The leading icon's vertical position, instead of the default for its layout and density */
   iconPosition?: string
+  /** The box pads its own start and end (false: the field's content does, MPhoneInput's country button) */
+  inlinePadding?: boolean
 }>(), {
+  inlinePadding: true,
   variant: 'filled',
   density: 'default',
   rightInset: 'end-4',
@@ -152,8 +155,8 @@ onBeforeUnmount(() => {
 const END_PX: Record<FieldEndInset, number> = { 'end-4': 16, 'end-10': 40, 'end-12': 48, 'end-16': 64, 'end-24': 96 }
 
 const boxClass = computed(() => [
-  props.leadingIcon ? 'ps-12' : 'ps-4',
-  FIELD_PADDING_END[props.rightInset],
+  props.inlinePadding ? (props.leadingIcon ? 'ps-12' : 'ps-4') : '',
+  props.inlinePadding ? FIELD_PADDING_END[props.rightInset] : '',
   verticalPad.value,
   fieldBoxClasses({ variant: props.variant, disabled: !!props.disabled, error: !!props.error, active: props.boxActive, tonal: props.tonal }),
 ].join(' '))

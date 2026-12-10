@@ -16,14 +16,13 @@
  * @event update:valid Emitted when the number becomes (in)valid for its country — powers v-model:valid
  * @event blur Focus left the field and its country list
  */
-import { fieldBoxClasses, fieldLabelColor, fieldLayoutVariant } from '../composables/_fieldLayout'
 import MPortal from './_MPortal.vue'
-import { computed, inject, nextTick, ref, useId, watch } from 'vue'
+import { computed, inject, nextTick, ref, useId, watch, watchEffect } from 'vue'
 import { FORM_KEY, useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import { useSplitAttrs } from '../composables/_splitAttrs'
-import { useFieldBg } from '../composables/useFieldBg'
+import MFieldShell from './_MFieldShell.vue'
 import { useLocale } from '../composables/useLocale'
 import { useDropdownPopup } from '../composables/_useDropdownPopup'
 import {
@@ -74,6 +73,8 @@ const props = withDefaults(
     disabled?: boolean
     /** The expressive look (Compose's `roundedShape` + `tonalColors()`): 12dp corners all round; filled on `surface-container` with no indicator line, outlined with an `outline-variant` border and its label inside the box */
     tonal?: boolean
+    /** Where the label sits (Compose's TextFieldLabelPosition): on/inside the box as its variant puts it, or `'above'` it */
+    labelPosition?: 'inside' | 'cutout' | 'above'
     /** Marks as required — adds a red asterisk after the label */
     required?: boolean
     /** After leaving the field, show an error when the number doesn't fit its country's length (and block an `MForm`'s submit) */
@@ -97,7 +98,6 @@ const emit = defineEmits<{
   blur: []
 }>()
 
-const layout = computed(() => fieldLayoutVariant(props.variant, props.tonal))
 const t = useLocale()
 const lang = computed(() => props.locale ?? t.lang)
 const { rootAttrs, inputAttrs, attrId } = useSplitAttrs()
@@ -249,7 +249,12 @@ const panelEl = ref<HTMLElement>()
 const searchEl = ref<HTMLInputElement>()
 const listEl = ref<HTMLElement>()
 
-const { resolvedFieldBg } = useFieldBg(fieldEl, () => props.fieldBg)
+// rootEl / fieldEl (the country list's anchor, focus-leave) are the shell's root and box, followed synchronously
+const shellRef = ref<InstanceType<typeof MFieldShell> | null>(null)
+watchEffect(() => {
+  rootEl.value = shellRef.value?.root ?? null
+  fieldEl.value = shellRef.value?.field ?? null
+}, { flush: 'sync' })
 
 const regionNames = computed(() => {
   try {
@@ -364,132 +369,140 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="rootEl" class="m3-phone-input flex flex-col gap-1" @focusout="onFocusOut" v-bind="rootAttrs()">
-    <div
-      ref="fieldEl"
-      class="group relative flex h-14 transition-[border-color,border-width] duration-150"
-      :class="[
-        layout === 'outlined' ? 'mt-2 items-center' : 'items-end pb-2',
-        fieldBoxClasses({ variant: variant ?? 'filled', tonal, disabled: isDisabled, error: isError, active: 'focus-within' }),
-      ]"
-      :style="layout === 'outlined' ? { '--field-bg': resolvedFieldBg } : undefined"
-    >
-      <!-- The label stays floated: the calling code is always there -->
-      <label
-        :for="id"
-        class="pointer-events-none absolute truncate text-label-small"
-        :class="[
-          layout === 'outlined' ? 'start-3 -top-2.5 max-w-[calc(100%-1.5rem)] bg-[var(--field-bg)] px-1' : 'start-4 top-2 end-4',
-          fieldLabelColor({ variant, tonal, disabled: isDisabled, error: isError, active: 'focus-within' }),
-        ]"
+  <MFieldShell
+    ref="shellRef"
+    v-bind="rootAttrs()"
+    class="m3-phone-input"
+    :variant="variant"
+    :tonal="tonal"
+    :label-position="labelPosition"
+    :label="label"
+    :required="required"
+    :input-id="id"
+    :disabled="isDisabled"
+    :error="isError"
+    :field-bg="fieldBg"
+    :floated="true"
+    label-active="focus-within"
+    box-active="focus-within"
+    :inline-padding="false"
+    :padding="{ outlined: '', filled: 'pb-2' }"
+    :has-message="!!(errorText || hint)"
+    @focusout="onFocusOut"
+  >
+    <!-- The label stays floated: the calling code is always there -->
+    <template #default="{ boxClass, boxStyle, layout }">
+      <div
+        class="flex h-14 transition-[border-color,border-width] duration-150"
+        :class="[layout === 'outlined' ? 'items-center' : 'items-end', boxClass]"
+        :style="boxStyle"
       >
-        {{ label }}<span v-if="required" class="text-error">&nbsp;*</span>
-      </label>
+          <!-- Country -->
+          <button
+            ref="buttonEl"
+            type="button"
+            class="m3-phone-country ms-1 flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full pe-1 ps-3 text-body-large text-on-surface outline-none transition-colors hover:bg-on-surface/8 focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:text-on-surface/38"
+            :class="layout === 'filled' && '-mb-1'"
+            :disabled="isDisabled"
+            :aria-label="`${t.phoneCountry}: ${nameOf(country.iso2)} +${country.dial}`"
+            aria-haspopup="listbox"
+            :aria-expanded="open"
+            :aria-controls="open ? listId : undefined"
+            @click="open ? closeList() : openList()"
+          >
+            <slot name="flag" :iso2="country.iso2">
+              <span v-if="flags" class="text-[20px] leading-none" aria-hidden="true">{{ flagEmoji(country.iso2) }}</span>
+            </slot>
+            <span class="tabular-nums">+{{ country.dial }}</span>
+            <MIcon name="arrow_drop_down" :size="20" class="text-on-surface-variant transition-transform duration-200" :class="open && 'rotate-180'" />
+          </button>
+          <input
+            :id="id"
+            ref="inputEl"
+            v-bind="inputAttrs()"
+            type="tel"
+            inputmode="tel"
+            autocomplete="tel"
+            :value="display"
+            :disabled="isDisabled"
+            :required="required"
+            :placeholder="placeholder ?? examplePlaceholder"
+            :aria-invalid="isError || undefined"
+            :aria-describedby="describedBy()"
+            class="min-w-0 flex-1 bg-transparent pe-4 ps-1 text-body-large text-on-surface outline-none placeholder:text-on-surface-variant/60 disabled:cursor-not-allowed disabled:text-on-surface/38"
+            :class="isError ? 'caret-error' : 'caret-primary'"
+            @input="onInput"
+            @keydown="onKeydown"
+          />
+      </div>
+    </template>
 
-      <!-- Country -->
-      <button
-        ref="buttonEl"
-        type="button"
-        class="m3-phone-country ms-1 flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full pe-1 ps-3 text-body-large text-on-surface outline-none transition-colors hover:bg-on-surface/8 focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:text-on-surface/38"
-        :class="layout === 'filled' && '-mb-1'"
-        :disabled="isDisabled"
-        :aria-label="`${t.phoneCountry}: ${nameOf(country.iso2)} +${country.dial}`"
-        aria-haspopup="listbox"
-        :aria-expanded="open"
-        :aria-controls="open ? listId : undefined"
-        @click="open ? closeList() : openList()"
-      >
-        <slot name="flag" :iso2="country.iso2">
-          <span v-if="flags" class="text-[20px] leading-none" aria-hidden="true">{{ flagEmoji(country.iso2) }}</span>
-        </slot>
-        <span class="tabular-nums">+{{ country.dial }}</span>
-        <MIcon name="arrow_drop_down" :size="20" class="text-on-surface-variant transition-transform duration-200" :class="open && 'rotate-180'" />
-      </button>
+    <template #after>
+      <p v-if="errorText" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorText }}</p>
+      <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
 
-      <input
-        :id="id"
-        ref="inputEl"
-        v-bind="inputAttrs()"
-        type="tel"
-        inputmode="tel"
-        autocomplete="tel"
-        :value="display"
-        :disabled="isDisabled"
-        :required="required"
-        :placeholder="placeholder ?? examplePlaceholder"
-        :aria-invalid="isError || undefined"
-        :aria-describedby="describedBy()"
-        class="min-w-0 flex-1 bg-transparent pe-4 ps-1 text-body-large text-on-surface outline-none placeholder:text-on-surface-variant/60 disabled:cursor-not-allowed disabled:text-on-surface/38"
-        :class="isError ? 'caret-error' : 'caret-primary'"
-        @input="onInput"
-        @keydown="onKeydown"
-      />
-    </div>
-
-    <p v-if="errorText" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorText }}</p>
-    <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
-
-    <!-- Country list: a menu surface (surface-container, elevation 2) with a search field on top -->
-    <MPortal>
-      <Transition
-        enter-active-class="transition duration-150 ease-out"
-        enter-from-class="opacity-0 -translate-y-1"
-        leave-active-class="transition duration-100 ease-in"
-        leave-to-class="opacity-0"
-      >
-        <div
-          v-if="open"
-          ref="panelEl"
-          class="fixed z-500 flex max-h-[min(360px,calc(100vh-16px))] flex-col overflow-hidden rounded-xs bg-surface-container py-2 shadow-elevation-2"
-          :style="panelPos"
+      <!-- Country list: a menu surface (surface-container, elevation 2) with a search field on top -->
+      <MPortal>
+        <Transition
+          enter-active-class="transition duration-150 ease-out"
+          enter-from-class="opacity-0 -translate-y-1"
+          leave-active-class="transition duration-100 ease-in"
+          leave-to-class="opacity-0"
         >
-          <div class="px-3 pb-2">
-            <div class="flex h-10 items-center gap-2 rounded-full bg-surface-container-highest px-3 text-on-surface-variant focus-within:ring-2 focus-within:ring-primary">
-              <MIcon name="search" :size="20" />
-              <input
-                ref="searchEl"
-                v-model="search"
-                type="text"
-                class="min-w-0 flex-1 bg-transparent text-body-large text-on-surface outline-none placeholder:text-on-surface-variant"
-                :placeholder="t.phoneSearchCountry"
-                :aria-label="t.phoneSearchCountry"
-                role="combobox"
-                aria-expanded="true"
-                :aria-controls="listId"
-                :aria-activedescendant="options[active] ? `${listId}-${active}` : undefined"
-                autocomplete="off"
-                @keydown="onSearchKey"
-              />
+          <div
+            v-if="open"
+            ref="panelEl"
+            class="fixed z-500 flex max-h-[min(360px,calc(100vh-16px))] flex-col overflow-hidden rounded-xs bg-surface-container py-2 shadow-elevation-2"
+            :style="panelPos"
+          >
+            <div class="px-3 pb-2">
+              <div class="flex h-10 items-center gap-2 rounded-full bg-surface-container-highest px-3 text-on-surface-variant focus-within:ring-2 focus-within:ring-primary">
+                <MIcon name="search" :size="20" />
+                <input
+                  ref="searchEl"
+                  v-model="search"
+                  type="text"
+                  class="min-w-0 flex-1 bg-transparent text-body-large text-on-surface outline-none placeholder:text-on-surface-variant"
+                  :placeholder="t.phoneSearchCountry"
+                  :aria-label="t.phoneSearchCountry"
+                  role="combobox"
+                  aria-expanded="true"
+                  :aria-controls="listId"
+                  :aria-activedescendant="options[active] ? `${listId}-${active}` : undefined"
+                  autocomplete="off"
+                  @keydown="onSearchKey"
+                />
+              </div>
             </div>
+            <ul :id="listId" ref="listEl" role="listbox" :aria-label="t.phoneCountry" class="min-h-0 flex-1 overflow-y-auto">
+              <template v-for="(o, i) in options" :key="`${o.iso2}-${o.pinned}`">
+                <li
+                  :id="`${listId}-${i}`"
+                  role="option"
+                  :data-index="i"
+                  :aria-selected="o.iso2 === iso"
+                  class="flex h-12 cursor-pointer items-center gap-3 px-4 text-body-large"
+                  :class="[
+                    o.iso2 === iso ? 'bg-secondary-container text-on-secondary-container' : 'text-on-surface',
+                    i === active && o.iso2 !== iso && 'bg-on-surface/8',
+                    i === active && o.iso2 === iso && 'ring-2 ring-inset ring-secondary',
+                  ]"
+                  @mousemove="active = i"
+                  @click="choose(o.iso2)"
+                >
+                  <slot name="flag" :iso2="o.iso2">
+                    <span v-if="flags" class="text-[20px] leading-none" aria-hidden="true">{{ flagEmoji(o.iso2) }}</span>
+                  </slot>
+                  <span class="min-w-0 flex-1 truncate">{{ o.name }}</span>
+                  <span class="tabular-nums text-on-surface-variant">+{{ o.dial }}</span>
+                </li>
+                <li v-if="i === lastPinned" role="separator" class="my-2 h-px bg-outline-variant" />
+              </template>
+              <li v-if="!options.length" class="px-4 py-3 text-body-medium text-on-surface-variant">{{ t.noResults }}</li>
+            </ul>
           </div>
-          <ul :id="listId" ref="listEl" role="listbox" :aria-label="t.phoneCountry" class="min-h-0 flex-1 overflow-y-auto">
-            <template v-for="(o, i) in options" :key="`${o.iso2}-${o.pinned}`">
-              <li
-                :id="`${listId}-${i}`"
-                role="option"
-                :data-index="i"
-                :aria-selected="o.iso2 === iso"
-                class="flex h-12 cursor-pointer items-center gap-3 px-4 text-body-large"
-                :class="[
-                  o.iso2 === iso ? 'bg-secondary-container text-on-secondary-container' : 'text-on-surface',
-                  i === active && o.iso2 !== iso && 'bg-on-surface/8',
-                  i === active && o.iso2 === iso && 'ring-2 ring-inset ring-secondary',
-                ]"
-                @mousemove="active = i"
-                @click="choose(o.iso2)"
-              >
-                <slot name="flag" :iso2="o.iso2">
-                  <span v-if="flags" class="text-[20px] leading-none" aria-hidden="true">{{ flagEmoji(o.iso2) }}</span>
-                </slot>
-                <span class="min-w-0 flex-1 truncate">{{ o.name }}</span>
-                <span class="tabular-nums text-on-surface-variant">+{{ o.dial }}</span>
-              </li>
-              <li v-if="i === lastPinned" role="separator" class="my-2 h-px bg-outline-variant" />
-            </template>
-            <li v-if="!options.length" class="px-4 py-3 text-body-medium text-on-surface-variant">{{ t.noResults }}</li>
-          </ul>
-        </div>
-      </Transition>
-    </MPortal>
-  </div>
+        </Transition>
+      </MPortal>
+    </template>
+  </MFieldShell>
 </template>

@@ -64,6 +64,8 @@ export const plLocale: M3Locale = {
   sheetExpand: 'Rozwiń arkusz',
   sheetCollapse: 'Zwiń arkusz',
   sheetDismiss: 'Zamknij arkusz',
+  bottomSheet: 'Arkusz dolny',
+  sideSheet: 'Arkusz boczny',
   seekBar: 'Przewiń',
   seekBarValue: '{position} z {duration}',
   seekBarShowRemaining: 'Pokaż pozostały czas',

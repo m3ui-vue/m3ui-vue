@@ -67,6 +67,8 @@ export const deLocale: M3Locale = {
   sheetExpand: 'Ansicht am unteren Rand maximieren',
   sheetCollapse: 'Ansicht am unteren Rand minimieren',
   sheetDismiss: 'Ansicht am unteren Rand schließen',
+  bottomSheet: 'Ansicht am unteren Rand',
+  sideSheet: 'Seitenansicht',
   seekBar: 'Spulen',
   seekBarValue: '{position} von {duration}',
   seekBarShowRemaining: 'Verbleibende Zeit anzeigen',

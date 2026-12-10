@@ -67,6 +67,8 @@ export const koLocale: M3Locale = {
   sheetExpand: '하단 시트 펼치기',
   sheetCollapse: '하단 시트 접기',
   sheetDismiss: '하단 시트 닫기',
+  bottomSheet: '하단 시트',
+  sideSheet: '측면 시트',
   seekBar: '탐색',
   seekBarValue: '{position} / {duration}',
   seekBarShowRemaining: '남은 시간 표시',

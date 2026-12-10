@@ -23,19 +23,26 @@ import { isRtl } from './_rtl'
  * `[data-sheet-panel]` and `[data-sheet-scrim]`.
  *
  * Resting offsets other than fully open (MBottomSheet's partially expanded state) come from
- * `anchors`: a released drag goes to the next anchor its fling points at, or past
- * DISMISS_DISTANCE (or halfway to the next anchor, if closer) to the anchor nearest where it was
- * dropped on that side, else back to the one it started from; off-screen (1) is always the last
- * one and dismisses.
+ * `anchors`; off-screen (1) is always the last one and dismisses. A released drag picks its anchor
+ * as foundation's AnchoredDraggable `computeTarget` does: no velocity → the nearest anchor; faster
+ * than the velocity threshold → the next anchor that way; slower → the next anchor that way once
+ * the drag is the positional threshold past the anchor behind it, else that one. The thresholds:
+ * on y BottomSheetDefaults' PositionalThreshold 56dp / VelocityThreshold 125dp/s (SheetDefaults.kt);
+ * on x MDC-Android's SideSheetBehavior (Compose has no side sheet): halfway (HIDE_THRESHOLD 0.5) /
+ * SIGNIFICANT_VEL_THRESHOLD 500. A target `confirm` vetoes goes back to the anchor the drag started
+ * from (SheetState.confirmValueChange).
  *
  * On x, a right-to-left page puts the sheet at the left edge (its root is `justify-end`): `dir` is -1 there, so
  * the panel slides out to the left and drags are read mirrored.
  */
 
 
-/** Past this many px, or this fast (px/s), a released drag leaves its anchor (off-screen = dismissed). */
-const DISMISS_DISTANCE = 100
-const DISMISS_VELOCITY = 1000
+/** BottomSheetDefaults.PositionalThreshold / VelocityThreshold / BoundaryDampeningZone (dp ≈ CSS px) */
+const SHEET_POSITIONAL = 56
+const SHEET_VELOCITY = 125
+const SHEET_DAMPENING_ZONE = 125
+/** SideSheetBehavior: HIDE_THRESHOLD (half the width) and SIGNIFICANT_VEL_THRESHOLD (px/s) */
+const SIDE_VELOCITY = 500
 
 export interface SheetMotionOptions {
   /** Resting offsets while open, as fractions of the panel's size (0 = fully open). Default [0]. */
@@ -46,6 +53,8 @@ export interface SheetMotionOptions {
   onAnchor?: (anchor: number, panel: HTMLElement | null) => void
   /** A drag took over the panel (true) or let go (false). */
   onDrag?: (active: boolean) => void
+  /** Vetoes a drag release heading for this anchor (1 = dismissed): it goes back where it started. */
+  confirm?: (anchor: number) => boolean
 }
 
 export function useSheetMotion(axis: 'x' | 'y', onDismiss: () => void, opts: SheetMotionOptions = {}) {
@@ -207,28 +216,41 @@ export function useSheetMotion(axis: 'x' | 'y', onDismiss: () => void, opts: She
     opts.onDrag?.(false)
     // A pause before lifting the finger means no fling.
     if (performance.now() - lastMove.at > 100) dragVelocity = 0
-    velocity = dragVelocity / size
-    const stops = [...(panel && opts.anchors ? opts.anchors(panel) : [0]), 1].sort((a, b) => a - b)
-    const nearest = (list: number[], x: number) =>
-      list.reduce((best, s) => (Math.abs(s - x) < Math.abs(best - x) ? s : best), list[0]!)
-    const start = nearest(stops, dragOrigin / size)
-    let to = start
-    if (Math.abs(dragVelocity) > DISMISS_VELOCITY) {
-      const ahead = dragVelocity > 0
-        ? stops.filter((s) => s > offset + 1e-3)
-        : stops.filter((s) => s < offset - 1e-3).reverse()
-      to = ahead[0] ?? (dragVelocity > 0 ? stops[stops.length - 1]! : stops[0]!)
-    } else {
-      // Past DISMISS_DISTANCE, or halfway to the next anchor when that's closer
-      const side = stops.filter((s) => (offset > start ? s > start : s < start))
-      const next = side.length ? nearest(side, start) : start
-      if (side.length && Math.abs(offset - start) > Math.min(DISMISS_DISTANCE / size, Math.abs(next - start) / 2)) {
-        to = nearest(side, offset)
+    const stops = [...(panel && opts.anchors ? opts.anchors(panel) : [0]), 1].sort((a, b) => a - b).map((s) => s * size)
+    const pos = offset * size
+    let v = dragVelocity
+    const vThreshold = axis === 'y' ? SHEET_VELOCITY : SIDE_VELOCITY
+    // ModalBottomSheet's fling behavior: a fling down close to the hidden anchor is damped (factor²), but a fling
+    // fast enough to dismiss stays at least that fast
+    if (axis === 'y' && v > 0) {
+      const toFloor = Math.max(0, size - pos)
+      if (toFloor < SHEET_DAMPENING_ZONE) {
+        const f = toFloor / SHEET_DAMPENING_ZONE
+        const damped = v * f * f
+        v = dragVelocity >= vThreshold ? Math.max(damped, vThreshold) : damped
       }
     }
-    if (to >= 1) return onDismiss()
-    animate(to, DEFAULT_SPATIAL, alphaTarget)
-    opts.onAnchor?.(to, panel)
+    const nearest = (x: number) => stops.reduce((best, s) => (Math.abs(s - x) < Math.abs(best - x) ? s : best), stops[0]!)
+    const below = () => stops.filter((s) => s <= pos).pop() ?? stops[0]!
+    const above = () => stops.find((s) => s >= pos) ?? stops[stops.length - 1]!
+    let to: number
+    if (v === 0) to = nearest(pos)
+    else if (Math.abs(v) >= vThreshold) to = v > 0 ? above() : below()
+    else {
+      const left = below()
+      const right = above()
+      const forward = v > 0
+      const threshold = axis === 'y' ? SHEET_POSITIONAL : Math.abs(right - left) / 2
+      const passed = Math.abs((forward ? left : right) - pos) >= threshold
+      to = passed === forward ? right : left
+    }
+    const start = nearest(dragOrigin)
+    if (to !== start && opts.confirm && !opts.confirm(to / size)) to = start
+    velocity = v / size
+    const anchor = to / size
+    if (anchor >= 1) return onDismiss()
+    animate(anchor, DEFAULT_SPATIAL, alphaTarget)
+    opts.onAnchor?.(anchor, panel)
   }
 
   function onDragStart(e: PointerEvent) {
@@ -243,10 +265,13 @@ export function useSheetMotion(axis: 'x' | 'y', onDismiss: () => void, opts: She
 
   const onDragEnd = dragEnd
 
-  /** Springs an open sheet to a resting anchor (not while a drag holds it). */
-  function snapTo(anchor: number) {
+  /**
+   * Springs an open sheet to a resting anchor (not while a drag holds it), with DefaultSpatial (SheetState's
+   * showMotionSpec, expand) or the spring given (FastEffects for partialExpand, its hideMotionSpec).
+   */
+  function snapTo(anchor: number, spring: SpringSpec = DEFAULT_SPATIAL) {
     if (!panel || dragging || Math.abs(offset - anchor) < 1e-3) return
-    animate(anchor, DEFAULT_SPATIAL, alphaTarget)
+    animate(anchor, spring, alphaTarget)
     opts.onAnchor?.(anchor, panel)
   }
 

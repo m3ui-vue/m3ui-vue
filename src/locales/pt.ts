@@ -67,6 +67,8 @@ export const ptLocale: M3Locale = {
   sheetExpand: 'Expandir página inferior',
   sheetCollapse: 'Recolher página inferior',
   sheetDismiss: 'Dispensar página inferior',
+  bottomSheet: 'Página inferior',
+  sideSheet: 'Página lateral',
   seekBar: 'Procurar posição',
   seekBarValue: '{position} de {duration}',
   seekBarShowRemaining: 'Mostrar tempo restante',

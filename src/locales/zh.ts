@@ -67,6 +67,8 @@ export const zhLocale: M3Locale = {
   sheetExpand: '展开底部动作条',
   sheetCollapse: '收起底部动作条',
   sheetDismiss: '关闭底部动作条',
+  bottomSheet: '底部动作条',
+  sideSheet: '侧边面板',
   seekBar: '拖动进度',
   seekBarValue: '{position} / {duration}',
   seekBarShowRemaining: '显示剩余时间',

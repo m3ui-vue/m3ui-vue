@@ -83,6 +83,10 @@ export interface M3Locale {
   sheetExpand: string
   sheetCollapse: string
   sheetDismiss: string
+  /** MBottomSheet: the sheet's accessible name when it has no title (Compose's BottomSheetPaneTitle) */
+  bottomSheet: string
+  /** MSideSheet: the sheet's accessible name when it has no title */
+  sideSheet: string
   seekBar: string
   seekBarValue: string
   seekBarShowRemaining: string
@@ -1152,6 +1156,8 @@ export const defaultLocale: M3Locale = {
   sheetExpand: 'Expand bottom sheet',
   sheetCollapse: 'Collapse bottom sheet',
   sheetDismiss: 'Dismiss bottom sheet',
+  bottomSheet: 'Bottom sheet',
+  sideSheet: 'Side sheet',
   seekBar: 'Seek',
   seekBarValue: '{position} of {duration}',
   seekBarShowRemaining: 'Show remaining time',

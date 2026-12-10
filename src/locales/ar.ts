@@ -71,6 +71,8 @@ export const arLocale: M3Locale = {
   sheetExpand: 'توسيع اللوحة السفلية',
   sheetCollapse: 'طي اللوحة السفلية',
   sheetDismiss: 'إغلاق اللوحة السفلية',
+  bottomSheet: 'اللوحة السفلية',
+  sideSheet: 'اللوحة الجانبية',
   seekBar: 'تقديم',
   seekBarValue: '{position} من {duration}',
   seekBarShowRemaining: 'عرض الوقت المتبقي',

@@ -29,7 +29,10 @@ const props = withDefaults(defineProps<{
   swipeEnabled?: boolean
   /** Maximum width in px; the sheet is centered when the screen is wider */
   maxWidth?: number
+  /** Shows the drag handle (Compose's `sheetDragHandle = null` hides it) */
+  handle?: boolean
 }>(), {
+  handle: true,
   modelValue: 'partial',
   peekHeight: 56,
   skipHiddenState: true,
@@ -296,7 +299,7 @@ onUnmounted(() => {
       @click.capture="onClickCapture"
     >
       <!-- BottomSheetDefaults.DragHandle: 32×4dp in on-surface-variant, 22dp above and below -->
-      <div class="flex h-12 shrink-0 justify-center">
+      <div v-if="handle" class="flex h-12 shrink-0 justify-center">
         <button
           type="button"
           class="flex h-12 w-16 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:outline-offset-2"

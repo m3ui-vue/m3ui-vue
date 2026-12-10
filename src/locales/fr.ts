@@ -67,6 +67,8 @@ export const frLocale: M3Locale = {
   sheetExpand: 'Développer la feuille inférieure',
   sheetCollapse: 'Réduire la feuille inférieure',
   sheetDismiss: 'Fermer la feuille inférieure',
+  bottomSheet: 'Feuille inférieure',
+  sideSheet: 'Feuille latérale',
   seekBar: 'Rechercher',
   seekBarValue: '{position} sur {duration}',
   seekBarShowRemaining: 'Afficher le temps restant',

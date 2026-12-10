@@ -1,0 +1,238 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import MBottomSheet from '../components/MBottomSheet.vue'
+import MSideSheet from '../components/MSideSheet.vue'
+import MBottomSheetScaffold from '../components/MBottomSheetScaffold.vue'
+
+// happy-dom has no layout: the panel is 400px tall / 320px wide, on a 600px tall screen. Fake timers drive rAF and
+// performance.now(), which the release velocity is measured with.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'Date'] })
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400)
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(320)
+  vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(600)
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  document.body.innerHTML = ''
+})
+
+const panel = () => document.querySelector<HTMLElement>('[data-sheet-panel]')
+const scrim = () => document.querySelector<HTMLElement>('[data-sheet-scrim]')
+const handle = () => document.querySelector<HTMLElement>('[data-sheet-handle]')
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')
+
+function open(Comp: any, props: Record<string, unknown> = {}) {
+  return mount(Comp, {
+    props: { modelValue: true, ...props },
+    slots: { default: '<div class="body">content</div>' },
+    attachTo: document.body,
+    global: { stubs: { transition: false } },
+  })
+}
+async function settle() {
+  await nextTick()
+  panel()!.getAnimations().forEach((a) => a.finish())
+  scrim()?.getAnimations().forEach((a) => a.finish())
+}
+const escape = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+
+// A drag of `distance` px whose last move goes `lastStep` px in 16ms (so the release velocity is lastStep / 0.016 s)
+function drag(el: HTMLElement, axis: 'x' | 'y', distance: number, lastStep: number) {
+  el.setPointerCapture = () => {}
+  const at = (v: number) => (axis === 'y' ? { clientY: 300 + v, clientX: 0 } : { clientX: 300 + v, clientY: 0 })
+  el.dispatchEvent(new PointerEvent('pointerdown', { ...at(0), pointerId: 1 }))
+  vi.advanceTimersByTime(300)
+  el.dispatchEvent(new PointerEvent('pointermove', { ...at(distance - lastStep), pointerId: 1 }))
+  vi.advanceTimersByTime(16)
+  el.dispatchEvent(new PointerEvent('pointermove', { ...at(distance), pointerId: 1 }))
+  el.dispatchEvent(new PointerEvent('pointerup', { ...at(distance), pointerId: 1 }))
+}
+
+describe('MBottomSheet release thresholds (BottomSheetDefaults: 56dp positional, 125dp/s velocity)', () => {
+  it('a slow drag 60px down dismisses: past the 56px positional threshold', async () => {
+    const w = open(MBottomSheet)
+    await settle()
+    drag(handle()!, 'y', 60, 1) // 62.5 px/s, under the velocity threshold
+    expect(w.emitted('update:modelValue')?.[0]).toEqual([false])
+    w.unmount()
+  })
+
+  it('a slow drag 40px down springs back', async () => {
+    const w = open(MBottomSheet)
+    await settle()
+    drag(handle()!, 'y', 40, 1)
+    expect(w.emitted('update:modelValue')).toBeUndefined()
+    expect(panel()!.style.transform).toBe('translateY(0%)')
+    w.unmount()
+  })
+
+  it('a flick over 125px/s dismisses even when short', async () => {
+    const w = open(MBottomSheet)
+    await settle()
+    drag(handle()!, 'y', 20, 4) // 250 px/s
+    expect(w.emitted('update:modelValue')?.[0]).toEqual([false])
+    w.unmount()
+  })
+})
+
+describe('MBottomSheet dismissal controls', () => {
+  it('dismissOnScrim false: the scrim tap does nothing', async () => {
+    const w = open(MBottomSheet, { dismissOnScrim: false })
+    await settle()
+    scrim()!.click()
+    expect(w.emitted('update:modelValue')).toBeUndefined()
+    await w.setProps({ dismissOnScrim: true })
+    scrim()!.click()
+    expect(w.emitted('update:modelValue')?.[0]).toEqual([false])
+    w.unmount()
+  })
+
+  it('dismissOnEscape false: Escape is taken but the sheet stays', async () => {
+    const w = open(MBottomSheet, { dismissOnEscape: false })
+    await settle()
+    escape()
+    expect(w.emitted('update:modelValue')).toBeUndefined()
+    w.unmount()
+  })
+
+  it('Escape on an expanded sheet with a partial state collapses it first (settleToDismiss), then closes', async () => {
+    const w = open(MBottomSheet, { partial: true, expanded: true })
+    await settle()
+    escape()
+    expect(w.emitted('update:modelValue')).toBeUndefined()
+    expect(panel()!.style.transform).toBe('translateY(25%)')
+    expect(w.emitted('update:expanded')?.at(-1)).toEqual([false])
+    escape()
+    expect(w.emitted('update:modelValue')?.[0]).toEqual([false])
+    w.unmount()
+  })
+
+  it('confirmValueChange vetoes a close: drag, scrim, Escape and close button all keep it open', async () => {
+    const asked: string[] = []
+    const w = open(MBottomSheet, { title: 'T', confirmValueChange: (v: string) => { asked.push(v); return v !== 'hidden' } })
+    await settle()
+    drag(handle()!, 'y', 200, 20)
+    expect(panel()!.style.transform).toBe('translateY(0%)')
+    scrim()!.click()
+    escape()
+    document.querySelector<HTMLElement>('[data-sheet-close]')!.click()
+    expect(w.emitted('update:modelValue')).toBeUndefined()
+    expect(asked).toEqual(['hidden', 'hidden', 'hidden', 'hidden'])
+    w.unmount()
+  })
+
+  it('swipeEnabled false: the handle no longer drags', async () => {
+    const w = open(MBottomSheet, { swipeEnabled: false })
+    await settle()
+    drag(handle()!, 'y', 200, 20)
+    expect(panel()!.style.transform).toBe('translateY(0%)')
+    expect(w.emitted('update:modelValue')).toBeUndefined()
+    w.unmount()
+  })
+
+  it('handle false hides the drag handle', async () => {
+    const w = open(MBottomSheet, { handle: false })
+    await settle()
+    expect(handle()).toBeNull()
+    expect(panel()).not.toBeNull()
+    w.unmount()
+  })
+
+  it('the handle is always a button: without a partial state its tap dismisses', async () => {
+    const w = open(MBottomSheet)
+    await settle()
+    expect(handle()!.getAttribute('role')).toBe('button')
+    expect(handle()!.getAttribute('tabindex')).toBe('0')
+    handle()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    expect(w.emitted('update:modelValue')?.[0]).toEqual([false])
+    w.unmount()
+  })
+
+  it('without a title the dialog is still named', async () => {
+    const w = open(MBottomSheet)
+    await settle()
+    expect(dialog()!.getAttribute('aria-label')).toBe('Bottom sheet')
+    w.unmount()
+  })
+
+  it('modal false: no scrim, no aria-modal, the page stays reachable', async () => {
+    const w = open(MBottomSheet, { modal: false })
+    await nextTick()
+    panel()!.getAnimations().forEach((a) => a.finish())
+    expect(scrim()).toBeNull()
+    expect(dialog()!.hasAttribute('aria-modal')).toBe(false)
+    expect(panel()!.parentElement!.classList.contains('pointer-events-none')).toBe(true)
+    expect(panel()!.classList.contains('pointer-events-auto')).toBe(true)
+    expect(document.documentElement.style.overflow).not.toBe('hidden')
+    escape()
+    expect(w.emitted('update:modelValue')?.[0]).toEqual([false])
+    w.unmount()
+  })
+})
+
+describe('MSideSheet (MDC-Android SideSheetBehavior / Widget.Material3.SideSheet.Modal)', () => {
+  const edge = () => panel()!.querySelector<HTMLElement>('.cursor-ew-resize')!
+
+  it('a slow drag short of half the width springs back; past half it dismisses', async () => {
+    const w = open(MSideSheet)
+    await settle()
+    drag(edge(), 'x', 120, 4) // 250 px/s, under 500
+    expect(w.emitted('update:modelValue')).toBeUndefined()
+    expect(panel()!.style.transform).toBe('translateX(0%)')
+    drag(edge(), 'x', 170, 4)
+    expect(w.emitted('update:modelValue')?.[0]).toEqual([false])
+    w.unmount()
+  })
+
+  it('a flick over 500px/s dismisses', async () => {
+    const w = open(MSideSheet)
+    await settle()
+    drag(edge(), 'x', 40, 10) // 625 px/s
+    expect(w.emitted('update:modelValue')?.[0]).toEqual([false])
+    w.unmount()
+  })
+
+  it('modal tokens: elevation level 1, 16dp corners on the inner edge; detached rounds all four with margins', async () => {
+    let w = open(MSideSheet)
+    await settle()
+    expect(dialog()!.classList.contains('shadow-elevation-1')).toBe(true)
+    expect(dialog()!.classList.contains('rounded-s-[16px]')).toBe(true)
+    expect(dialog()!.getAttribute('aria-label')).toBe('Side sheet')
+    w.unmount()
+    w = open(MSideSheet, { detached: true, safeArea: false })
+    await settle()
+    expect(dialog()!.classList.contains('rounded-[16px]')).toBe(true)
+    expect(panel()!.style.paddingTop).toBe('16px')
+    w.unmount()
+  })
+
+  it('dismissOnScrim / dismissOnEscape / swipeEnabled false keep it open', async () => {
+    const w = open(MSideSheet, { dismissOnScrim: false, dismissOnEscape: false, swipeEnabled: false })
+    await settle()
+    scrim()!.click()
+    escape()
+    expect(panel()!.querySelector('.cursor-ew-resize')).toBeNull()
+    expect(w.emitted('update:modelValue')).toBeUndefined()
+    w.unmount()
+  })
+
+  it('confirmValueChange vetoes a drag dismissal', async () => {
+    const w = open(MSideSheet, { confirmValueChange: () => false })
+    await settle()
+    drag(edge(), 'x', 200, 20)
+    expect(w.emitted('update:modelValue')).toBeUndefined()
+    expect(panel()!.style.transform).toBe('translateX(0%)')
+    w.unmount()
+  })
+})
+
+describe('MBottomSheetScaffold handle', () => {
+  it('handle false hides the drag handle', () => {
+    const w = mount(MBottomSheetScaffold, { props: { handle: false }, slots: { sheet: 'S' }, attachTo: document.body })
+    expect(document.querySelector('[role="region"] button')).toBeNull()
+    w.unmount()
+  })
+})

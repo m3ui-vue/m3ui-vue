@@ -1,8 +1,10 @@
 <script setup lang="ts">
 /**
- * A panel that slides in from the end edge of the screen (the right, or the left in a right-to-left page).
- * Supports drag-to-dismiss from its inner edge, or
- * tapping the scrim.
+ * A modal side sheet: a panel that slides in from the end edge of the screen (the right, or the left in a
+ * right-to-left page). Supports drag-to-dismiss from its inner edge, or tapping the scrim. Compose has no side sheet:
+ * tokens and release thresholds come from MDC-Android's `sidesheet` (Widget.Material3.SideSheet.Modal,
+ * SideSheetBehavior): surface-container-low, elevation level 1, 16dp corners on the inner edge (all four, 16dp from
+ * the edges, when `detached`).
  *
  * @slot header Replaces the default title text entirely — the close button stays
  * @slot default Sheet body content (scrollable)
@@ -16,7 +18,7 @@ import { useSheetMotion } from '../composables/_useSheetMotion'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useLocale } from '../composables/useLocale'
 import { focusableIn, useFocusTrap } from '../composables/_useFocusTrap'
-import { ref, useId } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { useModalLayer } from '../composables/_useModalLayer'
 import { containWheel, useScrollLock } from '../composables/_useScrollLock'
 
@@ -33,18 +35,50 @@ const props = withDefaults(defineProps<{
    * `windowInsets` does, when the page draws under them (viewport-fit=cover, Capacitor)
    */
   safeArea?: boolean
-}>(), { width: 'w-80', safeArea: true })
+  /**
+   * Floats the sheet 16dp from the screen edges with all corners rounded (Widget.Material3.SideSheet.Modal.Detached)
+   */
+  detached?: boolean
+  /** Tapping the scrim closes the sheet (MDC's setCanceledOnTouchOutside) */
+  dismissOnScrim?: boolean
+  /** Escape (or a back gesture wired to the library's escape stack) closes the sheet (MDC's setCancelable) */
+  dismissOnEscape?: boolean
+  /** The sheet can be dragged closed from its inner edge (MDC's setDraggable) */
+  swipeEnabled?: boolean
+  /**
+   * Confirms or vetoes a close the user asks for (drag, scrim, Escape, close button): return false and the sheet
+   * stays open. Same signature as MBottomSheet's
+   */
+  confirmValueChange?: (value: 'hidden' | 'expanded') => boolean
+}>(), { width: 'w-80', safeArea: true, detached: false, dismissOnScrim: true, dismissOnEscape: true, swipeEnabled: true })
 
 const emit = defineEmits<{ 'update:modelValue': [boolean] }>()
+const confirm = (value: 'hidden' | 'expanded') => !props.confirmValueChange || props.confirmValueChange(value) !== false
 const close = () => emit('update:modelValue', false)
-// Modal: Escape closes it, through the library's stack (a dialog or menu over it takes it first)
-useEscapeStack(() => props.modelValue, close)
+function requestClose() {
+  if (confirm('hidden')) close()
+}
+// Modal: Escape closes it, through the library's stack (a dialog or menu over it takes it first); with
+// dismissOnEscape false the sheet still takes it and stays, as a persistent dialog does
+useEscapeStack(() => props.modelValue, () => { if (props.dismissOnEscape) requestClose() })
 const layer = useModalLayer(() => props.modelValue)
 // A modal sheet blocks the page under it, as MDialog does: the wheel over the scrim no longer scrolls it
 useScrollLock(() => props.modelValue)
 
 // Slide in/out and drag-to-dismiss, as springs (see _useSheetMotion).
-const motion = useSheetMotion('x', close)
+const motion = useSheetMotion('x', close, { confirm: (anchor) => confirm(anchor >= 1 ? 'hidden' : 'expanded') })
+
+function onScrimClick() {
+  if (props.dismissOnScrim) requestClose()
+}
+
+// Detached, the panel that slides is a transparent frame holding the 16dp margins (plus the safe areas), so sliding
+// it by its own width takes the visible sheet fully off-screen
+const frameStyle = computed(() => {
+  if (!props.detached) return undefined
+  const m = (side: string) => (props.safeArea ? `calc(16px + var(--m3-safe-${side}))` : '16px')
+  return { paddingTop: m('top'), paddingBottom: m('bottom'), paddingInlineEnd: m('end'), paddingInlineStart: '16px' }
+})
 const titleId = `m3-side-sheet-${useId()}`
 
 // Modal: focus moves in on open (an `autofocus` element, else the first control past the handle and close
@@ -65,21 +99,28 @@ useFocusTrap(() => sheetPanelEl.value, () => props.modelValue, {
     <Transition :css="false" @enter="motion.onEnter" @leave="motion.onLeave" appear>
       <div v-if="modelValue" class="fixed inset-0 flex justify-end" :style="{ zIndex: layer }" @wheel="containWheel">
         <!-- Scrim -->
-        <div data-sheet-scrim class="absolute inset-0 bg-scrim/32" @click="close" />
+        <div data-sheet-scrim class="absolute inset-0 bg-scrim/32" @click="onScrimClick" />
 
-        <!-- Panel -->
+        <!-- Panel: the frame slides (and holds the detached margins), the aside is the sheet -->
+        <div data-sheet-panel class="pointer-events-none relative flex h-full" :style="frameStyle">
         <aside
           ref="sheetPanelEl"
-          data-sheet-panel
           role="dialog"
           aria-modal="true"
           :aria-labelledby="title || $slots.header ? titleId : undefined"
-          class="relative flex h-full flex-col bg-surface-container-low shadow-elevation-3"
-          :class="[width, 'max-w-[90vw]', safeArea ? 'pe-(--m3-safe-end) pt-(--m3-safe-top) pb-(--m3-safe-bottom)' : '']"
+          :aria-label="title || $slots.header ? undefined : locale.sideSheet"
+          class="pointer-events-auto relative flex h-full flex-col overflow-hidden bg-surface-container-low shadow-elevation-1"
+          :class="[
+            width,
+            'max-w-[90vw]',
+            detached ? 'rounded-[16px]' : 'rounded-s-[16px]',
+            safeArea && !detached ? 'pe-(--m3-safe-end) pt-(--m3-safe-top) pb-(--m3-safe-bottom)' : '',
+          ]"
         >
           <!-- Drag edge -->
           <div
-            class="absolute top-0 start-0 h-full w-3 cursor-ew-resize touch-none"
+            v-if="swipeEnabled"
+            class="absolute top-0 start-0 z-10 h-full w-3 cursor-ew-resize touch-none"
             @pointerdown="motion.onDragStart"
             @pointermove="motion.onDragMove"
             @pointerup="motion.onDragEnd"
@@ -98,7 +139,7 @@ useFocusTrap(() => sheetPanelEl.value, () => props.modelValue, {
               :aria-label="locale.close"
               type="button"
               class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-on-surface/8"
-              @click="close"
+              @click="requestClose"
             >
               <MIcon name="close" :size="20" />
             </button>
@@ -114,6 +155,7 @@ useFocusTrap(() => sheetPanelEl.value, () => props.modelValue, {
             <slot name="actions" />
           </div>
         </aside>
+        </div>
       </div>
     </Transition>
   </MPortal>

@@ -67,6 +67,8 @@ export const jaLocale: M3Locale = {
   sheetExpand: 'ボトムシートを開く',
   sheetCollapse: 'ボトムシートを折りたたむ',
   sheetDismiss: 'ボトムシートを閉じる',
+  bottomSheet: 'ボトムシート',
+  sideSheet: 'サイドシート',
   seekBar: 'シーク',
   seekBarValue: '{position} / {duration}',
   seekBarShowRemaining: '残り時間を表示',

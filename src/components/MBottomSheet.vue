@@ -3,12 +3,14 @@
  * A sheet that slides up from the bottom of the screen, capped at a 640px max width and rounded top corners.
  * Supports drag-to-dismiss via the handle bar, or tapping the scrim. With `partial`, a sheet taller than that
  * share of the screen opens partially expanded and is dragged (handle or content) up to its full height,
- * after Compose's ModalBottomSheet.
+ * after Compose's ModalBottomSheet. With `modal` false it's Compose's standalone `BottomSheet`: no scrim, and the
+ * page behind stays usable.
  *
  * @slot default Sheet body content (scrollable)
  * @slot actions Footer action buttons, shown in a bordered strip below the content
- * @event update:modelValue Emitted when the sheet closes (scrim click, drag-to-dismiss, Escape, or the close button) —
- *   powers v-model
+ * @slot handle Replaces the drag handle's pill (the 48px tall row around it still drags and toggles the sheet)
+ * @event update:modelValue Emitted when the sheet closes (scrim click, drag-to-dismiss, Escape, the handle or the
+ *   close button), unless `confirmValueChange` vetoes it — powers v-model
  * @event update:expanded Emitted when the sheet moves between partially and fully expanded (or closes) —
  *   powers v-model:expanded
  */
@@ -18,6 +20,8 @@ import { focusableIn, useFocusTrap } from '../composables/_useFocusTrap'
 import MIcon from './MIcon.vue'
 import { useLocale } from '../composables/useLocale'
 import { useSheetMotion } from '../composables/_useSheetMotion'
+import { FAST_EFFECTS } from '../composables/_useSpring'
+import type { BottomSheetValue } from './MBottomSheetScaffold.vue'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useModalLayer } from '../composables/_useModalLayer'
 import { containWheel, useScrollLock } from '../composables/_useScrollLock'
@@ -49,15 +53,62 @@ const props = withDefaults(defineProps<{
    * Capacitor)
    */
   safeArea?: boolean
-}>(), { fullHeight: false, partial: false, expanded: false, squareCornersWhenFull: false, safeArea: true })
+  /**
+   * Blocks the page behind a scrim, traps focus and locks its scroll (ModalBottomSheet). With false it's Compose's
+   * standalone `BottomSheet`: no scrim, the page stays scrollable and clickable, Escape still closes it
+   */
+  modal?: boolean
+  /** Tapping the scrim closes the sheet (ModalBottomSheetProperties.shouldDismissOnClickOutside) */
+  dismissOnScrim?: boolean
+  /**
+   * Escape (or a back gesture wired to the library's escape stack) closes the sheet, or collapses an expanded
+   * one with a partially expanded state first (ModalBottomSheetProperties.shouldDismissOnBackPress)
+   */
+  dismissOnEscape?: boolean
+  /** The sheet can be dragged by its handle and content (`sheetGesturesEnabled`); taps on the handle still work */
+  swipeEnabled?: boolean
+  /** Shows the drag handle (Compose's `dragHandle = null` hides it) */
+  handle?: boolean
+  /**
+   * Confirms or vetoes a change the user asks for (drag, handle, scrim, Escape, close button), as SheetState's
+   * `confirmValueChange`: return false and the sheet stays where it was. `hidden` = closing
+   */
+  confirmValueChange?: (value: BottomSheetValue) => boolean
+}>(), {
+  fullHeight: false,
+  partial: false,
+  expanded: false,
+  squareCornersWhenFull: false,
+  safeArea: true,
+  modal: true,
+  dismissOnScrim: true,
+  dismissOnEscape: true,
+  swipeEnabled: true,
+  handle: true,
+})
 
 const emit = defineEmits<{ 'update:modelValue': [boolean]; 'update:expanded': [boolean] }>()
+const confirm = (value: BottomSheetValue) => !props.confirmValueChange || props.confirmValueChange(value) !== false
 const close = () => emit('update:modelValue', false)
-// Modal: Escape closes it, through the library's stack (a dialog or menu over it takes it first)
-useEscapeStack(() => props.modelValue, close)
+// A dismissal the user asked for (scrim, Escape, handle, close button): SheetState.hide() asks confirmValueChange
+function requestClose() {
+  if (confirm('hidden')) close()
+}
+// Escape is the web's back press: BottomSheet's settleToDismiss collapses an expanded sheet that has a partially
+// expanded state, and hides it otherwise. Through the library's stack (a dialog or menu over it takes it first);
+// with dismissOnEscape false the sheet still takes it and stays, as a persistent dialog does.
+function onEscape() {
+  if (!props.dismissOnEscape) return
+  const panel = panelEl.value
+  const p = panel ? partialAnchor(panel) : null
+  if (p !== null && isExpanded.value) {
+    if (confirm('partial')) motion.snapTo(p, FAST_EFFECTS)
+  } else requestClose()
+}
+useEscapeStack(() => props.modelValue, onEscape)
 const layer = useModalLayer(() => props.modelValue)
 // A modal sheet blocks the page under it, as MDialog does: the wheel over the scrim no longer scrolls it
-useScrollLock(() => props.modelValue)
+useScrollLock(() => props.modelValue && props.modal)
 const locale = useLocale()
 
 const ratio = computed(() =>
@@ -85,7 +136,7 @@ const panelEl = ref<HTMLElement>()
 const titleId = `m3-bottom-sheet-${useId()}`
 // Modal: focus moves in on open (an `autofocus` element, else the first control past the handle and close
 // button), Tab stays inside, and closing returns focus to the opener
-useFocusTrap(() => panelEl.value, () => props.modelValue, {
+useFocusTrap(() => panelEl.value, () => props.modelValue && props.modal, {
   initialFocus: () => {
     const root = panelEl.value
     if (!root) return null
@@ -108,6 +159,7 @@ const motion = useSheetMotion('y', close, {
     setExpanded(anchor === 0)
   },
   onDrag: (active) => { dragging.value = active },
+  confirm: (anchor) => confirm(anchor >= 1 ? 'hidden' : anchor === 0 ? 'expanded' : 'partial'),
 })
 
 function setExpanded(v: boolean) {
@@ -120,7 +172,9 @@ function setExpanded(v: boolean) {
 watch(() => props.expanded, (v) => {
   const panel = panelEl.value
   if (!props.modelValue || !panel || v === isExpanded.value) return
-  motion.snapTo(v ? 0 : partialAnchor(panel) ?? 0)
+  // SheetState.expand() runs showMotionSpec (DefaultSpatial), partialExpand() hideMotionSpec (FastEffects)
+  if (v) motion.snapTo(0)
+  else motion.snapTo(partialAnchor(panel) ?? 0, FAST_EFFECTS)
 })
 
 watch(() => props.modelValue, (open) => {
@@ -150,20 +204,34 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', reanchor)
 })
 
-// ── The handle: drag it (pointer events, touch-none), or with `partial` tap it to toggle ─────────────
+// ── The handle: drag it (pointer events, touch-none), or tap it: with a partially expanded state it toggles
+// between the two, without one it dismisses the sheet (BottomSheet's handle click on Expanded) ──────────────
 let handleDownY = 0
+let handleDragged = false
 function onHandleDown(e: PointerEvent) {
   handleDownY = e.clientY
-  motion.onDragStart(e)
+  handleDragged = false
+  if (props.swipeEnabled) motion.onDragStart(e)
 }
 function toggle() {
   const panel = panelEl.value
   const p = panel && partialAnchor(panel)
-  if (p == null) return
-  motion.snapTo(isExpanded.value ? p : 0)
+  if (p == null) return requestClose()
+  if (isExpanded.value) {
+    if (confirm('partial')) motion.snapTo(p, FAST_EFFECTS)
+  } else if (confirm('expanded')) motion.snapTo(0)
 }
-function onHandleClick(e: MouseEvent) {
-  if (ratio.value && Math.abs(e.clientY - handleDownY) < 4) toggle()
+function onHandleUp(e: PointerEvent) {
+  handleDragged = Math.abs(e.clientY - handleDownY) >= 4
+  motion.onDragEnd()
+}
+function onHandleClick() {
+  // A drag that ended on the handle isn't a tap
+  if (handleDragged) {
+    handleDragged = false
+    return
+  }
+  toggle()
 }
 
 // ── With `partial`, the content drags the sheet too (ConsumeSwipeWithinBottomSheetBoundsNestedScrollConnection):
@@ -183,7 +251,7 @@ function updateContentTouchAction() {
 }
 
 function onTouchStart(e: TouchEvent) {
-  if (!ratio.value || e.touches.length !== 1) return
+  if (!ratio.value || !props.swipeEnabled || e.touches.length !== 1) return
   if ((e.target as Element).closest('[data-sheet-handle]')) return
   const t = e.touches[0]!
   touch = { id: t.identifier, x: t.clientX, y: t.clientY, active: false, scrollFrom: 0 }
@@ -229,27 +297,45 @@ function onWheel(e: WheelEvent) {
   motion.snapTo(0)
 }
 
+const handleLabel = computed(() =>
+  hasPartial.value ? (isExpanded.value ? locale.sheetCollapse : locale.sheetExpand) : locale.sheetDismiss)
+
+function onScrimClick() {
+  if (props.dismissOnScrim) requestClose()
+}
+// Modal only: the wheel stays inside the sheet; a standalone sheet lets the page scroll
+function onRootWheel(e: WheelEvent) {
+  if (props.modal) containWheel(e)
+}
+
 const squareCorners = computed(() => props.squareCornersWhenFull && isExpanded.value && fillsScreen.value && !dragging.value)
 </script>
 
 <template>
   <MPortal>
     <Transition :css="false" @enter="motion.onEnter" @leave="motion.onLeave" appear>
-      <div v-if="modelValue" class="fixed inset-0 flex flex-col justify-end" :style="{ zIndex: layer }" @wheel="containWheel">
+      <div
+        v-if="modelValue"
+        class="fixed inset-0 flex flex-col justify-end"
+        :class="modal ? '' : 'pointer-events-none'"
+        :style="{ zIndex: layer }"
+        @wheel="onRootWheel"
+      >
         <!-- Scrim -->
-        <div data-sheet-scrim class="absolute inset-0 bg-scrim/32" @click="close" />
+        <div v-if="modal" data-sheet-scrim class="absolute inset-0 bg-scrim/32" @click="onScrimClick" />
 
         <!-- Panel -->
         <div
           ref="panelEl"
           data-sheet-panel
           role="dialog"
-          aria-modal="true"
+          :aria-modal="modal ? 'true' : undefined"
           :aria-labelledby="title ? titleId : undefined"
-          class="relative mx-auto flex w-full max-w-[640px] flex-col bg-surface-container-low shadow-elevation-1 transition-[border-radius] duration-200"
+          :aria-label="title ? undefined : locale.bottomSheet"
+          class="pointer-events-auto relative mx-auto flex w-full max-w-[640px] flex-col bg-surface-container-low shadow-elevation-1 transition-[border-radius] duration-200 after:absolute after:inset-x-0 after:top-full after:h-24 after:bg-surface-container-low"
           :class="[
             squareCorners ? 'rounded-t-none' : 'rounded-t-[28px]',
-            ratio ? 'touch-none' : '',
+            ratio && swipeEnabled ? 'touch-none' : '',
             safeArea ? 'pb-(--m3-safe-bottom) pl-(--m3-safe-left) pr-(--m3-safe-right)' : '',
           ]"
           :style="{ maxHeight: cap }"
@@ -259,34 +345,39 @@ const squareCorners = computed(() => props.squareCornersWhenFull && isExpanded.v
           @touchcancel="onTouchEnd"
           @wheel="onWheel"
         >
-          <!-- Drag handle -->
+          <!-- Drag handle (BottomSheetDefaults.DragHandle: 32×4dp, on-surface-variant, 22dp above and below), a button:
+               its tap collapses/expands with a partially expanded state, else dismisses -->
           <div
+            v-if="handle"
             data-sheet-handle
-            class="flex h-12 shrink-0 cursor-grab touch-none select-none items-center justify-center outline-none active:cursor-grabbing focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3"
-            :role="hasPartial ? 'button' : undefined"
-            :tabindex="hasPartial ? 0 : undefined"
-            :aria-label="hasPartial ? (isExpanded ? locale.sheetCollapse : locale.sheetExpand) : undefined"
+            class="flex h-12 shrink-0 select-none items-center justify-center outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3"
+            :class="swipeEnabled ? 'cursor-grab touch-none active:cursor-grabbing' : 'cursor-pointer'"
+            role="button"
+            tabindex="0"
+            :aria-label="handleLabel"
             :aria-expanded="hasPartial ? isExpanded : undefined"
             @pointerdown="onHandleDown"
             @pointermove="motion.onDragMove"
-            @pointerup="motion.onDragEnd"
+            @pointerup="onHandleUp"
             @pointercancel="motion.onDragEnd"
             @click="onHandleClick"
             @keydown.enter.prevent="toggle"
             @keydown.space.prevent="toggle"
           >
-            <div class="h-1 w-8 rounded-full bg-on-surface-variant" />
+            <slot name="handle">
+              <div class="h-1 w-8 rounded-full bg-on-surface-variant" />
+            </slot>
           </div>
 
           <!-- Header -->
-          <div v-if="title" class="flex shrink-0 items-center justify-between px-6 pb-4">
+          <div v-if="title" class="flex shrink-0 items-center justify-between px-6 pb-4" :class="handle ? '' : 'pt-6'">
             <h2 :id="titleId" class="text-title-large text-on-surface">{{ title }}</h2>
             <button
               data-sheet-close
               :aria-label="locale.close"
               type="button"
               class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-on-surface/8"
-              @click="close"
+              @click="requestClose"
             >
               <MIcon name="close" :size="20" />
             </button>
@@ -296,7 +387,7 @@ const squareCorners = computed(() => props.squareCornersWhenFull && isExpanded.v
           <div
             ref="contentEl"
             class="flex-1 overflow-y-auto px-6 pb-6"
-            :class="ratio ? 'overscroll-y-contain' : ''"
+            :class="[ratio ? 'overscroll-y-contain' : '', !handle && !title ? 'pt-6' : '']"
             @scroll.passive="updateContentTouchAction"
           >
             <slot />

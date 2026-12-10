@@ -147,7 +147,9 @@ describe('MBottomSheet partial / maxHeight', () => {
     const w = open({ partial: true })
     await settle()
     expect(panel()!.style.transform).toBe('translateY(0%)')
-    expect(handle().getAttribute('role')).toBeNull()
+    // Still a button (Compose's handle is always clickable), whose tap dismisses
+    expect(handle().getAttribute('aria-expanded')).toBeNull()
+    expect(handle().getAttribute('aria-label')).toBe('Dismiss bottom sheet')
     w.unmount()
   })
 

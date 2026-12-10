@@ -36,6 +36,11 @@ const props = withDefaults(defineProps<{
   options: ButtonGroupOption<T>[]
   /** Standard (separated) or connected (joined) */
   variant?: 'standard' | 'connected'
+  /**
+   * Lays the buttons out in a row or a column (Compose's VerticalButtonGroupSample: 2dp apart when connected, the
+   * outer corners of the top and bottom ones full). In a column the buttons share the widest one's width
+   */
+  orientation?: 'horizontal' | 'vertical'
   /** Button size */
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
   /** Allow multiple selections */
@@ -63,6 +68,7 @@ const props = withDefaults(defineProps<{
   selectionRequired: false,
   color: 'primary',
   buttonVariant: 'filled',
+  orientation: 'horizontal',
 })
 
 const emit = defineEmits<{ 'update:modelValue': [M] }>()
@@ -176,6 +182,7 @@ function onPointerUp() {
 // Connected (ButtonGroupDefaults.connected*ButtonShapes, ConnectedButtonGroupSmallTokens): outer corners
 // full, inner corners InnerCornerCornerSize (8dp) → PressedInnerCornerCornerSize (4dp) while pressed, and a
 // checked button becomes a full pill (connectedButtonCheckedShape = CornerFull).
+const vertical = computed(() => props.orientation === 'vertical')
 const CONNECTED_INNER = 8
 const CONNECTED_PRESSED_INNER = 4
 
@@ -188,6 +195,14 @@ function radiiFor(i: number): number[] {
     return [r, r, r, r]
   }
   if (!pressed && checked) return [full, full, full, full]
+  if (vertical.value) {
+    // The sample's shapes: connectedMiddleButtonShapes with full top (first) / bottom (last) corners, pressed =
+    // ToggleButtonDefaults.pressedShape, checked = a pill
+    if (pressed) return [s.value.pressed, s.value.pressed, s.value.pressed, s.value.pressed]
+    const top = i === 0 ? full : CONNECTED_INNER
+    const bottom = i === props.options.length - 1 ? full : CONNECTED_INNER
+    return [top, top, bottom, bottom]
+  }
   const inner = pressed ? CONNECTED_PRESSED_INNER : CONNECTED_INNER
   const start = i === 0 ? full : inner
   const end = i === props.options.length - 1 ? full : inner
@@ -248,7 +263,7 @@ function widthsFor(progress: readonly number[]): number[] {
 }
 
 useSpring(
-  () => props.options.map((_, i) => (props.variant === 'standard' && props.options.length > 1 && pressedIndex.value === i ? 1 : 0)),
+  () => props.options.map((_, i) => (props.variant === 'standard' && !vertical.value && props.options.length > 1 && pressedIndex.value === i ? 1 : 0)),
   (progress) => {
     widthsActive = progress.some((p) => p !== 0)
     const w = widthsActive && natural.length === props.options.length ? widthsFor(progress) : null
@@ -263,7 +278,7 @@ useSpring(
 <template>
   <div
     class="inline-flex"
-    :class="variant === 'standard' ? 'gap-3' : 'gap-0.5'"
+    :class="[variant === 'standard' ? 'gap-3' : 'gap-0.5', vertical ? 'flex-col' : '']"
     :role="radio ? 'radiogroup' : 'group'"
     @keydown="onKeydown"
   >

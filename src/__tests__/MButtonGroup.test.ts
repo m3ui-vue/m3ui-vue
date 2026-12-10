@@ -120,3 +120,17 @@ describe('MButtonGroup a11y', () => {
     w.unmount()
   })
 })
+
+describe('MButtonGroup vertical', () => {
+  it('connected column: full top / bottom outer corners, 8px inside, a pill when selected', async () => {
+    const options = [{ value: 'a', label: 'One' }, { value: 'b', label: 'Two' }, { value: 'c', label: 'Three' }]
+    const w = mount(MButtonGroup, { props: { modelValue: 'b', options, variant: 'connected', orientation: 'vertical' }, attachTo: document.body })
+    await settle()
+    expect(w.classes()).toContain('flex-col')
+    const [a, b, c] = w.findAll('button').map((x) => x.element)
+    expect(radius(a!)).toBe('20px 20px 8px 8px')
+    expect(radius(b!)).toBe('20px')
+    expect(radius(c!)).toBe('8px 8px 20px 20px')
+    w.unmount()
+  })
+})

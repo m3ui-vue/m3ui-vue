@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createSSRApp, h, nextTick } from 'vue'
 import { renderToString } from 'vue/server-renderer'
@@ -40,8 +40,8 @@ describe('MFab', () => {
     ['regular', '16px'],
     ['small', '16px'],
     ['medium', '26px'],
-    // Compose's start padding (28) would leave the 32px icon 4px off center in the 96px square
-    ['large', '32px'],
+    // Compose's start padding (28) would leave the 36px icon 2px off center in the 96px square
+    ['large', '30px'],
   ])('centers the icon of a collapsed %s extended FAB', async (size, lead) => {
     const w = fab({ label: 'Compose', size, expanded: false })
     await nextTick()
@@ -52,7 +52,7 @@ describe('MFab', () => {
 
   it('renders collapsed on the server too, before any script runs', async () => {
     const large = await renderToString(createSSRApp({ render: () => h(MFab, { icon: 'edit', label: 'Compose', size: 'large', expanded: false }) }))
-    expect(large).toMatch(/<button[^>]*style="width:96px;min-width:0;padding-inline-start:32px;"/)
+    expect(large).toMatch(/<button[^>]*style="width:96px;min-width:0;padding-inline-start:30px;"/)
     const html = await renderToString(createSSRApp({ render: () => h(MFab, { icon: 'edit', label: 'Compose', expanded: false }) }))
     expect(html).toMatch(/<button[^>]*style="width:56px;min-width:0;"/)
     expect(html).toMatch(/<span[^>]*style="display:none;opacity:0;"[^>]*>Compose<\/span>/)
@@ -87,5 +87,80 @@ describe('MFab', () => {
     })
     container.remove()
     for (const node of teleportedNodes) node.remove()
+  })
+
+  it.each([
+    ['plain', {}],
+    ['extended', { label: 'Compose' }],
+  ])('gives the large %s FAB a 36px icon (FabLargeTokens/ExtendedFabLargeTokens.IconSize)', (_, extra) => {
+    const icon = fab({ size: 'large', ...extra }).find('.material-symbols-outlined, [style*="font-size"]')
+    expect((icon.element as HTMLElement).style.fontSize).toBe('36px')
+  })
+
+  describe('expand/collapse motion', () => {
+    const FULL = 200
+    // happy-dom has no layout: the button's natural (expanded) width is FULL
+    const mountMeasured = (props: Record<string, unknown>) => {
+      const w = fab({ label: 'Compose', ...props })
+      Object.defineProperty(w.find('button').element, 'offsetWidth', { get: () => FULL })
+      return w
+    }
+    const width = (w: ReturnType<typeof fab>) => parseFloat((w.find('button').element as HTMLElement).style.width || String(FULL))
+    const opacity = (w: ReturnType<typeof fab>) => parseFloat((w.find('span.whitespace-nowrap').element as HTMLElement).style.opacity || '1')
+
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] }) })
+    afterEach(() => {
+      vi.useRealTimers()
+      delete document.documentElement.dataset.m3MotionScheme
+    })
+
+    it('collapses the baseline (regular) FAB on DefaultSpatial, slower than the expressive sizes\' FastSpatial', async () => {
+      const regular = mountMeasured({ size: 'regular' })
+      const small = mountMeasured({ size: 'small' })
+      await regular.setProps({ expanded: false })
+      await small.setProps({ expanded: false })
+      vi.advanceTimersByTime(48)
+      // Both start at 200 and head for 56: DefaultSpatial (stiffness 700) has covered less of the way
+      expect(width(regular)).toBeGreaterThan(width(small) + 10)
+      vi.advanceTimersByTime(1000)
+      expect(width(regular)).toBe(56)
+      expect(width(small)).toBe(56)
+    })
+
+    it('fades the baseline label in on DefaultEffects, the expressive sizes\' on FastEffects', async () => {
+      const regular = mountMeasured({ size: 'regular', expanded: false })
+      const small = mountMeasured({ size: 'small', expanded: false })
+      await regular.setProps({ expanded: true })
+      await small.setProps({ expanded: true })
+      vi.advanceTimersByTime(32)
+      expect(opacity(small) - opacity(regular)).toBeGreaterThan(0.1)
+      // The width grows on FastSpatial in both
+      expect(Math.abs(width(regular) - width(small))).toBeLessThan(0.5)
+    })
+
+    it('lets an Expressive spring overshoot the full width, like Compose\'s unclamped lerp', async () => {
+      document.documentElement.dataset.m3MotionScheme = 'expressive'
+      const w = mountMeasured({ size: 'small', expanded: false })
+      await w.setProps({ expanded: true })
+      let max = 0
+      for (let i = 0; i < 60; i++) {
+        vi.advanceTimersByTime(16)
+        max = Math.max(max, width(w))
+      }
+      // FastSpatial Expressive (damping 0.6) overshoots ~9%: past 200px on the way
+      expect(max).toBeGreaterThan(FULL + 5)
+      expect((w.find('button').element as HTMLElement).style.width).toBe('')
+    })
+
+    it('drops the server-rendered start padding once a collapsed large FAB has expanded', async () => {
+      const w = mountMeasured({ size: 'large', expanded: false })
+      const b = w.find('button').element as HTMLElement
+      expect(b.style.paddingInlineStart).toBe('30px')
+      await w.setProps({ expanded: true })
+      vi.advanceTimersByTime(1000)
+      expect(b.style.width).toBe('')
+      expect(b.style.paddingInlineStart).toBe('')
+      expect(b.style.paddingLeft).toBe('')
+    })
   })
 })

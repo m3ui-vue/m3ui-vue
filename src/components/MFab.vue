@@ -11,7 +11,7 @@ import MPortal from './_MPortal.vue'
 import { computed, inject, onMounted, onUnmounted, ref, useSlots } from 'vue'
 import MIcon from './MIcon.vue'
 import { vRipple } from '../directives/vRipple'
-import { FAST_EFFECTS, FAST_SPATIAL, useSpring } from '../composables/_useSpring'
+import { DEFAULT_EFFECTS, DEFAULT_SPATIAL, FAST_EFFECTS, FAST_SPATIAL, useSpring, type SpringSpec } from '../composables/_useSpring'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 
 export interface SpeedDialItem {
@@ -37,8 +37,8 @@ const props = withDefaults(
     /** Color scheme; defaults to primary, or secondary inside an MBottomAppBar */
     color?: 'primary' | 'secondary' | 'tertiary' | 'surface'
     /**
-     * FAB size. With a `label`, small/medium/large are M3 Expressive's extended FABs (56/80/96px, title-medium,
-     * title-large and headline-small labels); regular is the baseline extended FAB
+     * FAB size. With a `label`, small/medium/large are M3 Expressive's extended FABs (56/80/96px, 24/28/36px icons,
+     * title-medium, title-large and headline-small labels); regular is the baseline extended FAB
      */
     size?: 'small' | 'regular' | 'medium' | 'large'
     /** Disables interaction */
@@ -114,15 +114,16 @@ const colorMap: Record<string, string> = {
 }
 
 // Extended FABs (androidx FloatingActionButton.kt). Baseline (`regular`): 16dp start, 12dp icon-to-label,
-// 20dp end, 80dp minimum width, labelLarge. Small/Medium/Large (ExtendedFab*Tokens): leading = trailing space,
-// minimum width = height, MediumExtendedFabIconPadding/LargeExtendedFabIconPadding (12/16dp, the tokens'
-// IconLabelSpace is marked incorrect there).
+// 20dp end, 80dp minimum width, labelLarge (ExtendedFabSmallTokens.LabelText). Small/Medium/Large
+// (ExtendedFab{Small,Medium,Large}Tokens): leading = trailing space (16/26/28dp), minimum width = height
+// (56/80/96dp), IconLabelSpace 8/12/16dp, icon 24/28/36dp, CornerLarge/CornerLargeIncreased/CornerExtraLarge;
+// labels titleMedium (SmallExtendedFabTextStyle, not the token's outdated labelLarge)/titleLarge/headlineSmall.
 const EXTENDED = {
   // lead: the box's start padding (its pl-/px- class)
   regular: { px: 56, icon: 24, lead: 16, gap: 'ps-3', box: 'h-14 min-w-20 rounded-2xl ps-4 pe-5', text: 'text-label-large font-medium' },
   small: { px: 56, icon: 24, lead: 16, gap: 'ps-2', box: 'h-14 min-w-14 rounded-2xl px-4', text: 'text-title-medium font-medium' },
   medium: { px: 80, icon: 28, lead: 26, gap: 'ps-3', box: 'h-20 min-w-20 rounded-lg-increased px-[26px]', text: 'text-title-large' },
-  large: { px: 96, icon: 32, lead: 28, gap: 'ps-4', box: 'h-24 min-w-24 rounded-xl px-7', text: 'text-headline-small' },
+  large: { px: 96, icon: 36, lead: 28, gap: 'ps-4', box: 'h-24 min-w-24 rounded-xl px-7', text: 'text-headline-small' },
 } as const
 // In a toolbar the FAB is always the square one: its label only names it
 const extended = computed(() => (props.label && !inToolbar ? EXTENDED[props.size] : null))
@@ -143,7 +144,8 @@ const fabIconSize = computed(() => {
   switch (props.size) {
     case 'small': return 24
     case 'medium': return 28
-    case 'large': return 32
+    // FabLargeTokens.IconSize (FloatingActionButtonDefaults.LargeIconSize)
+    case 'large': return 36
     default: return 24
   }
 })
@@ -158,10 +160,15 @@ const fabPx = computed(() => {
   }
 })
 
-// Collapsing an extended FAB: the width lerps from the square (the minimum width) to the full width on
-// FastSpatial, the label fades on FastEffects, and it leaves the layout once fully collapsed.
+// Collapsing an extended FAB: the width lerps from the square (the minimum width) to the full width, unclamped like
+// Compose's `lerp` (an Expressive spring overshoots the full width and undershoots the square), the label fades, and
+// it leaves the layout once fully collapsed. Small/Medium/Large (the private ExtendedFloatingActionButton): width on
+// FastSpatial, label on FastEffects, both ways. Baseline (`regular`, AnimatedVisibility with
+// extendedFabExpandAnimation/extendedFabCollapseAnimation): expanding grows on FastSpatial and fades in on
+// DefaultEffects, collapsing shrinks on DefaultSpatial and fades out on FastEffects. (Compose's baseline also snaps
+// its 16/20dp paddings to 0 on the first frame; here they ride the width lerp instead.)
 // Collapsed, the icon sits centered like a plain FAB's. Compose keeps the start padding instead, which only centers it
-// where padding + icon + padding fills the square: the large size's 28 + 32 + 28 leaves it 4dp off center (a
+// where padding + icon + padding fills the square: the large size's 28 + 36 + 28 leaves it 2dp off center (a
 // deliberate departure), so the start padding lerps to the centered one with the width.
 const collapsedLead = (e: (typeof EXTENDED)[keyof typeof EXTENDED]) => (e.px - e.icon) / 2
 const fabButton = ref<HTMLElement | { $el: HTMLElement }>()
@@ -180,30 +187,43 @@ const initialLabelStyle = startCollapsed ? { display: 'none', opacity: '0' } : u
 const labelEl = ref<HTMLElement>()
 const buttonEl = () => (fabButton.value instanceof HTMLElement ? fabButton.value : fabButton.value?.$el)
 
+// The spec for the current direction and size, read when each frame runs (useSpring reads it every frame)
+const pick = (spec: () => SpringSpec): SpringSpec => ({
+  get dampingRatio() { return spec().dampingRatio },
+  get stiffness() { return spec().stiffness },
+})
+const baselineCollapse = () => props.size === 'regular' && !props.expanded
+const baselineExpand = () => props.size === 'regular' && props.expanded
+const widthSpec = pick(() => (baselineCollapse() ? DEFAULT_SPATIAL : FAST_SPATIAL))
+const alphaSpec = pick(() => (baselineExpand() ? DEFAULT_EFFECTS : FAST_EFFECTS))
+
 useSpring(
   () => (extended.value ? [props.expanded ? 1 : 0] : []),
   ([p]) => {
     const el = buttonEl()
     if (!el || p === undefined || !extended.value) return
-    if (labelEl.value) labelEl.value.style.display = p <= 0 && !props.expanded ? 'none' : ''
+    // Out of the layout only once fully collapsed (Compose's `fullyCollapsed`: the spring settled at 0), so an
+    // undershoot below the square still measures the label
+    if (labelEl.value) labelEl.value.style.display = p === 0 && !props.expanded ? 'none' : ''
     el.style.width = ''
     el.style.minWidth = ''
-    el.style.paddingLeft = ''
-    if (p >= 1 && props.expanded) return
+    // Logical, like the server-rendered collapsed style (which this also clears): the icon's side in RTL too
+    el.style.paddingInlineStart = ''
+    if (p === 1 && props.expanded) return
     const full = el.offsetWidth
     const { px: min, lead } = extended.value
     const t = Math.min(1, Math.max(0, p))
     el.style.minWidth = '0'
-    el.style.width = `${min + (full - min) * Math.max(0, p)}px`
+    el.style.width = `${min + (full - min) * p}px`
     const centered = collapsedLead(extended.value)
-    if (centered !== lead) el.style.paddingLeft = `${centered + (lead - centered) * t}px`
+    if (centered !== lead) el.style.paddingInlineStart = `${centered + (lead - centered) * t}px`
   },
-  FAST_SPATIAL,
+  widthSpec,
 )
 useSpring(
   () => (extended.value ? [props.expanded ? 1 : 0] : []),
   ([alpha]) => { if (labelEl.value && alpha !== undefined) labelEl.value.style.opacity = String(Math.min(1, Math.max(0, alpha))) },
-  FAST_EFFECTS,
+  alphaSpec,
 )
 
 const ITEM_PX = 40

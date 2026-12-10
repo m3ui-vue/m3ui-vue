@@ -11,6 +11,7 @@ import { toggleColorClasses, toggleDisabledClasses } from '../composables/_toggl
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import MIcon from './MIcon.vue'
 import { vRipple } from '../directives/vRipple'
+import { MIN_INTERACTIVE_BLOCK, minInteractiveVars } from '../composables/_touchTarget'
 
 const props = withDefaults(
   defineProps<{
@@ -52,11 +53,11 @@ const emit = defineEmits<{ 'update:checked': [boolean] }>()
 // already-decelerating tail. Using the real clamp value makes the whole trajectory visible and
 // symmetric in both directions.
 const sizeMap = {
-  xs: { h: 'h-8', text: 'text-label-large', icon: 20, gap: 'gap-1', px: 'px-3', checkedRadius: 12, pressedRadius: 8, pillRadius: 16 },
-  sm: { h: 'h-10', text: 'text-label-large', icon: 20, gap: 'gap-2', px: 'px-4', checkedRadius: 12, pressedRadius: 8, pillRadius: 20 },
-  md: { h: 'h-14', text: 'text-title-medium', icon: 24, gap: 'gap-2', px: 'px-6', checkedRadius: 16, pressedRadius: 12, pillRadius: 28 },
-  lg: { h: 'h-24', text: 'text-headline-small', icon: 32, gap: 'gap-3', px: 'px-12', checkedRadius: 28, pressedRadius: 16, pillRadius: 48 },
-  xl: { h: 'h-[136px]', text: 'text-headline-large', icon: 40, gap: 'gap-4', px: 'px-16', checkedRadius: 28, pressedRadius: 16, pillRadius: 68 },
+  xs: { h: 'h-8', height: 32, text: 'text-label-large', icon: 20, gap: 'gap-1', px: 'px-3', checkedRadius: 12, pressedRadius: 8, pillRadius: 16 },
+  sm: { h: 'h-10', height: 40, text: 'text-label-large', icon: 20, gap: 'gap-2', px: 'px-4', checkedRadius: 12, pressedRadius: 8, pillRadius: 20 },
+  md: { h: 'h-14', height: 56, text: 'text-title-medium', icon: 24, gap: 'gap-2', px: 'px-6', checkedRadius: 16, pressedRadius: 12, pillRadius: 28 },
+  lg: { h: 'h-24', height: 96, text: 'text-headline-small', icon: 32, gap: 'gap-3', px: 'px-12', checkedRadius: 28, pressedRadius: 16, pillRadius: 48 },
+  xl: { h: 'h-[136px]', height: 136, text: 'text-headline-large', icon: 40, gap: 'gap-4', px: 'px-16', checkedRadius: 28, pressedRadius: 16, pillRadius: 68 },
 }
 
 const s = computed(() => sizeMap[props.size] ?? sizeMap.sm)
@@ -146,7 +147,8 @@ onUnmounted(() => cancelAnimationFrame(rafId))
     role="button"
     :aria-pressed="checked"
     :disabled="disabled"
-    :class="[base, sizeClasses, containerClasses, disabledContainerClasses]"
+    :class="[base, MIN_INTERACTIVE_BLOCK, sizeClasses, containerClasses, disabledContainerClasses]"
+    :style="minInteractiveVars(null, s.height)"
     v-ripple="{ disabled, color: rippleColor }"
     @pointerdown="onPointerDown"
     @pointerup="onPointerUp"

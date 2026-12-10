@@ -19,6 +19,7 @@ import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useFollowAnchor } from '../composables/_useFollowAnchor'
 import { playSamples, prefersReducedMotion, springTrack } from '../composables/_springAnimation'
 import { isRtl } from '../composables/_rtl'
+import { MIN_INTERACTIVE, minInteractiveVars } from '../composables/_touchTarget'
 
 export interface SpeedDialItem {
   icon: string
@@ -661,6 +662,9 @@ onUnmounted(() => {
   window.removeEventListener('scroll', onScroll, true)
   observer?.disconnect()
 })
+// SmallFloatingActionButton is a 40dp FloatingActionButton, a Surface(onClick), so minimumInteractiveComponentSize
+// gives it 48x48 in the layout, centered (MIN_INTERACTIVE, a margin from theme.css). The others are 56dp and up
+const smallMinInteractive = computed(() => props.size === 'small' && !extended.value && !inToolbar)
 </script>
 
 <template>
@@ -668,8 +672,8 @@ onUnmounted(() => {
     ref="fabEl"
     v-bind="$attrs"
     class="relative inline-flex items-center justify-center"
-    :class="[inToolbar && !extended && 'h-full w-full', gone && '!hidden']"
-    :style="toggleBox"
+    :class="[inToolbar && !extended && 'h-full w-full', gone && '!hidden', smallMinInteractive && MIN_INTERACTIVE]"
+    :style="[toggleBox, smallMinInteractive ? minInteractiveVars(40, 40) : undefined]"
     :inert="!visible || undefined"
   >
     <component

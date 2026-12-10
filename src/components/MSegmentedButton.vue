@@ -14,7 +14,7 @@ export interface SegmentedOption<V extends string | number = string | number> {
  * @event update:modelValue Emitted on selection change — powers v-model
  * @event blur Emitted when focus leaves the segments
  */
-import { TOUCH_TARGET } from '../composables/_touchTarget'
+import { MIN_INTERACTIVE_BLOCK, TOUCH_TARGET, minInteractiveVars } from '../composables/_touchTarget'
 import { vRipple } from '../directives/vRipple'
 import { vTooltip } from '../directives/vTooltip'
 import { computed, onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue'
@@ -221,8 +221,10 @@ function toggle(opt: SegmentedOption<V>, modelValue: M, multi: boolean) {
       type="button"
       class="relative inline-flex min-w-0 items-center justify-center border text-label-large font-medium transition-[background-color,color] duration-150 outline-none before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-current before:opacity-0 before:transition-opacity before:duration-150 enabled:hover:before:opacity-[0.08] enabled:focus-visible:before:opacity-[0.1] enabled:active:before:opacity-[0.1]"
       :class="[
-        // The pill's ends round the first and last segment (the group doesn't clip, so the touch target reaches past it)
-        TOUCH_TARGET,
+        // The pill's ends round the first and last segment (the group doesn't clip, so the touch target reaches past it).
+        // Each segment is a Surface(onClick) in Compose, which applies minimumInteractiveComponentSize: 48px of
+        // height in the layout, the segment centered in it
+        TOUCH_TARGET, MIN_INTERACTIVE_BLOCK,
         i === 0 && 'rounded-s-full',
         i === options.length - 1 && 'rounded-e-full',
         // Each segment has its own outline, overlapping its neighbor's by 1px (Compose: spacedBy(-BorderWidth))
@@ -243,6 +245,7 @@ function toggle(opt: SegmentedOption<V>, modelValue: M, multi: boolean) {
               : 'text-on-primary-container'
             : 'text-on-surface',
       ]"
+      :style="minInteractiveVars(null, density === 'compact' ? 32 : 40)"
       :disabled="opt.disabled"
       :aria-pressed="isSelected(opt.value, modelValue)"
       @click="toggle(opt, modelValue, multiSelect)"

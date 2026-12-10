@@ -18,7 +18,7 @@ export interface ButtonGroupOption<T = unknown> {
  *
  * @event update:modelValue Emitted on selection change — powers v-model
  */
-import { TOUCH_TARGET } from '../composables/_touchTarget'
+import { MIN_INTERACTIVE_BLOCK, TOUCH_TARGET, minInteractiveVars } from '../composables/_touchTarget'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import MIcon from './MIcon.vue'
 import { FAST_SPATIAL, useSpring } from '../composables/_useSpring'
@@ -351,11 +351,14 @@ useSpring(
       :ref="(el) => { buttons[i] = el as HTMLElement | null }"
       class="btn-group-item relative inline-flex shrink-0 items-center justify-center gap-2 font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-200"
       :class="[
-        TOUCH_TARGET, s.h, s.px, s.text,
+        // Compose's group items are Buttons / ToggleButtons (Surface(onClick)), with minimumInteractiveComponentSize:
+        // 48px of height in the layout for the xs / sm sizes
+        TOUCH_TARGET, MIN_INTERACTIVE_BLOCK, s.h, s.px, s.text,
         opt.disabled ? '' : 'cursor-pointer',
         isHidden(i) ? 'm3-btn-group-hidden' : '',
         colorsFor(isSelected(opt.value)),
       ]"
+      :style="minInteractiveVars(null, s.height)"
       :disabled="opt.disabled"
       :inert="isHidden(i) || undefined"
       :aria-hidden="isHidden(i) || undefined"

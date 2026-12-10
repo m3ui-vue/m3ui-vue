@@ -95,3 +95,22 @@ describe('MMenuGroup', () => {
     w.unmount()
   })
 })
+
+describe('choiceGap', () => {
+  it('spaces selectable items only when asked', async () => {
+    const mk = (choiceGap?: boolean) => mount(
+      defineComponent({ setup: () => () => h(MMenu, { choiceGap }, { trigger: () => h('button', { class: 'trigger' }, 'open'), default: () => [h(MMenuItem, { selected: true }, () => 'A'), h(MMenuItem, null, () => 'Plain')] }) }),
+      { attachTo: document.body, global: { stubs: { transition: false } } },
+    )
+    for (const [gap, expected] of [[undefined, false], [true, true]] as const) {
+      document.body.innerHTML = ''
+      const w = mk(gap)
+      document.querySelector<HTMLElement>('.trigger')!.click()
+      await nextTick()
+      await nextTick()
+      expect(/\bmy-px\b/.test(item('A').className)).toBe(expected)
+      expect(item('Plain').className).not.toMatch(/\bmy-px\b/)
+      w.unmount()
+    }
+  })
+})

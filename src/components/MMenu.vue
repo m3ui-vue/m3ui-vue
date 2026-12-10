@@ -72,6 +72,11 @@ const props = withDefaults(
      * `'gap'` for an expressive group split). Choosing one calls its `onSelect` and emits `select`
      */
     items?: MenuItemData[]
+    /**
+     * 2dp between consecutive selectable / checkable items, so several on ones don't touch. Not M3 (Compose stacks
+     * them flush); off by default
+     */
+    choiceGap?: boolean
     /** The trigger doesn't open it (and it closes if open); disable the trigger's own button too for its look */
     disabled?: boolean
   }>(),
@@ -275,6 +280,7 @@ provide('m-menu-color', computed(() => props.color))
 provide('m-menu-variant', computed(() => props.variant))
 // Flyout submenus open and close at the menu's speed
 provide('m-menu-speed', () => props.speed)
+provide('m-menu-choice-gap', () => props.choiceGap)
 // MenuTokens (baseline) puts the panel on surface-container; the expressive StandardMenuTokens on surface-container-low
 const panelBg = computed(() => (props.color === 'vibrant' ? 'bg-tertiary-container' : props.variant === 'expressive' ? 'bg-surface-container-low' : 'bg-surface-container'))
 provide('m-menu-nav', { mode: props.submenuMode, push: pushNav })

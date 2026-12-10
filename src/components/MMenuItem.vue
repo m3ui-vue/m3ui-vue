@@ -194,6 +194,7 @@ const controlId = `m3-menuitem-${useId()}`
 // A flyout submenu is its own popup in Compose (MenuWithCascadingMenusSample), so it opens and closes as the menu
 // does: scale on FastSpatial and alpha on FastEffects, from the side touching its item (calculateTransformOrigin)
 const menuSpeed = inject<(() => number) | null>('m-menu-speed', null)
+const choiceGap = inject<(() => boolean | undefined) | null>('m-menu-choice-gap', null)
 const subMotion = useMenuMotion(() => menuSpeed?.() ?? 1)
 onUnmounted(() => subMotion.stop())
 const subStyle = ref<Record<string, string>>({})
@@ -349,8 +350,9 @@ function onSubPointerLeave(e: PointerEvent) {
       class="group flex items-center gap-3 text-start transition-colors outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3"
       :class="selectable
         ? [
-          // With a supporting line the item also keeps 2dp above and below (DropdownMenuSelectableItemWithSupportTexPadding)
-          supportingText ? 'my-0.5' : '',
+          // With a supporting line the item also keeps 2dp above and below (DropdownMenuSelectableItemWithSupportTexPadding);
+          // the menu's choiceGap (not M3) puts 1px above and below each, 2px between two
+          supportingText ? 'my-0.5' : choiceGap?.() ? 'my-px' : '',
           'relative mx-1 w-[calc(100%-0.5rem)] px-3 py-3 text-label-large font-medium duration-150 before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-current before:opacity-0 before:transition-opacity',
           on
             ? (vibrant ? 'bg-tertiary text-on-tertiary' : 'bg-tertiary-container text-on-tertiary-container')

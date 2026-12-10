@@ -42,6 +42,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - `MMenuGroup`: a group of menu items as Compose's `DropdownMenuGroup`. A `title` over a divider (`DropdownMenuGroupLabel`), its own rounded box in an expressive menu, and a `v-model` that drives its items with a `value`: one choice (`SelectableDropdownMenuItem`), or with `multiple` on/off settings kept in an array (`CheckableDropdownMenuItem`), the menu staying open while toggling. It also takes any other content (a row of icon buttons, chips) and gives it the group's box. MMenuItem gets `value` and `supportingText` (a second line, bodyMedium; a selectable or expressive item with one keeps 2dp above and below, as Compose's)
 - MAppBarRow and MAppBarColumn (M3 Expressive `AppBarRow`/`AppBarColumn`): app bar or toolbar actions given as items (`icon`, `label`, `onClick`, toggles with `checked`, `custom` ones drawn by slots) that stay as icon buttons with a tooltip while they fit, in order and up to `maxItemCount`, and collapse the rest into a ⋮ overflow menu by label; new locale key `moreOptions`
 - `mode="modal"` on MDatePicker, MDateRangePicker, MTimePicker and MColorPicker, like the selects': the field opens its picker's dialog (MDatePickerModal…, titled by the label, the value set on confirm) instead of the panel under it
+- MCarousel `sublabel` on `CarouselItem` (a plus, not in Compose): a second line under the label (bodyMedium), fading with the mask as the label does
+- MDialog `dividers` (`'auto' | 'always' | 'never'`) and AlertDialog's color props `containerColor`, `iconContentColor`, `titleContentColor`, `textContentColor` (an M3 role or any CSS color)
+- MTabs: icon-only tabs (`ariaLabel`, with a tooltip), `badge` / `badgeDot` per tab, `id` / `panelId` (`aria-controls`), a `#tab` slot, `divider` and `edgePadding` props; the `TabItem` type is exported
+- MSlider `endIcon`: an inset icon at the track's end, as `SliderWithTrackIconsSample`
+- MCard `dragged` (elevation Level 4 / 3, 16% state layer) and a declared `click` event
+- MListItem `toggleable` (the whole row toggles `trailingValue`, role checkbox / switch), `align` (`'center' | 'top'`), `dragged` (ReorderListTokens) and `leading="radio"`
+- MProgressBar `gapSize`, `stopSize`, `wavelength`, `waveSpeed`, `amplitude`; MCircleProgressBar `gapSize`, `wavelength`, `waveSpeed`, `amplitude`
+- MDivider `thickness` and `color` (Compose's `HorizontalDivider` / `VerticalDivider`), and a `wavy` variant (a plus) with an optional `animated` wave
 
 ### Changed
 - **MCircleProgressBar draws `thickness` in real px** (4px by default, as M3's 4dp), with the ring spanning `size − thickness`: it used to come out at size/100 of the value (1.6px at 40px), so every circular indicator is now thicker. Fixes MPullToRefresh's arrow-variant spinner looking thinner and lighter than its arrow
@@ -66,6 +74,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **MSelect's arrow keys no longer change the value while the list is open**: they move an active option (with a focus ring, announced through `aria-activedescendant`) and Enter or Space picks it; Escape and Tab close without a change, as Compose's `ExposedDropdownMenu` and the WAI-ARIA select-only combobox. Also new: the arrows and letters open the list, Home/End, PageUp/PageDown, and typing jumps to an option
 - Selects and autocompletes (MSelect, MMultiSelect, MAutocomplete, MMultiAutocomplete) place their list from its measured height, so it opens above the field exactly when it doesn't fit below; they used to guess it from the option count, and MMultiSelect guessed differently from the rest
 - MColorPicker's panel is placed like the other dropdown pickers: against the field's start edge, its right edge right to left
+- **MSegmentedButton follows Compose's SegmentedButton: equal-width segments, 12dp padding, 40px tall, an outline per segment; the check springs in from its bottom-start corner while the label slides to stay centered (or crossfades with the option icon)**
+- **MSplitButton's inner corners morph on press (and hover) on DefaultEffects; xs / sm arrow halves are 48px wide, the main half's padding is narrower on the arrow side, xs / lg / xl take Compose's text styles and icon spacing, the outlined border is `outline-variant`, hover is a state layer plus elevation and the open arrow gets a 10% layer.** The open/close circle keeps its CSS transition
+- **The date pickers draw the selected day and today as a 40px circle, and a range as one continuous `secondary-container` band from the middle of its start day to the middle of its end day, wrapping across weeks; in-range text is `on-secondary-container` and today keeps its outline inside a range** (all four pickers)
+- **MDialog shows a divider under the title once its content scrolls away from the top; the full-screen header turns `surface-container` on scroll, its title is regular weight and its close icon `on-surface`; a dialog with no header loses its empty header row**
+- **MTabs: the primary indicator is as wide as the tab's content, tabs have 16px padding, scrollable rows a 52px edge padding and 90px minimum tabs, text-only tabs are centered, icon-only tabs 48px; tabs have a ripple, state layer and focus ring, and the row is a WAI-ARIA tablist (arrows, Home / End)**
+- **MCard: an outlined clickable card no longer lifts on hover; disabled cards are opaque with their content at 38% (the elevated one keeps Level 1); the card sets `on-surface` as its text color**
+- **MSlider follows the M3 tier tokens (sm 24, md 40, lg 56, xl 96 tracks with their corners and handles, 4px handle), a 6px gap from the handle's edge, the handle reaching the track ends, a 48px touch target, Compose's stop indicator and tick placement (discrete sliders keep their stop indicators), a pressed handle that only narrows, a label-large value indicator above the handle; an inset `icon` moves past the thumb when its piece gets too short, recoloring for the piece it sits on**
+- **MListItem follows the current Compose ListItem: 12dp between parts, 10dp top and bottom padding, three-line items top-aligned, the third line bodyMedium, an 8px leading image, a focus ring; a disabled selected item drops the selected container**
+- **MProgressBar and MCircleProgressBar follow Compose's progress indicators: the track is `secondary-container` for `color="primary"`; the linear bar has a stop indicator and Compose's two-line indeterminate cycle; the wave is Compose's (40px, 3px tall, moving toward the start, flat from 95%); the ring has a track gap, Compose's 6s indeterminate spin (no track by default), and a wavy ring of inward waves that also spins wavy while indeterminate**
+- MCarousel: **pressing the carousel blocks text selection from the press** (custom `#item` content can opt back in with `select-text`), and the default label can't be selected
 
 ### Fixed
 - MFab: a large extended FAB that started collapsed kept its collapsed start padding after expanding, and in right-to-left the padding animated on the wrong side
@@ -85,6 +103,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MContextMenu opened with a right click or a long press no longer shows a focus ring on its first item (it did on the first open in Chrome): the panel takes the focus and the arrow keys go to the items; opened from the keyboard (Menu key, Shift+F10) the first item is focused as before
 - MPhoneInput's disabled filled box has the 4% container of the other disabled fields
 - MMultiSelect's and MMultiAutocomplete's modal lists are dialogs for assistive technology (`role="dialog"`, `aria-modal`, titled by the label), like MSelect's and MAutocomplete's
+- MCarousel: dragging with the mouse selected the photos' labels
+- MListItem: tapping the leading checkbox in a multi-select list checked and unchecked the item at once (the checkbox's label sent a second click), and a selectable list emitted `update:selected` twice; a selected segmented item had two backgrounds; `to` without vue-router rendered an unresolved `<router-link>` (now `<a href>`), and an active link gets `aria-current="page"`
+- MCard: Enter or a press on a button inside a clickable card clicked or pressed the card
+- MSplitButton's inner corners sat on the wrong side right to left
 
 ## [1.19.0] - 2026-12-07
 

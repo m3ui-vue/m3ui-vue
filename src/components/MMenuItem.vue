@@ -48,20 +48,36 @@ const props = withDefaults(defineProps<{
    * with an `icon`, that icon stays and turns filled
    */
   selectedIcon?: string
+  /**
+   * Its value in an MMenuGroup with `v-model`: the group then makes it one choice of several, or with `multiple`
+   * an on/off setting, from that model
+   */
+  value?: unknown
+  /** A second line under the label (Compose's supportingText) */
+  supportingText?: string
 }>(), {
   disabled: false,
   danger: false,
   keepOpen: undefined,
   selected: undefined,
   checked: undefined,
+  value: undefined,
 })
 
 const emit = defineEmits<{ click: [], 'update:checked': [boolean] }>()
 
 const slots = useSlots()
-const checkable = computed(() => props.checked !== undefined)
-const selectable = computed(() => checkable.value || props.selected !== undefined)
-const on = computed(() => !!(props.checked ?? props.selected))
+// An MMenuGroup with a v-model drives the items that have a value
+const group = inject<{
+  bound: () => boolean
+  multiple: () => boolean
+  isOn: (v: unknown) => boolean
+  pick: (v: unknown) => void
+} | null>('m-menu-group', null)
+const inGroup = computed(() => !!group?.bound() && props.value !== undefined)
+const checkable = computed(() => props.checked !== undefined || (inGroup.value && group!.multiple()))
+const selectable = computed(() => checkable.value || props.selected !== undefined || inGroup.value)
+const on = computed(() => (inGroup.value ? group!.isOn(props.value) : !!(props.checked ?? props.selected)))
 // Without an `icon`, the selected icon (a check by default) only shows while on and slides the label aside
 const slidingIcon = computed(() => selectable.value && !props.icon && !slots.icon)
 const onIcon = computed(() => props.selectedIcon ?? (props.icon ? undefined : 'check'))
@@ -227,7 +243,8 @@ function handleClick() {
     return
   }
 
-  if (checkable.value) emit('update:checked', !props.checked)
+  if (inGroup.value) group!.pick(props.value)
+  else if (checkable.value) emit('update:checked', !props.checked)
   emit('click')
   if (!(props.keepOpen ?? checkable.value)) menuClose?.()
 }
@@ -319,7 +336,12 @@ function onSubPointerLeave(e: PointerEvent) {
         class="shrink-0"
         :class="iconClass"
       />
-      <span class="flex-1"><slot /></span>
+      <span v-if="supportingText" class="flex min-w-0 flex-1 flex-col">
+        <span><slot /></span>
+        <!-- SegmentedMenuTokens.ItemSupportingTextFont; on-surface-variant, or the selected item's own color -->
+        <span class="text-body-medium font-normal" :class="selectable && on ? '' : mutedClass">{{ supportingText }}</span>
+      </span>
+      <span v-else class="flex-1"><slot /></span>
       <span v-if="shortcut && !hasChildren" class="ms-4 shrink-0 text-label-small opacity-60" :class="mutedClass">{{ shortcut }}</span>
       <MIcon v-if="hasChildren" name="chevron_right" :size="iconSize" class="shrink-0" :class="mutedClass" />
     </component>

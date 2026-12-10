@@ -1,5 +1,6 @@
 import { Fragment, type FunctionalComponent, type VNode, type VNodeChild } from 'vue'
 import MMenuDivider from '../components/MMenuDivider.vue'
+import MMenuGroup from '../components/MMenuGroup.vue'
 
 function flattenVNodes(vnodes: VNode[]): VNode[] {
   const out: VNode[] = []
@@ -17,14 +18,15 @@ function isGapDivider(vnode: VNode): boolean {
 }
 
 /**
- * Splits a menu's slot content into groups at each `<MMenuDivider gap />`, for the expressive variant's
- * independently-rounded group boxes (MMenu, MContextMenu, and MMenuItem's flyout submenus). A plain
- * `<MMenuDivider />` stays an in-line divider inside its group. Returns empty groups filtered out.
+ * Splits a menu's slot content into groups at each `<MMenuDivider gap />` and around each `<MMenuGroup>`, for the
+ * expressive variant's independently-rounded group boxes (MMenu, MContextMenu, and MMenuItem's flyout submenus). A
+ * plain `<MMenuDivider />` stays an in-line divider inside its group. Returns empty groups filtered out.
  */
 export function splitMenuGroups(vnodes: VNode[]): VNode[][] {
   const result: VNode[][] = [[]]
   for (const vnode of flattenVNodes(vnodes)) {
     if (isGapDivider(vnode)) result.push([])
+    else if (vnode.type === MMenuGroup) result.push([vnode], [])
     else result[result.length - 1]!.push(vnode)
   }
   return result.filter((g) => g.length > 0)

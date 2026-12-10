@@ -53,12 +53,12 @@ describe('MSwitch', () => {
     track.dispatchEvent(new PointerEvent('pointermove', { clientX: 112, pointerId: 1, bubbles: true }))
     await wrapper.vm.$nextTick()
     expect(thumb.style.transform).toContain('translateX(calc(12px')
-    expect(thumb.style.transform).toContain(`scale(${28 / 24})`)
+    expect((thumb.firstElementChild as HTMLElement).style.transform).toBe(`scale(${28 / 24})`)
     track.dispatchEvent(new PointerEvent('pointerup', { clientX: 112, pointerId: 1, bubbles: true }))
     track.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await wrapper.vm.$nextTick()
     expect(wrapper.emitted('update:modelValue')).toEqual([[true]])
-    expect(thumb.style.transform).toContain('translateX(calc(18px')
+    expect(thumb.style.transform).toContain('translateX(calc(20px')
   })
 
   it('released short of halfway, slowly, it goes back', async () => {
@@ -96,6 +96,7 @@ describe('MSwitch', () => {
 
   describe('thumb content (Compose thumbContent)', () => {
     const thumbOf = (w: VueWrapper) => (w.find('input').element.parentElement as HTMLElement).lastElementChild as HTMLElement
+    const discOf = (w: VueWrapper) => thumbOf(w).firstElementChild as HTMLElement
     const iconName = (w: VueWrapper) => thumbOf(w).querySelector('.material-symbols-outlined')?.textContent?.trim()
 
     it('the default check is 16px (SwitchDefaults.IconSize)', () => {
@@ -107,14 +108,14 @@ describe('MSwitch', () => {
     it('checkedIcon / uncheckedIcon pick the icon per state, and an unchecked icon keeps the thumb 24dp', async () => {
       const w = mount(MSwitch, { props: { modelValue: false, checkedIcon: 'dark_mode', uncheckedIcon: 'light_mode' } })
       expect(iconName(w)).toBe('light_mode')
-      expect(thumbOf(w).style.transform).toContain('scale(1)')
+      expect(discOf(w).style.transform).toBe('scale(1)')
       await w.setProps({ modelValue: true })
       expect(iconName(w)).toBe('dark_mode')
     })
 
     it('without an unchecked icon the off thumb is still 16dp', () => {
       const w = mount(MSwitch, { props: { modelValue: false } })
-      expect(thumbOf(w).style.transform).toContain(`scale(${16 / 24})`)
+      expect(discOf(w).style.transform).toBe(`scale(${16 / 24})`)
       expect(iconName(w)).toBeUndefined()
     })
 
@@ -124,10 +125,92 @@ describe('MSwitch', () => {
         slots: { thumb: ({ checked }: { checked: boolean }) => h('i', { class: 'custom' }, checked ? 'on' : 'off') },
       })
       expect(thumbOf(w).querySelector('.custom')?.textContent).toBe('off')
-      expect(thumbOf(w).style.transform).toContain('scale(1)')
+      expect(discOf(w).style.transform).toBe('scale(1)')
       await w.setProps({ modelValue: true })
       expect(thumbOf(w).querySelector('.custom')?.textContent).toBe('on')
       expect(thumbOf(w).querySelector('.material-symbols-outlined')).toBeNull()
+    })
+  })
+
+  // happy-dom has no layout, so the geometry is worked out from the classes and inline transforms, the way a browser
+  // would: the track's 2px border, the thumb box's start-* offset, its 24px size, its translateX and every scale
+  // between the box and the icon. Compose (Switch.kt ThumbNode): the thumb is centered at SwitchHeight / 2 + offset
+  // (16dp off, 36dp on, of the 52dp track) at every size, and its content is centered in it (Alignment.Center), 16dp
+  describe('thumb and icon geometry, every state', () => {
+    const BORDER = 2
+    const SPACING: Record<string, number> = { '0': 0, '0.5': 2, '1': 4, '1.5': 6, '2': 8 }
+    const px = (el: HTMLElement, re: RegExp) => Number(re.exec(el.style.transform)?.[1] ?? 0)
+    function geometry(w: VueWrapper) {
+      const track = w.find('input').element.parentElement as HTMLElement
+      const box = track.lastElementChild as HTMLElement
+      const start = /(?:^|\s)start-([\d.]+)(?:\s|$)/.exec(box.className)?.[1]
+      expect(start, 'thumb box placed with a logical start-* offset').toBeDefined()
+      expect(box.className).toMatch(/(?:^|\s)h-6(?:\s|$)/)
+      expect(box.className).toMatch(/(?:^|\s)w-6(?:\s|$)/)
+      expect(box.style.transform).toContain('var(--m3-dir, 1)')
+      const boxCenter = BORDER + SPACING[start!]! + 12 + px(box, /translateX\(calc\(([\d.-]+)px/)
+      const disc = box.firstElementChild as HTMLElement
+      const discScale = px(disc, /scale\(([\d.]+)\)/) || 1
+      const icon = box.querySelector('.material-symbols-outlined') as HTMLElement | null
+      // Every scale from the icon up to (and including) the box: the icon's size is 16 times their product
+      let iconScale = 1
+      for (let el: HTMLElement | null = icon; el && el !== track; el = el.parentElement) {
+        const m = /scale\(([\d.]+)\)/.exec(el.style.transform)
+        if (m) iconScale *= Number(m[1])
+      }
+      return { boxCenter, discDiameter: 24 * discScale, iconSize: icon ? 16 * iconScale : null, iconInBox: !!icon && box.className.includes('items-center') && box.className.includes('justify-center') }
+    }
+    async function press(w: VueWrapper) {
+      w.find('label').element.dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true }))
+      await w.vm.$nextTick()
+    }
+
+    const cases = [
+      { name: 'off, no icon', props: { modelValue: false }, center: 16, disc: 16, icon: null },
+      { name: 'on, check', props: { modelValue: true }, center: 36, disc: 24, icon: 16 },
+      { name: 'off, unchecked icon', props: { modelValue: false, uncheckedIcon: 'close' }, center: 16, disc: 24, icon: 16 },
+      { name: 'on, checked icon', props: { modelValue: true, checkedIcon: 'dark_mode' }, center: 36, disc: 24, icon: 16 },
+    ]
+    for (const dir of ['ltr', 'rtl'] as const) {
+      for (const c of cases) {
+        it(`${dir}, ${c.name}: rest, pressed and disabled`, async () => {
+          document.documentElement.setAttribute('dir', dir)
+          const w = mount(MSwitch, { props: c.props, attachTo: document.body })
+          let g = geometry(w)
+          expect(g).toEqual({ boxCenter: c.center, discDiameter: c.disc, iconSize: c.icon, iconInBox: c.icon !== null })
+          await press(w)
+          g = geometry(w)
+          // Pressed: the disc grows to 28dp about the same center; the icon doesn't grow with it
+          expect(g).toEqual({ boxCenter: c.center, discDiameter: 28, iconSize: c.icon, iconInBox: c.icon !== null })
+          await w.setProps({ disabled: true })
+          w.find('label').element.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
+          await w.vm.$nextTick()
+          g = geometry(w)
+          expect(g).toEqual({ boxCenter: c.center, discDiameter: c.disc, iconSize: c.icon, iconInBox: c.icon !== null })
+          w.unmount()
+        })
+      }
+    }
+
+    it('the 40dp state layer is centered on the thumb (StateLayerSize, ripple radius 20dp)', async () => {
+      for (const on of [false, true]) {
+        const w = mount(MSwitch, { props: { modelValue: on } })
+        const track = w.find('input').element.parentElement as HTMLElement
+        const box = track.lastElementChild as HTMLElement
+        const layer = track.querySelector('.h-10.w-10') as HTMLElement
+        const start = -SPACING[/-start-([\d.]+)/.exec(layer.className)![1]!]!
+        const layerCenter = BORDER + start + 20 + px(layer, /translateX\(calc\(([\d.-]+)px/)
+        expect(layerCenter).toBe(geometry(w).boxCenter)
+        expect(box).toBeTruthy()
+        w.unmount()
+      }
+    })
+
+    it('the on thumb has no shadow (Compose draws the handle with background only, no elevation)', () => {
+      const w = mount(MSwitch, { props: { modelValue: true } })
+      const box = (w.find('input').element.parentElement as HTMLElement).lastElementChild as HTMLElement
+      expect(box.outerHTML).not.toMatch(/shadow-/)
+      w.unmount()
     })
   })
 })

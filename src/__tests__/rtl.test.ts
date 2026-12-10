@@ -110,7 +110,7 @@ describe('right to left', () => {
 
   it('moves the switch thumb by the reading direction', () => {
     wrapper = mount(MSwitch, { props: { modelValue: true } })
-    expect(wrapper.html()).toContain('translateX(calc(18px * var(--m3-dir, 1)))')
+    expect(wrapper.html()).toContain('translateX(calc(20px * var(--m3-dir, 1)))')
   })
 
   describe('MSlider', () => {

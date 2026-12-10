@@ -162,10 +162,10 @@ const stateLayerBg: Record<string, string> = {
 }
 
 // Real handle grows from 24dp (selected) / 16dp (unselected) to a shared 28dp while
-// pressed (SwitchTokens.Pressed{Handle}Width/Height) — via `scale()` on the same fixed-size
-// box the 16dp unselected state already uses `scale(0.667)` for, not by changing width/
-// height directly (which would fight the JS-computed inline `transform` below on
-// specificity, the same class-vs-inline-style trap already hit once this session).
+// pressed (SwitchTokens.Pressed{Handle}Width/Height) — via `scale()` on the handle's disc only
+// (the 24px box's first child), not by changing width/height directly (which would fight the
+// JS-computed inline `transform` below on specificity). The icon sits beside the disc, never
+// under the scale: Compose keeps thumbContent 16dp and centered (Alignment.Center) at every size.
 // Needs real pointerdown/up tracking (not a CSS `active:` utility) because that transform
 // is computed in JS, not a plain class, so CSS pseudo-classes can't reach into it.
 const isPressed = ref(false)
@@ -179,7 +179,10 @@ function onPointerEnd() {
 // Thumb drag (Switch.kt since Nov 2026: anchoredDraggable between the two ends, startDragImmediately = false,
 // reversed right to left, thumb at its 28dp pressed size while dragged). On release it settles by
 // AnchoredDraggableDefaults: flung faster than 125dp/s it goes that way, else to the closer end.
-const TRAVEL = 18
+// Compose's ThumbNode centers the thumb at SwitchHeight / 2 (16dp) plus the drag offset, which runs over
+// SwitchWidth - SwitchHeight (20dp): centers 16 and 36 of the 52dp track, whatever the thumb's size. Here the
+// 24px box starts 2px inside the 2px border (start-0.5), so its center is 2 + 2 + 12 = 16 and 36 after TRAVEL
+const TRAVEL = 20
 const TOUCH_SLOP = 8
 const FLING_VELOCITY = 125
 const dragOffset = ref<number | null>(null)
@@ -252,15 +255,20 @@ const thumbScale = computed(() => {
 // ON  → spring cubic-bezier: overshoots ~2px then settles → satisfying "click"
 // OFF → M3 standard decelerate: clean snap back, no undershoot
 const thumbStyle = computed(() => ({
-  transform: `translateY(-50%) translateX(calc(${thumbX.value}px * var(--m3-dir, 1))) scale(${thumbScale.value})`,
+  transform: `translateY(-50%) translateX(calc(${thumbX.value}px * var(--m3-dir, 1)))`,
+  transition: thumbTransition(props.modelValue),
+}))
+// The handle's disc: its size (16/24/28) as a scale about the box's center, so it stays concentric with the icon
+const thumbDiscStyle = computed(() => ({
+  transform: `scale(${thumbScale.value})`,
   transition: thumbTransition(props.modelValue),
 }))
 
 // StateLayerSize/StateLayerShape = 40dp circle, CornerFull — positioned to trail the
 // thumb's own translateX so it's centered on the thumb at both ends of the track, not a
 // static overlay covering the whole switch the way MCheckbox/MRadio's does (those don't
-// have a moving part). Base offset -4px accounts for the 40px circle being 8px taller/wider
-// than the 32px track and 24px thumb it's centered on.
+// have a moving part). Base offset -6px (inside the 2px border) puts the 40px circle's center on the
+// thumb's: -6 + 2 + 20 = 16, the same 16dp as the thumb.
 const stateLayerStyle = computed(() => ({
   transform: `translateX(calc(${thumbX.value}px * var(--m3-dir, 1)))`,
   transition: dragOffset.value !== null ? 'none' : props.modelValue
@@ -316,7 +324,7 @@ defineExpose({
         <!-- Hover/press/focus state layer + focus ring, both tracking the thumb's position (see stateLayerStyle doc above) -->
         <span
           v-if="!isDisabled"
-          class="pointer-events-none absolute top-1/2 -start-1 h-10 w-10 -translate-y-1/2 rounded-full opacity-0 transition-opacity duration-150 group-hover:opacity-[0.08] group-active:opacity-[0.1] peer-focus-visible:opacity-[0.1]"
+          class="pointer-events-none absolute top-1/2 -start-1.5 h-10 w-10 -translate-y-1/2 rounded-full opacity-0 transition-opacity duration-150 group-hover:opacity-[0.08] group-active:opacity-[0.1] peer-focus-visible:opacity-[0.1]"
           :class="modelValue ? stateLayerBg[color] : 'bg-on-surface-variant'"
           :style="stateLayerStyle"
         />
@@ -324,22 +332,28 @@ defineExpose({
           v-if="!isDisabled"
           ref="rippleEl"
           aria-hidden="true"
-          class="pointer-events-none absolute top-1/2 -start-1 h-10 w-10 -translate-y-1/2 rounded-full"
+          class="pointer-events-none absolute top-1/2 -start-1.5 h-10 w-10 -translate-y-1/2 rounded-full"
           :class="(modelValue ? stateLayerBg[color]! : 'bg-on-surface-variant').replace('bg-', 'text-')"
           :style="stateLayerStyle"
         />
         <span
           v-if="!isDisabled"
-          class="pointer-events-none absolute top-1/2 -start-1 h-10 w-10 -translate-y-1/2 rounded-full peer-focus-visible:outline-3 peer-focus-visible:outline-solid peer-focus-visible:outline-secondary peer-focus-visible:-outline-offset-3"
+          class="pointer-events-none absolute top-1/2 -start-1.5 h-10 w-10 -translate-y-1/2 rounded-full peer-focus-visible:outline-3 peer-focus-visible:outline-solid peer-focus-visible:outline-secondary peer-focus-visible:-outline-offset-3"
           :style="stateLayerStyle"
         />
 
-        <!-- Thumb: position + size animated via inline style (allows per-direction easing) -->
+        <!-- Thumb: a 24px box moved by its inline style (per-direction easing); its disc scales to the handle's size,
+             the icon stays unscaled at the box's center -->
         <span
-          class="absolute start-1 top-1/2 flex h-6 w-6 items-center justify-center rounded-full will-change-transform"
-          :class="modelValue ? [thumbClasses[color], 'shadow-sm'] : unselectedThumbClasses"
+          class="absolute start-0.5 top-1/2 flex h-6 w-6 items-center justify-center will-change-transform"
           :style="thumbStyle"
         >
+          <span
+            aria-hidden="true"
+            class="absolute inset-0 rounded-full"
+            :class="modelValue ? thumbClasses[color] : unselectedThumbClasses"
+            :style="thumbDiscStyle"
+          />
           <Transition
             mode="out-in"
             enter-active-class="transition-opacity duration-150 delay-[120ms]"
@@ -349,10 +363,10 @@ defineExpose({
             leave-from-class="opacity-100"
             leave-to-class="opacity-0"
           >
-            <span v-if="$slots.thumb" :key="String(modelValue)" class="flex items-center justify-center" :class="modelValue ? iconClasses[color] : unselectedIconClass">
+            <span v-if="$slots.thumb" :key="String(modelValue)" class="relative flex items-center justify-center" :class="modelValue ? iconClasses[color] : unselectedIconClass">
               <slot name="thumb" :checked="modelValue" />
             </span>
-            <MIcon v-else-if="thumbIcon" :key="thumbIcon + modelValue" :name="thumbIcon" :size="16" :class="modelValue ? iconClasses[color] : unselectedIconClass" />
+            <MIcon v-else-if="thumbIcon" :key="thumbIcon + modelValue" :name="thumbIcon" :size="16" class="relative" :class="modelValue ? iconClasses[color] : unselectedIconClass" />
           </Transition>
         </span>
       </span>

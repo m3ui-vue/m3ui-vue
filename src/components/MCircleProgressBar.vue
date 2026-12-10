@@ -58,11 +58,21 @@ const SEGS     = BUMPS * 20;
 const AMP_FRAC = 0.055;
 const WAVE_START = 10;
 
-// thickness-derived values (all scale together)
-const strokeW = computed(() => props.thickness);
+// The drawing keeps R = 40 in its own units and the viewBox is fitted around it, so `thickness` is real px and
+// the ring is size − stroke across (ProgressIndicator.kt's drawCircularIndicator insets the arc by half the stroke);
+// the wavy ring also leaves room for its amplitude. Before, the viewBox was a fixed 100 and `thickness` came out
+// at size/100 of a px (1.6px for 4 at 40px).
+const half = computed(() => {
+  const ratio = Math.min(props.thickness / effectiveSize.value, 0.45)
+  const reach = props.variant === "wavy" && !props.indeterminate ? R * (1 + AMP_FRAC) : R
+  return reach / (1 - ratio)
+})
+const viewBox = computed(() => `${(50 - half.value).toFixed(3)} ${(50 - half.value).toFixed(3)} ${(2 * half.value).toFixed(3)} ${(2 * half.value).toFixed(3)}`)
+// thickness-derived values (all scale together), in drawing units
+const strokeW = computed(() => (props.thickness * 2 * half.value) / effectiveSize.value);
 // mask must cover: stroke/2 + wave amplitude (R*AMP_FRAC) on each side + small padding
-const maskSW  = computed(() => props.thickness + Math.ceil(2 * R * AMP_FRAC) + 2); // ≥ stroke+7
-const edgeGap = computed(() => 0.75 + props.thickness * 0.25);
+const maskSW  = computed(() => strokeW.value + Math.ceil(2 * R * AMP_FRAC) + 2); // ≥ stroke+7
+const edgeGap = computed(() => 0.75 + strokeW.value * 0.25);
 
 // Vue computed — the TARGET arc length the animation follows
 const arcLen = computed(() => (clampedValue.value / 100) * CIRC);
@@ -307,7 +317,7 @@ const maskId = useId();
     <div class="relative">
       <svg
         :width="effectiveSize" :height="effectiveSize"
-        viewBox="0 0 100 100"
+        :viewBox="viewBox"
         fill="none"
         role="progressbar"
         :aria-valuenow="indeterminate ? undefined : clampedValue"
@@ -328,7 +338,7 @@ const maskId = useId();
         <template v-else-if="variant === 'wavy'">
           <defs>
             <mask :id="maskId" maskUnits="userSpaceOnUse">
-              <rect x="0" y="0" width="100" height="100" fill="black" />
+              <rect x="-50" y="-50" width="200" height="200" fill="black" />
               <circle
                 ref="maskCircleEl"
                 cx="50" cy="50" :r="R"

@@ -111,7 +111,10 @@ function measurePosition() {
 // 4dp, CornerMedium 12dp on the group's outer corners, ItemSelectedShape 12dp all round; corners morph on
 // FastSpatial. The sliding icon expands on FastSpatial and fades on FastEffects (AnimatedVisibility's
 // expandHorizontally + fadeIn).
-const ICON_SPACE = 32 // 20dp icon + 12dp to the label
+// Shaped items (selectable ones, and every item of an expressive menu) space their parts 8dp apart:
+// MenuDefaults.itemHorizontalArrangement's MenuArrangement (12dp only under the precision-pointer flag, off by
+// default); plain baseline items keep DropdownMenuItemContent's 12dp text padding
+const ICON_SPACE = 28 // 20dp icon + 8dp to the label
 function radii(): number[] {
   if (on.value) return [12, 12, 12, 12]
   const top = position.value === 'first' ? 12 : 4
@@ -171,14 +174,18 @@ const panelBg = computed(() => (vibrant.value ? 'bg-tertiary-container' : expres
 const subGroups = computed(() => (expressive.value ? splitMenuGroups((slots.children?.() ?? []) as VNode[]) : null))
 const subGrouped = computed(() => !!subGroups.value && subGroups.value.length > 1)
 const iconClass = computed(() => {
-  if (selectable.value && on.value) return ''
+  if (selectable.value && onLook.value) return ''
   if (!selectable.value && props.danger) return 'text-error'
   if (!vibrant.value) return 'text-on-surface-variant'
   return props.disabled ? 'text-on-tertiary-container' : 'text-on-tertiary-container group-hover:text-tertiary group-active:text-tertiary'
 })
 // Plain items of a standard menu take the baseline list metrics (24dp icons); selectable ones, and every item of an
 // expressive menu, SegmentedMenuTokens' 20dp
-const iconSize = computed(() => (selectable.value || expressive.value ? 20 : 24))
+const shaped = computed(() => selectable.value || expressive.value)
+const iconSize = computed(() => (shaped.value ? 20 : 24))
+// Selected look: a disabled item drops it (SelectableMenuItemColors: disabled container is the menu's own, content
+// on-surface at 38%), keeping only the selected shape
+const onLook = computed(() => on.value && !props.disabled)
 const mutedClass = computed(() => (vibrant.value ? 'text-on-tertiary-container' : 'text-on-surface-variant'))
 const nav = inject<{
   mode: 'flyout' | 'push'
@@ -347,14 +354,14 @@ function onSubPointerLeave(e: PointerEvent) {
       :id="controlId"
       :role="selectable ? (checkable ? 'menuitemcheckbox' : 'menuitemradio') : 'menuitem'"
       :aria-checked="selectable ? on : undefined"
-      class="group flex items-center gap-3 text-start transition-colors outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3"
-      :class="selectable
+      class="group flex items-center text-start transition-colors outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3"
+      :class="[shaped ? 'gap-2' : 'gap-3', selectable
         ? [
           // With a supporting line the item also keeps 2dp above and below (DropdownMenuSelectableItemWithSupportTexPadding);
           // the menu's choiceGap (not M3) puts 1px above and below each, 2px between two
           supportingText ? 'my-0.5' : choiceGap?.() ? 'my-px' : '',
           'relative mx-1 w-[calc(100%-0.5rem)] px-3 py-3 text-label-large font-medium duration-150 before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-current before:opacity-0 before:transition-opacity',
-          on
+          onLook
             ? (vibrant ? 'bg-tertiary text-on-tertiary' : 'bg-tertiary-container text-on-tertiary-container')
             : (vibrant ? 'text-on-tertiary-container' : 'text-on-surface'),
           disabled ? 'cursor-not-allowed opacity-[0.38]' : 'cursor-pointer hover:before:opacity-[0.08] focus-visible:before:opacity-[0.1] active:before:opacity-[0.1]',
@@ -370,14 +377,14 @@ function onSubPointerLeave(e: PointerEvent) {
           !disabled && !danger
             ? (vibrant ? 'text-on-tertiary-container hover:bg-on-tertiary-container/8 focus-visible:bg-on-tertiary-container/10 active:bg-on-tertiary-container/10' : 'text-on-surface hover:bg-on-surface/8 focus-visible:bg-on-surface/10 active:bg-on-surface/10')
             : '',
-        ]"
+        ]]"
       :aria-haspopup="hasChildren ? 'menu' : undefined"
       :aria-expanded="hasChildren ? showSub : undefined"
       @click="handleClick"
       @m3-menu-open-sub="openSubFromKeyboard"
     >
-      <!-- -me-3 cancels the flex gap, so the label sits flush while the slot is closed -->
-      <span v-if="slidingIcon" ref="iconSlotEl" class="-me-3 flex shrink-0 overflow-hidden" style="width: 0; opacity: 0">
+      <!-- -me-2 cancels the flex gap, so the label sits flush while the slot is closed -->
+      <span v-if="slidingIcon" ref="iconSlotEl" class="-me-2 flex shrink-0 overflow-hidden" style="width: 0; opacity: 0">
         <MIcon :name="onIcon!" :size="20" class="shrink-0" />
       </span>
       <span
@@ -398,20 +405,23 @@ function onSubPointerLeave(e: PointerEvent) {
       <span v-if="supportingText" class="flex min-w-0 flex-1 flex-col">
         <span data-m3-menu-label><slot /></span>
         <!-- SegmentedMenuTokens.ItemSupportingTextFont; on-surface-variant, or the selected item's own color -->
-        <span class="text-body-medium font-normal" :class="selectable && on ? '' : mutedClass">{{ supportingText }}</span>
+        <span class="text-body-medium font-normal" :class="selectable && onLook ? '' : mutedClass">{{ supportingText }}</span>
       </span>
       <span v-else class="flex-1" data-m3-menu-label><slot /></span>
-      <span v-if="$slots.trailing && !hasChildren" class="ms-3 flex shrink-0 items-center" :class="selectable && on ? '' : mutedClass">
+      <!-- The flex gap is the room before the trailing part: 12dp on plain baseline items (the label's end padding),
+           8dp on shaped ones (MenuArrangement) -->
+      <span v-if="$slots.trailing && !hasChildren" class="flex shrink-0 items-center" :class="selectable && onLook ? '' : mutedClass">
         <slot name="trailing" :on="on" />
       </span>
       <MIcon
         v-else-if="trailingIcon && !hasChildren"
         :name="trailingIcon"
         :size="iconSize"
-        class="ms-3 shrink-0"
-        :class="selectable && on ? '' : mutedClass"
+        class="shrink-0"
+        :class="selectable && onLook ? '' : mutedClass"
       />
-      <span v-if="shortcut && !hasChildren && !$slots.trailing" class="ms-4 shrink-0 text-label-small opacity-60" :class="mutedClass">{{ shortcut }}</span>
+      <!-- MenuDefaults.DropdownMenuItemTrailingLabel: labelLarge in the trailing icon color (on-surface-variant) -->
+      <span v-if="shortcut && !hasChildren && !$slots.trailing" class="shrink-0 text-label-large font-medium" :class="selectable && onLook ? '' : mutedClass">{{ shortcut }}</span>
       <MIcon v-if="hasChildren" name="chevron_right" :size="iconSize" class="shrink-0" :class="mutedClass" />
     </component>
 

@@ -1,8 +1,9 @@
 import { h, type VNode } from 'vue'
 import MMenuItem from '../components/MMenuItem.vue'
 import MMenuDivider from '../components/MMenuDivider.vue'
+import MMenuGroup from '../components/MMenuGroup.vue'
 
-/** A menu entry given as data (MMenu / MContextMenu `items`, MMenuBar's menus): an item, a submenu or a divider */
+/** A menu entry given as data (MMenu / MContextMenu `items`, MMenuBar's menus): an item, a submenu, a group or a divider */
 export interface MenuItemData {
   label?: string
   /** Material Symbol before the label */
@@ -32,6 +33,13 @@ export interface MenuItemData {
   children?: MenuItemData[]
   /** A divider line instead of an item; `'gap'` splits an expressive menu into groups there */
   divider?: boolean | 'gap'
+  /**
+   * A group instead of an item (MMenuGroup, Compose's DropdownMenuGroup): these entries, under `title` when set; in
+   * an expressive menu its own rounded box
+   */
+  group?: MenuItemData[]
+  /** The group's title, with `group` (a label over a divider) */
+  title?: string
   /** Called when the item is chosen (the menu also emits `select`) */
   onSelect?: () => void
   /** Anything of yours, to tell items apart in `select` */
@@ -45,6 +53,7 @@ export interface MenuItemData {
 export function renderMenuItems(items: MenuItemData[], onSelect: (item: MenuItemData) => void): VNode[] {
   return items.map((item, i) => {
     if (item.divider) return h(MMenuDivider, { key: i, gap: item.divider === 'gap' })
+    if (item.group) return h(MMenuGroup, { key: i, title: item.title }, () => renderMenuItems(item.group!, onSelect))
     const common = { key: i, icon: item.icon, disabled: item.disabled, supportingText: item.supportingText }
     if (item.children?.length) {
       return h(MMenuItem, common, { default: () => item.label, children: () => renderMenuItems(item.children!, onSelect) })

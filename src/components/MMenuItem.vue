@@ -8,6 +8,7 @@
  * @slot default Item label text.
  * @slot icon Replaces the leading icon (an `MIcon` with a class, an image, an avatar…), `{ on }` while selected or
  *   checked. It gets the icon's box (24px, 20px on selectable items) and color
+ * @slot trailing Content at the end, replacing `trailingIcon` / `shortcut` (a badge, a switch…), `{ on }`
  * @slot children Nested submenu items. In the parent MMenu's default 'flyout' mode, clicking or hovering (mouse
  *   only) the item opens a side panel — supports unlimited nesting depth. In 'push' mode, clicking the item
  *   instead swaps the whole menu panel to the submenu with a back header; hover does nothing.
@@ -25,6 +26,7 @@ import { isRtl } from '../composables/_rtl'
 import { FAST_EFFECTS, FAST_SPATIAL, useSpring } from '../composables/_useSpring'
 import { fitPopup, safeX, safeY, popupMaxWidth } from '../composables/_popupPosition'
 import { useMenuMotion } from '../composables/_useMenuMotion'
+import { useItemLink } from '../composables/_useItemLink'
 import { createMenuKeys, menuItems } from '../composables/_menuKeys'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 
@@ -33,8 +35,17 @@ const props = withDefaults(defineProps<{
   icon?: string
   /** Keyboard shortcut hint displayed on the right (e.g. "Ctrl+C") — hidden when the item has #children */
   shortcut?: string
-  /** Vue Router destination — renders as RouterLink instead of button */
+  /**
+   * Where it leads: a vue-router location (a RouterLink) or, without vue-router, a URL (a plain link). Middle-click
+   * and "open in a new tab" then work
+   */
   to?: string | Record<string, any>
+  /** A plain URL to open (an `<a href>`), with or without vue-router */
+  href?: string
+  /** The link's `target` with `href` (`_blank` also gets `rel="noopener noreferrer"`) */
+  target?: string
+  /** Material Symbol at the end (Compose's trailingIcon); the #trailing slot takes anything */
+  trailingIcon?: string
   /** Disables the item */
   disabled?: boolean
   /** Danger/destructive styling (error color) */
@@ -135,7 +146,16 @@ useSpring(
   FAST_EFFECTS,
 )
 
-const tag = computed(() => props.to ? 'RouterLink' : 'button')
+// A RouterLink with vue-router, else a plain link for a string `to` or an `href`; a button otherwise, and always
+// for an item that opens a submenu
+const itemLink = useItemLink()
+const link = computed(() => {
+  if (hasChildren.value) return { tag: 'button', attrs: { type: 'button', disabled: props.disabled || undefined } as Record<string, unknown> }
+  if (props.href && !props.disabled) {
+    return { tag: 'a', attrs: { href: props.href, target: props.target, rel: props.target === '_blank' ? 'noopener noreferrer' : undefined } as Record<string, unknown> }
+  }
+  return itemLink({ to: props.to, disabled: props.disabled }) as { tag: string, attrs: Record<string, unknown> }
+})
 const hasChildren = computed(() => !!slots.children)
 const menuClose = inject<(() => void) | null>('m-menu-close', null)
 // The parent menu's `color`: 'vibrant' (VibrantMenuTokens) puts the items on tertiary-container, selected ones on
@@ -319,11 +339,10 @@ function onSubPointerLeave(e: PointerEvent) {
          inside, so their label lines up with plain items; the state layer is a pseudo-element so it can
          tint the selected container too -->
     <component
-      :is="tag"
+      :is="link.tag"
       ref="controlEl"
       v-ripple="{ disabled }"
-      :to="to || undefined"
-      :type="to ? undefined : 'button'"
+      v-bind="link.attrs"
       :id="controlId"
       :role="selectable ? (checkable ? 'menuitemcheckbox' : 'menuitemradio') : 'menuitem'"
       :aria-checked="selectable ? on : undefined"
@@ -350,7 +369,6 @@ function onSubPointerLeave(e: PointerEvent) {
             ? (vibrant ? 'text-on-tertiary-container hover:bg-on-tertiary-container/8 focus-visible:bg-on-tertiary-container/10 active:bg-on-tertiary-container/10' : 'text-on-surface hover:bg-on-surface/8 focus-visible:bg-on-surface/10 active:bg-on-surface/10')
             : '',
         ]"
-      :disabled="disabled || undefined"
       :aria-haspopup="hasChildren ? 'menu' : undefined"
       :aria-expanded="hasChildren ? showSub : undefined"
       @click="handleClick"
@@ -381,7 +399,17 @@ function onSubPointerLeave(e: PointerEvent) {
         <span class="text-body-medium font-normal" :class="selectable && on ? '' : mutedClass">{{ supportingText }}</span>
       </span>
       <span v-else class="flex-1" data-m3-menu-label><slot /></span>
-      <span v-if="shortcut && !hasChildren" class="ms-4 shrink-0 text-label-small opacity-60" :class="mutedClass">{{ shortcut }}</span>
+      <span v-if="$slots.trailing && !hasChildren" class="ms-3 flex shrink-0 items-center" :class="selectable && on ? '' : mutedClass">
+        <slot name="trailing" :on="on" />
+      </span>
+      <MIcon
+        v-else-if="trailingIcon && !hasChildren"
+        :name="trailingIcon"
+        :size="iconSize"
+        class="ms-3 shrink-0"
+        :class="selectable && on ? '' : mutedClass"
+      />
+      <span v-if="shortcut && !hasChildren && !$slots.trailing" class="ms-4 shrink-0 text-label-small opacity-60" :class="mutedClass">{{ shortcut }}</span>
       <MIcon v-if="hasChildren" name="chevron_right" :size="iconSize" class="shrink-0" :class="mutedClass" />
     </component>
 

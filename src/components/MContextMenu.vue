@@ -19,6 +19,7 @@ import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useMenuNav } from '../composables/_useMenuNav'
 import { POPUP_MARGIN, fitPopup, safeX, safeY } from '../composables/_popupPosition'
 import { isRtl } from '../composables/_rtl'
+import { vLongPress } from '../directives/vLongPress'
 
 defineOptions({ inheritAttrs: false })
 
@@ -61,8 +62,17 @@ const props = withDefaults(
      * `'gap'` for an expressive group split). Choosing one calls its `onSelect` and emits `select`
      */
     items?: MenuItemData[]
+    /** Tallest the panel gets before it scrolls, in px. Default: the window's height (less its margins) */
+    maxHeight?: number
+    /**
+     * Opens on a touch long press too (500ms, `v-long-press`): iOS Safari never sends `contextmenu`. Default true;
+     * false leaves long presses to the page
+     */
+    longPress?: boolean
+    /** Doesn't open while true: the page's own context menu shows instead */
+    disabled?: boolean
   }>(),
-  { submenuMode: 'flyout', variant: 'standard', color: 'standard', speed: 1, modelValue: undefined },
+  { submenuMode: 'flyout', variant: 'standard', color: 'standard', speed: 1, modelValue: undefined, longPress: true, disabled: false },
 )
 
 const emit = defineEmits<{
@@ -147,6 +157,7 @@ function panelLeave(el: Element, done: () => void) {
 
 async function showAt(x: number, y: number) {
   origin.value = 'left top'
+  openedAt = performance.now()
   if (!visible.value) {
     const a = document.activeElement as HTMLElement | null
     returnFocus = a && a !== document.body && !a.closest('[role=menu]') ? a : null
@@ -195,9 +206,23 @@ function onPanelKeydown(e: KeyboardEvent) {
 let returnFocus: HTMLElement | null = null
 
 function show(e: MouseEvent) {
+  if (props.disabled) return
   e.preventDefault()
+  // Android sends contextmenu during a long press as well: the menu that press already opened stays put
+  if (visible.value && performance.now() - openedAt < 800) return
   showAt(e.clientX, e.clientY)
 }
+
+// A touch long press (iOS has no contextmenu event)
+let openedAt = -Infinity
+const longPressOptions = computed(() => ({
+  mouse: false,
+  disabled: props.disabled || !props.longPress,
+  handler: (e: PointerEvent) => {
+    if (visible.value && performance.now() - openedAt < 800) return
+    showAt(e.clientX, e.clientY)
+  },
+}))
 
 function hide() {
   if (siblingGroup?.current === hide) siblingGroup.current = null
@@ -267,7 +292,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="areaEl" v-bind="$attrs" @contextmenu="show">
+  <div ref="areaEl" v-long-press="longPressOptions" v-bind="$attrs" @contextmenu="show">
     <slot name="trigger" />
   </div>
 
@@ -297,7 +322,7 @@ onUnmounted(() => {
         <div
           ref="navBox"
           class="relative overflow-x-hidden overflow-y-auto overscroll-contain"
-          :style="{ maxHeight: `calc(100vh - ${2 * POPUP_MARGIN}px)`, touchAction: currentNav ? 'pan-y' : undefined }"
+          :style="{ maxHeight: maxHeight ? `min(${maxHeight}px, calc(100vh - ${2 * POPUP_MARGIN}px))` : `calc(100vh - ${2 * POPUP_MARGIN}px)`, touchAction: currentNav ? 'pan-y' : undefined }"
           @pointerdown="onNavPointerDown"
           :class="[
             variant === 'expressive' ? 'rounded-lg' : 'rounded-xs',

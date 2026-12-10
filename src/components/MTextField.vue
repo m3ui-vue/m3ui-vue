@@ -13,7 +13,7 @@
  * @event blur Emitted when the field loses focus (wire vee-validate's `handleBlur` / Vuelidate's `$touch` here)
  * @event focus Emitted when the field gains focus
  */
-import { computed, ref, useId, useSlots } from "vue";
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useId, useSlots, watch } from "vue";
 import MIcon from "./MIcon.vue";
 import { useAutoGrow } from "../composables/useAutoGrow";
 import { useFieldBg } from "../composables/useFieldBg";
@@ -160,6 +160,40 @@ const labelAbove = computed(() => labelPos.value === 'above')
 // The placeholder shows whenever the label isn't taking its place: always with the label above or minimized
 const placeholderAlways = computed(() => labelAbove.value || props.labelAlwaysMinimized)
 
+// Inside an MTextFieldGroup: 12dp on the block's outer corners, 4dp where this field meets its neighbor. A field
+// with a message below it breaks the block (the sample's error state); measured from the siblings, like MMenuItem
+const inGroup = inject<boolean>('m-text-field-group', false)
+const rootEl = ref<HTMLElement | null>(null)
+const groupJoin = ref<{ top: boolean; bottom: boolean }>({ top: false, bottom: false })
+const showsMessage = computed(() => !!(errorMessage.value || props.hint))
+function measureGroup() {
+  const el = rootEl.value
+  if (!inGroup || !el) return
+  const item = (n: Element | null) => !!n?.hasAttribute('data-m3-field-group-item')
+  const prev = el.previousElementSibling
+  groupJoin.value = {
+    top: item(prev) && !prev!.hasAttribute('data-m3-field-break'),
+    bottom: item(el.nextElementSibling) && !showsMessage.value,
+  }
+}
+const groupRadius = computed(() => {
+  if (!inGroup) return undefined
+  const top = groupJoin.value.top ? 4 : 12
+  const bottom = groupJoin.value.bottom ? 4 : 12
+  return { borderRadius: `${top}px ${top}px ${bottom}px ${bottom}px` }
+})
+let groupObserver: MutationObserver | null = null
+onMounted(() => {
+  measureGroup()
+  const parent = rootEl.value?.parentElement
+  if (!inGroup || !parent) return
+  // A sibling added, removed or starting/stopping to show a message
+  groupObserver = new MutationObserver(measureGroup)
+  groupObserver.observe(parent, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-m3-field-break'] })
+})
+onBeforeUnmount(() => groupObserver?.disconnect())
+watch(showsMessage, () => nextTick(measureGroup))
+
 function onBlur(event: FocusEvent) {
   validation.onBlur();
   emit("blur", event);
@@ -259,7 +293,13 @@ defineExpose({
 </script>
 
 <template>
-  <div class="group flex flex-col gap-1" v-bind="rootAttrs()">
+  <div
+    ref="rootEl"
+    class="group flex flex-col gap-1"
+    v-bind="rootAttrs()"
+    :data-m3-field-group-item="inGroup || undefined"
+    :data-m3-field-break="inGroup && showsMessage ? '' : undefined"
+  >
     <!-- Label above the box (Compose's TextFieldLabelPosition.Above): always small, 4dp in and 4dp over it -->
     <label v-if="labelAbove && label" :for="id" class="px-1 text-body-small" :class="aboveLabelColor">
       {{ label }}<span v-if="required" class="text-error">&nbsp;*</span>
@@ -300,6 +340,7 @@ defineExpose({
         :aria-describedby="describedBy()"
         :placeholder="placeholder || ' '"
         :class="inputClasses"
+        :style="groupRadius"
         @input="onInput"
         @blur="onBlur"
         @focus="emit('focus', $event)"
@@ -319,6 +360,7 @@ defineExpose({
         :autocomplete="autocomplete"
         :placeholder="placeholder || ' '"
         :class="inputClasses"
+        :style="groupRadius"
         v-overflow-title
         @input="onInput"
         @blur="onBlur"

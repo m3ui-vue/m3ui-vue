@@ -1,36 +1,58 @@
+<script lang="ts">
+/** A tab of `MTabs`. Give it a `label`, or an `ariaLabel` for an icon-only tab (Compose's `PrimaryIconTabs` sample). */
+export type TabItem = {
+  value: string | number
+  /** Icon name (Material Symbols) */
+  icon?: string
+  disabled?: boolean
+  /** Number shown in a badge on the label (on the icon of an icon-only tab); 0 hides it */
+  badge?: number
+  /** A small dot badge instead of a number */
+  badgeDot?: boolean
+  /** The tab element's id (default: generated), for a panel's `aria-labelledby` */
+  id?: string
+  /** Id of the panel this tab shows, set as `aria-controls` */
+  panelId?: string
+} & (
+  | { label: string; /** Accessible name instead of the label */ ariaLabel?: string }
+  | { label?: undefined; /** Accessible name of an icon-only tab, also shown as its tooltip */ ariaLabel: string }
+)
+</script>
+
 <script setup lang="ts">
 /**
  * Switches between different views or content sections. The indicator animates via two independent springs
- * (offset and width), not a CSS transition — see the component source for details.
+ * (offset and width), not a CSS transition — see the component source for details. The row is a WAI-ARIA tablist:
+ * one tab in the Tab order, the arrow keys (and Home/End) move between tabs, Enter or Space picks one.
  *
  * @slot indicator A custom indicator instead of the bar, as Compose TabRow's `indicator` with
  *   `Modifier.tabIndicatorOffset`: drawn over the row in a box that covers the selected tab (its full width and height)
  *   and moves and resizes on the same springs. Receives `{ index, tab }` of the selected tab.
+ * @slot tab Custom content for each tab instead of its icon and label (Compose's `FancyTab` sample), inside the tab,
+ *   which keeps its click, keys, state layer and ripple. Receives `{ tab, index, selected }`.
  * @event update:modelValue Emitted with the value of the tab you picked.
  */
-import { computed, nextTick, onMounted, onUnmounted, onUpdated, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, onUpdated, ref, useId, watch } from 'vue'
 import { shouldReduceMotion } from '../composables/motion'
 import MIcon from './MIcon.vue'
-import { isRtl } from '../composables/_rtl'
+import MBadge from './MBadge.vue'
+import { isRtl, logicalKey } from '../composables/_rtl'
+import { vRipple } from '../directives/vRipple'
+import { vTooltip } from '../directives/vTooltip'
 
-interface Tab {
-  value: string | number
-  label: string
-  icon?: string
-  disabled?: boolean
-}
+type Tab = TabItem
 
 const props = withDefaults(defineProps<{
   /** Active tab value (v-model) */
   modelValue: string | number
-  /** Tab definitions */
+  /** Tab definitions (see `TabItem`) */
   tabs: Tab[]
   /**
-   * Primary: short sliding underline shorter than the tab with a stretch animation. Secondary: full-width
-   * underline spanning the entire tab, text-only.
+   * Primary (Compose's `PrimaryTabRow`): a short indicator as wide as the tab's content, with a stretch animation.
+   * Secondary (`SecondaryTabRow`): an indicator as wide as the whole tab.
    */
   variant?: 'primary' | 'secondary'
-  /** Fixed (default, M3 `TabRow`): tabs evenly share the available width, no scrolling — use for 2-5 tabs. Scrollable (M3 `ScrollableTabRow`): tabs keep their natural width and the row scrolls horizontally when they overflow — use for many tabs. */
+  /** Fixed (default, M3 `TabRow`): tabs evenly share the available width, no scrolling — use for 2-5 tabs. Scrollable (M3 `ScrollableTabRow`): tabs keep their natural width (at least 90px) and the row scrolls horizontally when they overflow — use for many tabs. */
   scrollable?: boolean
   /**
    * Where a tab's icon goes: `top`, stacked above the label in a 64px tab (Compose's `Tab`), or `leading`,
@@ -38,12 +60,19 @@ const props = withDefaults(defineProps<{
    * `leading` for secondary ones.
    */
   iconPosition?: 'top' | 'leading'
-}>(), { variant: 'primary', scrollable: false })
+  /** Space before the first and after the last tab of a scrollable row, in px (Compose's `edgePadding`, 52dp by default) */
+  edgePadding?: number
+  /** The 1px divider under the row (Compose's `divider`, a `HorizontalDivider`) */
+  divider?: boolean
+}>(), { variant: 'primary', scrollable: false, edgePadding: 52, divider: true })
 
 const leading = computed(() => (props.iconPosition ?? (props.variant === 'primary' ? 'top' : 'leading')) === 'leading')
 
 const emit = defineEmits<{ 'update:modelValue': [string | number] }>()
-const slots = defineSlots<{ indicator?: (props: { index: number; tab: Tab | undefined }) => unknown }>()
+const slots = defineSlots<{
+  indicator?: (props: { index: number; tab: Tab | undefined }) => unknown
+  tab?: (props: { tab: Tab; index: number; selected: boolean }) => unknown
+}>()
 const selectedIndex = computed(() => props.tabs.findIndex((t) => t.value === props.modelValue))
 
 const tabEls = ref<HTMLElement[]>([])
@@ -135,10 +164,13 @@ function measureTarget() {
   const idx = props.tabs.findIndex((t) => t.value === props.modelValue)
   const rect = getTabRect(idx)
   if (!rect) return null
-  // A custom indicator gets the whole tab, as Compose's tabIndicatorOffset
+  // PrimaryTabRow's indicator is as wide as the tab's content (tabIndicatorOffset with matchContentSize: the
+  // tab's intrinsic width minus its 16dp text padding on each side, at least 24dp), centered in the tab.
+  // A custom indicator gets the whole tab, as Compose's tabIndicatorOffset without matchContentSize.
   if (props.variant === 'primary' && !slots.indicator) {
-    const inset = Math.min(rect.width * 0.2, 16)
-    return { rect, offset: rect.left + inset, width: rect.width - inset * 2 }
+    const content = tabEls.value[idx]?.querySelector<HTMLElement>('[data-tab-content]')
+    const width = Math.max(Math.min(content?.offsetWidth ?? rect.width, rect.width - 32), 24)
+    return { rect, offset: rect.left + (rect.width - width) / 2, width }
   }
   return { rect, offset: rect.left, width: rect.width }
 }
@@ -218,7 +250,8 @@ function syncObserved() {
   if (!ro) return
   const want = new Set<Element>()
   if (row) want.add(row)
-  if (contentEl.value) for (const el of contentEl.value.querySelectorAll(':scope > button')) want.add(el)
+  // The tabs and their content: a label can change width inside a fixed tab (its font loading)
+  if (contentEl.value) for (const el of contentEl.value.querySelectorAll(':scope > button, :scope > button > [data-tab-content]')) want.add(el)
   for (const el of observed) if (!want.has(el)) { ro.unobserve(el); observed.delete(el) }
   for (const el of want) if (!observed.has(el)) { ro.observe(el); observed.add(el) }
 }
@@ -255,35 +288,112 @@ watch(leading, () => updateIndicator(true))
 function select(tab: Tab) {
   if (!tab.disabled) emit('update:modelValue', tab.value)
 }
+
+const uid = useId()
+const tabId = (tab: Tab, i: number) => tab.id ?? `m3-tab-${uid}-${i}`
+// Tab.kt's TabBaselineLayout: the large height only with both an icon and a label; either alone (a text tab, an
+// icon-only tab) is a 48dp tab. Large is PrimaryNavigationTabTokens.LargeContainerHeight, 64dp (Tab.kt hardcodes 72)
+const stacked = (tab: Tab) => !leading.value && !!tab.icon && !!tab.label
+
+// WAI-ARIA tabs: a single tab stop (the tab last moved to with the keys, else the selected one, else the first
+// enabled one); the arrow keys, Home and End move focus between enabled tabs, and Enter/Space (the button's own
+// click) picks one: the "manual activation" pattern, so moving through tabs never loads their panels.
+const focusIndex = ref<number | null>(null)
+const tabStop = computed(() => {
+  const ok = (i: number | null): i is number => i != null && i >= 0 && !!props.tabs[i] && !props.tabs[i]!.disabled
+  if (ok(focusIndex.value)) return focusIndex.value
+  if (ok(selectedIndex.value)) return selectedIndex.value
+  return props.tabs.findIndex((t) => !t.disabled)
+})
+watch(() => props.modelValue, () => { focusIndex.value = null })
+
+function onTabsKeydown(e: KeyboardEvent) {
+  const enabled = props.tabs.flatMap((t, i) => (t.disabled ? [] : [i]))
+  if (!enabled.length) return
+  const pos = enabled.indexOf(tabStop.value)
+  let next: number
+  switch (logicalKey(e, contentEl.value)) {
+    case 'ArrowRight': next = enabled[(pos + 1) % enabled.length]!; break
+    case 'ArrowLeft': next = enabled[(pos - 1 + enabled.length) % enabled.length]!; break
+    case 'Home': next = enabled[0]!; break
+    case 'End': next = enabled[enabled.length - 1]!; break
+    default: return
+  }
+  e.preventDefault()
+  focusIndex.value = next
+  tabEls.value[next]?.focus()
+}
+function onTabsFocusout(e: FocusEvent) {
+  if (!contentEl.value?.contains(e.relatedTarget as Node | null)) focusIndex.value = null
+}
+
+// Compose's Tab: a bounded ripple, and its hover/focus/press state layer, in the *selected* content color
+// (primary for primary tabs, on-surface for secondary ones) even on an unselected tab
+const rippleColor = computed(() => (props.variant === 'primary' ? 'var(--color-primary)' : 'var(--color-on-surface)'))
 </script>
 
 <template>
-  <!-- ── Primary: sliding short indicator with stretch ──────────────── -->
-  <div v-if="variant === 'primary'" class="border-b border-outline-variant">
+  <div :class="divider && 'border-b border-outline-variant'">
     <div ref="rowEl" :class="scrollable ? 'overflow-x-auto' : 'overflow-x-hidden'" style="scrollbar-width: none">
       <!-- Content-width box: clips the indicator so it never widens the scroll area -->
-      <div ref="contentEl" class="relative flex overflow-hidden" :class="scrollable ? 'w-max min-w-full' : 'w-full'">
+      <div
+        ref="contentEl"
+        role="tablist"
+        class="relative flex overflow-hidden"
+        :class="scrollable ? 'w-max min-w-full' : 'w-full'"
+        :style="scrollable && edgePadding ? { paddingInline: `${edgePadding}px` } : undefined"
+        @keydown="onTabsKeydown"
+        @focusout="onTabsFocusout"
+      >
         <button
-          v-for="tab in tabs"
+          v-for="(tab, i) in tabs"
+          :id="tabId(tab, i)"
           :key="tab.value"
-          :ref="(el) => { if (el) tabEls[tabs.indexOf(tab)] = el as HTMLElement }"
+          :ref="(el) => { if (el) tabEls[i] = el as HTMLElement }"
+          v-ripple="{ disabled: tab.disabled, color: rippleColor }"
+          v-tooltip="{ text: tab.ariaLabel, disabled: !!tab.label }"
           type="button"
-          class="relative flex items-center justify-center pb-1.5 text-title-small transition-colors duration-150 focus-visible:outline-none"
+          role="tab"
+          :aria-selected="tab.value === modelValue"
+          :aria-controls="tab.panelId"
+          :aria-label="tab.ariaLabel"
+          :tabindex="i === tabStop ? 0 : -1"
+          class="relative flex items-center justify-center px-4 text-title-small transition-colors duration-150 outline-none before:pointer-events-none before:absolute before:inset-0 before:opacity-0 before:transition-opacity before:duration-150 enabled:hover:before:opacity-[0.08] enabled:focus-visible:before:opacity-[0.1] enabled:active:before:opacity-[0.1] focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-solid focus-visible:outline-secondary"
           :class="[
-            scrollable ? 'shrink-0' : 'flex-1 min-w-0',
-            // LeadingIconTab: 48dp row, 16dp side padding, 8dp from the icon to the label
-            leading ? 'h-12 flex-row gap-2 px-4' : ['flex-col gap-1 px-6', tab.icon ? 'h-16' : 'h-12'],
+            variant === 'primary' ? 'before:bg-primary' : 'before:bg-on-surface',
+            // ScrollableTabRowMinTabWidth: 90dp
+            scrollable ? 'shrink-0 min-w-[90px]' : 'flex-1 min-w-0',
+            // Tab: 16dp text padding; 64dp with an icon above the label (the text's baseline 14dp over the
+            // indicator), else 48dp. LeadingIconTab: 48dp, 8dp from the icon to the label.
+            stacked(tab) ? 'min-h-16 pb-1.5' : 'min-h-12',
             tab.value === modelValue
-              ? 'text-primary'
+              ? variant === 'primary' ? 'text-primary' : 'text-on-surface'
               : tab.disabled
                 ? 'cursor-not-allowed text-on-surface/38'
-                : 'cursor-pointer text-on-surface-variant hover:text-on-surface',
+                : 'cursor-pointer text-on-surface-variant hover:text-on-surface focus-visible:text-on-surface active:text-on-surface',
           ]"
           :disabled="tab.disabled"
           @click="select(tab)"
         >
-          <MIcon v-if="tab.icon" :name="tab.icon" :size="24" />
-          <span>{{ tab.label }}</span>
+          <span
+            data-tab-content
+            class="inline-flex max-w-full items-center justify-center"
+            :class="leading ? 'flex-row gap-2' : 'flex-col gap-1'"
+          >
+            <slot name="tab" :tab="tab" :index="i" :selected="tab.value === modelValue">
+              <template v-if="tab.icon">
+                <!-- The badge sits on the label (Compose's sample wraps the Text in a BadgedBox), on the icon without one -->
+                <MBadge v-if="!tab.label && (tab.badge != null || tab.badgeDot)" :count="tab.badge" :dot="tab.badgeDot">
+                  <MIcon :name="tab.icon" :size="24" />
+                </MBadge>
+                <MIcon v-else :name="tab.icon" :size="24" />
+              </template>
+              <MBadge v-if="tab.label && (tab.badge != null || tab.badgeDot)" :count="tab.badge" :dot="tab.badgeDot">
+                <span class="text-center">{{ tab.label }}</span>
+              </MBadge>
+              <span v-else-if="tab.label" class="text-center">{{ tab.label }}</span>
+            </slot>
+          </span>
         </button>
         <div
           v-if="$slots.indicator"
@@ -295,53 +405,12 @@ function select(tab: Tab) {
         </div>
         <div
           v-else
-          class="absolute bottom-0 h-[3px] rounded-t-full bg-primary"
-          :style="{ left: `${indicatorLeft}px`, width: `${indicatorWidth}px` }"
-        />
-      </div>
-    </div>
-  </div>
-
-  <!-- ── Secondary: full-width underline indicator ─────────────────── -->
-  <div v-else class="border-b border-outline-variant">
-    <div ref="rowEl" :class="scrollable ? 'overflow-x-auto' : 'overflow-x-hidden'" style="scrollbar-width: none">
-      <!-- Content-width box: clips the indicator so it never widens the scroll area -->
-      <div ref="contentEl" class="relative flex overflow-hidden" :class="scrollable ? 'w-max min-w-full' : 'w-full'">
-        <button
-          v-for="tab in tabs"
-          :key="tab.value"
-          :ref="(el) => { if (el) tabEls[tabs.indexOf(tab)] = el as HTMLElement }"
-          type="button"
-          class="relative flex items-center justify-center text-title-small transition-colors duration-150 focus-visible:outline-none"
-          :class="[
-            scrollable ? 'shrink-0' : 'flex-1 min-w-0',
-            leading ? 'h-12 flex-row gap-2 px-4' : ['flex-col gap-1 px-6', tab.icon ? 'h-16' : 'h-12'],
-            tab.value === modelValue
-              ? 'text-on-surface'
-              : tab.disabled
-                ? 'cursor-not-allowed text-on-surface/38'
-                : 'cursor-pointer text-on-surface-variant hover:text-on-surface',
-          ]"
-          :disabled="tab.disabled"
-          @click="select(tab)"
-        >
-          <MIcon v-if="tab.icon" :name="tab.icon" :size="24" />
-          <span>{{ tab.label }}</span>
-        </button>
-        <div
-          v-if="$slots.indicator"
-          class="pointer-events-none absolute inset-y-0"
-          data-tabs-indicator
-          :style="{ left: `${indicatorLeft}px`, width: `${indicatorWidth}px` }"
-        >
-          <slot name="indicator" :index="selectedIndex" :tab="tabs[selectedIndex]" />
-        </div>
-        <div
-          v-else
-          class="absolute bottom-0 h-[3px] bg-primary"
+          class="pointer-events-none absolute bottom-0 h-[3px] bg-primary"
+          :class="variant === 'primary' && 'rounded-t-full'"
           :style="{ left: `${indicatorLeft}px`, width: `${indicatorWidth}px` }"
         />
       </div>
     </div>
   </div>
 </template>
+

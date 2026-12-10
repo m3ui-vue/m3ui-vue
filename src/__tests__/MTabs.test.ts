@@ -7,20 +7,23 @@ const tabs = [
   { value: 'hotels', label: 'Hotels', icon: 'hotel' },
 ]
 
-const firstTab = (props: Record<string, unknown>) =>
-  mount(MTabs, { props: { modelValue: 'flights', tabs, ...props } }).find('button').classes()
+// The tab's classes plus its content box's (where the icon/label direction lives)
+const firstTab = (props: Record<string, unknown>, list: unknown[] = tabs) => {
+  const b = mount(MTabs, { props: { modelValue: 'flights', tabs: list, ...props } }).find('button')
+  return [...b.classes(), ...(b.find('[data-tab-content]').exists() ? b.find('[data-tab-content]').classes() : [])]
+}
 
 describe('MTabs', () => {
   it('stacks primary icons above the label in a 64px tab by default', () => {
     const c = firstTab({})
     expect(c).toContain('flex-col')
-    expect(c).toContain('h-16')
+    expect(c).toContain('min-h-16')
   })
 
   it('puts the icon beside the label in a 48px tab with iconPosition="leading" (LeadingIconTab)', () => {
     const c = firstTab({ iconPosition: 'leading' })
     expect(c).toContain('flex-row')
-    expect(c).toContain('h-12')
+    expect(c).toContain('min-h-12')
     expect(c).toContain('gap-2')
   })
 
@@ -28,7 +31,181 @@ describe('MTabs', () => {
     expect(firstTab({ variant: 'secondary' })).toContain('flex-row')
     const c = firstTab({ variant: 'secondary', iconPosition: 'top' })
     expect(c).toContain('flex-col')
-    expect(c).toContain('h-16')
+    expect(c).toContain('min-h-16')
+  })
+
+  it('pads tabs by 16px (HorizontalTextPadding) and centers a text tab in 48px, lifting only icon+label tabs', () => {
+    const text = firstTab({}, [{ value: 'flights', label: 'Flights' }])
+    expect(text).toContain('px-4')
+    expect(text).toContain('min-h-12')
+    expect(text).not.toContain('pb-1.5')
+    expect(firstTab({})).toContain('pb-1.5')
+    expect(firstTab({ variant: 'secondary', iconPosition: 'top' })).toContain('pb-1.5')
+  })
+
+  describe('icon-only tabs (PrimaryIconTabs / SecondaryIconTabs)', () => {
+    const icons = [
+      { value: 'flights', icon: 'flight', ariaLabel: 'Flights' },
+      { value: 'hotels', icon: 'hotel', ariaLabel: 'Hotels' },
+    ]
+    it('are 48px tabs named by ariaLabel, with no label text', () => {
+      const w = mount(MTabs, { props: { modelValue: 'flights', tabs: icons } })
+      const b = w.find('button')
+      expect(b.classes()).toContain('min-h-12')
+      expect(b.classes()).not.toContain('min-h-16')
+      expect(b.attributes('aria-label')).toBe('Flights')
+      expect(b.text()).toBe('flight') // only the icon's ligature
+    })
+    it('a labelled tab can still override its accessible name', () => {
+      const w = mount(MTabs, { props: { modelValue: 'flights', tabs: [{ value: 'flights', label: 'Fl.', ariaLabel: 'Flights' }] } })
+      expect(w.find('button').attributes('aria-label')).toBe('Flights')
+    })
+  })
+
+  describe('badges', () => {
+    it('puts a numeric badge on the label', () => {
+      const w = mount(MTabs, { props: { modelValue: 'a', tabs: [{ value: 'a', label: 'Inbox', badge: 3 }, { value: 'b', label: 'Sent' }] } })
+      const [first, second] = w.findAll('button')
+      const badge = first!.findComponent({ name: 'MBadge' })
+      expect(badge.exists()).toBe(true)
+      expect(badge.text()).toContain('Inbox')
+      expect(badge.text()).toContain('3')
+      expect(second!.findComponent({ name: 'MBadge' }).exists()).toBe(false)
+    })
+    it('puts a dot badge on the icon of an icon-only tab', () => {
+      const w = mount(MTabs, { props: { modelValue: 'a', tabs: [{ value: 'a', icon: 'mail', ariaLabel: 'Mail', badgeDot: true }] } })
+      const badge = w.findComponent({ name: 'MBadge' })
+      expect(badge.props('dot')).toBe(true)
+      expect(badge.find('.material-symbols-outlined, i, span').exists()).toBe(true)
+      expect(badge.text()).toContain('mail')
+    })
+  })
+
+  describe('accessibility (WAI-ARIA tabs)', () => {
+    const list = [
+      { value: 'a', label: 'A', panelId: 'panel-a' },
+      { value: 'b', label: 'B', disabled: true },
+      { value: 'c', label: 'C', id: 'my-tab-c' },
+      { value: 'd', label: 'D' },
+    ]
+    it('is a tablist of tabs with aria-selected, aria-controls, ids and a single tab stop', () => {
+      const w = mount(MTabs, { props: { modelValue: 'c', tabs: list } })
+      expect(w.find('[role="tablist"]').exists()).toBe(true)
+      const bs = w.findAll('button')
+      expect(bs.map((b) => b.attributes('role'))).toEqual(['tab', 'tab', 'tab', 'tab'])
+      expect(bs.map((b) => b.attributes('aria-selected'))).toEqual(['false', 'false', 'true', 'false'])
+      expect(bs[0]!.attributes('aria-controls')).toBe('panel-a')
+      expect(bs[2]!.attributes('id')).toBe('my-tab-c')
+      expect(bs[0]!.attributes('id')).toBeTruthy()
+      expect(bs.map((b) => b.attributes('tabindex'))).toEqual(['-1', '-1', '0', '-1'])
+    })
+    it('moves focus with the arrow keys (wrapping, skipping disabled tabs), Home and End, without selecting', async () => {
+      const w = mount(MTabs, { props: { modelValue: 'a', tabs: list }, attachTo: document.body })
+      const bs = () => w.findAll('button')
+      const key = async (k: string) => { await w.find('[role="tablist"]').trigger('keydown', { key: k }) }
+      await key('ArrowRight')
+      expect(document.activeElement).toBe(bs()[2]!.element) // B is disabled
+      expect(bs()[2]!.attributes('tabindex')).toBe('0')
+      await key('ArrowRight'); expect(document.activeElement).toBe(bs()[3]!.element)
+      await key('ArrowRight'); expect(document.activeElement).toBe(bs()[0]!.element)
+      await key('ArrowLeft'); expect(document.activeElement).toBe(bs()[3]!.element)
+      await key('Home'); expect(document.activeElement).toBe(bs()[0]!.element)
+      await key('End'); expect(document.activeElement).toBe(bs()[3]!.element)
+      expect(w.emitted('update:modelValue')).toBeUndefined()
+      w.unmount()
+    })
+    it('swaps the arrow keys right to left', async () => {
+      const host = document.createElement('div')
+      host.setAttribute('dir', 'rtl')
+      document.body.appendChild(host)
+      const w = mount(MTabs, { props: { modelValue: 'a', tabs: list }, attachTo: host })
+      await w.find('[role="tablist"]').trigger('keydown', { key: 'ArrowLeft' })
+      expect(document.activeElement).toBe(w.findAll('button')[2]!.element)
+      w.unmount(); host.remove()
+    })
+  })
+
+  it('has a state layer and ripple in the selected color, and a focus ring', async () => {
+    const w = mount(MTabs, { props: { modelValue: 'flights', tabs }, attachTo: document.body })
+    const b = w.findAll('button')[1]!
+    expect(b.classes()).toContain('before:bg-primary')
+    expect(b.classes()).toContain('enabled:hover:before:opacity-[0.08]')
+    expect(b.classes()).toContain('focus-visible:outline-secondary')
+    b.element.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 5, clientY: 5, bubbles: true }))
+    const ripple = b.element.querySelector('.m3-ripple') as HTMLElement
+    expect(ripple).not.toBeNull()
+    expect(ripple.style.background).toContain('--color-primary')
+    w.unmount()
+  })
+
+  it('renders custom tab content through #tab', () => {
+    const w = mount(MTabs, {
+      props: { modelValue: 'hotels', tabs },
+      slots: { tab: `<template #tab="{ tab, selected, index }"><b class="fancy">{{ index }}{{ tab.label }}{{ selected ? '*' : '' }}</b></template>` },
+    })
+    expect(w.findAll('.fancy').map((e) => e.text())).toEqual(['0Flights', '1Hotels*'])
+  })
+
+  it('drops the divider with divider=false', () => {
+    expect(mount(MTabs, { props: { modelValue: 'flights', tabs } }).classes()).toContain('border-b')
+    expect(mount(MTabs, { props: { modelValue: 'flights', tabs, divider: false } }).classes()).not.toContain('border-b')
+  })
+
+  it('pads a scrollable row by 52px at both ends (edgePadding) and keeps tabs at least 90px wide', () => {
+    const w = mount(MTabs, { props: { modelValue: 'flights', tabs, scrollable: true } })
+    const list = w.find('[role="tablist"]').element as HTMLElement
+    expect(list.style.paddingInline).toBe('52px')
+    expect(w.find('button').classes()).toContain('min-w-[90px]')
+    const none = mount(MTabs, { props: { modelValue: 'flights', tabs, scrollable: true, edgePadding: 0 } })
+    expect((none.find('[role="tablist"]').element as HTMLElement).style.paddingInline).toBe('')
+  })
+
+  describe('primary indicator: as wide as the tab content, centered (matchContentSize)', () => {
+    const proto = HTMLElement.prototype
+    const saved = ['offsetLeft', 'offsetWidth'].map((k) => [k, Object.getOwnPropertyDescriptor(proto, k)] as const)
+    afterEach(() => {
+      for (const [k, d] of saved) {
+        if (d) Object.defineProperty(proto, k, d)
+        else delete (proto as unknown as Record<string, unknown>)[k]
+      }
+    })
+    function layout(content: number) {
+      // Two fixed 200px tabs whose content is `content` px wide
+      Object.defineProperty(proto, 'offsetLeft', {
+        configurable: true,
+        get(this: HTMLElement) { return this.tagName === 'BUTTON' ? [...this.parentElement!.children].indexOf(this) * 200 : 0 },
+      })
+      Object.defineProperty(proto, 'offsetWidth', {
+        configurable: true,
+        get(this: HTMLElement) { return this.tagName === 'BUTTON' ? 200 : this.hasAttribute('data-tab-content') ? content : 400 },
+      })
+    }
+    const bar = (w: ReturnType<typeof mount>) => {
+      const el = w.find('[role="tablist"] > div').element as HTMLElement
+      return { left: parseFloat(el.style.left), width: parseFloat(el.style.width) }
+    }
+    it('matches the label width, centered in the tab', async () => {
+      layout(60)
+      const w = mount(MTabs, { props: { modelValue: 'hotels', tabs } })
+      await flushPromises()
+      expect(bar(w)).toEqual({ left: 270, width: 60 })
+    })
+    it('is at least 24px (an icon-only tab), and at most the tab minus its padding', async () => {
+      layout(10)
+      const w = mount(MTabs, { props: { modelValue: 'flights', tabs } })
+      await flushPromises()
+      expect(bar(w)).toEqual({ left: 88, width: 24 })
+      layout(500)
+      const w2 = mount(MTabs, { props: { modelValue: 'flights', tabs } })
+      await flushPromises()
+      expect(bar(w2)).toEqual({ left: 16, width: 168 })
+    })
+    it('secondary spans the whole tab', async () => {
+      layout(60)
+      const w = mount(MTabs, { props: { modelValue: 'hotels', tabs, variant: 'secondary' } })
+      await flushPromises()
+      expect(bar(w)).toEqual({ left: 200, width: 200 })
+    })
   })
 
   it('emits the picked tab', async () => {
@@ -237,7 +414,7 @@ describe('MTabs', () => {
       expect(box.classList).toContain('overflow-hidden')
       expect(box.classList).toContain('w-max')
       const ro = FakeRO.instances[0]!
-      expect(ro.targets.size).toBe(9) // the row + 8 tabs
+      expect(ro.targets.size).toBe(17) // the row, 8 tabs and their 8 content boxes
       w.unmount()
       expect(ro.disconnected).toBe(true)
     })

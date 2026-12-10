@@ -9,15 +9,18 @@
  */
 import MPortal from './_MPortal.vue'
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
-import { createTooltipTrigger, placeTooltip } from '../composables/_tooltipTrigger'
+import { CARET_SIZE, caretStyle, createTooltipTrigger, placeTooltip, type TooltipPlacement } from '../composables/_tooltipTrigger'
 
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<{
   /** Tooltip text (plain variant), or the rich variant's title line */
   text?: string
-  /** Tooltip position relative to the trigger */
-  placement?: 'top' | 'bottom' | 'left' | 'right'
+  /**
+   * Tooltip position relative to the trigger (`start`/`end` follow the text direction). It moves to the opposite
+   * side when its own has no room, as Compose's
+   */
+  placement?: TooltipPlacement
   /** Show delay in ms after hover/focus */
   delay?: number
   /**
@@ -25,12 +28,18 @@ const props = withDefaults(defineProps<{
    * instead of closing immediately.
    */
   rich?: boolean
-}>(), { placement: 'top', delay: 600, rich: false })
+  /**
+   * A caret pointing at the trigger (Compose's `caretShape`, `TooltipDefaults.caretShape()`): `true` for the
+   * default 16×8dp triangle, or its own `{ width, height }` in px
+   */
+  caret?: boolean | { width: number; height: number }
+}>(), { placement: 'top', delay: 600, rich: false, caret: false })
 
 const visible = ref(false)
 const tipEl = ref<HTMLElement>()
 const triggerEl = ref<HTMLElement>()
 const tipStyle = ref<Record<string, string>>({})
+const caretBox = ref<Record<string, string> | null>(null)
 
 // Hover, long press, keyboard focus, Escape and scroll: see _tooltipTrigger.ts (shared with v-tooltip)
 let trigger: ReturnType<typeof createTooltipTrigger> | undefined
@@ -51,8 +60,16 @@ function onTipLeave() {
 
 function reposition() {
   if (!triggerEl.value || !tipEl.value) return
-  const { top, left } = placeTooltip(triggerEl.value, tipEl.value, props.placement)
-  tipStyle.value = { top: `${top}px`, left: `${left}px` }
+  const pos = placeTooltip(triggerEl.value, tipEl.value, props.placement)
+  tipStyle.value = { top: `${pos.top}px`, left: `${pos.left}px` }
+  if (!props.caret) {
+    caretBox.value = null
+    return
+  }
+  const rect = tipEl.value.getBoundingClientRect()
+  const radius = parseFloat(getComputedStyle(tipEl.value).borderTopLeftRadius) || 0
+  const size = props.caret === true ? CARET_SIZE : props.caret
+  caretBox.value = caretStyle(triggerEl.value, pos, { width: rect.width, height: rect.height, radius }, size)
 }
 
 onMounted(() => {
@@ -95,13 +112,15 @@ onUnmounted(() => trigger?.destroy())
         role="tooltip"
       >
         {{ text }}
+        <span v-if="caretBox" aria-hidden="true" class="absolute bg-inverse-surface" :style="caretBox" />
       </div>
 
       <!-- Rich tooltip -->
       <div
         v-else-if="visible && rich"
         ref="tipEl"
-        class="fixed z-400 max-w-[320px] rounded-xl bg-surface-container shadow-elevation-2"
+        class="fixed z-400 max-w-[320px] rounded-xl bg-surface-container"
+        :class="caret ? 'm3-tooltip-caret-shadow' : 'shadow-elevation-2'"
         :style="tipStyle"
         role="tooltip"
         @mouseenter="onTipEnter"
@@ -116,7 +135,18 @@ onUnmounted(() => trigger?.destroy())
         <div v-if="$slots.actions" class="flex justify-end gap-2 px-4 pb-3">
           <slot name="actions" />
         </div>
+        <span v-if="caretBox" aria-hidden="true" class="absolute bg-surface-container" :style="caretBox" />
       </div>
     </Transition>
   </MPortal>
 </template>
+
+<style>
+/*
+ * A rich tooltip with a caret: Compose's shadow follows the tooltip and caret as one outline. A box-shadow would
+ * skip the caret, so elevation level 2 is drawn as drop shadows (without the second one's 2px spread, which drop shadows lack)
+ */
+.m3-tooltip-caret-shadow {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.3)) drop-shadow(0 2px 6px rgb(0 0 0 / 0.15));
+}
+</style>

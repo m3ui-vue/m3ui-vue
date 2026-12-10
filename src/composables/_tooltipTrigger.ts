@@ -9,8 +9,11 @@
  */
 
 import { safeBounds } from './_popupPosition'
+import { isRtl } from './_rtl'
 
-export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right'
+export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right' | 'start' | 'end'
+/** The side of the trigger a tooltip ended up on, after `start`/`end` and a flip */
+export type TooltipSide = 'top' | 'bottom' | 'left' | 'right'
 
 const LONG_PRESS = 500
 const TOUCH_DURATION = 1500
@@ -18,23 +21,77 @@ const RICH_HIDE_DELAY = 120
 const GAP = 4
 const MARGIN = 6
 
-/** Where `tip` goes next to `trigger`, kept 6px inside the window */
+const OPPOSITE: Record<TooltipSide, TooltipSide> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }
+
+/**
+ * Where `tip` goes next to `trigger`, kept 6px inside the window. Like Compose's TooltipPositionProviderImpl it
+ * moves to the opposite side when its own has no room (above → below, left → right, and back); `start`/`end` are
+ * left/right by the trigger's direction. `side` is where it ended up, for the caret
+ */
 export function placeTooltip(trigger: HTMLElement, tip: HTMLElement, placement: TooltipPlacement) {
   const tr = trigger.getBoundingClientRect()
   const tt = tip.getBoundingClientRect()
+  const b = safeBounds()
+  const rtl = isRtl(trigger)
+  let side: TooltipSide =
+    placement === 'start' ? (rtl ? 'right' : 'left') : placement === 'end' ? (rtl ? 'left' : 'right') : placement
+  const fits = (s: TooltipSide) =>
+    s === 'top' ? tr.top - tt.height - GAP >= b.top + MARGIN
+      : s === 'bottom' ? tr.bottom + GAP + tt.height <= b.bottom - MARGIN
+        : s === 'left' ? tr.left - tt.width - GAP >= b.left + MARGIN
+          : tr.right + GAP + tt.width <= b.right - MARGIN
+  if (!fits(side) && fits(OPPOSITE[side])) side = OPPOSITE[side]
   let top = 0
   let left = 0
-  switch (placement) {
+  switch (side) {
     case 'top': top = tr.top - tt.height - GAP; left = tr.left + (tr.width - tt.width) / 2; break
     case 'bottom': top = tr.bottom + GAP; left = tr.left + (tr.width - tt.width) / 2; break
     case 'left': top = tr.top + (tr.height - tt.height) / 2; left = tr.left - tt.width - GAP; break
     case 'right': top = tr.top + (tr.height - tt.height) / 2; left = tr.right + GAP; break
   }
   // Inside the part of the window clear of the system bars (safe areas)
-  const b = safeBounds()
   top = Math.max(b.top + MARGIN, Math.min(top, b.bottom - tt.height - MARGIN))
   left = Math.max(b.left + MARGIN, Math.min(left, b.right - tt.width - MARGIN))
-  return { top, left }
+  return { top, left, side }
+}
+
+/** TooltipDefaults.caretSize: 16dp wide at the tooltip's edge, 8dp out of it */
+export const CARET_SIZE = { width: 16, height: 8 }
+
+/**
+ * The caret's box and clip on the tooltip's edge facing the trigger (Compose's layoutCaret + TooltipCaretShape):
+ * above or below, under the trigger's middle; beside it, halfway down the tooltip. Kept clear of the tooltip's
+ * rounded corners when there's room for it. Its tip reaches 8dp out, over the 4dp gap, as in Compose
+ */
+export function caretStyle(
+  trigger: HTMLElement,
+  pos: { top: number; left: number; side: TooltipSide },
+  tip: { width: number; height: number; radius: number },
+  size: { width: number; height: number } = CARET_SIZE,
+): Record<string, string> {
+  const { width: w, height: h } = size
+  const keep = (at: number, extent: number) => {
+    const lo = tip.radius + w / 2
+    const hi = extent - tip.radius - w / 2
+    return hi >= lo ? Math.min(hi, Math.max(lo, at)) : at
+  }
+  if (pos.side === 'top' || pos.side === 'bottom') {
+    const tr = trigger.getBoundingClientRect()
+    const x = keep(Math.min(tip.width, Math.max(0, tr.left + tr.width / 2 - pos.left)), tip.width)
+    return {
+      left: `${x - w / 2}px`, width: `${w}px`, height: `${h}px`,
+      ...(pos.side === 'top'
+        ? { top: '100%', clipPath: 'polygon(0 0, 100% 0, 50% 100%)' }
+        : { bottom: '100%', clipPath: 'polygon(50% 0, 100% 100%, 0 100%)' }),
+    }
+  }
+  const y = keep(tip.height / 2, tip.height)
+  return {
+    top: `${y - w / 2}px`, width: `${h}px`, height: `${w}px`,
+    ...(pos.side === 'left'
+      ? { left: '100%', clipPath: 'polygon(0 0, 100% 50%, 0 100%)' }
+      : { right: '100%', clipPath: 'polygon(100% 0, 100% 100%, 0 50%)' }),
+  }
 }
 
 export interface TooltipTriggerOptions {

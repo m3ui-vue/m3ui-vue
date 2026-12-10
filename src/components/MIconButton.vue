@@ -55,6 +55,12 @@ const props = withDefaults(
      * pressed and when checked. Leave it unset for a plain icon button
      */
     checked?: boolean
+    /**
+     * M3 Expressive's press morph on a plain (non-toggle) icon button (Compose's `shapes = IconButtonDefaults.shapes()`
+     * overload): the corners close to the tier's PressedContainerShape while pressed (8px xs/sm, 12px md, 16px lg/xl),
+     * on the DefaultEffects spring. Toggles always morph
+     */
+    morph?: boolean
     /** Icon shown while checked, when it differs from `icon` (e.g. 'pause' for 'play_arrow') */
     checkedIcon?: string
     /** Draw the icon filled (Material Symbols' FILL axis) without making it a toggle, e.g. media controls */
@@ -140,7 +146,8 @@ const resolved = computed(() => {
 
 // Icon toggle shape morph (IconButton.kt's shapeByInteraction: pressed, else checked, else the resting
 // shape), on the DefaultEffects spring the source picks so it doesn't bounce. Plain icon buttons keep
-// a static shape, like Compose's non-`shapes` overloads.
+// a static shape, like Compose's non-`shapes` overloads, unless `morph` asks for the `shapes` one.
+const morphs = computed(() => isToggle.value || props.morph)
 const rootEl = ref<unknown>(null)
 const pressed = ref(false)
 
@@ -153,7 +160,7 @@ function targetRadius() {
 }
 
 useSpring(
-  () => (isToggle.value ? [targetRadius()] : []),
+  () => (morphs.value ? [targetRadius()] : []),
   (v) => {
     // A RouterLink root (plain button with `to`) is a component instance, not an element
     if (rootEl.value instanceof HTMLElement) rootEl.value.style.borderRadius = v.length ? `${v[0]}px` : ''
@@ -162,7 +169,7 @@ useSpring(
 )
 
 function onPointerDown() {
-  if (isToggle.value && !props.disabled) pressed.value = true
+  if (morphs.value && !props.disabled) pressed.value = true
 }
 function onPointerUp() {
   pressed.value = false
@@ -263,6 +270,9 @@ const variantClasses = computed(() => {
     @pointerup="onPointerUp"
     @pointerleave="onPointerUp"
     @pointercancel="onPointerUp"
+    @keydown.enter.space="onPointerDown"
+    @keyup.enter.space="onPointerUp"
+    @blur="onPointerUp"
     @click="onClick"
   >
     <MIcon :name="checked && checkedIcon ? checkedIcon : icon" :size="iconSize ?? resolved.icon" :filled="!!checked || iconFilled" />

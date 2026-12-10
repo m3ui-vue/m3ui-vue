@@ -5,7 +5,8 @@
  * @slot default The button's label.
  */
 import { inkFor, parseHex } from '../composables/_colorUtils'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { DEFAULT_EFFECTS, useSpring } from '../composables/_useSpring'
 import MSpinner from './MSpinner.vue'
 import MIcon from './MIcon.vue'
 import { vRipple } from '../directives/vRipple'
@@ -49,6 +50,12 @@ const props = withDefaults(
      * 28px lg/xl)
      */
     shape?: 'rounded' | 'squared'
+    /**
+     * M3 Expressive's press morph (Compose's `shapes = ButtonDefaults.shapes()` overload): the corners close to the
+     * tier's PressedContainerShape while pressed (8px xs/sm, 12px md, 16px lg/xl) and open back, on the DefaultEffects
+     * spring (no bounce)
+     */
+    morph?: boolean
     /** Vue Router destination — renders as RouterLink instead of button */
     to?: string | Record<string, any>
     /** Any CSS color for the press ripple; defaults to the button's content color */
@@ -69,6 +76,7 @@ const props = withDefaults(
     iconPos: 'leading',
     size: 'sm',
     shape: 'rounded',
+    morph: false,
   },
 )
 
@@ -149,11 +157,11 @@ const disabledContainerClasses = computed(() => {
  * not a flat value for every size.
  */
 const sizeMap = {
-  xs: { h: 'h-8', text: 'text-label-large', icon: 20, spinner: 16, gap: 'gap-1', px: 'px-3', pxText: 'px-2', squareRadius: 'rounded-md' },
-  sm: { h: 'h-10', text: 'text-label-large', icon: 20, spinner: 16, gap: 'gap-2', px: 'px-4', pxText: 'px-3', squareRadius: 'rounded-md' },
-  md: { h: 'h-14', text: 'text-title-medium', icon: 24, spinner: 18, gap: 'gap-2', px: 'px-6', pxText: 'px-3', squareRadius: 'rounded-lg' },
-  lg: { h: 'h-24', text: 'text-headline-small', icon: 32, spinner: 26, gap: 'gap-3', px: 'px-12', pxText: 'px-4', squareRadius: 'rounded-xl' },
-  xl: { h: 'h-[136px]', text: 'text-headline-large', icon: 40, spinner: 34, gap: 'gap-4', px: 'px-16', pxText: 'px-4', squareRadius: 'rounded-xl' },
+  xs: { h: 'h-8', text: 'text-label-large', icon: 20, spinner: 16, gap: 'gap-1', px: 'px-3', pxText: 'px-2', squareRadius: 'rounded-md', height: 32, square: 12, pressed: 8 },
+  sm: { h: 'h-10', text: 'text-label-large', icon: 20, spinner: 16, gap: 'gap-2', px: 'px-4', pxText: 'px-3', squareRadius: 'rounded-md', height: 40, square: 12, pressed: 8 },
+  md: { h: 'h-14', text: 'text-title-medium', icon: 24, spinner: 18, gap: 'gap-2', px: 'px-6', pxText: 'px-3', squareRadius: 'rounded-lg', height: 56, square: 16, pressed: 12 },
+  lg: { h: 'h-24', text: 'text-headline-small', icon: 32, spinner: 26, gap: 'gap-3', px: 'px-12', pxText: 'px-4', squareRadius: 'rounded-xl', height: 96, square: 28, pressed: 16 },
+  xl: { h: 'h-[136px]', text: 'text-headline-large', icon: 40, spinner: 34, gap: 'gap-4', px: 'px-16', pxText: 'px-4', squareRadius: 'rounded-xl', height: 136, square: 28, pressed: 16 },
 }
 
 const s = computed(() => sizeMap[props.size] ?? sizeMap.sm)
@@ -168,6 +176,33 @@ const px = computed(() => props.variant === 'text' ? s.value.pxText : s.value.px
 // CornerLarge=16px, ButtonLargeTokens/ButtonXLargeTokens CornerExtraLarge=28px) — the
 // pill (ContainerShapeRound) is CornerFull at every tier, so that half doesn't vary.
 const shapeClass = computed(() => props.shape === 'squared' ? s.value.squareRadius : 'rounded-full')
+
+// Press morph (Button.kt's shapeByInteraction with ButtonDefaults.shapesFor(height): pressed → the tier's
+// PressedContainerShape, else the resting round/square shape), on DefaultEffects, which the source picks "to prevent
+// any bounce". Only with `morph`, like Compose's `shapes` overload; written imperatively, never through :style.
+const rootEl = ref<unknown>(null)
+const pressed = ref(false)
+useSpring(
+  () => {
+    if (!props.morph) return []
+    const t = s.value
+    return [pressed.value ? t.pressed : props.shape === 'squared' ? t.square : t.height / 2]
+  },
+  (v) => {
+    // A RouterLink root is a component instance
+    const r = rootEl.value as { $el?: unknown } | null
+    const el = r instanceof HTMLElement ? r : r?.$el
+    if (el instanceof HTMLElement) el.style.borderRadius = v.length ? `${v[0]}px` : ''
+  },
+  DEFAULT_EFFECTS,
+)
+function press(on: boolean) {
+  pressed.value = on && props.morph && !props.disabled && !props.loading
+}
+function onKey(e: KeyboardEvent, on: boolean) {
+  // A key press is a press too (Compose's PressInteraction from Enter / Space)
+  if (e.key === ' ' || e.key === 'Enter') press(on)
+}
 
 const variantClasses = computed(() => {
   const err = isError.value
@@ -202,12 +237,20 @@ const variantClasses = computed(() => {
 <template>
   <component
     :is="tag"
+    ref="rootEl"
     :to="to || undefined"
     :type="to ? undefined : type"
     :disabled="disabled || loading"
     :class="[base, shapeClass, sizeClasses, px, variantClasses, disabledContainerClasses]"
     :style="style"
     v-ripple="{ disabled: disabled || loading, color: rippleColor }"
+    @pointerdown="press(true)"
+    @pointerup="press(false)"
+    @pointerleave="press(false)"
+    @pointercancel="press(false)"
+    @keydown="onKey($event, true)"
+    @keyup="onKey($event, false)"
+    @blur="press(false)"
   >
     <template v-if="iconPos === 'leading'">
       <MSpinner v-if="loading" :size="spinnerSize" />

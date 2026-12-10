@@ -27,6 +27,10 @@ defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<SelectFieldBaseProps & {
+    /** Text before the value, shown while the label is small (Compose's `prefix`) */
+    prefix?: string
+    /** Text after the value, shown while the label is small (Compose's `suffix`) */
+    suffix?: string
     /** Selected value (v-model) */
     modelValue: unknown
     /** The options to choose from; see `SelectOption`. */
@@ -268,10 +272,13 @@ watchEffect(() => {
     :label-active="active"
     :box-active="active"
     :has-message="!!(errorMessage || hint)"
+    :placeholder="!!placeholder"
+    :prefix="prefix"
+    :suffix="suffix"
     :padding="shellPadding"
     @focusout="onFocusOut"
   >
-    <template #default="{ boxClass, boxStyle }">
+    <template #default="{ boxClass, boxStyle, placeholderClass }">
       <!-- Input trigger -->
       <input
         v-bind="inputAttrs()"
@@ -280,7 +287,7 @@ watchEffect(() => {
         :aria-describedby="describedBy()"
         type="text"
         :value="displayValue"
-        :placeholder="!label ? placeholder : undefined"
+        :placeholder="placeholder"
         :disabled="isDisabled"
         autocomplete="off"
         role="combobox"
@@ -296,6 +303,7 @@ watchEffect(() => {
         :class="[
           triggerClasses,
           boxClass,
+          placeholderClass,
           'peer outline-none text-on-surface cursor-text',
           hasError ? 'caret-error' : 'caret-primary',
           'disabled:pointer-events-none disabled:cursor-not-allowed disabled:text-on-surface/38',

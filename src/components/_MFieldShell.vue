@@ -87,7 +87,8 @@ const layout = computed<FieldVariant>(() =>
   labelPos.value === 'inside' ? fieldLayoutVariant(props.variant, true) : 'outlined',
 )
 const labelAbove = computed(() => labelPos.value === 'above')
-const minimized = computed(() => props.labelAlwaysMinimized || labelAbove.value)
+// No label to expand (Compose's showExpandedLabel = label != null && …): placeholder and affixes always shown
+const minimized = computed(() => props.labelAlwaysMinimized || labelAbove.value || !props.label)
 
 const dense = computed(() => !props.multiline && props.density !== 'default')
 const verticalPad = computed(() => {

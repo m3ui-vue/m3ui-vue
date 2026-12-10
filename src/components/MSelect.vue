@@ -31,6 +31,10 @@ defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<SelectFieldBaseProps & {
+    /** Text before the value, shown while the label is small (Compose's `prefix`) */
+    prefix?: string
+    /** Text after the value, shown while the label is small (Compose's `suffix`) */
+    suffix?: string
     /** Selected value (any type — v-model) */
     modelValue: unknown
     /** The options to choose from; see `SelectOption`. */
@@ -176,6 +180,8 @@ watchEffect(() => {
     :label-active="highlighted"
     :box-active="highlighted"
     :has-message="!!(errorMessage || hint)"
+    :prefix="prefix"
+    :suffix="suffix"
     :padding="shellPadding"
     @focusout="onFocusOut"
   >

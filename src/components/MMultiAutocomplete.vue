@@ -294,10 +294,11 @@ watchEffect(() => {
     :label-active="active"
     :box-active="active"
     :has-message="!!(errorMessage || hint)"
+    :placeholder="!!placeholder"
     :padding="shellPadding"
     @focusout="onFocusOut"
   >
-    <template #default="{ boxClass, boxStyle }">
+    <template #default="{ boxClass, boxStyle, placeholderClass }">
       <!-- Trigger field with chips and inline input -->
       <div
         :style="boxStyle"
@@ -320,7 +321,7 @@ watchEffect(() => {
         :aria-describedby="describedBy()"
           type="text"
           :value="search"
-          :placeholder="!label && !hasValue ? placeholder : undefined"
+          :placeholder="!hasValue ? placeholder : undefined"
           :disabled="isDisabled"
           autocomplete="off"
           role="combobox"
@@ -329,7 +330,8 @@ watchEffect(() => {
           :aria-expanded="open"
           :aria-disabled="isDisabled"
           :class="[
-            'flex-1 min-w-[60px] bg-transparent text-body-large outline-none placeholder:text-on-surface-variant',
+            'flex-1 min-w-[60px] bg-transparent text-body-large outline-none',
+            placeholderClass,
             hasError ? 'caret-error' : 'caret-primary',
             isDisabled ? 'text-on-surface/38' : 'text-on-surface',
           ]"

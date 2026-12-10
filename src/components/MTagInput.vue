@@ -256,10 +256,11 @@ watchEffect(() => {
     :label-active="focused"
     :box-active="focused"
     :has-message="!!(errorMessage || hint)"
+    :placeholder="!!placeholder"
     :padding="shellPadding"
     @focusout="onFocusOut"
   >
-    <template #default="{ boxClass, boxStyle }">
+    <template #default="{ boxClass, boxStyle, placeholderClass }">
       <!-- Trigger field -->
       <div
         :class="[triggerClasses, boxClass]"
@@ -295,11 +296,12 @@ watchEffect(() => {
           enterkeyhint="done"
           autocomplete="off"
           :class="[
-            'min-w-[60px] flex-1 bg-transparent text-body-large outline-none placeholder:text-on-surface-variant',
+            'min-w-[60px] flex-1 bg-transparent text-body-large outline-none',
+            placeholderClass,
             hasError ? 'caret-error' : 'caret-primary',
             isDisabled ? 'text-on-surface/38' : 'text-on-surface',
           ]"
-          :placeholder="!hasValue && (!label || focused) ? placeholder : ''"
+          :placeholder="!hasValue ? placeholder : ''"
           :disabled="isDisabled"
           :readonly="!canAddMore"
           @input="onInput"

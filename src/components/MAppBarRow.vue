@@ -64,7 +64,7 @@ const rootEl = ref<HTMLElement | null>(null)
 const indicatorEl = ref<HTMLElement | null>(null)
 const itemEls: HTMLElement[] = []
 const visibleCount = ref(props.items.length)
-/** Every item's size along the row, to size the row to all of them when there's room */
+/** The room the row asks for along its axis: every item's, or what maxItemCount lets it show */
 const fullSize = ref<number | null>(null)
 
 const keyOf = (item: T, i: number) => item.key ?? i
@@ -79,9 +79,14 @@ function fit() {
   const root = rootEl.value
   if (!root) return
   const sizes = props.items.map((_, i) => (itemEls[i] ? sizeOf(itemEls[i]!) : 0))
-  fullSize.value = sizes.reduce((a, b) => a + b, 0)
   const available = props.vertical ? root.clientHeight : root.clientWidth
   const indicator = indicatorEl.value ? sizeOf(indicatorEl.value) : 0
+  // The most it can ever show: every item, or with more than maxItemCount, maxItemCount - 1 of them and the ⋮
+  // (asking for the rest's room too would take it from the bar's title)
+  const capped = props.items.length > props.maxItemCount
+  fullSize.value = capped
+    ? sizes.slice(0, Math.max(0, props.maxItemCount - 1)).reduce((a, b) => a + b, 0) + indicator
+    : sizes.reduce((a, b) => a + b, 0)
   visibleCount.value = overflowFit(sizes, available, indicator, props.maxItemCount)
 }
 

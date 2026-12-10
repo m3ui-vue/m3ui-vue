@@ -87,6 +87,17 @@ describe('MAppBarRow', () => {
     expect(shown(w).length).toBe(3) // 2 items + ⋮
   })
 
+  it("with maxItemCount it asks only for the room it can use (not the hidden items'), leaving the rest to the title", async () => {
+    mockLayout(); room = 1000
+    const w = mount(MAppBarRow, { props: { items: items(), maxItemCount: 3 }, attachTo: document.body })
+    await settle()
+    // 2 items + ⋮ at 48px each
+    expect((w.element as HTMLElement).style.width).toBe('144px')
+    await w.setProps({ maxItemCount: Infinity })
+    await settle()
+    expect((w.element as HTMLElement).style.width).toBe('192px')
+  })
+
   it('draws custom items through its slots', async () => {
     mockLayout(); room = 1000
     const w = mount(MAppBarRow, {

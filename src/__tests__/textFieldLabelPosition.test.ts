@@ -12,7 +12,7 @@ describe('MTextField labelPosition', () => {
     expect(label.classes()).toContain('text-body-small')
     expect(label.element.nextElementSibling!.contains(w.find('input').element)).toBe(true)
     const input = w.find('input').classes()
-    expect(input).toContain('placeholder:text-on-surface-variant')
+    expect(input).toContain('m3-field-ph-on')
     expect(input).not.toContain('placeholder:text-transparent')
     expect(input).toContain('py-4')
     // no cutout: no offset for a label on the border
@@ -30,7 +30,7 @@ describe('MTextField labelPosition', () => {
     const label = w.find('label').classes()
     expect(label).toEqual(expect.arrayContaining(['top-2', 'text-label-small']))
     expect(label.join(' ')).not.toContain('peer-focus:top-2')
-    expect(w.find('input').classes()).toContain('placeholder:text-on-surface-variant')
+    expect(w.find('input').classes()).toContain('m3-field-ph-on')
   })
 
   it('labelAlwaysMinimized on a cutout field keeps the label on the border', () => {

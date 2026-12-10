@@ -164,6 +164,8 @@ const shifts = computed(() =>
 )
 
 const boxClass = computed(() => [
+  // m3-field-anim carries the transitions whether or not the text is shifted, so switching shifts eases too
+  props.floated === 'peer' ? 'm3-field-anim' : '',
   shifts.value ? 'm3-field-shift' : '',
   props.inlinePadding ? (props.leadingIcon ? 'ps-12' : 'ps-4') : '',
   props.inlinePadding ? FIELD_PADDING_END[props.rightInset] : '',
@@ -187,7 +189,9 @@ const boxStyle = computed(() => {
 // always shown when the label never expands
 const placeholderClass = computed(() => {
   if (!props.placeholder) return 'placeholder:text-transparent'
-  return minimized.value ? 'placeholder:text-on-surface-variant' : 'm3-field-ph'
+  // Always the fading class, switched on while the label can't take the placeholder's place: toggling
+  // labelAlwaysMinimized / labelPosition fades it too, as Compose's placeholderOpacity retargets
+  return minimized.value ? 'm3-field-ph m3-field-ph-on' : 'm3-field-ph'
 })
 
 const labelClasses = computed(() =>
@@ -289,7 +293,8 @@ defineExpose({ root: rootEl, field: fieldBgEl, layout, labelPos })
 .m3-field-ph {
   --m3-field-ph: 0;
 }
-.m3-field-ph:focus {
+.m3-field-ph:focus,
+.m3-field-ph-on {
   --m3-field-ph: 1;
 }
 /*
@@ -299,13 +304,15 @@ defineExpose({ root: rootEl, field: fieldBgEl, layout, labelPos })
  * are unlayered, so they'd also drop the border transition the input gets from its utilities if they didn't
  * repeat it.
  */
+.m3-field-anim,
 .m3-field-ph,
 .m3-field-shift {
   transition-property: border-color, border-width, --m3-field-ph, padding-top, padding-bottom;
   transition-duration: 150ms, 150ms, 110ms, 200ms, 200ms;
   transition-timing-function: ease, ease, ease-out, cubic-bezier(0.4, 0, 0.2, 1), cubic-bezier(0.4, 0, 0.2, 1);
 }
-.m3-field-ph:focus {
+.m3-field-ph:focus,
+.m3-field-ph-on {
   transition-duration: 150ms, 150ms, 230ms, 200ms, 200ms;
 }
 .m3-field-shift:not(:focus):placeholder-shown {

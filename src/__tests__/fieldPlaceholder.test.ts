@@ -28,8 +28,7 @@ describe('field placeholder', () => {
       const w = mount(C as never, { props: { ...base, placeholder: 'Type' } })
       const input = w.find('input')
       expect(input.attributes('placeholder')).toBe('Type')
-      expect(input.classes()).not.toContain('m3-field-ph')
-      expect(input.classes()).toContain('placeholder:text-on-surface-variant')
+      expect(input.classes()).toContain('m3-field-ph-on')
     })
   }
   it('MSelect and MAutocomplete take a prefix and a suffix', () => {
@@ -53,5 +52,18 @@ describe('text rising with the label', () => {
       const w = mount(MTextField, { props: { modelValue: '', label: 'L', placeholder: 'P', ...props } as never })
       expect(w.find('input').classes()).not.toContain('m3-field-shift')
     }
+  })
+})
+
+// Toggling labelAlwaysMinimized retargets the fade (Compose animates placeholderOpacity to the new target) instead of
+// swapping to a fixed color
+describe('placeholder on a label switch', () => {
+  it('keeps the fading class and switches it on', async () => {
+    const w = mount(MTextField, { props: { modelValue: '', label: 'L', placeholder: 'P' } })
+    const input = w.find('input')
+    expect(input.classes()).toContain('m3-field-ph')
+    expect(input.classes()).not.toContain('m3-field-ph-on')
+    await w.setProps({ labelAlwaysMinimized: true })
+    expect(input.classes()).toEqual(expect.arrayContaining(['m3-field-ph', 'm3-field-ph-on', 'm3-field-anim']))
   })
 })

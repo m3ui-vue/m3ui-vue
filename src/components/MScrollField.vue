@@ -1,26 +1,64 @@
-<script setup lang="ts">
+<script lang="ts">
+/** An option of MScrollField's `items`: an object with a separate label (plain strings/numbers work too) */
+export interface ScrollFieldItem<V extends string | number = string | number> {
+  /** What v-model receives when this item is centered */
+  value: V
+  /** Text shown on the wheel and announced by screen readers (defaults to `String(value)`) */
+  label?: string
+}
+</script>
+
+<script setup lang="ts" generic="V extends string | number = number">
 /**
  * An endless wheel to pick a number or option by scrolling (M3 Expressive's ScrollField, a port of Compose's
  * `ScrollField`): the centered item is the selected one. Drag, flick, use the mouse wheel, the arrow keys, or
- * click an item. Put two side by side for a time (hours and minutes).
+ * click an item. Put two side by side for a time (hours and minutes), or for an amount and its unit.
  *
- * @slot item Custom content for each item, instead of the formatted number. Receives `{ index, selected }`.
- * @event update:modelValue Emitted with the index of the centered item, as it changes while scrolling
+ * Three ways to say what it holds: `count` (v-model is the index, as in Compose), `items` (strings, numbers or
+ * `{ value, label }`; v-model is the item's value) or `min` + `max` (+ `step`; v-model is the number, decimals
+ * allowed, shown with `Intl.NumberFormat`).
+ *
+ * @slot item Custom content for each item, instead of the formatted text. Receives `{ index, value, label, selected }`.
+ * @event update:modelValue Emitted with the centered item's value (its index with `count`), as it changes while scrolling
  */
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { useLocale } from '../composables/useLocale'
 
 const props = withDefaults(defineProps<{
-  /** Index of the selected item, 0 to count - 1 (v-model) */
-  modelValue: number
-  /** Number of items; the wheel wraps around after the last one */
-  count: number
+  /** The selected item (v-model): its index with `count`, its value with `items`, the number with `min`/`max` */
+  modelValue: V
+  /** Number of items; v-model is the index, 0 to count - 1. Not needed with `items` or `min`/`max` */
+  count?: number
+  /** The options: strings, numbers or `{ value, label }`. v-model is the selected item's value */
+  items?: (V | ScrollFieldItem<V>)[]
+  /** With `max`, a numeric range: v-model is the number itself (min, min + step, …, max) */
+  min?: number
+  /** Last value of the numeric range (included when it falls on a step) */
+  max?: number
+  /** Distance between values of the numeric range; its decimals set the decimals shown (0.1 → one) */
+  step?: number
+  /** `Intl.NumberFormat` options for the numeric range (grouping is off unless set, as in Compose's samples) */
+  formatOptions?: Intl.NumberFormatOptions
   /**
    * Accessible name of the field. Include the range when it isn't obvious ("Select year between 2000 and
    * 2025"): the wheel wraps, so screen readers can't tell where it ends.
    */
   label?: string
-  /** Text for each item (also what screen readers announce). Defaults to the index with at least 2 digits. */
-  format?: (index: number) => string
+  /**
+   * Text for each item (also what screen readers announce); gets the index and the value. Defaults to the index
+   * with at least 2 digits (`count`), the item's label (`items`) or the localized number (`min`/`max`).
+   */
+  format?: (index: number, value: V) => string
+  /**
+   * A unit shown after the wheel, fixed in the middle ("kg"), and added to what screen readers announce. Plus:
+   * Compose's units sample puts a second wheel of units beside the amount instead (use `items` for that)
+   */
+  suffix?: string
+  /**
+   * The wheel wraps around after the last item, as Compose's always does. Set false for a list that stops at its
+   * first and last items (short lists like units, where an endless 2-item wheel repeats itself). Plus
+   */
+  wrap?: boolean
   /** Height in px. The default 120 (ScrollFieldDefaults.ScrollFieldHeight) shows the selected item with its neighbors cut off; taller shows more */
   height?: number
   /** Distance between the centers of adjacent items in px. The default 52 (ScrollFieldDefaults.ItemHeight) leaves a 16px gap between them; 200 / 3 gives the pre-1.10 spacing */
@@ -34,15 +72,85 @@ const props = withDefaults(defineProps<{
    */
   overshoot?: boolean
 }>(), {
-  format: (index: number) => String(index).padStart(2, '0'),
+  count: 0,
+  step: 1,
+  wrap: true,
   height: 120,
   itemHeight: 52,
   disabled: false,
 })
 
-const emit = defineEmits<{ 'update:modelValue': [number] }>()
-const slots = defineSlots<{ item?: (props: { index: number; selected: boolean }) => unknown }>()
+const emit = defineEmits<{ 'update:modelValue': [V] }>()
+const slots = defineSlots<{ item?: (props: { index: number; value: V; label: string; selected: boolean }) => unknown }>()
 const custom = computed(() => !!slots.item)
+const locale = useLocale()
+
+// ── What the wheel holds: index ↔ value ↔ label ─────────────────────────────────────────────────
+const mode = computed<'items' | 'range' | 'count'>(() =>
+  props.items ? 'items' : props.min !== undefined && props.max !== undefined ? 'range' : 'count')
+
+function decimals(x: number) {
+  const s = String(x)
+  const exp = s.match(/e-(\d+)$/)
+  if (exp) return Number(exp[1])
+  const dot = s.indexOf('.')
+  return dot < 0 ? 0 : s.length - dot - 1
+}
+const rangeDecimals = computed(() => Math.max(decimals(props.step), decimals(props.min ?? 0)))
+
+const n = computed(() => {
+  if (mode.value === 'items') return props.items!.length
+  if (mode.value === 'range') {
+    if (!(props.step > 0) || props.max! < props.min!) return 0
+    return Math.floor((props.max! - props.min!) / props.step + 1e-9) + 1
+  }
+  return Math.max(0, Math.floor(props.count))
+})
+
+const isObject = (it: unknown): it is ScrollFieldItem<V> => typeof it === 'object' && it !== null
+
+function valueAt(i: number): V {
+  if (mode.value === 'items') {
+    const it = props.items![i]!
+    return isObject(it) ? it.value : it
+  }
+  if (mode.value === 'range') return Number((props.min! + i * props.step).toFixed(rangeDecimals.value)) as V
+  return i as V
+}
+
+function indexOf(v: V): number {
+  if (mode.value === 'items') return props.items!.findIndex((it) => (isObject(it) ? it.value : it) === v)
+  if (mode.value === 'range') {
+    const i = Math.round((Number(v) - props.min!) / props.step)
+    return i >= 0 && i < n.value ? i : -1
+  }
+  return Number(v)
+}
+
+const numberFormat = computed(() => {
+  const opts: Intl.NumberFormatOptions = {
+    useGrouping: false,
+    minimumFractionDigits: rangeDecimals.value,
+    maximumFractionDigits: rangeDecimals.value,
+    ...props.formatOptions,
+  }
+  try {
+    return new Intl.NumberFormat(locale.lang, opts)
+  } catch {
+    return new Intl.NumberFormat('en', opts)
+  }
+})
+
+function labelAt(i: number): string {
+  const v = valueAt(i)
+  if (props.format) return props.format(i, v)
+  if (mode.value === 'items') {
+    const it = props.items![i]!
+    return isObject(it) ? (it.label ?? String(it.value)) : String(it)
+  }
+  if (mode.value === 'range') return numberFormat.value.format(v as number)
+  return String(i).padStart(2, '0')
+}
 
 // Pager pages are a fixed itemHeight (PageSize.Fixed), whatever the field's own height
 const item = () => props.itemHeight
@@ -56,10 +164,14 @@ const OVERSHOOT = { stiffness: 400, dampingRatio: 0.4 }
 // PagerDefaults' snapVelocityThreshold (400dp/s)
 const FLING_VELOCITY = 400
 
-const mod = (n: number) => ((n % props.count) + props.count) % props.count
+const mod = (k: number) => ((k % n.value) + n.value) % n.value
+// A bounded wheel (wrap off) has pages 0 … n - 1 only; an endless one, every page
+const clampPage = (p: number) => (props.wrap || n.value <= 0 ? p : Math.max(0, Math.min(n.value - 1, p)))
+const inRange = (p: number) => n.value > 0 && (props.wrap || (p >= 0 && p < n.value))
 
 // ── Position (in items, not wrapped) ──────────────────────────────────────────────────────────
-let pos = props.count > 0 ? mod(props.modelValue) : 0
+const initialIndex = n.value > 0 ? indexOf(props.modelValue) : -1
+let pos = initialIndex >= 0 ? mod(initialIndex) : 0
 let vel = 0
 let target: number | null = null
 let spec = SNAP
@@ -111,15 +223,15 @@ let raf = 0
 let last = 0
 let dragging = false
 // The value this wheel itself last emitted: v-model hands it back while the wheel is still moving
-let lastEmitted: number | null = null
+let lastEmitted: V | null = null
 
 function setSelected() {
   const page = Math.round(pos)
   if (page === selectedPage.value) return
   selectedPage.value = page
   updatePages()
-  if (props.count > 0) {
-    lastEmitted = mod(page)
+  if (n.value > 0) {
+    lastEmitted = valueAt(mod(page))
     emit('update:modelValue', lastEmitted)
   }
 }
@@ -171,9 +283,20 @@ function kick() {
 }
 
 function animateTo(page: number, s = SCROLL_TO) {
-  target = page
+  target = clampPage(page)
   spec = s
   kick()
+}
+
+// To an index: an endless wheel takes the short way around, a bounded one goes straight there
+function animateToIndex(index: number) {
+  const current = target ?? Math.round(pos)
+  let d = index - mod(current)
+  if (props.wrap) {
+    if (d > n.value / 2) d -= n.value
+    if (d < -n.value / 2) d += n.value
+  }
+  if (d !== 0) animateTo(current + d)
 }
 
 watch(selectedPage, (page, prev) => {
@@ -188,12 +311,25 @@ watch(() => props.modelValue, (v) => {
   // Our own value coming back through v-model mid-fling isn't an outside change. Treating it as one
   // retargeted the snap toward an item the wheel had already passed, and on a short wheel (4 items)
   // the shortest-way-around math flipped the target back and forth forever.
-  if (props.count <= 0 || v === lastEmitted) return
-  const current = target ?? Math.round(pos)
-  let d = mod(v) - mod(current)
-  if (d > props.count / 2) d -= props.count
-  if (d < -props.count / 2) d += props.count
-  if (d !== 0) animateTo(current + d)
+  if (n.value <= 0 || v === lastEmitted) return
+  const index = indexOf(v)
+  if (index >= 0) animateToIndex(index)
+})
+
+// Switching wrap on or off lands on the same item as a page of the new kind
+watch(() => props.wrap, () => {
+  if (n.value <= 0) return
+  pos = mod(Math.round(target ?? pos))
+  target = null
+  vel = 0
+  emphasis.clear()
+  selectedPage.value = pos
+  updatePages()
+  nextTick(write)
+})
+// A bounded list that got shorter than its selected item moves back to its new last one
+watch(n, (count) => {
+  if (!props.wrap && count > 0 && Math.round(target ?? pos) > count - 1) animateTo(count - 1)
 })
 
 watch(pages, () => nextTick(write))
@@ -222,7 +358,8 @@ function onPointerDown(e: PointerEvent) {
 function onPointerMove(e: PointerEvent) {
   if (!dragging) return
   if (Math.abs(e.clientY - startY) > 4) moved = true
-  pos = startPos - (e.clientY - startY) / item()
+  const p = startPos - (e.clientY - startY) / item()
+  pos = props.wrap || n.value <= 0 ? p : Math.max(0, Math.min(n.value - 1, p))
   samples.push({ t: e.timeStamp, y: e.clientY })
   samples = samples.filter((s) => e.timeStamp - s.t < 100)
 }
@@ -263,7 +400,13 @@ function onWheel(e: WheelEvent) {
 }
 
 function onKeydown(e: KeyboardEvent) {
-  if (props.disabled) return
+  if (props.disabled || n.value <= 0) return
+  // Compose handles Up/Down; Home/End (first/last item, as any ARIA slider) are a plus
+  if (e.key === 'Home' || e.key === 'End') {
+    e.preventDefault()
+    animateToIndex(e.key === 'Home' ? 0 : n.value - 1)
+    return
+  }
   const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
   if (!step) return
   e.preventDefault()
@@ -279,12 +422,30 @@ onUnmounted(() => {
   rootEl.value?.removeEventListener('wheel', onWheel)
 })
 
-const selectedIndex = computed(() => (props.count > 0 ? mod(selectedPage.value) : 0))
-// The widest label sets the width (the first and last are the longest for numbers)
+const selectedIndex = computed(() => (n.value > 0 ? mod(selectedPage.value) : 0))
+const valueText = computed(() => {
+  if (n.value <= 0) return undefined
+  const text = labelAt(selectedIndex.value)
+  return props.suffix ? `${text} ${props.suffix}` : text
+})
+// A numeric range reports its own numbers; the other kinds, the index (as Compose's range info does)
+const ariaNow = computed(() => (mode.value === 'range' && n.value > 0 ? valueAt(selectedIndex.value) : selectedIndex.value))
+const ariaMin = computed(() => (mode.value === 'range' ? props.min : 0))
+const ariaMax = computed(() =>
+  mode.value === 'range' && n.value > 0 ? valueAt(n.value - 1) : Math.max(n.value - 1, 0))
+// The widest label sets the width: of the first and last for numbers, of every option for items
 const sizer = computed(() => {
-  if (props.count <= 0) return ''
-  const a = props.format(0)
-  const b = props.format(props.count - 1)
+  if (n.value <= 0) return ''
+  if (mode.value === 'items') {
+    let widest = ''
+    for (let i = 0; i < n.value; i++) {
+      const l = labelAt(i)
+      if (l.length > widest.length) widest = l
+    }
+    return widest
+  }
+  const a = labelAt(0)
+  const b = labelAt(n.value - 1)
   return a.length >= b.length ? a : b
 })
 </script>
@@ -295,10 +456,10 @@ const sizer = computed(() => {
     role="slider"
     :tabindex="disabled ? -1 : 0"
     :aria-label="label"
-    :aria-valuenow="selectedIndex"
-    aria-valuemin="0"
-    :aria-valuemax="Math.max(count - 1, 0)"
-    :aria-valuetext="count > 0 ? format(selectedIndex) : undefined"
+    :aria-valuenow="ariaNow"
+    :aria-valuemin="ariaMin"
+    :aria-valuemax="ariaMax"
+    :aria-valuetext="valueText"
     :aria-disabled="disabled || undefined"
     class="relative inline-block touch-none overflow-hidden rounded-lg outline-none select-none focus-visible:outline-solid focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-secondary"
     :class="disabled ? 'cursor-default bg-surface-container-lowest/38 text-on-surface/38' : 'cursor-grab bg-surface-container-lowest'"
@@ -309,18 +470,30 @@ const sizer = computed(() => {
     @pointercancel="onPointerUp"
     @keydown="onKeydown"
   >
-    <!-- Sets the width: the widest label in the selected style -->
-    <span v-if="!custom" aria-hidden="true" class="invisible block px-4 font-medium" style="font-size: 57px; line-height: 0; height: 0">{{ sizer }}</span>
-    <div
-      v-for="page in pages"
-      :key="page"
-      :ref="(el) => setItemEl(page, el)"
-      aria-hidden="true"
-      class="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-center"
-      :style="{ height: `${item()}px` }"
-    >
-      <slot v-if="custom" name="item" :index="mod(page)" :selected="page === selectedPage" />
-      <span v-else class="font-sans tabular-nums">{{ count > 0 ? format(mod(page)) : '' }}</span>
+    <div class="flex h-full">
+      <div class="relative min-w-0 flex-1">
+        <!-- Sets the width: the widest label in the selected style -->
+        <span v-if="!custom" aria-hidden="true" class="invisible block px-4 font-medium" style="font-size: 57px; line-height: 0; height: 0">{{ sizer }}</span>
+        <div
+          v-for="page in pages"
+          :key="page"
+          :ref="(el) => setItemEl(page, el)"
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-center"
+          :style="{ height: `${item()}px` }"
+        >
+          <template v-if="inRange(page)">
+            <slot v-if="custom" name="item" :index="mod(page)" :value="valueAt(mod(page))" :label="labelAt(mod(page))" :selected="page === selectedPage" />
+            <span v-else class="font-sans tabular-nums whitespace-nowrap">{{ labelAt(mod(page)) }}</span>
+          </template>
+        </div>
+      </div>
+      <span
+        v-if="suffix"
+        aria-hidden="true"
+        class="flex shrink-0 items-center pe-4 text-headline-medium"
+        :class="disabled ? '' : 'text-on-surface-variant'"
+      >{{ suffix }}</span>
     </div>
   </div>
 </template>

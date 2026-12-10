@@ -8,6 +8,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [2.0.0] - Unreleased
 
 ### Added
+- MTextField `tonal`: M3 Expressive's text fields (Compose's `roundedShape` + `tonalColors()`, the Expressive samples of the M3 catalog). 12dp corners all round; filled on `surface-container` with no indicator line (`error-container` in error); outlined with an `outline-variant` border (2dp focused) and its label inside the box. The label stays `on-surface-variant` when focused
 - MTopAppBar `collapsedHeight` / `expandedHeight` (a single-row bar takes `expandedHeight`), and `{ expanded }` on `#title` / `#subtitle` so a medium/large bar's big row and its collapsed row can show different titles (Compose's `TwoRowsTopAppBar`)
 - MButtonGroup `overflow` and `overflowLabel`: the options that don't fit the group's width go into a ⋮ menu (Compose's `overflowIndicator`, a filled icon button with a "More options" tooltip), by label and icon, where choosing one selects or toggles it; measured as MAppBarRow's (`_overflowFit`)
 - MButtonGroup `orientation: 'vertical'`: a column, as Compose's `VerticalButtonGroupSample` (connected: 2dp apart, full outer corners on the top and bottom buttons, 8dp inside, the selected one a pill)

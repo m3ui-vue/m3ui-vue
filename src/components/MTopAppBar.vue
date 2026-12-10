@@ -127,6 +127,9 @@ let target: HTMLElement | Window | null = null
 // A reversed list (flex-direction: column-reverse, a chat) starts at its bottom and its scrollTop goes negative
 // toward its top (Compose: reverseScrolling, EnterAlwaysTopAppBarWithReverseScrolling)
 let reverse = false
+// Chrome's scroll anchoring answers the list growing into the bar's room by moving scrollTop, which moves the bar
+// again: off on a reversed list while it's followed (its content is anchored to its bottom anyway)
+let savedAnchor: string | null = null
 
 // TopTitleAlphaEasing = CubicBezierEasing(.8, 0, .8, .15); the container lerps on FastOutLinearInEasing
 const topTitleAlpha = cubicBezier(0.8, 0, 0.8, 0.15)
@@ -143,7 +146,10 @@ function write() {
   collapsedHalf.value = f >= 0.5
   if (barEl.value) {
     barEl.value.style.height = props.scrollBehavior && offset !== 0 ? `${insetTop + expandedH.value + offset}px` : ''
-    barEl.value.style.marginBottom = overlay.value && offset !== 0 ? `${-offset}px` : ''
+    // A reversed list keeps no room for it: it takes the room itself, as Compose's Scaffold content does, and since
+    // its content is anchored to its bottom, growing upward doesn't move what's on screen (a top-anchored list
+    // would move twice as fast as the finger, so the others keep the room)
+    barEl.value.style.marginBottom = overlay.value && !reverse && offset !== 0 ? `${-offset}px` : ''
   }
   if (!twoRow.value) return
   if (bottomRowEl.value) bottomRowEl.value.style.height = `${expandedH.value - collapsedH.value + offset}px`
@@ -237,6 +243,10 @@ function attach() {
   measureInset()
   window.addEventListener('resize', measureInset)
   reverse = target instanceof HTMLElement && getComputedStyle(target).flexDirection === 'column-reverse'
+  if (reverse && props.scrollBehavior === 'enter-always') {
+    savedAnchor = (target as HTMLElement).style.overflowAnchor
+    ;(target as HTMLElement).style.overflowAnchor = 'none'
+  }
   lastScroll = clampedScroll()
   target.addEventListener('scroll', onScroll, { passive: true })
   onScroll()
@@ -244,6 +254,8 @@ function attach() {
 
 function detach() {
   target?.removeEventListener('scroll', onScroll)
+  if (savedAnchor !== null && target instanceof HTMLElement) target.style.overflowAnchor = savedAnchor
+  savedAnchor = null
   if (typeof window !== 'undefined') window.removeEventListener('resize', measureInset)
   target = null
   clearTimeout(settleTimer)

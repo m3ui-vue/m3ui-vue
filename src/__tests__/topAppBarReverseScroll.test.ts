@@ -37,3 +37,19 @@ describe('MTopAppBar with a reversed list', () => {
     w.unmount()
   })
 })
+
+describe('MTopAppBar with a reversed list: the room', () => {
+  it('the list takes the hidden bar room (no margin), a normal list keeps it', () => {
+    const { header, to } = chat()
+    to(-200)
+    to(-170)
+    expect(header.style.height).toBe('34px')
+    expect(header.style.marginBottom).toBe('')
+    // Chrome's scroll anchoring would answer the list growing by moving scrollTop, and the bar again
+    expect((document.querySelector('[style*="column-reverse"]') as HTMLElement).style.overflowAnchor).toBe('none')
+    document.body.innerHTML = ''
+    const n = chat({}, false)
+    n.to(30)
+    expect(n.header.style.marginBottom).toBe('30px')
+  })
+})

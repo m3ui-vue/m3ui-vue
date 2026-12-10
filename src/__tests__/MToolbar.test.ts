@@ -154,4 +154,32 @@ describe('MToolbar', () => {
     wrapper = mount(MToolbar, { slots: { default: () => [h('button', 'a'), h('button', 'b')] } })
     expect(wrapper.find('.h-16').element.children).toHaveLength(2)
   })
+
+  // Compose's docked toolbar (FlexibleBottomAppBar, DockedToolbarTokens): no divider, 16dp sides, 64dp tall
+  it('draws no divider on a docked toolbar unless asked', () => {
+    wrapper = mount(MToolbar, { slots: { default: button('a') } })
+    const body = wrapper.find('.h-16').element
+    expect(body.className).not.toContain('border')
+    expect(body.className).toContain('px-4')
+    wrapper.unmount()
+    wrapper = mount(MToolbar, { props: { divider: true }, slots: { default: button('a') } })
+    expect(wrapper.find('.h-16').classes()).toEqual(expect.arrayContaining(['border-t', 'border-outline-variant']))
+    wrapper.unmount()
+    wrapper = mount(MToolbar, { props: { divider: true, orientation: 'vertical' }, slots: { default: button('a') } })
+    expect(wrapper.find('.w-16').classes()).toEqual(expect.arrayContaining(['border-e', 'h-full']))
+  })
+
+  it('spaces items 32px apart, centered, with align fixed (FlexibleFixedHorizontalArrangement)', () => {
+    wrapper = mount(MToolbar, { props: { align: 'fixed' }, slots: { default: button('a') } })
+    const body = wrapper.find('.h-16')
+    expect(body.classes()).toEqual(expect.arrayContaining(['gap-8', 'justify-center']))
+    expect(body.classes()).not.toContain('gap-1')
+  })
+
+  it('pads a docked toolbar by the bottom and side safe areas with safeArea', () => {
+    wrapper = mount(MToolbar, { props: { safeArea: true }, slots: { default: button('a') } })
+    const body = wrapper.find('.w-full')
+    expect(body.classes()).toEqual(expect.arrayContaining(['pb-(--m3-safe-bottom)', 'h-[calc(4rem+var(--m3-safe-bottom))]']))
+    expect(body.classes()).not.toContain('px-4')
+  })
 })

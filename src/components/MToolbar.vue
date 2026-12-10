@@ -20,16 +20,36 @@ import { isRtl } from '../composables/_rtl'
 import MToolbarFab from './_MToolbarFab.vue'
 
 const props = withDefaults(defineProps<{
-  /** Docked (edge-attached, full width/height, bordered) or floating (rounded pill with shadow) */
+  /**
+   * Docked (edge-attached, full width/height: M3's docked toolbar, Compose's `FlexibleBottomAppBar`) or floating
+   * (rounded pill: Compose's `HorizontalFloatingToolbar` / `VerticalFloatingToolbar`)
+   */
   variant?: 'docked' | 'floating'
   /** Layout direction */
   orientation?: 'horizontal' | 'vertical'
-  /** Background color scheme */
+  /**
+   * Background color scheme: `surface` is M3's standard toolbar (surfaceContainer), `primary` the vibrant one
+   * (primaryContainer); `secondary` and `tertiary` are extras, not in M3
+   */
   color?: 'surface' | 'primary' | 'secondary' | 'tertiary'
   /** Where the #fab slot renders relative to the toolbar body */
   fabPosition?: 'start' | 'end' | 'none'
-  /** Item alignment along the main axis */
-  align?: 'start' | 'center' | 'end' | 'between'
+  /**
+   * Item alignment along the main axis. `between` is the docked toolbar's default arrangement in Compose
+   * (`FlexibleHorizontalArrangement`), `fixed` its other one: centered, 32px apart
+   * (`FlexibleFixedHorizontalArrangement`)
+   */
+  align?: 'start' | 'center' | 'end' | 'between' | 'fixed'
+  /**
+   * Draw a divider line along a docked toolbar's inner edge (the look before 2.0.0; M3's docked toolbar has none).
+   * Default `false`
+   */
+  divider?: boolean
+  /**
+   * Pad a horizontal docked toolbar by the bottom and side safe areas (gesture bar, notch), as Compose's
+   * `windowInsets` does, for one that sits at the bottom of the screen. Default `false`
+   */
+  safeArea?: boolean
   /**
    * Collapse a floating toolbar as the content scrolls down and expand it as it scrolls back up (40px each way):
    * `true` follows the window, or pass the scrolling element (or a CSS selector for it). Off by default
@@ -53,6 +73,8 @@ const props = withDefaults(defineProps<{
   color: 'surface',
   fabPosition: 'none',
   align: 'center',
+  divider: false,
+  safeArea: false,
   collapseOnScroll: false,
   hideOnScroll: false,
   hideDirection: 'bottom',
@@ -79,10 +101,14 @@ const alignClass = computed(() => {
     center: 'justify-center',
     end: 'justify-end',
     between: 'justify-between',
+    fixed: 'justify-center',
   }
   return map[props.align] ?? 'justify-center'
 })
 
+// Space between items: 4dp (FloatingToolbarTokens.ContainerBetweenSpace, DockedToolbarTokens.ContainerMinSpacing),
+// 32dp with align="fixed" (DockedToolbarTokens.ContainerMaxSpacing)
+const gapClass = computed(() => (props.align === 'fixed' ? 'gap-8' : 'gap-1'))
 const isVertical = computed(() => props.orientation === 'vertical')
 const floating = computed(() => props.variant === 'floating')
 const hasFab = computed(() => !!slots.fab && props.fabPosition !== 'none')
@@ -364,8 +390,8 @@ const clipStart = startCollapsed ? { [props.orientation === 'vertical' ? 'height
       >
         <div
           ref="inner"
-          class="flex shrink-0 items-center gap-1"
-          :class="[isVertical ? 'h-max w-16 flex-col py-2' : 'h-16 w-max flex-row px-2', alignClass]"
+          class="flex shrink-0 items-center"
+          :class="[isVertical ? 'h-max w-16 flex-col py-2' : 'h-16 w-max flex-row px-2', alignClass, gapClass]"
         >
           <slot name="leading" />
           <slot />
@@ -379,15 +405,18 @@ const clipStart = startCollapsed ? { [props.orientation === 'vertical' ? 'height
       v-else
       class="flex items-center"
       :class="[
-        sections ? '' : 'gap-1',
-        isVertical ? 'flex-col w-16' : 'flex-row h-16',
-        isVertical ? (floating ? 'py-2' : 'py-4') : (floating ? 'px-2' : 'px-4'),
+        sections ? '' : gapClass,
+        isVertical ? 'flex-col w-16' : 'flex-row',
+        isVertical ? (floating ? 'py-2' : 'py-4')
+          : floating ? 'px-2 h-16'
+            : safeArea ? 'h-[calc(4rem+var(--m3-safe-bottom))] pb-(--m3-safe-bottom) ps-[calc(1rem+var(--m3-safe-start))] pe-[calc(1rem+var(--m3-safe-end))]'
+              : 'px-4 h-16',
         alignClass,
         colorClasses,
         floating ? 'rounded-full' : '',
         floating && hasFab ? 'shadow-elevation-1' : '',
-        variant === 'docked' ? 'w-full border-t border-outline-variant' : '',
-        variant === 'docked' && isVertical ? 'h-full w-16 border-t-0 border-e border-outline-variant' : '',
+        variant === 'docked' ? (isVertical ? 'h-full' : 'w-full') : '',
+        variant === 'docked' && divider ? (isVertical ? 'border-e border-outline-variant' : 'border-t border-outline-variant') : '',
       ]"
     >
       <template v-if="sections">
@@ -400,11 +429,11 @@ const clipStart = startCollapsed ? { [props.orientation === 'vertical' ? 'height
           :style="floating ? clipStart : undefined"
           :inert="hidden || undefined"
         >
-          <div ref="leadInner" class="flex shrink-0 items-center gap-1" :class="isVertical ? 'flex-col pb-1' : 'flex-row pe-1'">
+          <div ref="leadInner" class="flex shrink-0 items-center" :class="[gapClass, isVertical ? 'flex-col pb-1' : 'flex-row pe-1']">
             <slot name="leading" />
           </div>
         </div>
-        <div class="flex items-center gap-1" :class="isVertical ? 'flex-col' : 'flex-row'">
+        <div class="flex items-center" :class="[gapClass, isVertical ? 'flex-col' : 'flex-row']">
           <slot />
         </div>
         <div
@@ -415,7 +444,7 @@ const clipStart = startCollapsed ? { [props.orientation === 'vertical' ? 'height
           :style="floating ? clipStart : undefined"
           :inert="hidden || undefined"
         >
-          <div ref="trailInner" class="flex shrink-0 items-center gap-1" :class="isVertical ? 'flex-col pt-1' : 'flex-row ps-1'">
+          <div ref="trailInner" class="flex shrink-0 items-center" :class="[gapClass, isVertical ? 'flex-col pt-1' : 'flex-row ps-1']">
             <slot name="trailing" />
           </div>
         </div>

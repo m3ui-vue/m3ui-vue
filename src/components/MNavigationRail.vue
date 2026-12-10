@@ -199,7 +199,9 @@ watch([expandedWidth, collapsedWidth, () => props.safeArea], () => applyRail(), 
 // ── Modal panel (not hideOnCollapse) ──────────────────────────────────────────────────────────
 // ModalWideNavigationRail: the panel is a WideNavigationRailLayout with isModal, opening from the collapsed rail's
 // own width over it and closing back to it. Its width springs on FastSpatial, its items' icon position on
-// DefaultSpatial, and the scrim's alpha on DefaultEffects, three springs at once.
+// DefaultSpatial, and the scrim's alpha on DefaultEffects, three springs started together both ways. (Compose
+// starts the width and the scrim once its DefaultEffects positionProgress crosses 0.3, some 30-60ms after the
+// items; here they start at once.)
 const panelOpen = ref(false)
 let panelEl: HTMLElement | null = null
 let scrimEl: HTMLElement | null = null
@@ -218,9 +220,13 @@ function applyPanel() {
   writeItems(panelEl, panelP)
   if (scrimEl) scrimEl.style.opacity = String(Math.min(1, Math.max(0, panelO)))
 }
-// The leave is over once all three have come back to 0
+/*
+ * The leave is over once the DefaultEffects progress is back to 0, as ModalWideNavigationRail drops its dialog when
+ * its positionProgress (DefaultEffects) reaches 0 (`isCollapsed`), whatever the items' slower DefaultSpatial spring
+ * is doing. Waiting for that one too kept the narrowed panel on screen until the labels had settled
+ */
 function checkLeave() {
-  if (!leaveDone || panelOpen.value || panelW || panelP || panelO) return
+  if (!leaveDone || panelOpen.value || panelO) return
   const done = leaveDone
   leaveDone = null
   panelEl = scrimEl = null

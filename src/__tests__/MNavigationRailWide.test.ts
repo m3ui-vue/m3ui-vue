@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import MNavigationRail from '../components/MNavigationRail.vue'
+import { motionSprings } from '../composables/motion'
 
 const items = [
   { value: 'inbox', label: 'Inbox', icon: 'inbox', selectedIcon: 'move_to_inbox' },
@@ -165,5 +166,28 @@ describe('MNavigationRail modal panel (ModalWideNavigationRail)', () => {
     expect(parseFloat(panel!.style.width)).toBeLessThan(220)
     await wait(900)
     expect(document.querySelector('.wnr-panel')).toBeNull()
+  })
+
+  it('goes away with its DefaultEffects progress, without waiting for the items\' DefaultSpatial spring', async () => {
+    w = mount(MNavigationRail, { props: { modelValue: 'inbox', items, modal: true, safeArea: false }, attachTo: document.body, global: { stubs: { transition: false } } })
+    await w.setProps({ expanded: true })
+    await wait(900)
+    // A very slow item spring: the panel must still close as fast as its width and scrim do
+    const spatial = motionSprings.standard.defaultSpatial as { stiffness: number }
+    const stiffness = spatial.stiffness
+    spatial.stiffness = 20
+    try {
+      await w.setProps({ expanded: false })
+      await wait(30)
+      // Everything starts at once: the items, the width and the scrim
+      const panel = document.querySelector<HTMLElement>('.wnr-panel')!
+      expect(parseFloat(panel.style.getPropertyValue('--rp'))).toBeLessThan(1)
+      expect(parseFloat(panel.style.width)).toBeLessThan(220)
+      expect(parseFloat((document.querySelector('.wnr-scrim') as HTMLElement).style.opacity)).toBeLessThan(1)
+      await wait(400)
+      expect(document.querySelector('.wnr-panel')).toBeNull()
+    } finally {
+      spatial.stiffness = stiffness
+    }
   })
 })

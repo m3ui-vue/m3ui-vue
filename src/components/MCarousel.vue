@@ -16,7 +16,10 @@ export type CarouselFlingBehavior = 'single-advance' | 'multi-browse' | 'no-snap
  * shrink as they leave. Drag it (touch or mouse), scroll it with a trackpad or a horizontal wheel, or focus it
  * and use the arrow keys. For fixed-width slides with arrows and autoplay, see MSimpleCarousel.
  *
- * @slot item Content of each item, filling its full (unmasked) box. Replaces the default image and label
+ * @slot item Content of each item, filling its full (unmasked) box. Replaces the default image and label. Each item
+ *   carries Compose's CarouselItemDrawInfo as CSS variables: --m3-carousel-mask-start / --m3-carousel-mask-size
+ *   (the visible part), --m3-carousel-min-size / --m3-carousel-max-size, and --m3-carousel-reveal (0 at the smallest
+ *   size, 1 at the largest)
  * @event update:modelValue The current item changed
  * @event itemClick An item was clicked (not dragged). A partly visible item also scrolls into focus
  */
@@ -224,6 +227,13 @@ function render() {
     el.style.zIndex = String(count - Math.abs(i - index))
     el.style.setProperty('--m3-carousel-mask-start', `${start}px`)
     el.style.setProperty('--m3-carousel-mask-size', `${round(p.maskSize)}px`)
+    // The rest of Compose's CarouselItemDrawInfo (minSize / maxSize: the strategy's smallest and largest keyline),
+    // plus --m3-carousel-reveal, 0 at the smallest size to 1 at the largest, unitless so CSS can fade or scale by it
+    // (CSS can't divide one length by another)
+    el.style.setProperty('--m3-carousel-min-size', `${round(s.minItemSize)}px`)
+    el.style.setProperty('--m3-carousel-max-size', `${round(s.maxItemSize)}px`)
+    const span = s.maxItemSize - s.minItemSize
+    el.style.setProperty('--m3-carousel-reveal', String(span > 0 ? Math.round(Math.min(1, Math.max(0, (p.maskSize - s.minItemSize) / span)) * 1000) / 1000 : 1))
 
     // Default label: fades in once the mask is wide enough to show it whole (the Compose
     // FadingHorizontalMultiBrowseCarouselSample formula).

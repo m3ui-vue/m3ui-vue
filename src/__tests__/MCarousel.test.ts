@@ -132,6 +132,18 @@ describe('MCarousel', () => {
     expect(second!.style.clipPath).toBe('inset(0 32px 0 32px round var(--radius-xl))')
   })
 
+  it("gives each item Compose's draw info as CSS variables", async () => {
+    await mountCarousel()
+    const [first, second] = itemEls()
+    const v = (el: HTMLElement, n: string) => el.style.getPropertyValue(`--m3-carousel-${n}`)
+    expect(v(first!, 'max-size')).toBe('186px')
+    expect(v(first!, 'reveal')).toBe('1')
+    expect(v(second!, 'mask-size')).toBe('122px')
+    const min = parseFloat(v(second!, 'min-size'))
+    expect(min).toBeLessThan(122)
+    expect(parseFloat(v(second!, 'reveal'))).toBeCloseTo((122 - min) / (186 - min), 3)
+  })
+
   it('ArrowRight moves to the next item and updates v-model', async () => {
     await mountCarousel({ modelValue: 0 })
     await wrapper!.get('.m3-carousel').trigger('keydown', { key: 'ArrowRight' })

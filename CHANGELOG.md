@@ -5,6 +5,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.0.0] - Unreleased
+
+### Changed
+- Selects and autocompletes (MSelect, MMultiSelect, MAutocomplete, MMultiAutocomplete) place their list from its measured height, so it opens above the field exactly when it doesn't fit below; they used to guess it from the option count, and MMultiSelect guessed differently from the rest
+- MColorPicker's panel is placed like the other dropdown pickers: against the field's start edge, its right edge right to left
+
 ## [1.19.0] - 2026-12-07
 
 ### Added

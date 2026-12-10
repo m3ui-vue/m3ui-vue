@@ -8,6 +8,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [2.0.0] - Unreleased
 
 ### Added
+- MButtonGroup `buttonVariant`: `filled` (default), `tonal`, `outlined` or `elevated`, MToggleButton's styles (Compose's ToggleButton family); both share one color table
 - MToolbar `hideOnScroll` and `hideDirection` (bottom / top / start / end): the whole toolbar follows the scroll off an edge and back, settling to the nearer end when the scroll stops (Compose's `exitAlwaysScrollBehavior`). Keyboard focus inside brings it back and keeps it shown and expanded, with `collapseOnScroll` too
 - MMenu / MContextMenu `choiceGap` (not M3, off by default): 2dp between consecutive selectable / checkable items, so several on ones don't touch (Compose stacks them flush)
 - MMenu `disabled`: neither the trigger nor `v-model` opens it, and disabling an open menu closes it
@@ -34,6 +35,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MColorPicker's panel is placed like the other dropdown pickers: against the field's start edge, its right edge right to left
 
 ### Fixed
+- **MButtonGroup disabled options use ToggleButton's disabled colors** (`on-surface` at 10% container, 38% content) instead of dimming the whole button to 38%
 - **MButtonGroup unselected buttons are `surface-container` / `on-surface-variant`** (were `surface-container-highest` / `on-surface`): the group's items are ToggleButtons in Compose, with FilledButtonTokens' unselected colors
 - MContextMenu never opened on iPhone: iOS Safari sends no `contextmenu` event. It now also opens on a touch long press (500ms, `v-long-press`; `longPress: false` turns it off), and Android's own `contextmenu` during that press doesn't reopen it
 - MMenuItem's `to` without vue-router rendered an unresolved `<routerlink>` tag: it's now a plain link to a string `to` (the navigation items' `_useItemLink`)

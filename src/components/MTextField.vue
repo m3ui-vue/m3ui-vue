@@ -250,7 +250,7 @@ defineExpose({
     >
       <div
         v-if="leadingIcon"
-        class="pointer-events-none absolute start-3.5"
+        class="pointer-events-none absolute start-3.5 flex"
         :class="[
           multiline ? 'top-[55%] -translate-y-1/2' : density !== 'default' ? 'top-1/2 -translate-y-1/2' : layout === 'filled' ? 'top-4.5' : 'top-4',
           isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',

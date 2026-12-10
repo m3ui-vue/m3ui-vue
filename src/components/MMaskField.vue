@@ -235,7 +235,7 @@ defineExpose({
     >
       <div
         v-if="leadingIcon"
-        class="pointer-events-none absolute start-3.5"
+        class="pointer-events-none absolute start-3.5 flex"
         :class="[
           layout === 'filled' ? 'top-4.5' : 'top-4',
           isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',

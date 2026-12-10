@@ -13,6 +13,7 @@ import { computed, ref } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import { useSelectField, sameValue, type SelectFieldBaseProps } from '../composables/_useSelectField'
+import { useListboxNav } from '../composables/_useListboxNav'
 import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
 
 export interface SelectOption {
@@ -89,6 +90,19 @@ function select(opt: SelectOption) {
   modalOpen.value = false
 }
 
+// The docked list's keyboard (select-only combobox, as Compose's ExposedDropdownMenu): the arrows move an active
+// option without changing the value, Enter or Space picks it, typing jumps to an option
+const nav = useListboxNav({
+  options: () => props.options,
+  isOpen: () => open.value,
+  open: () => { if (!isDisabled.value) open.value = true },
+  close: () => { open.value = false },
+  selected: () => selectedIndex.value,
+  pick: (i) => { const opt = props.options[i]; if (opt) select(opt) },
+  listEl: dropdownEl,
+  optionId,
+})
+
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
     // Used to close the list: keep it from also closing a dialog around the select (the escape stack)
@@ -97,20 +111,12 @@ function onKeydown(e: KeyboardEvent) {
     modalOpen.value = false
     return
   }
-  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); return }
-  if (!open.value && !modalOpen.value) return
-  const opts = props.options.filter((o) => !o.disabled)
-  const idx = opts.findIndex((o) => eq(o.value, props.modelValue))
-  if (e.key === 'ArrowDown') {
-    e.preventDefault()
-    const next = opts[(idx + 1) % opts.length]
-    if (next) emit('update:modelValue', next.value)
+  if (isDisabled.value) return
+  if (props.mode === 'modal') {
+    if (e.key === 'Enter' || e.key === ' ' || (e.key === 'ArrowDown' && e.altKey)) { e.preventDefault(); toggle() }
+    return
   }
-  if (e.key === 'ArrowUp') {
-    e.preventDefault()
-    const prev = opts[(idx - 1 + opts.length) % opts.length]
-    if (prev) emit('update:modelValue', prev.value)
-  }
+  nav.onKeydown(e)
 }
 
 function closeModal() { modalOpen.value = false }
@@ -182,7 +188,7 @@ defineExpose({
         aria-haspopup="listbox"
         :aria-expanded="open || modalOpen"
         :aria-controls="open || modalOpen ? listId : undefined"
-        :aria-activedescendant="(open || modalOpen) && selectedIndex >= 0 ? optionId(selectedIndex) : undefined"
+        :aria-activedescendant="mode === 'docked' ? nav.activeId.value : undefined"
         :aria-labelledby="label ? labelId : undefined"
         :aria-required="required || undefined"
         :aria-invalid="hasError || undefined"
@@ -258,12 +264,15 @@ defineExpose({
           :aria-disabled="opt.disabled || undefined"
           class="flex cursor-pointer items-center gap-3 px-4 py-3 text-body-large"
           :class="[
+            // The keyboard's active option: the focus ring of a menu item (MMenuItem's focus-visible)
+            nav.fromKeyboard.value && nav.active.value === i ? 'outline-3 outline-solid outline-secondary -outline-offset-3' : '',
             opt.disabled
               ? 'cursor-not-allowed opacity-38 text-on-surface'
               : 'text-on-surface hover:bg-on-surface/8',
             eq(opt.value, modelValue) ? 'bg-secondary-container text-on-secondary-container font-medium' : '',
           ]"
           @click="select(opt)"
+          @pointermove="!opt.disabled && nav.active.value !== i && nav.setActive(i)"
         >
           <MIcon
             v-if="eq(opt.value, modelValue)"

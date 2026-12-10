@@ -7,13 +7,14 @@
  * @event click Emitted when the main (left) button is clicked
  */
 import MPortal from './_MPortal.vue'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import MIcon from './MIcon.vue'
 import { vRipple } from '../directives/vRipple'
 import { dropdownX, fitPopup, safeX, safeY, popupMaxWidth } from '../composables/_popupPosition'
 import { isRtl } from '../composables/_rtl'
 import { useLocale } from '../composables/useLocale'
 import { useEscapeStack } from '../composables/_useEscapeStack'
+import { DEFAULT_EFFECTS, useSpring } from '../composables/_useSpring'
 
 export interface SplitButtonItem {
   label: string
@@ -57,26 +58,26 @@ const menuEl = ref<HTMLElement>()
 const menuStyle = ref<Record<string, string>>({})
 
 const colorStyles = computed(() => {
-  const map: Record<string, Record<string, { bg: string; text: string; hover: string; divider: string }>> = {
+  const map: Record<string, Record<string, { bg: string; text: string }>> = {
     filled: {
-      primary: { bg: 'bg-primary', text: 'text-on-primary', hover: 'hover:brightness-110', divider: 'bg-on-primary/20' },
-      secondary: { bg: 'bg-secondary', text: 'text-on-secondary', hover: 'hover:brightness-110', divider: 'bg-on-secondary/20' },
-      tertiary: { bg: 'bg-tertiary', text: 'text-on-tertiary', hover: 'hover:brightness-110', divider: 'bg-on-tertiary/20' },
+      primary: { bg: 'bg-primary', text: 'text-on-primary' },
+      secondary: { bg: 'bg-secondary', text: 'text-on-secondary' },
+      tertiary: { bg: 'bg-tertiary', text: 'text-on-tertiary' },
     },
     tonal: {
-      primary: { bg: 'bg-primary-container', text: 'text-on-primary-container', hover: 'hover:bg-primary-container/80', divider: 'bg-on-primary-container/20' },
-      secondary: { bg: 'bg-secondary-container', text: 'text-on-secondary-container', hover: 'hover:bg-secondary-container/80', divider: 'bg-on-secondary-container/20' },
-      tertiary: { bg: 'bg-tertiary-container', text: 'text-on-tertiary-container', hover: 'hover:bg-tertiary-container/80', divider: 'bg-on-tertiary-container/20' },
+      primary: { bg: 'bg-primary-container', text: 'text-on-primary-container' },
+      secondary: { bg: 'bg-secondary-container', text: 'text-on-secondary-container' },
+      tertiary: { bg: 'bg-tertiary-container', text: 'text-on-tertiary-container' },
     },
     outlined: {
-      primary: { bg: 'bg-transparent', text: 'text-primary', hover: 'hover:bg-primary/8', divider: 'bg-outline' },
-      secondary: { bg: 'bg-transparent', text: 'text-secondary', hover: 'hover:bg-secondary/8', divider: 'bg-outline' },
-      tertiary: { bg: 'bg-transparent', text: 'text-tertiary', hover: 'hover:bg-tertiary/8', divider: 'bg-outline' },
+      primary: { bg: 'bg-transparent', text: 'text-primary' },
+      secondary: { bg: 'bg-transparent', text: 'text-secondary' },
+      tertiary: { bg: 'bg-transparent', text: 'text-tertiary' },
     },
     elevated: {
-      primary: { bg: 'bg-surface-container-low', text: 'text-primary', hover: 'hover:bg-surface-container', divider: 'bg-outline-variant' },
-      secondary: { bg: 'bg-surface-container-low', text: 'text-secondary', hover: 'hover:bg-surface-container', divider: 'bg-outline-variant' },
-      tertiary: { bg: 'bg-surface-container-low', text: 'text-tertiary', hover: 'hover:bg-surface-container', divider: 'bg-outline-variant' },
+      primary: { bg: 'bg-surface-container-low', text: 'text-primary' },
+      secondary: { bg: 'bg-surface-container-low', text: 'text-secondary' },
+      tertiary: { bg: 'bg-surface-container-low', text: 'text-tertiary' },
     },
   }
   return map[props.variant]?.[props.color] ?? map.tonal!.primary!
@@ -87,23 +88,36 @@ const containerClasses = computed(() => {
 })
 
 // Dimensions matched to SplitButton{XSmall,Small,Medium,Large,XLarge}Tokens.kt: ContainerHeight,
-// TrailingIconSize, LeadingButton*Space (symmetric padding here vs the real tokens' slightly
-// asymmetric leading/trailing split — simplification, not worth separate left/right padding
-// classes), and resting InnerCorner*CornerSize (`ri`). `r` is always height/2 to keep the outer
-// shape a true pill (ContainerShape = CornerFull) regardless of tier.
+// TrailingIconSize, LeadingButtonLeadingSpace/TrailingSpace (`ps`/`pe`: 12/10, 16/12, 24/24, 48/48, 64/64),
+// the trailing button's width (TrailingButtonLeadingSpace + TrailingIconSize + TrailingSpace: 13+22+13 = 48 on
+// xs/sm, which is also TrailingButtonMinWidth, then 56/96/136), InnerCornerCornerSize (`ri`: 4/4/4/8/12) and
+// InnerHoveredCornerCornerSize = InnerPressedCornerCornerSize (`rp`: 8/12/12/20/20). Text style and icon
+// spacing are ButtonDefaults.textStyleFor / iconSpacingFor, the same as MButton's tiers. `r` is always
+// height/2 to keep the outer shape a true pill (ContainerShape = CornerFull) regardless of tier, and is also
+// the open trailing button's circle (TrailingInnerSelectedCornerCornerSizePercent = 50).
 const sizeConfig = computed(() => {
   const map = {
-    xs: { h: 'h-8', w: 'w-8', px: 'px-3', text: 'text-label-medium', icon: 20, arrow: 22, r: 16, ri: 4 },
-    sm: { h: 'h-10', w: 'w-10', px: 'px-4', text: 'text-label-large', icon: 20, arrow: 22, r: 20, ri: 4 },
-    md: { h: 'h-14', w: 'w-14', px: 'px-6', text: 'text-title-medium', icon: 24, arrow: 26, r: 28, ri: 4 },
-    lg: { h: 'h-24', w: 'w-24', px: 'px-12', text: 'text-title-large', icon: 32, arrow: 38, r: 48, ri: 8 },
-    xl: { h: 'h-[136px]', w: 'w-[136px]', px: 'px-16', text: 'text-headline-small', icon: 40, arrow: 50, r: 68, ri: 12 },
+    xs: { h: 'h-8', w: 'w-12', px: 'ps-3 pe-2.5', gap: 'gap-1', text: 'text-label-large', icon: 20, arrow: 22, r: 16, ri: 4, rp: 8 },
+    sm: { h: 'h-10', w: 'w-12', px: 'ps-4 pe-3', gap: 'gap-2', text: 'text-label-large', icon: 20, arrow: 22, r: 20, ri: 4, rp: 12 },
+    md: { h: 'h-14', w: 'w-14', px: 'px-6', gap: 'gap-2', text: 'text-title-medium', icon: 24, arrow: 26, r: 28, ri: 4, rp: 12 },
+    lg: { h: 'h-24', w: 'w-24', px: 'px-12', gap: 'gap-3', text: 'text-headline-small', icon: 32, arrow: 38, r: 48, ri: 8, rp: 20 },
+    xl: { h: 'h-[136px]', w: 'w-[136px]', px: 'px-16', gap: 'gap-4', text: 'text-headline-large', icon: 40, arrow: 50, r: 68, ri: 12, rp: 20 },
   }
   return map[props.size] ?? map.sm
 })
 
+// State layer like MButton's (and Compose's Surface indication): the content color at 8% on hover, 10% on focus
+// and press, in a pseudo-element that rounds with the button.
+const stateLayer =
+  "before:content-[''] before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] " +
+  'before:bg-current before:opacity-0 before:transition-opacity before:duration-150 ' +
+  'enabled:hover:before:opacity-[0.08] enabled:focus-visible:before:opacity-[0.1] enabled:active:before:opacity-[0.1]'
+
 // M3 disabled tokens: content at 38% on-surface opacity, container at 10% (same split already
 // established for MButton) — replaces a blanket 38% opacity that was applied to the whole button.
+// Elevation per SplitButtonDefaults' Leading/TrailingButton defaults: buttonElevation and
+// filledTonalButtonElevation (0, 1 on hover), elevatedButtonElevation (1, 2 on hover), outlined none; the
+// outlined border is ButtonDefaults.outlinedButtonBorder (OutlineVariant).
 const buttonStateClasses = computed(() => {
   if (props.disabled) {
     return [
@@ -114,11 +128,91 @@ const buttonStateClasses = computed(() => {
   return [
     colorStyles.value.bg,
     colorStyles.value.text,
-    colorStyles.value.hover,
-    props.variant === 'outlined' ? 'border border-outline' : '',
-    props.variant === 'elevated' ? 'shadow-elevation-1' : '',
+    stateLayer,
+    props.variant === 'outlined' ? 'border border-outline-variant' : '',
+    props.variant === 'filled' || props.variant === 'tonal' ? 'hover:shadow-elevation-1 active:shadow-none' : '',
+    props.variant === 'elevated' ? 'shadow-elevation-1 hover:shadow-elevation-2' : '',
   ]
 })
+
+// Inner-corner morph (SplitButton.kt's shapeByInteraction, DefaultEffects spring): a pressed half's inner corners
+// open to InnerPressedCornerCornerSize. Compose wires only the press; hover uses InnerHoveredCornerCornerSize from
+// the same tokens (same values), for mouse and pen only. The open (checked) trailing button becomes a circle, but a
+// press still wins over it, as in shapeByInteraction. Radii are written imperatively with logical corner
+// properties (never through :style), so the inner corners face each other in RTL too.
+const leadingEl = ref<HTMLElement>()
+const trailingEl = ref<HTMLElement>()
+const leadingPressed = ref(false)
+const leadingHovered = ref(false)
+const trailingPressed = ref(false)
+const trailingHovered = ref(false)
+
+function setCorners(el: HTMLElement, side: 'start' | 'end', outer: number, inner: number) {
+  const o = side === 'start' ? 'start' : 'end'
+  const i = side === 'start' ? 'end' : 'start'
+  el.style.setProperty(`border-start-${o}-radius`, `${outer}px`)
+  el.style.setProperty(`border-end-${o}-radius`, `${outer}px`)
+  el.style.setProperty(`border-start-${i}-radius`, `${inner}px`)
+  el.style.setProperty(`border-end-${i}-radius`, `${inner}px`)
+}
+
+const leadingTarget = () => {
+  const s = sizeConfig.value
+  return [leadingPressed.value || leadingHovered.value ? s.rp : s.ri]
+}
+useSpring(
+  leadingTarget,
+  (v) => { if (leadingEl.value) setCorners(leadingEl.value, 'start', sizeConfig.value.r, v[0]!) },
+  DEFAULT_EFFECTS,
+)
+
+// The trailing button keeps its CSS border-radius transition (250ms ease) for the open/close morph; the press and
+// hover morph runs on the spring. Never both at once: a change that comes from opening or closing (or lands while
+// that transition still runs) jumps the spring to its target under `data-morph`, the attribute that turns the CSS
+// transition on, so the transition carries it from wherever the spring had got to; the spring's own frames run
+// without it, so the transition never re-eases them.
+const MORPH_MS = 250
+let cssMorph = false
+let morphTimer: ReturnType<typeof setTimeout> | undefined
+let lastOpen = false
+const trailingTarget = () => {
+  const s = sizeConfig.value
+  return [trailingPressed.value ? s.rp : open.value ? s.r : trailingHovered.value ? s.rp : s.ri]
+}
+const trailingSpring = useSpring(
+  trailingTarget,
+  (v) => {
+    const el = trailingEl.value
+    if (!el) return
+    if (cssMorph) el.dataset.morph = ''
+    else delete el.dataset.morph
+    setCorners(el, 'end', sizeConfig.value.r, v[0]!)
+  },
+  DEFAULT_EFFECTS,
+)
+watch(() => trailingTarget().join(','), () => {
+  if (open.value === lastOpen && !cssMorph) return
+  lastOpen = open.value
+  cssMorph = true
+  clearTimeout(morphTimer)
+  morphTimer = setTimeout(() => { cssMorph = false }, MORPH_MS)
+  trailingSpring.snap()
+})
+
+// pointer-events-none on disabled means no pointerleave: reset here
+watch(() => props.disabled, (d) => {
+  if (d) leadingPressed.value = leadingHovered.value = trailingPressed.value = trailingHovered.value = false
+})
+function pressLeading(on: boolean) { leadingPressed.value = on && !props.disabled }
+function pressTrailing(on: boolean) { trailingPressed.value = on && !props.disabled }
+// Hover only from a pointer that hovers: a finger's pointerenter would leave the corners open after the tap
+function hover(e: PointerEvent, which: 'leading' | 'trailing', on: boolean) {
+  ;(which === 'leading' ? leadingHovered : trailingHovered).value = on && e.pointerType !== 'touch' && !props.disabled
+}
+// A key press is a press too (Compose's PressInteraction from Enter / Space)
+function keyPress(e: KeyboardEvent, press: (on: boolean) => void, on: boolean) {
+  if (e.key === ' ' || e.key === 'Enter') press(on)
+}
 
 // At least as wide as the button, at the window's left edge until placeMenu() can measure it (once it's in the
 // DOM, before it paints) and keep it on screen (see _popupPosition.ts): under the button, aligned with its start
@@ -190,6 +284,7 @@ onMounted(() => {
 onUnmounted(() => {
   document.removeEventListener('mousedown', onOutside)
   window.removeEventListener('scroll', onScroll, true)
+  clearTimeout(morphTimer)
 })
 </script>
 
@@ -197,17 +292,25 @@ onUnmounted(() => {
   <div ref="containerEl" v-bind="$attrs" :class="containerClasses">
     <!-- Main action -->
     <button
+      ref="leadingEl"
       type="button"
-      class="relative flex cursor-pointer items-center gap-2 overflow-hidden font-medium transition-colors"
+      class="relative flex cursor-pointer items-center overflow-hidden font-medium transition-[box-shadow,background-color,color] duration-150"
       :class="[
-        sizeConfig.h, sizeConfig.px, sizeConfig.text,
+        sizeConfig.h, sizeConfig.px, sizeConfig.gap, sizeConfig.text,
         buttonStateClasses,
         disabled ? 'pointer-events-none' : '',
       ]"
-      :style="{ borderRadius: `${sizeConfig.r}px ${sizeConfig.ri}px ${sizeConfig.ri}px ${sizeConfig.r}px` }"
       :disabled="disabled"
       v-ripple="rippleColor"
       @click="emit('click', $event)"
+      @pointerdown="pressLeading(true)"
+      @pointerup="pressLeading(false)"
+      @pointercancel="pressLeading(false)"
+      @pointerenter="hover($event, 'leading', true)"
+      @pointerleave="hover($event, 'leading', false); pressLeading(false)"
+      @keydown="keyPress($event, pressLeading, true)"
+      @keyup="keyPress($event, pressLeading, false)"
+      @blur="pressLeading(false)"
     >
       <MIcon v-if="icon" :name="icon" :size="sizeConfig.icon" />
       {{ label }}
@@ -215,6 +318,7 @@ onUnmounted(() => {
 
     <!-- Toggle -->
     <button
+      ref="trailingEl"
       :aria-label="locale.menu" aria-haspopup="menu" :aria-expanded="open"
       type="button"
       class="toggle-btn relative flex cursor-pointer items-center justify-center overflow-hidden"
@@ -223,11 +327,26 @@ onUnmounted(() => {
         buttonStateClasses,
         disabled ? 'pointer-events-none' : '',
       ]"
-      :style="{ borderRadius: open ? `${sizeConfig.r}px` : `${sizeConfig.ri}px ${sizeConfig.r}px ${sizeConfig.r}px ${sizeConfig.ri}px` }"
       :disabled="disabled"
       v-ripple="rippleColor"
       @click="toggleMenu"
+      @pointerdown="pressTrailing(true)"
+      @pointerup="pressTrailing(false)"
+      @pointercancel="pressTrailing(false)"
+      @pointerenter="hover($event, 'trailing', true)"
+      @pointerleave="hover($event, 'trailing', false); pressTrailing(false)"
+      @keydown="keyPress($event, pressTrailing, true)"
+      @keyup="keyPress($event, pressTrailing, false)"
+      @blur="pressTrailing(false)"
     >
+      <!-- Checked (open) overlay: SplitButtonDefaults.TrailingButton draws the content color at
+           StateLayerTokens.PressedOpacity (10%) over the whole shape while checked -->
+      <span
+        v-if="open && !disabled"
+        data-checked-layer
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-0 rounded-[inherit] bg-current opacity-10"
+      />
       <MIcon
         name="arrow_drop_down"
         :size="sizeConfig.arrow"
@@ -287,7 +406,12 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+/* The open/close morph keeps its CSS transition, on only while `data-morph` is set (see the script): the
+   press/hover morph's spring writes the radius every frame and must not be re-eased by it */
 .toggle-btn {
-  transition: border-radius 250ms ease, background-color 150ms ease;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+.toggle-btn[data-morph] {
+  transition: border-radius 250ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
 </style>

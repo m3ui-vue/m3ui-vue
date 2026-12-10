@@ -50,6 +50,21 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MListItem `toggleable` (the whole row toggles `trailingValue`, role checkbox / switch), `align` (`'center' | 'top'`), `dragged` (ReorderListTokens) and `leading="radio"`
 - MProgressBar `gapSize`, `stopSize`, `wavelength`, `waveSpeed`, `amplitude`; MCircleProgressBar `gapSize`, `wavelength`, `waveSpeed`, `amplitude`
 - MDivider `thickness` and `color` (Compose's `HorizontalDivider` / `VerticalDivider`), and a `wavy` variant (a plus) with an optional `animated` wave
+- `selectedIcon` on the items of MNavigationBar, MShortNavigationBar, MNavigationRail, MNavigationDrawer and MNavigationSuite (Compose's samples swap to a filled icon on the selected destination)
+- MNavigationBar items take `disabled` and `to` (a RouterLink, or a plain link without vue-router), and the bar `alwaysShowLabel` (false: only the selected item shows its label, the icon sliding up as it fades in)
+- MNavigationRail `variant` (`'wide'` default, `'classic'` the old 80px rail) and `section: 'top' | 'center' | 'bottom'` per item (a plus: three groups at once)
+- MNavigationSuite `visible` (the navigation slides out on Compose's spring and the content takes its room), `fabAlign`, `railAlignment`, and the layouts `bar-classic`, `rail-classic` and `drawer` (a permanent MNavigationDrawer)
+- MNavigationDrawer `#footer`, `v-model:selected`, an `aria-label` (new locale key `navigationMenu`) and `aria-current` on the selected item
+- `MDatePickerInline` and `MDateRangePickerInline`: Compose's inline DatePicker / DateRangePicker with their header, the mode toggle and the typed input mode (DateInput / DateRangeInput); `displayMode` and `showModeToggle` on MDatePickerModal and MDateRangePickerModal (the range dialog gets input mode); `selectableDates` / `selectableYears` predicates on every date picker. New locale keys for the input mode's headline and errors
+- `MTimePickerInline`: Compose's inline TimePicker / TimeInput / TimeScroll (with the uncontained side toggle); `displayMode` (open in keyboard input) and `layout` (`vertical`, `horizontal`, `auto`: Compose's landscape picker) on MTimePickerModal, and `picker` / `displayMode` / `layout` on MTimePicker; MTimeScroll `vibrant` and a `#toggle` slot. The AM/PM labels shrink to fit long localized names
+- MFab `visible` (scales to 0.2 and fades, as Compose's `animateFloatingActionButton`), `lowered`, `iconPos`, `toggle` with `v-model:checked` / `checkedIcon` (ToggleFloatingActionButton's morph), `ariaLabel`; `#content` gets `keepContent` and `closeOnScroll`
+- MFabMenu `modal`, `v-model`, `checkedIcon`, `ariaLabel`, `size="medium"`; new locale keys `fabMenuToggle`, `fabMenuClose`
+- MSearchBar `variant="docked-gap"` (Compose's `ExpandedDockedSearchBarWithGap`: results 2dp under the bar, over a scrim, up to half the screen)
+- MBottomSheet `dismissOnScrim`, `dismissOnEscape`, `swipeEnabled`, `handle` / `#handle`, `confirmValueChange` and `modal` (false: Compose's standalone non-modal sheet); MSideSheet `detached`, `dismissOnScrim`, `dismissOnEscape`, `swipeEnabled`, `confirmValueChange`; MBottomSheetScaffold `handle`
+- MScaffold snackbar `actionOnNewLine` and a `#snackbar` slot (`ScaffoldSnackbarData`); `useToast()` / `useNotification()` return `pause`, `resume` and `paused`
+- MTooltip `v-model`, `persistent`, `userInput` and exposed `show()` / `dismiss()` / `isVisible` (Compose's TooltipState)
+- MSwitch `checkedIcon`, `uncheckedIcon` and a `#thumb` slot (Compose's `thumbContent`)
+- MTextField `revealable` (a show/hide password toggle, new locale keys `showPassword` / `hidePassword`), `v-model:password-visible` and `obfuscation: 'reveal-last-typed'` (Compose's SecureTextField; an approximation on the web)
 
 ### Changed
 - **MCircleProgressBar draws `thickness` in real px** (4px by default, as M3's 4dp), with the ring spanning `size − thickness`: it used to come out at size/100 of the value (1.6px at 40px), so every circular indicator is now thicker. Fixes MPullToRefresh's arrow-variant spinner looking thinner and lighter than its arrow
@@ -84,6 +99,17 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **MListItem follows the current Compose ListItem: 12dp between parts, 10dp top and bottom padding, three-line items top-aligned, the third line bodyMedium, an 8px leading image, a focus ring; a disabled selected item drops the selected container**
 - **MProgressBar and MCircleProgressBar follow Compose's progress indicators: the track is `secondary-container` for `color="primary"`; the linear bar has a stop indicator and Compose's two-line indeterminate cycle; the wave is Compose's (40px, 3px tall, moving toward the start, flat from 95%); the ring has a track gap, Compose's 6s indeterminate spin (no track by default), and a wavy ring of inward waves that also spins wavy while indeterminate**
 - MCarousel: **pressing the carousel blocks text selection from the press** (custom `#item` content can opt back in with `select-text`), and the default label can't be selected
+- **MNavigationBar and MShortNavigationBar follow Compose: `surface-container` with no top border or shadow, a 56dp indicator springing in (FastSpatial / DefaultEffects; DefaultSpatial on the short bar), a state layer, ripple and focus ring on the pill, items 8dp apart**
+- **MNavigationRail is Compose's WideNavigationRail: 96px collapsed, items 44px from the top, expanded width label + 84; expanding, collapsing and the modal panel (which now grows from the rail's width) run on M3 springs; the selected label beside the icon is `on-secondary-container`, there's a focus ring, and selecting an item grows its indicator.** `variant="classic"` keeps the old rail
+- **MNavigationDrawer rows are 24dp from the end, show a state layer when selected too, and a selected item's badge follows its label (`on-secondary-container`, label large); a closed inline drawer is `inert`**
+- **MDatePickerModal's header and input mode are Compose's (headline "Mar 4, 2026", typed digits with the locale's delimiters and error messages, 12dp calendar sides); MDateRangePickerModal's header is Compose's title and "start - end" headline instead of two clickable boxes, and a click on a complete range starts a new one**
+- **Time pickers: the dial is keyboard and screen-reader accessible (radiogroups, arrows), and a pick made that way doesn't jump to the minutes; the input mode has 72px display-medium fields with "Hour" / "Minute" labels and the dialog reads "Enter time"; selectors are separated by a 24dp colon, the AM/PM stack 4dp away, the 24h rings at Compose's radii; MTimeScroll's AM/PM is the 52×72 stack; hour:minute stays left to right in RTL**
+- **MFabMenu is non-modal by default (no scrim, an outside click or scroll doesn't close it; `modal` brings that back); its FAB morphs into a 56dp primary close button instead of turning its icon, and its items are flat, 4dp apart, revealed one by one on springs. MFab moves the focus into an open `#content` panel and back**
+- **MSearchBar expands and collapses with Compose's spring morph in every variant, keeps the collapsed bar's room while expanded, the docked panel is 240px to 2/3 of the screen tall, icons are 24px with 16px gaps, and the full-screen views are modal (layer and focus trap)**
+- **Sheets settle as Compose's AnchoredDraggable: a bottom sheet moves on at 56px or a 125px/s flick, a side sheet past half its width or at 500px/s; Escape collapses an expanded partial sheet first; tapping a sheet's handle without a partial state dismisses it. MSideSheet is elevation 1 with 16dp inner corners**
+- **The MScaffold snackbar enters and leaves on Compose's springs (scale 0.8, crossfading with the next one), 4px from its close button; auto-dismiss of the snackbar, toasts and notifications stops while hovered or focused**
+- **MSwitch's check icon is 16px and turns the color role on hover, focus and press**
+- MTooltip closes on an outside press whatever opened it
 
 ### Fixed
 - MFab: a large extended FAB that started collapsed kept its collapsed start padding after expanding, and in right-to-left the padding animated on the wrong side
@@ -107,6 +133,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MListItem: tapping the leading checkbox in a multi-select list checked and unchecked the item at once (the checkbox's label sent a second click), and a selectable list emitted `update:selected` twice; a selected segmented item had two backgrounds; `to` without vue-router rendered an unresolved `<router-link>` (now `<a href>`), and an active link gets `aria-current="page"`
 - MCard: Enter or a press on a button inside a clickable card clicked or pressed the card
 - MSplitButton's inner corners sat on the wrong side right to left
+- MNavigationDrawer's `to` without vue-router rendered an unresolved `<routerlink>`; a closed inline drawer's items stayed in the Tab order
+- MSearchBar: opening through `v-model:expanded` placed a docked panel at 0,0 and didn't focus the input; a dialog opened from a full-screen search showed behind it
 
 ## [1.19.0] - 2026-12-07
 

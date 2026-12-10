@@ -65,6 +65,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MTooltip `v-model`, `persistent`, `userInput` and exposed `show()` / `dismiss()` / `isVisible` (Compose's TooltipState)
 - MSwitch `checkedIcon`, `uncheckedIcon` and a `#thumb` slot (Compose's `thumbContent`)
 - MTextField `revealable` (a show/hide password toggle, new locale keys `showPassword` / `hidePassword`), `v-model:password-visible` and `obfuscation: 'reveal-last-typed'` (Compose's SecureTextField; an approximation on the web)
+- MFabMenu and MFab `motionScheme` (`'expressive'` default on the menu, `'standard'`, or `'app'` to follow `createM3UI`'s scheme)
+- MScaffold `snackbarPlacement` (`'above-fab'` default as Compose, `'above-bar'` the old Gmail-style lift) and `safeArea`
 
 ### Changed
 - **MCircleProgressBar draws `thickness` in real px** (4px by default, as M3's 4dp), with the ring spanning `size − thickness`: it used to come out at size/100 of the value (1.6px at 40px), so every circular indicator is now thicker. Fixes MPullToRefresh's arrow-variant spinner looking thinner and lighter than its arrow
@@ -110,6 +112,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **The MScaffold snackbar enters and leaves on Compose's springs (scale 0.8, crossfading with the next one), 4px from its close button; auto-dismiss of the snackbar, toasts and notifications stops while hovered or focused**
 - **MSwitch's check icon is 16px and turns the color role on hover, focus and press**
 - MTooltip closes on an outside press whatever opened it
+- **MFabMenu runs on the Expressive springs by default (it's an Expressive component): each item overshoots its width by about 10% and settles as it's revealed, and the toggle FAB morph (also `MFab toggle`) overshoots slightly**
+- **MScaffold places the snackbar above the FAB, which no longer moves for it (Compose's ScaffoldLayout); in end-overlay it never goes below the bar's top; without a bottom bar the FAB and snackbar clear the gesture bar and side safe areas; z-order snackbar < bar < FAB**
+- **MSideSheet closes with a touch or pen swipe anywhere on the sheet (SideSheetBehavior drags the whole sheet), not only from its 12px inner edge; a mouse still drags from the edge so text stays selectable**
+- **MSwitch's thumb sits at Compose's centers (16 / 36dp, a 20px travel; the off thumb was 2px toward the middle), keeps its icon 16px when pressed, and has no shadow when on**
+- **The modal MNavigationRail panel goes away as soon as it has shrunk back (its DefaultEffects progress, Compose's `isCollapsed`), without waiting for the labels' spring**
 
 ### Fixed
 - MFab: a large extended FAB that started collapsed kept its collapsed start padding after expanding, and in right-to-left the padding animated on the wrong side

@@ -40,9 +40,12 @@ describe('select family expressive menu', () => {
       expect(opts[2]!.style.borderRadius).toBe('4px 4px 12px 12px')
       expect(opts[1]!.style.borderRadius).toBe('12px')
       expect(opts[1]!.className).toContain('bg-tertiary-container')
-      // the check slides in: its slot is 32px (20dp icon + 12dp) and opaque only on the selected option
+      // the check slides in: its slot is 28px (20dp icon + 8dp, the item's MenuArrangement) and opaque only on the
+      // selected option; the row's 8dp gap is cancelled by the slot's -me-2 while it's closed
       const slot = (o: HTMLElement) => o.querySelector<HTMLElement>('span.overflow-hidden')!
-      expect(slot(opts[1]!).style.width).toBe('32px')
+      expect(slot(opts[1]!).style.width).toBe('28px')
+      expect(opts[1]!.className.split(' ')).toContain('gap-2')
+      expect(slot(opts[1]!).classList.contains('-me-2')).toBe(true)
       expect(slot(opts[1]!).style.opacity).toBe('1')
       expect(slot(opts[0]!).style.width).toBe('0px')
       expect(slot(opts[0]!).style.opacity).toBe('0')

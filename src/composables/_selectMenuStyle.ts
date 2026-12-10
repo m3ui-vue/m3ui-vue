@@ -7,7 +7,9 @@
  *   CornerLarge 16dp) on `groupStandardContainerColor` (StandardMenuTokens, `surface-container-low`), whose options
  *   are `SelectableDropdownMenuItem`s shaped by `MenuDefaults.itemShape(index, count)` (4dp, 12dp on the group's
  *   outer corners, 12dp all round once selected), `bodyLarge` text, `ExposedDropdownMenuDefaults.ItemContentPadding`
- *   (16dp sides), selected on `tertiary-container` with a 20dp check in front (`selectedLeadingIcon`). Same item
+ *   (16dp sides), selected on `tertiary-container` with a 20dp check in front (`selectedLeadingIcon`), 8dp from the
+ *   text (the item's default MenuDefaults.itemHorizontalArrangement, a MenuArrangement). The list is as wide as the
+ *   field (ExposedDropdownMenu's `matchAnchorWidth`, default true), so the items' 112–280dp bounds don't apply. Same item
  *   look and motion as MMenuItem's selectable items in an expressive MMenu (`_MSelectOption.vue`).
  */
 
@@ -20,7 +22,7 @@ export const SELECT_PANEL_EXPRESSIVE = 'rounded-lg bg-surface-container-low'
  */
 export function selectOptionClasses(o: { on: boolean; disabled?: boolean; highlighted?: boolean }): string {
   return [
-    'relative mx-1 flex min-h-11 items-center gap-3 px-4 py-2.5 text-body-large',
+    'relative mx-1 flex min-h-11 items-center gap-2 px-4 py-2.5 text-body-large',
     'transition-[border-radius,background-color,color] duration-200',
     'before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-current before:transition-opacity',
     o.on ? 'bg-tertiary-container text-on-tertiary-container' : 'text-on-surface',

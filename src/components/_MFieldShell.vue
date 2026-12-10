@@ -15,9 +15,11 @@ import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } fr
 import MIcon from './MIcon.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import {
+  FIELD_LABEL_SLIDE,
   FIELD_PADDING_END,
   fieldBoxClasses,
   fieldLabelClasses,
+  fieldLabelSlides,
   fieldLabelColor,
   fieldLayoutVariant,
   aboveLabelAlignClass,
@@ -170,7 +172,7 @@ const boxClass = computed(() => [
   // m3-field-anim carries the transitions whether or not the text is shifted, so switching shifts eases too
   props.floated === 'peer' ? 'm3-field-anim' : '',
   shifts.value ? 'm3-field-shift' : '',
-  props.inlinePadding ? (props.leadingIcon ? 'ps-12' : 'ps-4') : '',
+  props.inlinePadding ? (props.leadingIcon ? 'ps-13' : 'ps-4') : '',
   props.inlinePadding ? FIELD_PADDING_END[props.rightInset] : '',
   verticalPad.value,
   fieldBoxClasses({ variant: props.variant, disabled: !!props.disabled, error: !!props.error, active: props.boxActive, tonal: props.tonal }),
@@ -183,7 +185,7 @@ const boxStyle = computed(() => {
     const bottom = groupJoin.value.bottom ? 4 : 12
     style.borderRadius = `${top}px ${top}px ${bottom}px ${bottom}px`
   }
-  if (hasPrefix.value) style.paddingInlineStart = `${(props.leadingIcon ? 48 : 16) + prefixW.value}px`
+  if (hasPrefix.value) style.paddingInlineStart = `${(props.leadingIcon ? 52 : 16) + prefixW.value}px`
   if (hasSuffix.value) style.paddingInlineEnd = `${END_PX[props.rightInset] + suffixW.value}px`
   return style
 })
@@ -207,7 +209,12 @@ const labelClasses = computed(() =>
     color: fieldLabelColor({ variant: props.variant, disabled: !!props.disabled, error: !!props.error, active: props.labelActive, tonal: props.tonal }),
     align: props.labelAlignment,
     expandedAlign: props.labelExpandedAlignment,
+    alwaysMinimized: props.labelAlwaysMinimized,
   }),
+)
+// Inside the box with two alignments: the text slides between them (Compose lerps the label's x)
+const labelSlides = computed(() =>
+  fieldLabelSlides({ variant: layout.value, align: props.labelAlignment, expandedAlign: props.labelExpandedAlignment, alwaysMinimized: props.labelAlwaysMinimized }),
 )
 const aboveLabelColor = computed(() =>
   [
@@ -265,7 +272,7 @@ defineExpose({ root: rootEl, field: fieldBgEl, layout, labelPos })
     >
       <div
         v-if="leadingIcon"
-        class="pointer-events-none absolute start-3.5 flex"
+        class="pointer-events-none absolute start-3 flex"
         :class="[iconPos, disabled ? 'text-on-surface/38' : 'text-on-surface-variant']"
       >
         <MIcon :name="leadingIcon" :size="24" :filled="leadingIconFilled" />
@@ -273,11 +280,12 @@ defineExpose({ root: rootEl, field: fieldBgEl, layout, labelPos })
 
       <slot :box-class="boxClass" :box-style="boxStyle" :placeholder-class="placeholderClass" :layout="layout" />
 
-      <span v-if="hasPrefix" ref="prefixEl" aria-hidden="true" :class="[affixClasses, leadingIcon ? 'start-12' : 'start-4']">{{ prefix }}</span>
+      <span v-if="hasPrefix" ref="prefixEl" aria-hidden="true" :class="[affixClasses, leadingIcon ? 'start-13' : 'start-4']">{{ prefix }}</span>
       <span v-if="hasSuffix" ref="suffixEl" aria-hidden="true" :class="[affixClasses, rightInset]">{{ suffix }}</span>
 
       <label v-if="!labelAbove" :id="labelId" :for="inputId" :class="labelClasses">
-        {{ label }}<span v-if="required" class="text-error">&nbsp;*</span>
+        <span v-if="labelSlides" :class="FIELD_LABEL_SLIDE">{{ label }}<span v-if="required" class="text-error">&nbsp;*</span></span>
+        <template v-else>{{ label }}<span v-if="required" class="text-error">&nbsp;*</span></template>
       </label>
 
       <slot name="trailing" :layout="layout" />

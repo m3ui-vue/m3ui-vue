@@ -21,7 +21,7 @@ const props = defineProps<{
 
 const el = ref<HTMLElement | null>(null)
 const iconSlot = ref<HTMLElement | null>(null)
-const ICON_SPACE = 32 // 20dp icon + 12dp to the label
+const ICON_SPACE = 28 // 20dp icon + 8dp to the label (MenuArrangement)
 
 function radii(): number[] {
   if (props.on) return [12, 12, 12, 12]
@@ -51,8 +51,8 @@ onMounted(() => { shape.snap(); fade.snap() })
 
 <template>
   <div ref="el" :class="selectOptionClasses({ on, disabled, highlighted })">
-    <!-- -me-3 cancels the flex gap, so the label sits flush while the check is hidden -->
-    <span ref="iconSlot" class="-me-3 flex shrink-0 overflow-hidden" style="width: 0; opacity: 0">
+    <!-- -me-2 cancels the flex gap, so the label sits flush while the check is hidden -->
+    <span ref="iconSlot" class="-me-2 flex shrink-0 overflow-hidden" style="width: 0; opacity: 0">
       <MIcon name="check" :size="20" class="shrink-0" />
     </span>
     <slot />

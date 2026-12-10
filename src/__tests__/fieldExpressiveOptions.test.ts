@@ -37,11 +37,29 @@ describe('label alignment (TextFieldLabelPosition minimizedAlignment / expandedA
     expect(label).not.toContain('start-11')
   })
 
-  it('inside the box: the expanded and the minimized label align their text', () => {
+  it('inside the box: the label slides from the expanded to the minimized alignment (Compose lerps its x)', () => {
     const w = mount(MTextField, { props: { modelValue: '', label: 'Name', labelExpandedAlignment: 'center' } })
-    const label = w.find('label').classes()
-    expect(label).toContain('text-center')
-    expect(label).toContain('peer-focus:text-start')
+    const label = w.find('label')
+    // the bias of each alignment, which the text's inset and translate ease with
+    expect(label.classes()).toEqual(expect.arrayContaining(['[--m3-label-x:0.5]', 'peer-focus:[--m3-label-x:0]', 'peer-[&:not(:placeholder-shown)]:[--m3-label-x:0]']))
+    // text-align can't ease: none of it on the label
+    expect(label.classes().join(' ')).not.toMatch(/text-(center|start|end)\b/)
+    const text = label.find('span')
+    expect(text.text()).toBe('Name')
+    expect(text.classes()).toEqual(expect.arrayContaining(['relative', 'inline-block', 'transition-all', 'duration-200', 'start-[calc(var(--m3-label-x,0)*100%)]', '-translate-x-[calc(var(--m3-label-x,0)*100%*var(--m3-dir,1))]']))
+  })
+
+  it('inside the box, one alignment for both: no sliding span, the text aligns', () => {
+    const w = mount(MTextField, { props: { modelValue: '', label: 'Name', labelAlignment: 'center', labelExpandedAlignment: 'center' } })
+    expect(w.find('label').classes()).toContain('text-center')
+    expect(w.find('label span').exists()).toBe(false)
+  })
+
+  it('a select (component-driven float) slides too, and its required mark rides along', () => {
+    const w = mount(MSelect, { props: { modelValue: null, options: [], label: 'Pick', required: true, labelAlignment: 'end', labelExpandedAlignment: 'center', variant: 'filled' } })
+    const label = w.find('label')
+    expect(label.classes()).toContain('[--m3-label-x:0.5]')
+    expect(label.find('span').text()).toContain('*')
   })
 
   it('above the box (Above(alignment))', () => {

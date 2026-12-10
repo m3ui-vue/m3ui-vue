@@ -118,7 +118,7 @@ defineExpose({ field, button })
       :class="[
         'flex h-14 w-full items-center',
         GAP[gap],
-        'px-4 text-start text-body-large',
+        icon ? 'ps-3 pe-4 text-start text-body-large' : 'px-4 text-start text-body-large',
         nativeDisabled ? 'outline-none' : '',
         'transition-[border-color,box-shadow] duration-150',
         disabled ? (nativeDisabled ? 'cursor-not-allowed' : 'pointer-events-none cursor-not-allowed') : 'cursor-pointer',
@@ -126,7 +126,7 @@ defineExpose({ field, button })
       ]"
       @click="onClick"
     >
-      <MIcon v-if="icon" :name="icon" :size="24" class="shrink-0" :class="disabled ? 'text-on-surface/38' : 'text-on-surface-variant'" />
+      <MIcon v-if="icon" :name="icon" :size="24" class="me-2 shrink-0" :class="disabled ? 'text-on-surface/38' : 'text-on-surface-variant'" />
       <slot v-else name="leading" />
       <span v-overflow-title v-if="value || placeholder === undefined" class="min-w-0 truncate flex-1" :class="[valueClass, labelInside ? 'pt-4' : '', disabled ? 'text-on-surface/38' : 'text-on-surface']">{{ value }}</span>
       <span v-overflow-title v-else class="min-w-0 truncate flex-1" :class="[labelInside ? 'pt-4' : '', disabled ? 'text-on-surface/38' : 'text-on-surface-variant']">{{ placeholder }}</span>
@@ -142,7 +142,7 @@ defineExpose({ field, button })
     <label
       v-if="label && labelPos !== 'above'"
       :class="[
-        labelInside ? `${TONAL_FLOATED_LABEL} ${LABEL_START[gap]}` : OUTLINED_FLOATED_LABEL,
+        labelInside ? `${TONAL_FLOATED_LABEL} ${icon ? 'start-13' : LABEL_START[gap]}` : OUTLINED_FLOATED_LABEL,
         floatedLabelAlignClasses(labelInside ? 'inside' : 'cutout', labelAlignment),
         'transition-colors',
         labelColor,

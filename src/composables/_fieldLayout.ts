@@ -9,7 +9,7 @@ import type { Directive } from 'vue'
  *
  * - The label is inset from the end by as much as the box's own end padding (`right`), so it never runs
  *   under a trailing button, floated (filled) or not. Floated on an outlined border, it shrinks to its own
- *   text but stops 12px before the far corner, whatever its left offset (a leading icon moves it to 44px).
+ *   text at the 16dp start padding (a leading icon or not, as Compose) and stops 12px before the far corner.
  * - A value shown as text in a fixed-height box (`FIELD_VALUE`) stays on one line and ends in "…", and
  *   `vOverflowTitle` puts the whole of it in a tooltip only when it's cut. Screen readers get the full text
  *   either way: the ellipsis is only visual.
@@ -63,6 +63,8 @@ export interface FieldLabelOptions {
   align?: FieldLabelAlign
   /** Alignment of the expanded label (resting in the box). Default start */
   expandedAlign?: FieldLabelAlign
+  /** The label never expands (Compose's isAlwaysMinimized): only its minimized alignment counts */
+  alwaysMinimized?: boolean
 }
 
 /** Horizontal alignment of a label (Compose's TextFieldLabelPosition `minimizedAlignment` / `expandedAlignment` / `Above(alignment)`) */
@@ -130,11 +132,6 @@ export interface PickerFieldProps {
 // text aligns; a label cut into the outlined border shrinks to its text, so its margins place it between the 16dp
 // paddings (Compose aligns the minimized label in `width - startPadding - endPadding`, whatever the icons)
 const TEXT_ALIGN: Record<FieldLabelAlign, string> = { start: 'text-start', center: 'text-center', end: 'text-end' }
-const PEER_TEXT_ALIGN: Record<FieldLabelAlign, string> = {
-  start: 'peer-focus:text-start peer-[&:not(:placeholder-shown)]:text-start',
-  center: 'peer-focus:text-center peer-[&:not(:placeholder-shown)]:text-center',
-  end: 'peer-focus:text-end peer-[&:not(:placeholder-shown)]:text-end',
-}
 const CUTOUT_ALIGN: Record<Exclude<FieldLabelAlign, 'start'>, string> = {
   center: 'start-3 end-3 w-fit mx-auto max-w-[calc(100%-1.5rem)]',
   end: 'start-3 end-3 w-fit ms-auto max-w-[calc(100%-1.5rem)]',
@@ -162,14 +159,43 @@ export function aboveLabelAlignClass(align: FieldLabelAlign | undefined): string
   return align && align !== 'start' ? TEXT_ALIGN[align] : ''
 }
 
+// An inside label whose expanded and minimized alignments differ slides between them, as Compose lerps its x
+// (TextFieldLayout: lerp(expandedAlignment.align(..), minimizedAlignment.align(..), labelProgress)). text-align can't
+// ease, so the label spans the box and carries the alignment's bias in --m3-label-x (0 start, 0.5 center, 1 end); its
+// text (FIELD_LABEL_SLIDE) sits at that fraction of the free room: `inset-inline-start: x * 100%` of the label less
+// `x * 100%` of itself, both easing with the label's own 200ms transition
+const LABEL_X: Record<FieldLabelAlign, string> = { start: '[--m3-label-x:0]', center: '[--m3-label-x:0.5]', end: '[--m3-label-x:1]' }
+const PEER_LABEL_X: Record<FieldLabelAlign, string> = {
+  start: 'peer-focus:[--m3-label-x:0] peer-[&:not(:placeholder-shown)]:[--m3-label-x:0]',
+  center: 'peer-focus:[--m3-label-x:0.5] peer-[&:not(:placeholder-shown)]:[--m3-label-x:0.5]',
+  end: 'peer-focus:[--m3-label-x:1] peer-[&:not(:placeholder-shown)]:[--m3-label-x:1]',
+}
+
+/** The text of a sliding label (see `fieldLabelSlides`): one line cut with "…", placed by the label's --m3-label-x */
+export const FIELD_LABEL_SLIDE =
+  'relative inline-block max-w-full truncate align-top transition-all duration-200 ' +
+  'start-[calc(var(--m3-label-x,0)*100%)] -translate-x-[calc(var(--m3-label-x,0)*100%*var(--m3-dir,1))]'
+
+/** The label slides between its alignments (inside the box, with different expanded and minimized ones): its text goes in a FIELD_LABEL_SLIDE span */
+export function fieldLabelSlides(o: Pick<FieldLabelOptions, 'variant' | 'align' | 'expandedAlign' | 'alwaysMinimized'>): boolean {
+  return o.variant !== 'outlined' && !o.alwaysMinimized && (o.align ?? 'start') !== (o.expandedAlign ?? 'start')
+}
+
+/**
+ * The label's insets follow Compose's TextFieldLayout: with a leading icon (its 48dp box at the start edge) the
+ * expanded label sits where the text does, 48dp + (16dp - 12dp icon padding) = 52dp in. A filled (inside) label stays
+ * there minimized; one cut into the outlined border goes to the 16dp start padding whatever the icons (start-3 plus
+ * its 4dp cutout padding), easing over as it shrinks. Without an icon the text and the label are 16dp in
+ */
 export function fieldLabelClasses(o: FieldLabelOptions): string {
   const outlined = o.variant === 'outlined'
   const align = o.align ?? 'start'
   const expandedAlign = o.expandedAlign ?? 'start'
-  const left = o.leading ? (outlined ? 'start-11' : 'start-12') : outlined ? 'start-3' : 'start-4'
+  const slides = fieldLabelSlides(o)
+  const left = o.floated === true && outlined ? 'start-3' : o.leading ? 'start-13' : 'start-4'
   const base = ['pointer-events-none absolute truncate transition-all duration-200', left, o.right]
   const rest = outlined ? 'top-1/2 -translate-y-1/2 text-body-large' : 'top-[53%] -translate-y-1/2 text-body-large'
-  const restAlign = expandedAlign === 'start' ? '' : TEXT_ALIGN[expandedAlign]
+  const restAlign = slides ? LABEL_X[expandedAlign] : expandedAlign === 'start' ? '' : TEXT_ALIGN[expandedAlign]
 
   if (o.floated === 'peer') {
     // Literal class names (Tailwind only sees complete strings)
@@ -178,11 +204,8 @@ export function fieldLabelClasses(o: FieldLabelOptions): string {
         ? 'peer-focus:-top-2.5 peer-focus:translate-y-0 peer-focus:text-label-small peer-focus:bg-[var(--field-bg)] peer-focus:px-1 ' +
           'peer-[&:not(:placeholder-shown)]:-top-2.5 peer-[&:not(:placeholder-shown)]:translate-y-0 peer-[&:not(:placeholder-shown)]:text-label-small peer-[&:not(:placeholder-shown)]:bg-[var(--field-bg)] peer-[&:not(:placeholder-shown)]:px-1 ' +
           PEER_CUTOUT_ALIGN[align]
-        : o.leading
-        ? 'peer-focus:-top-2.5 peer-focus:translate-y-0 peer-focus:text-label-small peer-focus:end-auto peer-focus:max-w-[calc(100%-3.5rem)] peer-focus:bg-[var(--field-bg)] peer-focus:px-1 ' +
-          'peer-[&:not(:placeholder-shown)]:-top-2.5 peer-[&:not(:placeholder-shown)]:translate-y-0 peer-[&:not(:placeholder-shown)]:text-label-small peer-[&:not(:placeholder-shown)]:end-auto peer-[&:not(:placeholder-shown)]:max-w-[calc(100%-3.5rem)] peer-[&:not(:placeholder-shown)]:bg-[var(--field-bg)] peer-[&:not(:placeholder-shown)]:px-1'
-        : 'peer-focus:-top-2.5 peer-focus:translate-y-0 peer-focus:text-label-small peer-focus:end-auto peer-focus:max-w-[calc(100%-1.5rem)] peer-focus:bg-[var(--field-bg)] peer-focus:px-1 ' +
-          'peer-[&:not(:placeholder-shown)]:-top-2.5 peer-[&:not(:placeholder-shown)]:translate-y-0 peer-[&:not(:placeholder-shown)]:text-label-small peer-[&:not(:placeholder-shown)]:end-auto peer-[&:not(:placeholder-shown)]:max-w-[calc(100%-1.5rem)] peer-[&:not(:placeholder-shown)]:bg-[var(--field-bg)] peer-[&:not(:placeholder-shown)]:px-1'
+        : 'peer-focus:-top-2.5 peer-focus:translate-y-0 peer-focus:text-label-small peer-focus:start-3 peer-focus:end-auto peer-focus:max-w-[calc(100%-1.5rem)] peer-focus:bg-[var(--field-bg)] peer-focus:px-1 ' +
+          'peer-[&:not(:placeholder-shown)]:-top-2.5 peer-[&:not(:placeholder-shown)]:translate-y-0 peer-[&:not(:placeholder-shown)]:text-label-small peer-[&:not(:placeholder-shown)]:start-3 peer-[&:not(:placeholder-shown)]:end-auto peer-[&:not(:placeholder-shown)]:max-w-[calc(100%-1.5rem)] peer-[&:not(:placeholder-shown)]:bg-[var(--field-bg)] peer-[&:not(:placeholder-shown)]:px-1'
       : o.density === 'compact'
         ? 'peer-focus:top-0.5 peer-focus:translate-y-0 peer-focus:text-label-small ' +
           'peer-[&:not(:placeholder-shown)]:top-0.5 peer-[&:not(:placeholder-shown)]:translate-y-0 peer-[&:not(:placeholder-shown)]:text-label-small'
@@ -191,8 +214,8 @@ export function fieldLabelClasses(o: FieldLabelOptions): string {
             'peer-[&:not(:placeholder-shown)]:top-1 peer-[&:not(:placeholder-shown)]:translate-y-0 peer-[&:not(:placeholder-shown)]:text-label-small'
           : 'peer-focus:top-2 peer-focus:translate-y-0 peer-focus:text-label-small ' +
             'peer-[&:not(:placeholder-shown)]:top-2 peer-[&:not(:placeholder-shown)]:translate-y-0 peer-[&:not(:placeholder-shown)]:text-label-small'
-    // An inside label keeps its insets floated: its text aligns (classes only when the two alignments differ)
-    const insideAlign = !outlined && align !== expandedAlign ? PEER_TEXT_ALIGN[align] : ''
+    // An inside label keeps its insets floated: its text slides to the minimized alignment
+    const insideAlign = slides ? PEER_LABEL_X[align] : ''
     return [...base, rest, restAlign, floatedPeer, insideAlign, o.color].filter(Boolean).join(' ')
   }
 
@@ -201,8 +224,8 @@ export function fieldLabelClasses(o: FieldLabelOptions): string {
     return ['pointer-events-none absolute truncate transition-all duration-200', `-top-2.5 translate-y-0 text-label-small bg-[var(--field-bg)] px-1 ${CUTOUT_ALIGN[align]}`, o.color].join(' ')
   }
   const floated = outlined
-    ? `-top-2.5 translate-y-0 text-label-small bg-[var(--field-bg)] px-1 end-auto ${o.leading ? 'max-w-[calc(100%-3.5rem)]' : 'max-w-[calc(100%-1.5rem)]'}`
-    : `${o.density === 'compact' ? 'top-0.5' : o.density === 'comfortable' ? 'top-1' : 'top-2'} translate-y-0 text-label-small${align === 'start' ? '' : ` ${TEXT_ALIGN[align]}`}`
+    ? '-top-2.5 translate-y-0 text-label-small bg-[var(--field-bg)] px-1 end-auto max-w-[calc(100%-1.5rem)]'
+    : `${o.density === 'compact' ? 'top-0.5' : o.density === 'comfortable' ? 'top-1' : 'top-2'} translate-y-0 text-label-small${slides ? ` ${LABEL_X[align]}` : align === 'start' ? '' : ` ${TEXT_ALIGN[align]}`}`
   return [...base, o.floated ? floated : rest, o.floated ? '' : restAlign, o.color].filter(Boolean).join(' ')
 }
 

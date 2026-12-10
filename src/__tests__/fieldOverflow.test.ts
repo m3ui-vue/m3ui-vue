@@ -60,10 +60,10 @@ describe('long content in narrow fields', () => {
 
     const icon = mount(MTextField, { props: { modelValue: '', label: 'Etiqueta', variant: 'outlined', leadingIcon: 'search' } })
     const label = cls(icon.find('label').element)
-    expect(label).toContain('start-11')
-    // start-11 (44px) + 12px from the far corner
-    expect(label).toContain('peer-focus:max-w-[calc(100%-3.5rem)]')
-    expect(label).not.toContain('peer-focus:max-w-[calc(100%-1.5rem)]')
+    // floated, it goes to the 16dp start padding (start-3 + its 4dp cutout padding) whatever the icon, and stops
+    // 12px from the far corner
+    expect(label).toContain('peer-focus:start-3')
+    expect(label).toContain('peer-focus:max-w-[calc(100%-1.5rem)]')
   })
 
   it('MTextField puts a cut value in a title', () => {

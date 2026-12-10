@@ -1,27 +1,7 @@
 <script lang="ts">
-/** An entry of an MMenuBar menu: an item, a submenu (`children`) or a divider */
-export interface MenuBarItem {
-  label?: string
-  /** Material Symbol before the label */
-  icon?: string
-  /** Shortcut hint on the end side (`'Ctrl+S'`); only shown, bind the keys yourself */
-  shortcut?: string
-  disabled?: boolean
-  /** Destructive look (error color) */
-  danger?: boolean
-  /** An on/off setting: checked look while true (flip it yourself in `onSelect` or on `select`) */
-  checked?: boolean
-  /** One choice of several: selected look while true */
-  selected?: boolean
-  /** A submenu */
-  children?: MenuBarItem[]
-  /** A divider line instead of an item */
-  divider?: boolean
-  /** Called when the item is chosen (the bar also emits `select`) */
-  onSelect?: () => void
-  /** Anything of yours, to tell items apart in `select` */
-  id?: string | number
-}
+import type { MenuItemData } from '../composables/_menuItemData'
+/** An entry of an MMenuBar menu: an item, a submenu (`children`) or a divider (the menus' MenuItemData) */
+export type MenuBarItem = MenuItemData
 
 /** One menu of an MMenuBar: its title in the bar and its items */
 export interface MenuBarMenu {

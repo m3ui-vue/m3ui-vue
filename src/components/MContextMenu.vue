@@ -14,6 +14,7 @@ import MMenuGroupBox from './_MMenuGroupBox.vue'
 import { splitMenuGroups, RenderNodes } from '../composables/_menuGroups'
 import { useMenuMotion } from '../composables/_useMenuMotion'
 import { createMenuKeys, menuItems } from '../composables/_menuKeys'
+import { renderMenuItems, type MenuItemData } from '../composables/_menuItemData'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useMenuNav } from '../composables/_useMenuNav'
 import { POPUP_MARGIN, fitPopup, safeX, safeY } from '../composables/_popupPosition'
@@ -55,12 +56,19 @@ const props = withDefaults(
      * opened it at a point. Leave it unbound and right-clicks alone open it
      */
     modelValue?: boolean
+    /**
+     * The entries as data instead of slot content: items, submenus (`children`), dividers (`divider: true`, or
+     * `'gap'` for an expressive group split). Choosing one calls its `onSelect` and emits `select`
+     */
+    items?: MenuItemData[]
   }>(),
   { submenuMode: 'flyout', variant: 'standard', color: 'standard', speed: 1, modelValue: undefined },
 )
 
 const emit = defineEmits<{
   'update:modelValue': [open: boolean]
+  /** An entry of `items` was chosen */
+  select: [item: MenuItemData]
   /** It opened */
   open: []
   /** It closed */
@@ -72,8 +80,11 @@ const slots = useSlots()
 // See MMenu.vue for the same mechanism: splits the default slot's content
 // into groups at each `<MMenuDivider gap />`, for the 'expressive' variant's
 // independently-rounded group boxes.
+// The items: `items` rendered as MMenuItems, or the slot
+const itemNodes = () => renderMenuItems(props.items ?? [], (item) => emit('select', item))
 const groups = computed(() => {
   if (props.variant !== 'expressive') return null
+  if (props.items) return splitMenuGroups(itemNodes())
   return splitMenuGroups((slots.default?.() ?? []) as VNode[])
 })
 const isGrouped = computed(() => !!groups.value && groups.value.length > 1)
@@ -317,6 +328,7 @@ onUnmounted(() => {
                   <RenderNodes :nodes="() => group" />
                 </MMenuGroupBox>
               </div>
+              <RenderNodes v-else-if="items" :nodes="itemNodes" />
               <slot v-else />
             </div>
           </Transition>

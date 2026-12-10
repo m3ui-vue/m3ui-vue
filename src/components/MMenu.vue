@@ -15,6 +15,7 @@ import MMenuGroupBox from './_MMenuGroupBox.vue'
 import { splitMenuGroups, RenderNodes } from '../composables/_menuGroups'
 import { useMenuMotion } from '../composables/_useMenuMotion'
 import { createMenuKeys, menuItems } from '../composables/_menuKeys'
+import { renderMenuItems, type MenuItemData } from '../composables/_menuItemData'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useMenuNav } from '../composables/_useMenuNav'
 import { POPUP_MARGIN, dropdownX, safeX, popupMaxWidth, safeY } from '../composables/_popupPosition'
@@ -66,12 +67,19 @@ const props = withDefaults(
      * unbound and the trigger alone opens it
      */
     modelValue?: boolean
+    /**
+     * The entries as data instead of slot content: items, submenus (`children`), dividers (`divider: true`, or
+     * `'gap'` for an expressive group split). Choosing one calls its `onSelect` and emits `select`
+     */
+    items?: MenuItemData[]
   }>(),
   { align: 'end', submenuMode: 'flyout', variant: 'standard', color: 'standard', maxHeight: 400, speed: 1, modelValue: undefined },
 )
 
 const emit = defineEmits<{
   'update:modelValue': [open: boolean]
+  /** An entry of `items` was chosen */
+  select: [item: MenuItemData]
   /** It opened */
   open: []
   /** It closed (an item, Escape, Tab, a click outside, or v-model) */
@@ -84,8 +92,11 @@ const slots = useSlots()
 // — only used by the 'expressive' variant to render independently-rounded
 // group boxes. A plain `<MMenuDivider />` (no `gap`) stays a normal in-line
 // divider inside a single group, same as 'standard'.
+// The items: `items` rendered as MMenuItems, or the slot
+const itemNodes = () => renderMenuItems(props.items ?? [], (item) => emit('select', item))
 const groups = computed(() => {
   if (props.variant !== 'expressive') return null
+  if (props.items) return splitMenuGroups(itemNodes())
   return splitMenuGroups((slots.default?.({ close }) ?? []) as VNode[])
 })
 const isGrouped = computed(() => !!groups.value && groups.value.length > 1)
@@ -406,6 +417,7 @@ const origin = computed(() => `${originX.value} ${openAbove.value ? 'bottom' : '
                     <RenderNodes :nodes="() => group" />
                   </MMenuGroupBox>
                 </div>
+                <RenderNodes v-else-if="items" :nodes="itemNodes" />
                 <slot v-else :close="close" />
               </div>
             </Transition>

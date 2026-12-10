@@ -67,6 +67,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MTextField `revealable` (a show/hide password toggle, new locale keys `showPassword` / `hidePassword`), `v-model:password-visible` and `obfuscation: 'reveal-last-typed'` (Compose's SecureTextField; an approximation on the web)
 - MFabMenu and MFab `motionScheme` (`'expressive'` default on the menu, `'standard'`, or `'app'` to follow `createM3UI`'s scheme)
 - MScaffold `snackbarPlacement` (`'above-fab'` default as Compose, `'above-bar'` the old Gmail-style lift) and `safeArea`
+- MButtonGroup `buttonVariant="text"` (not M3: no container, Primary label; SecondaryContainer when selected)
+- MIconButton `vibrant` (outlined border in outline-variant, Compose's `outlinedIconButtonVibrantBorder`) and `width="uniform"` (Compose's name for the default width)
+- MToolbar docked: `divider`, `align="fixed"` (centered, 32dp apart, Compose's FlexibleFixedHorizontalArrangement) and `safeArea`
+- MScrollField beyond numbers: `items` (strings, numbers or `{ value, label }`), a numeric `min`/`max`/`step` range (localized, decimals), `#item` slot with `{ index, value, label, selected }`, `suffix` (a unit read with the value), `wrap` (false stops at the ends), Home/End keys; `format` gets `(index, value)`
+- `v-scrollbar`: Compose's non-interactive and interactive scrollbars on any scrolling element (MScrollable now runs on the same engine)
+- MMenu / MContextMenu `items`: `{ title, group: [...] }` renders a menu group
+- MTopAppBar `titleAlignment="center"` on the small bar too (Compose's `TopAppBar(titleHorizontalAlignment)`)
+- MListDetail / MSupportingPane: Compose's Levitate adapt strategy (`detailAdapt`/`extraAdapt`/`singlePane="levitate"`, `levitateAlign`, `levitateScrim`, `levitateWidth`/`levitateHeight`): in one-pane mode the pane floats over the other with a scrim, Escape or a scrim click dismisses it
+- Fields: `labelAlignment` / `labelExpandedAlignment` (Compose's label `minimizedAlignment`/`expandedAlignment`) on every field; picker fields (MDatePicker, MDateRangePicker, MTimePicker, MColorPicker) take `variant="filled"` and `labelPosition`; wrapper fields (MAddressField, MMentionField, MMathField, MCronField, MCreditCardInput, MCountrySelect, MTimezoneSelect) pass the field look props on to their inner field
 
 ### Changed
 - **MCircleProgressBar draws `thickness` in real px** (4px by default, as M3's 4dp), with the ring spanning `size − thickness`: it used to come out at size/100 of the value (1.6px at 40px), so every circular indicator is now thicker. Fixes MPullToRefresh's arrow-variant spinner looking thinner and lighter than its arrow
@@ -118,6 +127,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **MSwitch's thumb sits at Compose's centers (16 / 36dp, a 20px travel; the off thumb was 2px toward the middle), keeps its icon 16px when pressed, and has no shadow when on**
 - **The modal MNavigationRail panel goes away as soon as it has shrunk back (its DefaultEffects progress, Compose's `isCollapsed`), without waiting for the labels' spring**
 - **Deprecated: MDatePickerModal, MDateRangePickerModal, MTimePickerModal and MColorPickerModal.** Use MDatePicker, MDateRangePicker, MTimePicker or MColorPicker with `mode="modal"` (a field that opens the same dialog), or MDatePickerInline / MDateRangePickerInline / MTimePickerInline inside an MDialog. They keep working until a later major removes them
+- **MToolbar docked: no divider line by default (Compose's FlexibleBottomAppBar has none); `divider` brings it back**
+- **Menus: selectable/checkable items and every item of an expressive menu space their parts 8dp apart (was 12dp), no extra margin before trailing icons and shortcuts, shortcuts are labelLarge on-surface-variant, a disabled selected item drops its fill**
+- **Menu items are 112–280dp wide as Compose's DropdownMenuItem; the panel wraps its widest item (no fixed 192px minimum)**
+- **MScrollable `scrollbar="interactive"`: when faded out it lets taps and touch scrolls through**
+- **MTopAppBar: title starts at 56dp after a navigation icon / 16dp without one, centered titles are centered on the whole bar, medium/large titles sit at Compose's baseline padding (no longer clipped with a subtitle), exit-until-collapsed snaps when left half-way, no settling while a finger is down, two-row bars have no color lag**
+- **MBottomAppBar: first icon 16dp from the edge (flexible 28dp), as Compose's 48dp icon boxes**
+- **MListDetail / MSupportingPane resize: a fling coasts and settles to the nearest anchor, a drag that rests before lifting doesn't fling, the handle's touch target is 48px**
+- **Fields: the focused 2dp indicator no longer grows the box by 1px (inset shadow); MCronField's time picker follows the field's variant (filled by default)**
+- MMenu and MContextMenu share their root logic (`_useMenuRoot`, `_MMenuPanelContent`), no behavior change
 
 ### Fixed
 - MFab: a large extended FAB that started collapsed kept its collapsed start padding after expanding, and in right-to-left the padding animated on the wrong side
@@ -143,6 +161,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MSplitButton's inner corners sat on the wrong side right to left
 - MNavigationDrawer's `to` without vue-router rendered an unresolved `<routerlink>`; a closed inline drawer's items stayed in the Tab order
 - MSearchBar: opening through `v-model:expanded` placed a docked panel at 0,0 and didn't focus the input; a dialog opened from a full-screen search showed behind it
+- **MMultiAutocomplete, MTagInput and MMultiSelect filled no longer grow on focus: they keep 56px, the chip row sits under the label as in Compose**
+- **Spreadsheet formulas: `ROUND` rounds half away from zero without float noise, `AND`/`OR` skip blank and text cells in ranges, `COUNTIF`/`SUMIF` number conditions only match numbers**
+- MMarkdown line highlighting: a token spanning several lines no longer swallows the next lines
+- MCodeEditor unmounted before CodeMirror loaded no longer leaks an editor
+- MFlowMinimap re-fits the flow after the first drag
+- **Math expressions read a bare `gamma` (MMathField's γ key) as the letter**
 
 ## [1.19.0] - 2026-12-07
 

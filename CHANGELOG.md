@@ -8,6 +8,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [2.0.0] - Unreleased
 
 ### Added
+- `MMenuGroup`: a group of menu items as Compose's `DropdownMenuGroup`. A `title` over a divider (`DropdownMenuGroupLabel`), its own rounded box in an expressive menu, and a `v-model` that drives its items with a `value`: one choice (`SelectableDropdownMenuItem`), or with `multiple` on/off settings kept in an array (`CheckableDropdownMenuItem`), the menu staying open while toggling. It also takes any other content (a row of icon buttons, chips) and gives it the group's box. MMenuItem gets `value` and `supportingText` (a second line, bodyMedium)
 - MAppBarRow and MAppBarColumn (M3 Expressive `AppBarRow`/`AppBarColumn`): app bar or toolbar actions given as items (`icon`, `label`, `onClick`, toggles with `checked`, `custom` ones drawn by slots) that stay as icon buttons with a tooltip while they fit, in order and up to `maxItemCount`, and collapse the rest into a ⋮ overflow menu by label; new locale key `moreOptions`
 - `mode="modal"` on MDatePicker, MDateRangePicker, MTimePicker and MColorPicker, like the selects': the field opens its picker's dialog (MDatePickerModal…, titled by the label, the value set on confirm) instead of the panel under it
 

@@ -8,6 +8,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [2.0.0] - Unreleased
 
 ### Added
+- MAppBarRow and MAppBarColumn (M3 Expressive `AppBarRow`/`AppBarColumn`): app bar or toolbar actions given as items (`icon`, `label`, `onClick`, toggles with `checked`, `custom` ones drawn by slots) that stay as icon buttons with a tooltip while they fit, in order and up to `maxItemCount`, and collapse the rest into a ⋮ overflow menu by label; new locale key `moreOptions`
 - `mode="modal"` on MDatePicker, MDateRangePicker, MTimePicker and MColorPicker, like the selects': the field opens its picker's dialog (MDatePickerModal…, titled by the label, the value set on confirm) instead of the panel under it
 
 ### Changed

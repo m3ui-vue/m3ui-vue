@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
+import { h } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import MSwitch from '../components/MSwitch.vue'
 
@@ -91,5 +92,42 @@ describe('MSwitch', () => {
     await w.setProps({ disabled: true })
     await input.trigger('keydown', { key: 'Enter' })
     expect(w.emitted('update:modelValue')).toHaveLength(1)
+  })
+
+  describe('thumb content (Compose thumbContent)', () => {
+    const thumbOf = (w: VueWrapper) => (w.find('input').element.parentElement as HTMLElement).lastElementChild as HTMLElement
+    const iconName = (w: VueWrapper) => thumbOf(w).querySelector('.material-symbols-outlined')?.textContent?.trim()
+
+    it('the default check is 16px (SwitchDefaults.IconSize)', () => {
+      const w = mount(MSwitch, { props: { modelValue: true } })
+      const icon = thumbOf(w).querySelector('.material-symbols-outlined') as HTMLElement
+      expect(icon.style.fontSize).toBe('16px')
+    })
+
+    it('checkedIcon / uncheckedIcon pick the icon per state, and an unchecked icon keeps the thumb 24dp', async () => {
+      const w = mount(MSwitch, { props: { modelValue: false, checkedIcon: 'dark_mode', uncheckedIcon: 'light_mode' } })
+      expect(iconName(w)).toBe('light_mode')
+      expect(thumbOf(w).style.transform).toContain('scale(1)')
+      await w.setProps({ modelValue: true })
+      expect(iconName(w)).toBe('dark_mode')
+    })
+
+    it('without an unchecked icon the off thumb is still 16dp', () => {
+      const w = mount(MSwitch, { props: { modelValue: false } })
+      expect(thumbOf(w).style.transform).toContain(`scale(${16 / 24})`)
+      expect(iconName(w)).toBeUndefined()
+    })
+
+    it('a #thumb slot replaces the icons, gets { checked }, and makes the off thumb 24dp', async () => {
+      const w = mount(MSwitch, {
+        props: { modelValue: false },
+        slots: { thumb: ({ checked }: { checked: boolean }) => h('i', { class: 'custom' }, checked ? 'on' : 'off') },
+      })
+      expect(thumbOf(w).querySelector('.custom')?.textContent).toBe('off')
+      expect(thumbOf(w).style.transform).toContain('scale(1)')
+      await w.setProps({ modelValue: true })
+      expect(thumbOf(w).querySelector('.custom')?.textContent).toBe('on')
+      expect(thumbOf(w).querySelector('.material-symbols-outlined')).toBeNull()
+    })
   })
 })

@@ -6,10 +6,12 @@
  * Your `class`, `style` and `data-*` go on the root `<label>`; every other attribute (`id`, `name`, `aria-*`, native
  * listeners) goes on the native `<input>`.
  *
+ * @slot thumb Content drawn inside the thumb, in place of the icons (Compose's `thumbContent`; scope `{ checked }`).
+ *   Sized for a 16px icon; with it the thumb is 24dp in both states, as Compose's
  * @event update:modelValue Emitted with the new on/off state.
  * @event blur Emitted when the switch loses focus
  */
-import { computed, ref } from 'vue'
+import { computed, ref, useSlots } from 'vue'
 import { useSplitAttrs } from '../composables/_splitAttrs'
 import { isRtl } from '../composables/_rtl'
 import { vRipple } from '../directives/vRipple'
@@ -37,6 +39,16 @@ const props = withDefaults(
     // defaults to `null`). Defaults to `true` here to keep this component's existing look;
     // pass `false` for the plain/no-icon variant.
     icon?: boolean
+    /**
+     * Material Symbol in the thumb while on (Compose's `thumbContent`), in place of the check. Shown even with
+     * `icon` false
+     */
+    checkedIcon?: string
+    /**
+     * Material Symbol in the thumb while off (e.g. `close`). The thumb then stays 24dp when off instead of
+     * shrinking to 16dp, as Compose's does with thumb content
+     */
+    uncheckedIcon?: string
     /** Error state. A string is also the message */
     error?: boolean | string
     /** Error message shown when `error` is true */
@@ -119,12 +131,23 @@ const unselectedThumbClasses =
 // OnPrimaryContainer, not OnPrimary) — it needs to read against whatever the handle is
 // currently showing (on-primary at rest, primary-container on hover/press), and
 // on-primary-container works against both.
+// Hover/focus/press switch it to the plain role (Selected{Hover,Focus,Pressed}IconColor = Primary), which reads on
+// the handle's {color}-container at those moments. Unselected: SurfaceContainerHighest in every state
 const iconClasses: Record<string, string> = {
-  primary: 'text-on-primary-container',
-  secondary: 'text-on-secondary-container',
-  tertiary: 'text-on-tertiary-container',
-  error: 'text-on-error-container',
+  primary: 'text-on-primary-container group-hover:text-primary group-active:text-primary peer-focus-visible:text-primary',
+  secondary: 'text-on-secondary-container group-hover:text-secondary group-active:text-secondary peer-focus-visible:text-secondary',
+  tertiary: 'text-on-tertiary-container group-hover:text-tertiary group-active:text-tertiary peer-focus-visible:text-tertiary',
+  error: 'text-on-error-container group-hover:text-error group-active:text-error peer-focus-visible:text-error',
 }
+const unselectedIconClass = 'text-surface-container-highest'
+
+const slots = useSlots()
+// The icon drawn in the thumb for the current state (SwitchDefaults.IconSize = Selected/UnselectedIconSize = 16dp)
+const thumbIcon = computed(() =>
+  props.modelValue ? (props.checkedIcon ?? (props.icon ? 'check' : undefined)) : props.uncheckedIcon,
+)
+// Compose's Switch: with thumbContent the handle is ThumbDiameter (24dp) unchecked too
+const thumbFull = computed(() => !!slots.thumb || !!props.uncheckedIcon)
 
 // State layer + focus ring tint, same idea as the handle color map above but for the
 // larger 40px circle that trails the thumb (see stateLayerStyle below) rather than the
@@ -221,7 +244,7 @@ const thumbTransition = (on: boolean) =>
 
 const thumbScale = computed(() => {
   if (isPressed.value) return 28 / 24
-  return props.modelValue ? 1 : 16 / 24
+  return props.modelValue || thumbFull.value ? 1 : 16 / 24
 })
 
 // All thumb transforms live here so each direction can use its own easing curve.
@@ -318,6 +341,7 @@ defineExpose({
           :style="thumbStyle"
         >
           <Transition
+            mode="out-in"
             enter-active-class="transition-opacity duration-150 delay-[120ms]"
             enter-from-class="opacity-0"
             enter-to-class="opacity-100"
@@ -325,7 +349,10 @@ defineExpose({
             leave-from-class="opacity-100"
             leave-to-class="opacity-0"
           >
-            <MIcon v-if="modelValue && icon" name="check" :size="14" :class="iconClasses[color]" />
+            <span v-if="$slots.thumb" :key="String(modelValue)" class="flex items-center justify-center" :class="modelValue ? iconClasses[color] : unselectedIconClass">
+              <slot name="thumb" :checked="modelValue" />
+            </span>
+            <MIcon v-else-if="thumbIcon" :key="thumbIcon + modelValue" :name="thumbIcon" :size="16" :class="modelValue ? iconClasses[color] : unselectedIconClass" />
           </Transition>
         </span>
       </span>

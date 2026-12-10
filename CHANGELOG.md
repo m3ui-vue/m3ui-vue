@@ -39,6 +39,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MColorPicker's panel is placed like the other dropdown pickers: against the field's start edge, its right edge right to left
 
 ### Fixed
+- MAppBarRow / MAppBarColumn with `maxItemCount` asked for the room of every item, the hidden ones too, so in a top app bar's `#actions` the title shrank to nothing; they now ask only for what they can show (`maxItemCount - 1` items and the ⋮)
 - **MButtonGroup disabled options use ToggleButton's disabled colors** (`on-surface` at 10% container, 38% content) instead of dimming the whole button to 38%
 - **MButtonGroup unselected buttons are `surface-container` / `on-surface-variant`** (were `surface-container-highest` / `on-surface`): the group's items are ToggleButtons in Compose, with FilledButtonTokens' unselected colors
 - MContextMenu never opened on iPhone: iOS Safari sends no `contextmenu` event. It now also opens on a touch long press (500ms, `v-long-press`; `longPress: false` turns it off), and Android's own `contextmenu` during that press doesn't reopen it

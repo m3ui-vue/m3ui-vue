@@ -3,7 +3,8 @@
  * A container for grouping icon buttons and actions — docked to an edge or floating as a rounded pill,
  * horizontal or vertical, with an optional paired FAB. A floating toolbar collapses (`v-model:expanded`): with a
  * FAB, into the FAB, which grows to 80px; without one, to its center (the default slot), closing `#leading` and
- * `#trailing`. `collapseOnScroll` does it as the content scrolls.
+ * `#trailing`. `collapseOnScroll` does it as the content scrolls; `hideOnScroll` slides the whole toolbar off an edge
+ * instead (Compose's exitAlwaysScrollBehavior).
  *
  * @slot fab A FAB rendered alongside the toolbar body, positioned by fabPosition. The toolbar sizes an MFab in it
  * @slot default Toolbar items — typically MIconButton/MButton, separated with MDivider. With #leading or #trailing,
@@ -14,6 +15,8 @@
  */
 import { computed, onMounted, onUnmounted, onUpdated, ref, useSlots, watch } from 'vue'
 import { motionSprings, shouldReduceMotion } from '../composables/motion'
+import { DEFAULT_EFFECTS, useSpring } from '../composables/_useSpring'
+import { isRtl } from '../composables/_rtl'
 import MToolbarFab from './_MToolbarFab.vue'
 
 const props = withDefaults(defineProps<{
@@ -32,6 +35,18 @@ const props = withDefaults(defineProps<{
    * `true` follows the window, or pass the scrolling element (or a CSS selector for it). Off by default
    */
   collapseOnScroll?: boolean | string | HTMLElement | null
+  /**
+   * Slide the whole toolbar off `hideDirection`'s edge as the content scrolls down, following it pixel for pixel,
+   * and back as it scrolls up; when the scroll stops it finishes showing or hiding, whichever is nearer (Compose's
+   * exitAlwaysScrollBehavior). `true` follows the window, or pass the scrolling element (or a CSS selector for
+   * it); with collapseOnScroll too, both follow collapseOnScroll's. Off by default
+   */
+  hideOnScroll?: boolean | string | HTMLElement | null
+  /**
+   * Which edge hideOnScroll slides it off: the window's, or the nearest ancestor that clips it. Default
+   * `'bottom'`; `start` / `end` follow the page direction
+   */
+  hideDirection?: 'bottom' | 'top' | 'start' | 'end'
 }>(), {
   variant: 'docked',
   orientation: 'horizontal',
@@ -39,6 +54,8 @@ const props = withDefaults(defineProps<{
   fabPosition: 'none',
   align: 'center',
   collapseOnScroll: false,
+  hideOnScroll: false,
+  hideDirection: 'bottom',
 })
 
 /** A floating toolbar's state: collapsed, it shows only the FAB, or only its center without one. Default `true` */
@@ -191,6 +208,10 @@ function onScroll() {
   const top = scrollTop()
   const delta = lastTop - top
   lastTop = top
+  // Keyboard focus inside keeps it in view and open (Compose does it under TalkBack)
+  if (focusInside) return
+  if (props.hideOnScroll) followScroll(delta)
+  if (!props.collapseOnScroll) return
   const offset = -top
   if (delta < 0 && offset <= threshold) {
     threshold = offset + SCROLL_THRESHOLD
@@ -204,7 +225,7 @@ function onScroll() {
 function attachScroll() {
   scroller?.removeEventListener('scroll', onScroll)
   scroller = null
-  const target = props.collapseOnScroll
+  const target = props.collapseOnScroll || props.hideOnScroll
   if (!target || typeof window === 'undefined') return
   scroller = target === true ? window : typeof target === 'string' ? document.querySelector<HTMLElement>(target) : target
   if (!scroller) return
@@ -215,14 +236,93 @@ function attachScroll() {
 
 onMounted(() => {
   attachScroll()
-  watch(() => props.collapseOnScroll, attachScroll)
+  watch(() => [props.collapseOnScroll, props.hideOnScroll], attachScroll)
+  watch(() => [props.hideOnScroll, props.hideDirection], () => { clearTimeout(settleTimer); exit.value = 0; exitSpring.snap() })
   // Expanded or collapsed some other way (the FAB): scrolling switches it again from here
   watch(expanded, resetThreshold)
 })
 onUnmounted(() => {
   cancelAnimationFrame(raf)
+  clearTimeout(settleTimer)
   scroller?.removeEventListener('scroll', onScroll)
 })
+
+// ── hideOnScroll: Compose's ExitAlwaysFloatingToolbarScrollBehavior. The offset (0 shown, -limit gone, the limit
+// being how far the toolbar is from the edge plus its own size) follows the scroll; once the scroll stops (Compose:
+// the fling ends) it settles to the nearer end on DefaultEffects.
+const root = ref<HTMLElement>()
+const exit = ref(0)
+let exitLimit = 0
+let settleTimer: ReturnType<typeof setTimeout> | undefined
+const exitSpring = useSpring(() => [exit.value], ([v]) => writeExit(v!), DEFAULT_EFFECTS)
+
+function writeExit(v: number) {
+  const el = root.value
+  if (!el) return
+  if (Math.abs(v) < 0.01) {
+    el.style.transform = ''
+    return
+  }
+  const d = props.hideDirection
+  el.style.transform = d === 'bottom' ? `translateY(${-v}px)`
+    : d === 'top' ? `translateY(${v}px)`
+      : `translateX(calc(var(--m3-dir, 1) * ${d === 'start' ? v : -v}px))`
+}
+
+// The box it slides out of: the nearest ancestor that clips along that axis, else the window
+function clipRect(el: HTMLElement) {
+  const x = props.hideDirection === 'start' || props.hideDirection === 'end'
+  if (getComputedStyle(el).position !== 'fixed') {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const cs = getComputedStyle(p)
+      if (/auto|scroll|hidden|clip/.test(x ? cs.overflowX : cs.overflowY)) return p.getBoundingClientRect()
+    }
+  }
+  return { top: 0, left: 0, right: window.innerWidth, bottom: window.innerHeight }
+}
+
+function measureExit(el: HTMLElement) {
+  const r = el.getBoundingClientRect()
+  const c = clipRect(el)
+  const v = Math.abs(exit.value)
+  const rtl = isRtl(el)
+  // Where the toolbar would be without the current offset, then its distance past the edge
+  switch (props.hideDirection) {
+    case 'top': return r.bottom + v - c.top
+    case 'bottom': return c.bottom - (r.top - v)
+    case 'start': return rtl ? c.right - (r.left - v) : r.right + v - c.left
+    default: return rtl ? r.right + v - c.left : c.right - (r.left - v)
+  }
+}
+
+function followScroll(delta: number) {
+  const el = root.value
+  if (!el || !delta) return
+  exitLimit = Math.max(0, measureExit(el))
+  exit.value = Math.min(0, Math.max(-exitLimit, exit.value + delta))
+  exitSpring.snap()
+  clearTimeout(settleTimer)
+  settleTimer = setTimeout(settleExit, 150)
+}
+
+function settleExit() {
+  if (exit.value < 0 && exit.value > -exitLimit) exit.value = -exit.value / exitLimit < 0.5 ? 0 : -exitLimit
+}
+
+// Keyboard focus coming in brings it back and opens it; while it stays inside, scrolling leaves it alone
+let focusInside = false
+function onFocusIn(e: FocusEvent) {
+  let visible = true
+  try { visible = (e.target as HTMLElement).matches(':focus-visible') } catch { /* no :focus-visible support */ }
+  if (!visible) return
+  focusInside = true
+  clearTimeout(settleTimer)
+  if (exit.value) exit.value = 0
+  if (props.collapseOnScroll && collapsible.value && !expanded.value) expanded.value = true
+}
+function onFocusOut(e: FocusEvent) {
+  if (!root.value?.contains(e.relatedTarget as Node | null)) focusInside = false
+}
 
 // Starting sizes for the server render and the first paint, set once (the loop writes them from then on)
 const startCollapsed = !expanded.value
@@ -232,11 +332,14 @@ const clipStart = startCollapsed ? { [props.orientation === 'vertical' ? 'height
 
 <template>
   <div
+    ref="root"
     class="flex items-center gap-2"
     :class="[
       isVertical ? 'flex-col' : 'flex-row',
       fabMode ? (isVertical ? 'min-w-20' : 'min-h-20') : '',
     ]"
+    @focusin="onFocusIn"
+    @focusout="onFocusOut"
   >
     <!-- FAB start -->
     <div v-if="hasFab && fabPosition === 'start'" class="relative size-14 shrink-0">

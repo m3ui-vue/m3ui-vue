@@ -10,7 +10,8 @@
  * @slot trailing Custom trailing element, replacing the icon/text/switch/checkbox. On an expandable item it sits
  *   before the expand icon, and its controls (a switch, a button) don't open or close the item
  * @event click Fires on any click, including on an expandable item (right before it toggles)
- * @event update:trailingValue Fires when a trailing switch/checkbox is toggled (trailing='switch' | 'checkbox')
+ * @event update:trailingValue Fires when a trailing switch/checkbox is toggled (trailing='switch' | 'checkbox'), or when a
+ *   `toggleable` row is clicked
  * @event update:expanded Fires when an expandable item is toggled open/closed
  */
 import { vRipple } from '../directives/vRipple'
@@ -21,6 +22,7 @@ import MIcon from './MIcon.vue'
 import MAvatar from './MAvatar.vue'
 import MCheckbox from './MCheckbox.vue'
 import MSwitch from './MSwitch.vue'
+import MRadio from './MRadio.vue'
 import { useSpring } from '../composables/_useSpring'
 
 export type ListItemLeading = 'icon' | 'avatar' | 'checkbox' | 'radio' | 'image' | 'icon-container'
@@ -41,7 +43,8 @@ const props = withDefaults(
     /** Leading Material Symbol icon */
     icon?: string
     /**
-     * Leading element type — auto-resolves to 'icon'/'avatar'/'image' from icon/avatarName/image when omitted
+     * Leading element type — auto-resolves to 'icon'/'avatar'/'image' from icon/avatarName/image when omitted.
+     * 'checkbox' and 'radio' show the row's state (selected in a selectable list, or a toggleable item's value)
      */
     leading?: ListItemLeading
     /** Name for the avatar (when leading='avatar') */
@@ -60,6 +63,19 @@ const props = withDefaults(
     trailing?: ListItemTrailing
     /** Value for a trailing switch/checkbox (v-model:trailingValue) */
     trailingValue?: boolean
+    /**
+     * The whole row toggles `trailingValue` (M3's toggleable list item, `ListItem(checked, onCheckedChange)`): a click
+     * or Space anywhere on it flips the value once, it's a checkbox (or a switch, with trailing='switch') for assistive
+     * technology, its switch/checkbox only shows the state, and while on it takes the selected colors
+     */
+    toggleable?: boolean
+    /**
+     * Vertical alignment of the leading, text and trailing parts. By default (as in M3) centered, and at the top for
+     * three-line items
+     */
+    align?: 'center' | 'top'
+    /** Dragged look (M3 reorderable list item): tertiary container, large corners, elevation 4. Set it while you drag the row */
+    dragged?: boolean
     /** Selection value — compared against the parent MList selected prop */
     value?: string | number
     /** Force the active/highlighted state regardless of parent list selection */
@@ -70,7 +86,7 @@ const props = withDefaults(
     clickable?: boolean
     /** Link URL — renders the item as an `<a>` */
     href?: string
-    /** Vue Router destination — renders the item as a router-link */
+    /** Vue Router destination — a RouterLink with vue-router, a plain `<a href>` for a string without it */
     to?: string | object
     /** Show an expand/collapse chevron revealing the #children slot */
     expandable?: boolean
@@ -79,7 +95,7 @@ const props = withDefaults(
     /** Indent of the expanded #children: px, or any CSS length. Narrow it on small screens */
     indent?: number | string
   }>(),
-  { active: false, disabled: false, expandable: false },
+  { active: false, disabled: false, expandable: false, toggleable: false, dragged: false },
 )
 
 const emit = defineEmits<{
@@ -131,17 +147,22 @@ const resolvedLines = computed(() => {
 })
 
 const isClickable = computed(() =>
-  props.clickable || props.href || props.to || hasClickListener() || list?.selectable.value || props.expandable || multi.value,
+  props.clickable || props.href || props.to || hasClickListener() || list?.selectable.value || props.expandable || multi.value || isToggle.value,
 )
 
 // What the row is for assistive technology and the keyboard. In a selectable list, an option of its listbox
 // (MList moves focus between them with the arrows); a link stays a link and a clickable row is a button, each
 // inside an <li> since a list can only hold list items; anything else is a plain list item.
-const isOption = computed(() => (!!list?.selectable.value || multi.value) && props.value != null && !props.href && !props.to && !props.expandable)
+// A toggleable row is one checkbox (or switch) for assistive technology, like Compose's toggleable ListItem
+const isToggle = computed(() => props.toggleable && !props.href && !props.to && !props.expandable)
+const isOption = computed(() => !isToggle.value && (!!list?.selectable.value || multi.value) && props.value != null && !props.href && !props.to && !props.expandable)
 const isLink = computed(() => !!(props.href || props.to))
-const isButton = computed(() => !isOption.value && !isLink.value && !props.expandable && (props.clickable || hasClickListener()))
+const isButton = computed(() => !isOption.value && !isLink.value && !props.expandable && (isToggle.value || props.clickable || hasClickListener()))
 const wrapped = computed(() => isLink.value || isButton.value)
-const rowRole = computed(() => (isOption.value ? 'option' : isButton.value ? 'button' : isLink.value ? undefined : 'listitem'))
+const rowRole = computed(() =>
+  isToggle.value ? (resolvedTrailing.value === 'switch' ? 'switch' : 'checkbox')
+    : isOption.value ? 'option' : isButton.value ? 'button' : isLink.value ? undefined : 'listitem',
+)
 const rowTabindex = computed(() => {
   // A multi-select list is one Tab stop too: MList gives it to the first item, the arrows move it
   if (isOption.value && multi.value) return -1
@@ -164,6 +185,8 @@ function onRowKeyDown(e: KeyboardEvent) {
 
 const isActive = computed(() => {
   if (props.active) return true
+  // ListItem(checked, onCheckedChange) passes selected = checked: a checked row takes the selected colors
+  if (isToggle.value) return !!props.trailingValue
   if (multi.value) return isChecked.value
   if (list?.selectable.value && props.value != null) return list.selected.value === props.value
   return false
@@ -200,9 +223,24 @@ const isNav = computed(() => list?.nav.value ?? false)
 const isSegmented = computed(() => list?.segmented.value ?? false)
 const hasDivider = computed(() => list?.dividers.value ?? false)
 
-// ListTokens: ItemSelectedLabelTextColor/ItemSelectedLeadingIconColor/etc = OnSecondaryContainer
-const activeTextClass = computed(() => (isActive.value ? 'text-on-secondary-container' : 'text-on-surface'))
-const activeIconClass = computed(() => (isActive.value ? 'text-on-secondary-container' : 'text-on-surface-variant'))
+// Colors per state, ListItemColors (enabled first, then dragged, then selected, as containerColor() etc. check them):
+// disabled = OnSurface for every part (× the row's 38%) on the plain container, even when selected;
+// dragged = ReorderListTokens OnTertiaryContainer; selected = OnSecondaryContainer; else OnSurface / OnSurfaceVariant
+const selectedLook = computed(() => isActive.value && !props.disabled && !props.dragged)
+const draggedLook = computed(() => props.dragged && !props.disabled)
+const activeTextClass = computed(() =>
+  props.disabled ? 'text-on-surface' : draggedLook.value ? 'text-on-tertiary-container' : isActive.value ? 'text-on-secondary-container' : 'text-on-surface',
+)
+const activeIconClass = computed(() =>
+  props.disabled ? 'text-on-surface' : draggedLook.value ? 'text-on-tertiary-container' : isActive.value ? 'text-on-secondary-container' : 'text-on-surface-variant',
+)
+const stateLayerClass = computed(() =>
+  draggedLook.value ? 'bg-on-tertiary-container' : selectedLook.value ? 'bg-on-secondary-container' : 'bg-on-surface',
+)
+
+// ListItemDefaults.verticalAlignment(): centered while the item is shorter than the breakpoint between the two- and
+// three-line heights, at the top above it (and the text block too)
+const alignTop = computed(() => (props.align ? props.align === 'top' : resolvedLines.value === 3))
 
 // ListTokens: ItemOneLineContainerHeight/TwoLine/ThreeLine = 56/72/88dp; dense is a library
 // extension with no spec token, so it keeps its own compact padding instead of this floor.
@@ -212,18 +250,24 @@ const minHeightClass = computed(() => {
 })
 
 const containerClasses = computed(() => [
-  'mli-row relative flex w-full items-center gap-4 text-start',
+  // ListItemDefaults.ContentPadding: 16dp start/end, ListTokens.ItemTopSpace/ItemBottomSpace 10dp; ItemBetweenSpace
+  // 12dp between the leading, text and trailing parts
+  'mli-row relative flex w-full gap-3 text-start',
+  alignTop.value ? 'items-start' : 'items-center',
   // Corner radius: a pill in nav lists, otherwise sprung by expressiveRadii below
-  isSegmented.value ? 'bg-surface-container px-4' : isNav.value ? 'rounded-full px-4' : 'px-4',
-  isDense.value
-    ? 'py-1'
-    : resolvedLines.value === 3 ? 'py-3' : 'py-2',
+  isNav.value && !isSegmented.value ? 'rounded-full px-4' : 'px-4',
+  isDense.value ? 'py-1' : 'py-2.5',
   minHeightClass.value,
   isClickable.value && !props.disabled && 'cursor-pointer',
-  // ListTokens: ItemSelectedContainerColor = SecondaryContainer, applies to any selected list
-  // item, not just nav/segmented contexts.
-  isActive.value && 'bg-secondary-container text-on-secondary-container',
+  // One container color: ListTokens ItemSelectedContainerColor = SecondaryContainer for any selected item,
+  // ReorderListTokens.ItemContainerColor = TertiaryContainer + ItemDraggedContainerElevation Level4 while dragged,
+  // and a disabled item keeps the plain container even when selected
+  draggedLook.value ? 'bg-tertiary-container text-on-tertiary-container shadow-elevation-4 z-1'
+    : selectedLook.value ? 'bg-secondary-container text-on-secondary-container'
+      : isSegmented.value && 'bg-surface-container',
   props.disabled && 'opacity-[0.38] pointer-events-none',
+  // ListTokens.FocusIndicatorColor = Secondary, drawn inside the row
+  'focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3',
 ])
 
 // ── Expressive shape morph ──────────────────────────────────────────────────────────────────
@@ -256,8 +300,10 @@ const segmentPosition = computed(() => (isSegmented.value ? list?.segmentPositio
 const expressiveRadii = computed<number[]>(() => {
   if (isNav.value) return []
   const interactive = isClickable.value && !props.disabled
+  // shapeForInteraction: pressed > dragged > selected > focused > hovered (ReorderListTokens.ItemShape CornerLarge)
   const r = interactive && pressed.value ? LARGE
-    : isActive.value ? LARGE
+    : props.dragged ? LARGE
+      : isActive.value ? LARGE
       : interactive && focused.value ? LARGE
         : interactive && hovered.value ? HOVERED
           : null
@@ -303,17 +349,23 @@ const indentStyle = computed(() =>
 function onFocus(e: FocusEvent) { focused.value = (e.currentTarget as Element).matches(':focus-visible') }
 function onBlur() { focused.value = false }
 
+// A `to` is a RouterLink when vue-router is installed, else a plain <a href> (never an unresolved <router-link>).
+// A disabled link keeps its <a> but loses its destination, so neither a click nor Enter follows it.
+const hasRouter = !!instance?.appContext.components.RouterLink
 const tag = computed(() => {
   if (props.href) return 'a'
-  if (props.to) return 'router-link'
+  if (props.to) return hasRouter && !props.disabled ? 'RouterLink' : 'a'
   if (isButton.value) return 'div'
   return 'li'
 })
 
 const linkProps = computed(() => {
-  if (props.href) return { href: props.href }
-  if (props.to) return { to: props.to }
-  return {}
+  if (!isLink.value) return {}
+  const current = props.active ? { 'aria-current': 'page' } : {}
+  if (props.disabled) return current
+  if (props.href) return { href: props.href, ...current }
+  if (hasRouter) return { to: props.to, ...current }
+  return typeof props.to === 'string' ? { href: props.to, ...current } : current
 })
 
 // An expandable item's header is a button (the row stays the list item): reachable and operable from the
@@ -335,6 +387,9 @@ function toggleExpand(e: MouseEvent) {
 
 function handleClick(e: MouseEvent) {
   if (props.disabled) return
+  // A built-in leading/trailing control only shows the row's state: the click a <label> forwards to its input
+  // would act on the row a second time
+  if ((e.target as Element | null)?.closest?.('[data-mli-part] input')) return
   if (props.expandable) {
     // A switch or button in the header's #trailing works on its own
     if (onNestedControl(e)) return
@@ -345,6 +400,11 @@ function handleClick(e: MouseEvent) {
     // Selecting, a tap checks or unchecks; a tap on the leading avatar or icon starts selecting
     if (selecting.value) { list!.toggle!(props.value!); return }
     if ((e.target as Element | null)?.closest?.('[data-mli-leading]')) { list!.enterSelection!(props.value!); return }
+  }
+  if (isToggle.value) {
+    emit('update:trailingValue', !props.trailingValue)
+    emit('click', e)
+    return
   }
   if (list?.selectable.value && props.value != null) {
     list.select(props.value)
@@ -375,7 +435,6 @@ function handleTrailingToggle() {
       :aria-expanded="isExpanded"
       :aria-controls="childrenId"
       :aria-disabled="disabled || undefined"
-      class="focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3"
       :class="containerClasses"
       @click="handleClick"
       @keydown="onHeaderKeyDown"
@@ -390,7 +449,7 @@ function handleTrailingToggle() {
     >
       <span
         class="mli-state-layer pointer-events-none absolute inset-0 rounded-[inherit]"
-        :class="isActive ? 'bg-on-secondary-container' : 'bg-on-surface'"
+        :class="stateLayerClass"
         :style="{ opacity: stateLayerOpacity }"
         aria-hidden="true"
       />
@@ -445,6 +504,7 @@ function handleTrailingToggle() {
       :tabindex="rowTabindex"
       :data-mli-value="multi ? '' : undefined"
       :aria-selected="isOption ? isActive : undefined"
+      :aria-checked="isToggle ? !!trailingValue : undefined"
       :aria-disabled="(isOption || isButton) && disabled ? 'true' : undefined"
       @click="handleClick"
       @keydown="onRowKeyDown"
@@ -459,7 +519,7 @@ function handleTrailingToggle() {
     >
       <span
         class="mli-state-layer pointer-events-none absolute inset-0 rounded-[inherit]"
-        :class="isActive ? 'bg-on-secondary-container' : 'bg-on-surface'"
+        :class="stateLayerClass"
         :style="{ opacity: stateLayerOpacity }"
         aria-hidden="true"
       />
@@ -490,7 +550,7 @@ function handleTrailingToggle() {
             <MIcon :name="icon!" :size="24" />
           </div>
           <MAvatar v-else-if="resolvedLeading === 'avatar'" :name="avatarName" :src="avatarSrc" :size="40" class="shrink-0" />
-          <img v-else-if="resolvedLeading === 'image'" :src="image" alt="" class="h-14 w-14 shrink-0 rounded-md object-cover">
+          <img v-else-if="resolvedLeading === 'image'" :src="image" alt="" class="h-14 w-14 shrink-0 rounded-sm object-cover">
           <MCheckbox v-else-if="resolvedLeading === 'checkbox'" :model-value="isChecked" class="shrink-0" data-mli-part />
         </slot>
       </span>
@@ -510,11 +570,16 @@ function handleTrailingToggle() {
           <MAvatar :name="avatarName" :src="avatarSrc" :size="40" class="shrink-0" />
         </template>
         <template v-else-if="resolvedLeading === 'image'">
-          <img :src="image" alt="" class="h-14 w-14 shrink-0 rounded-md object-cover">
+          <!-- ListTokens.ItemLeadingImageExpressiveShape = CornerSmall -->
+          <img :src="image" alt="" class="h-14 w-14 shrink-0 rounded-sm object-cover">
         </template>
-        <template v-else-if="resolvedLeading === 'checkbox'">
-          <MCheckbox :model-value="isActive" class="shrink-0" data-mli-part />
-        </template>
+        <!-- A leading checkbox/radio shows the row's selection: the row is the control, so it's inert -->
+        <span v-else-if="resolvedLeading === 'checkbox'" class="mli-indicator flex shrink-0" data-mli-part inert>
+          <MCheckbox :model-value="isActive" />
+        </span>
+        <span v-else-if="resolvedLeading === 'radio'" class="mli-indicator flex shrink-0" data-mli-part inert>
+          <MRadio :model-value="isActive" :value="true" />
+        </span>
       </slot>
 
       <!-- Content -->
@@ -527,7 +592,7 @@ function handleTrailingToggle() {
           <p v-if="subtitle && resolvedLines >= 2" class="text-body-medium" :class="[activeIconClass, resolvedLines === 2 && 'truncate']">
             {{ subtitle }}
           </p>
-          <p v-if="description && resolvedLines >= 3" class="line-clamp-2 text-body-small" :class="activeIconClass">
+          <p v-if="description && resolvedLines >= 3" class="line-clamp-2 text-body-medium" :class="activeIconClass">
             {{ description }}
           </p>
         </slot>
@@ -541,6 +606,11 @@ function handleTrailingToggle() {
         <template v-else-if="resolvedTrailing === 'text'">
           <span class="shrink-0 text-label-small" :class="activeIconClass">{{ trailingText }}</span>
         </template>
+        <!-- In a toggleable row the switch/checkbox only shows the state (the row toggles it) -->
+        <span v-else-if="isToggle && (resolvedTrailing === 'switch' || resolvedTrailing === 'checkbox')" class="mli-indicator flex shrink-0" data-mli-part inert>
+          <MSwitch v-if="resolvedTrailing === 'switch'" :model-value="!!trailingValue" />
+          <MCheckbox v-else :model-value="!!trailingValue" />
+        </span>
         <template v-else-if="resolvedTrailing === 'switch'">
           <MSwitch :model-value="!!trailingValue" @update:model-value="handleTrailingToggle" />
         </template>
@@ -555,6 +625,10 @@ function handleTrailingToggle() {
 <style>
 .mli-state-layer {
   transition: opacity 150ms;
+}
+/* Built-in indicators (a leading checkbox/radio, a toggleable row's switch) are inert: clicks go to the row */
+.mli-indicator {
+  pointer-events: none;
 }
 .mli-expand-grid {
   display: grid;

@@ -88,4 +88,10 @@ describe('MMenuGroup', () => {
     expect(b.querySelector('.text-body-medium')!.textContent).toBe('Opens the editor')
     w.unmount()
   })
+
+  it('a selectable item with supportingText keeps 2dp above and below', async () => {
+    const w = await open(() => [h(MMenuItem, { selected: false, supportingText: 'Newest first' }, () => 'Date')])
+    expect(item('Newest first').className).toMatch(/\bmy-0\.5\b/)
+    w.unmount()
+  })
 })

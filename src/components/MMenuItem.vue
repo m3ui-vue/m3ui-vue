@@ -294,6 +294,8 @@ function onSubPointerLeave(e: PointerEvent) {
       class="group flex items-center gap-3 text-start transition-colors outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3"
       :class="selectable
         ? [
+          // With a supporting line the item also keeps 2dp above and below (DropdownMenuSelectableItemWithSupportTexPadding)
+          supportingText ? 'my-0.5' : '',
           'relative mx-1 w-[calc(100%-0.5rem)] px-3 py-3 text-label-large font-medium duration-150 before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-current before:opacity-0 before:transition-opacity',
           on
             ? (vibrant ? 'bg-tertiary text-on-tertiary' : 'bg-tertiary-container text-on-tertiary-container')
@@ -304,7 +306,7 @@ function onSubPointerLeave(e: PointerEvent) {
           // Compose's DropdownMenuItem (AndroidMenu.android.kt → DropdownMenuItemContent): 48dp tall, 12dp sides,
           // labelLarge, 24dp icons, 12dp between icon and text. In an expressive menu, the shaped one
           // (DropdownMenuItem(shape) → Menu.kt's DropdownMenuItemContent): 4dp in from the sides, 4dp corners, 44dp
-          expressive ? 'mx-1 w-[calc(100%-0.5rem)] rounded-xs px-3 py-3' : 'min-h-12 w-full px-3 py-2',
+          expressive ? ['mx-1 w-[calc(100%-0.5rem)] rounded-xs px-3 py-3', supportingText ? 'my-0.5' : ''] : 'min-h-12 w-full px-3 py-2',
           'text-label-large font-medium',
           disabled ? ['cursor-not-allowed opacity-[0.38]', vibrant ? 'text-on-tertiary-container' : 'text-on-surface'] : 'cursor-pointer',
           !disabled && danger ? 'text-error hover:bg-error/8 focus-visible:bg-error/10 active:bg-error/10' : '',

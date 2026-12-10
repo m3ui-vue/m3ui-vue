@@ -8,6 +8,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [2.0.0] - Unreleased
 
 ### Added
+- MTopAppBar `collapsedHeight` / `expandedHeight` (a single-row bar takes `expandedHeight`), and `{ expanded }` on `#title` / `#subtitle` so a medium/large bar's big row and its collapsed row can show different titles (Compose's `TwoRowsTopAppBar`)
 - MButtonGroup `overflow` and `overflowLabel`: the options that don't fit the group's width go into a ⋮ menu (Compose's `overflowIndicator`, a filled icon button with a "More options" tooltip), by label and icon, where choosing one selects or toggles it; measured as MAppBarRow's (`_overflowFit`)
 - MButtonGroup `orientation: 'vertical'`: a column, as Compose's `VerticalButtonGroupSample` (connected: 2dp apart, full outer corners on the top and bottom buttons, 8dp inside, the selected one a pill)
 - `ButtonGroupOption.ariaLabel`: the accessible name of an icon-only option, which had none

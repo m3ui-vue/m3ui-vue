@@ -3,6 +3,9 @@
  * Switches between different views or content sections. The indicator animates via two independent springs
  * (offset and width), not a CSS transition — see the component source for details.
  *
+ * @slot indicator A custom indicator instead of the bar, as Compose TabRow's `indicator` with
+ *   `Modifier.tabIndicatorOffset`: drawn over the row in a box that covers the selected tab (its full width and height)
+ *   and moves and resizes on the same springs. Receives `{ index, tab }` of the selected tab.
  * @event update:modelValue Emitted with the value of the tab you picked.
  */
 import { computed, nextTick, onMounted, onUnmounted, onUpdated, ref, watch } from 'vue'
@@ -40,6 +43,8 @@ const props = withDefaults(defineProps<{
 const leading = computed(() => (props.iconPosition ?? (props.variant === 'primary' ? 'top' : 'leading')) === 'leading')
 
 const emit = defineEmits<{ 'update:modelValue': [string | number] }>()
+const slots = defineSlots<{ indicator?: (props: { index: number; tab: Tab | undefined }) => unknown }>()
+const selectedIndex = computed(() => props.tabs.findIndex((t) => t.value === props.modelValue))
 
 const tabEls = ref<HTMLElement[]>([])
 const rowEl = ref<HTMLElement | null>(null)
@@ -130,7 +135,8 @@ function measureTarget() {
   const idx = props.tabs.findIndex((t) => t.value === props.modelValue)
   const rect = getTabRect(idx)
   if (!rect) return null
-  if (props.variant === 'primary') {
+  // A custom indicator gets the whole tab, as Compose's tabIndicatorOffset
+  if (props.variant === 'primary' && !slots.indicator) {
     const inset = Math.min(rect.width * 0.2, 16)
     return { rect, offset: rect.left + inset, width: rect.width - inset * 2 }
   }
@@ -280,6 +286,15 @@ function select(tab: Tab) {
           <span>{{ tab.label }}</span>
         </button>
         <div
+          v-if="$slots.indicator"
+          class="pointer-events-none absolute inset-y-0"
+          data-tabs-indicator
+          :style="{ left: `${indicatorLeft}px`, width: `${indicatorWidth}px` }"
+        >
+          <slot name="indicator" :index="selectedIndex" :tab="tabs[selectedIndex]" />
+        </div>
+        <div
+          v-else
           class="absolute bottom-0 h-[3px] rounded-t-full bg-primary"
           :style="{ left: `${indicatorLeft}px`, width: `${indicatorWidth}px` }"
         />
@@ -314,6 +329,15 @@ function select(tab: Tab) {
           <span>{{ tab.label }}</span>
         </button>
         <div
+          v-if="$slots.indicator"
+          class="pointer-events-none absolute inset-y-0"
+          data-tabs-indicator
+          :style="{ left: `${indicatorLeft}px`, width: `${indicatorWidth}px` }"
+        >
+          <slot name="indicator" :index="selectedIndex" :tab="tabs[selectedIndex]" />
+        </div>
+        <div
+          v-else
           class="absolute bottom-0 h-[3px] bg-primary"
           :style="{ left: `${indicatorLeft}px`, width: `${indicatorWidth}px` }"
         />

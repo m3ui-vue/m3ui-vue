@@ -8,6 +8,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [2.0.0] - Unreleased
 
 ### Added
+- MMenu / MContextMenu `choiceGap` (not M3, off by default): 2dp between consecutive selectable / checkable items, so several on ones don't touch (Compose stacks them flush)
 - MMenu `disabled`: neither the trigger nor `v-model` opens it, and disabling an open menu closes it
 - MContextMenu `maxHeight`, `disabled` (the browser's own menu shows instead) and `longPress`
 - MMenu and MContextMenu `items`: build the menu from data instead of slot content, with a `select` event. Entries are `MenuItemData` (exported), the same as MMenuBar's (`MenuBarItem` is now an alias of it), which also gain `to` / `href` / `target`, `trailingIcon`, `supportingText`, `keepOpen` and `divider: 'gap'` (an expressive group split)

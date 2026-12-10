@@ -10,10 +10,8 @@ import { computed, ref, watch } from 'vue'
 import MButton from './MButton.vue'
 import MDialog from './MDialog.vue'
 import MIconButton from './MIconButton.vue'
-import MMonthYearButton from './_MMonthYearButton.vue'
-import MYearGrid from './_MYearGrid.vue'
+import MCalendarMonth from './_MCalendarMonth.vue'
 import { useLocale } from '../composables/useLocale'
-import { isoDate as fmt, useCalendarMonth } from '../composables/_useCalendarMonth'
 
 const props = withDefaults(defineProps<{
   /** Selected date in YYYY-MM-DD format (v-model) */
@@ -63,38 +61,12 @@ watch(() => props.show, (open) => {
     selected.value = props.modelValue ?? null
     viewDate.value = props.modelValue ? new Date(props.modelValue + 'T00:00:00') : new Date()
     inputMode.value = 'calendar'
-    yearPicker.value = false
     dateInput.value = props.modelValue ? isoToDisplay(props.modelValue) : ''
   }
 })
 
-// ── Calendar logic ─────────────────────────────────────────────────
-// Weekday names, the month's title and its six-week grid, shared with the other date pickers
-const { weekdays: WEEKDAYS, monthLabel, days: calendarDays, isOutOfRange: isOOR, prevMonth, nextMonth, years, showYear } = useCalendarMonth(viewDate, {
-  locale: () => resolvedLocale.value,
-  min: () => props.min,
-  max: () => props.max,
-  yearRange: () => props.yearRange,
-})
-
-// ── Year grid ──────────────────────────────────────────────────────
-// Compose's YearPicker: the month's title is a menu button that lays a 3-column grid of years over the days; a
-// year shows that year with the same month and goes back to the days.
-const yearPicker = ref(false)
-const yearToggle = ref<InstanceType<typeof MMonthYearButton>>()
-watch(inputMode, () => { yearPicker.value = false })
-
-function pickYear(year: number) {
-  showYear(year)
-  yearPicker.value = false
-  yearToggle.value?.focus()
-}
-
-const todayIso = fmt(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())
-
-function selectDay(day: typeof calendarDays.value[0]) {
-  if (day.disabled) return
-  selected.value = day.iso
+function selectDay(iso: string) {
+  selected.value = iso
 }
 
 // ── Display ────────────────────────────────────────────────────────
@@ -141,7 +113,7 @@ function displayToIso(display: string) {
 function applyInput() {
   const iso = displayToIso(dateInput.value)
   if (!iso) return
-  if (!isOOR(iso)) {
+  if (!(props.min && iso < props.min) && !(props.max && iso > props.max)) {
     selected.value = iso
     viewDate.value = new Date(iso + 'T00:00:00')
   }
@@ -188,65 +160,15 @@ function onDialog(open: boolean) {
 
     <!-- Calendar mode -->
     <div v-if="inputMode === 'calendar'" class="px-4 pt-3 pb-2">
-      <!-- Month nav: Compose's MonthsNavigation, the month/year menu button at the start and the arrows at the end
-           (hidden while the year grid is open) -->
-      <div class="mb-2 flex h-10 items-center justify-between">
-        <MMonthYearButton
-          ref="yearToggle"
-          :label="monthLabel"
-          :expanded="yearPicker"
-          :action="yearPicker ? locale.dateSwitchToDay : locale.dateSwitchToYear"
-          @toggle="yearPicker = !yearPicker"
-        />
-        <div v-if="!yearPicker" class="flex">
-          <MIconButton icon="chevron_left" :label="locale.previousMonth" :size="36" @click="prevMonth" />
-          <MIconButton icon="chevron_right" :label="locale.nextMonth" :size="36" @click="nextMonth" />
-        </div>
-      </div>
-
-      <div class="relative">
-        <!-- Weekday headers -->
-        <div class="mb-1 grid grid-cols-7 gap-0.5 text-center">
-          <span v-for="wd in WEEKDAYS" :key="wd" class="py-1 text-body-large font-medium text-on-surface">
-            {{ wd }}
-          </span>
-        </div>
-
-        <!-- Days grid -->
-        <div class="grid grid-cols-7 gap-0.5">
-          <button
-            v-for="(day, i) in calendarDays"
-            :key="i"
-            type="button"
-            class="flex h-10 w-full items-center justify-center rounded-full text-body-medium transition-colors duration-100"
-            :class="[
-              day.disabled
-                ? 'cursor-not-allowed text-on-surface/25'
-                : day.iso === selected
-                  ? 'bg-primary text-on-primary'
-                  : day.iso === todayIso
-                    ? 'border border-primary text-primary cursor-pointer hover:bg-primary/8'
-                    : day.current
-                      ? 'cursor-pointer text-on-surface hover:bg-on-surface/8'
-                      : 'cursor-pointer text-on-surface-variant/50 hover:bg-on-surface/8',
-            ]"
-            :disabled="day.disabled"
-            @click="selectDay(day)"
-          >
-            {{ day.date }}
-          </button>
-        </div>
-
-        <!-- Year grid, over the days and as tall as them -->
-        <MYearGrid
-          :open="yearPicker"
-          :years="years"
-          :view-year="viewDate.getFullYear()"
-          :locale="resolvedLocale"
-          :label="locale.dateSwitchToYear"
-          @pick="pickYear"
-        />
-      </div>
+      <MCalendarMonth
+        v-model:view="viewDate"
+        :start="selected"
+        :min="min"
+        :max="max"
+        :year-range="yearRange"
+        :locale="resolvedLocale"
+        @pick="selectDay"
+      />
     </div>
 
     <!-- Input mode -->

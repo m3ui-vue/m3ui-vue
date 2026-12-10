@@ -9,13 +9,10 @@ import { computed, ref, watch } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
-import MIconButton from './MIconButton.vue'
-import MMonthYearButton from './_MMonthYearButton.vue'
-import MYearGrid from './_MYearGrid.vue'
+import MCalendarMonth from './_MCalendarMonth.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
 import { useDropdownPopup } from '../composables/_useDropdownPopup'
-import { isoDate as fmt, useCalendarMonth } from '../composables/_useCalendarMonth'
 import { OUTLINED_FLOATED_LABEL, vOverflowTitle } from '../composables/_fieldLayout'
 
 export interface DateRange {
@@ -110,7 +107,6 @@ const open = ref(false)
 const triggerEl = ref<HTMLElement | null>(null)
 const panelEl = ref<HTMLElement | null>(null)
 const picking = ref<'start' | 'end'>('start')
-const hovered = ref<string | null>(null)
 const { resolvedFieldBg } = useFieldBg(triggerEl, () => props.fieldBg)
 
 const viewDate = ref(
@@ -120,52 +116,20 @@ watch(() => props.modelValue.start, (v) => {
   if (v) viewDate.value = new Date(v + 'T00:00:00')
 })
 
-// Weekday names, the month's title and its six-week grid, shared with the other date pickers
-const { weekdays: WEEKDAYS, monthLabel, days: calendarDays, isOutOfRange: isOOR, prevMonth, nextMonth, years, showYear } = useCalendarMonth(viewDate, {
-  locale: () => resolvedLocale.value,
-  min: () => props.min,
-  max: () => props.max,
-  yearRange: () => props.yearRange,
-})
-
-// Compose's YearPicker: the month's title is a menu button that lays a 3-column grid of years over the days; a
-// year shows that year with the same month and goes back to the days
-const yearPicker = ref(false)
-const yearToggle = ref<InstanceType<typeof MMonthYearButton>>()
-watch(open, () => { yearPicker.value = false })
-
-function pickYear(year: number) {
-  showYear(year)
-  yearPicker.value = false
-  yearToggle.value?.focus()
-}
-
-const todayIso = fmt(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())
-
-function selectDay(day: typeof calendarDays.value[0]) {
-  if (day.disabled) return
+function selectDay(iso: string) {
   if (picking.value === 'start') {
-    emit('update:modelValue', { start: day.iso, end: null })
+    emit('update:modelValue', { start: iso, end: null })
     picking.value = 'end'
   } else {
     const s = props.modelValue.start!
-    if (day.iso < s) {
-      emit('update:modelValue', { start: day.iso, end: null })
+    if (iso < s) {
+      emit('update:modelValue', { start: iso, end: null })
     } else {
-      emit('update:modelValue', { start: s, end: day.iso })
+      emit('update:modelValue', { start: s, end: iso })
       picking.value = 'start'
       open.value = false
     }
   }
-}
-
-function isInRange(iso: string) {
-  const { start, end } = props.modelValue
-  const effectiveEnd = end ?? hovered.value
-  if (!start || !effectiveEnd) return false
-  const lo = start < effectiveEnd ? start : effectiveEnd
-  const hi = start < effectiveEnd ? effectiveEnd : start
-  return iso > lo && iso < hi
 }
 
 const displayValue = computed(() => {
@@ -261,62 +225,20 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
             {{ picking === 'start' ? (pickStartText ?? localeStrings.pickStart) : (pickEndText ?? localeStrings.pickEnd) }}
           </p>
 
-          <div class="mb-3 flex h-10 items-center justify-between">
-            <MMonthYearButton
-              ref="yearToggle"
-              :label="monthLabel"
-              :expanded="yearPicker"
-              :action="yearPicker ? localeStrings.dateSwitchToDay : localeStrings.dateSwitchToYear"
-              @toggle="yearPicker = !yearPicker"
-            />
-            <div v-if="!yearPicker" class="flex">
-              <MIconButton icon="chevron_left" :label="prevMonthLabel ?? localeStrings.previousMonth" :size="36" @click="prevMonth" />
-              <MIconButton icon="chevron_right" :label="nextMonthLabel ?? localeStrings.nextMonth" :size="36" @click="nextMonth" />
-            </div>
-          </div>
-
-          <div class="relative">
-            <div class="mb-1 grid grid-cols-7 gap-0.5 text-center">
-              <span v-for="wd in WEEKDAYS" :key="wd" class="py-1 text-body-large font-medium text-on-surface">{{ wd }}</span>
-            </div>
-
-            <div class="grid grid-cols-7 gap-0.5">
-              <button
-                v-for="(day, i) in calendarDays"
-                :key="i"
-                type="button"
-                class="flex h-10 w-full items-center justify-center text-body-medium transition-colors duration-100"
-                :class="[
-                  day.disabled
-                    ? 'cursor-not-allowed text-on-surface/25 rounded-full'
-                    : day.iso === modelValue.start || day.iso === modelValue.end
-                      ? 'bg-primary text-on-primary rounded-full'
-                      : isInRange(day.iso)
-                        ? 'bg-primary/12 text-on-surface cursor-pointer'
-                        : day.iso === todayIso
-                          ? 'border border-primary text-primary rounded-full cursor-pointer hover:bg-primary/8'
-                          : day.current
-                            ? 'cursor-pointer text-on-surface rounded-full hover:bg-on-surface/8'
-                            : 'cursor-pointer text-on-surface-variant/50 rounded-full hover:bg-on-surface/8',
-                ]"
-                :disabled="day.disabled"
-                @mouseenter="picking === 'end' && (hovered = day.iso)"
-                @click="selectDay(day)"
-              >
-                {{ day.date }}
-              </button>
-            </div>
-
-            <!-- Year grid, over the days and as tall as them -->
-            <MYearGrid
-              :open="yearPicker"
-              :years="years"
-              :view-year="viewDate.getFullYear()"
-              :locale="resolvedLocale"
-              :label="localeStrings.dateSwitchToYear"
-              @pick="pickYear"
-            />
-          </div>
+          <MCalendarMonth
+            v-model:view="viewDate"
+            :start="modelValue.start"
+            :end="modelValue.end"
+            :preview="picking === 'end'"
+            :min="min"
+            :max="max"
+            :year-range="yearRange"
+            :locale="resolvedLocale"
+            :prev-label="prevMonthLabel"
+            :next-label="nextMonthLabel"
+            nav-class="mb-3"
+            @pick="selectDay"
+          />
         </div>
       </Transition>
     </MPortal>

@@ -9,13 +9,10 @@ import { computed, ref, watch } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
-import MIconButton from './MIconButton.vue'
-import MMonthYearButton from './_MMonthYearButton.vue'
-import MYearGrid from './_MYearGrid.vue'
+import MCalendarMonth from './_MCalendarMonth.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import { useLocale } from '../composables/useLocale'
 import { useDropdownPopup } from '../composables/_useDropdownPopup'
-import { useCalendarMonth } from '../composables/_useCalendarMonth'
 import { OUTLINED_FLOATED_LABEL, vOverflowTitle } from '../composables/_fieldLayout'
 
 const props = defineProps<{
@@ -106,29 +103,8 @@ watch(() => props.modelValue, (v) => {
   if (v) viewDate.value = new Date(v + 'T00:00:00')
 })
 
-// Weekday names, the month's title and its six-week grid, shared with the other date pickers
-const { weekdays: WEEKDAYS, monthLabel, days: calendarDays, isOutOfRange, prevMonth, nextMonth, isToday, years, showYear } = useCalendarMonth(viewDate, {
-  locale: () => resolvedLocale.value,
-  min: () => props.min,
-  max: () => props.max,
-  yearRange: () => props.yearRange,
-})
-
-// Compose's YearPicker: the month's title is a menu button that lays a 3-column grid of years over the days; a
-// year shows that year with the same month and goes back to the days
-const yearPicker = ref(false)
-const yearToggle = ref<InstanceType<typeof MMonthYearButton>>()
-watch(open, () => { yearPicker.value = false })
-
-function pickYear(year: number) {
-  showYear(year)
-  yearPicker.value = false
-  yearToggle.value?.focus()
-}
-
-function selectDay(day: typeof calendarDays.value[0]) {
-  if (day.disabled) return
-  emit('update:modelValue', day.iso)
+function selectDay(iso: string) {
+  emit('update:modelValue', iso)
   open.value = false
 }
 
@@ -222,64 +198,18 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
           class="fixed z-500 w-[360px] rounded-[28px] bg-surface-container-high p-4 shadow-elevation-3"
           :style="dropPos"
         >
-          <!-- Header -->
-          <div class="mb-3 flex h-10 items-center justify-between">
-            <MMonthYearButton
-              ref="yearToggle"
-              :label="monthLabel"
-              :expanded="yearPicker"
-              :action="yearPicker ? localeStrings.dateSwitchToDay : localeStrings.dateSwitchToYear"
-              @toggle="yearPicker = !yearPicker"
-            />
-            <div v-if="!yearPicker" class="flex">
-              <MIconButton icon="chevron_left" :label="prevMonthLabel ?? localeStrings.previousMonth" :size="36" @click="prevMonth" />
-              <MIconButton icon="chevron_right" :label="nextMonthLabel ?? localeStrings.nextMonth" :size="36" @click="nextMonth" />
-            </div>
-          </div>
-
-          <div class="relative">
-            <!-- Weekday headers -->
-            <div class="mb-1 grid grid-cols-7 gap-0.5 text-center">
-              <span v-for="wd in WEEKDAYS" :key="wd" class="py-1 text-body-large font-medium text-on-surface">
-                {{ wd }}
-              </span>
-            </div>
-
-            <!-- Days grid -->
-            <div class="grid grid-cols-7 gap-0.5">
-              <button
-                v-for="(day, i) in calendarDays"
-                :key="i"
-                type="button"
-                class="flex h-10 w-full items-center justify-center rounded-full text-body-medium transition-colors duration-100"
-                :class="[
-                  day.disabled
-                    ? 'cursor-not-allowed text-on-surface/25'
-                    : day.iso === modelValue
-                      ? 'bg-primary text-on-primary'
-                      : isToday(day.iso)
-                        ? 'border border-primary text-primary cursor-pointer hover:bg-primary/8'
-                        : day.current
-                          ? 'cursor-pointer text-on-surface hover:bg-on-surface/8'
-                          : 'cursor-pointer text-on-surface-variant/50 hover:bg-on-surface/8',
-                ]"
-                :disabled="day.disabled"
-                @click="selectDay(day)"
-              >
-                {{ day.date }}
-              </button>
-            </div>
-
-            <!-- Year grid, over the days and as tall as them -->
-            <MYearGrid
-              :open="yearPicker"
-              :years="years"
-              :view-year="viewDate.getFullYear()"
-              :locale="resolvedLocale"
-              :label="localeStrings.dateSwitchToYear"
-              @pick="pickYear"
-            />
-          </div>
+          <MCalendarMonth
+            v-model:view="viewDate"
+            :start="modelValue"
+            :min="min"
+            :max="max"
+            :year-range="yearRange"
+            :locale="resolvedLocale"
+            :prev-label="prevMonthLabel"
+            :next-label="nextMonthLabel"
+            nav-class="mb-3"
+            @pick="selectDay"
+          />
         </div>
       </Transition>
     </MPortal>

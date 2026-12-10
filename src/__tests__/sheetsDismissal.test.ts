@@ -229,6 +229,88 @@ describe('MSideSheet (MDC-Android SideSheetBehavior / Widget.Material3.SideSheet
   })
 })
 
+describe('MSideSheet drags from anywhere on it by touch (SideSheetBehavior: ViewDragHelper captures the whole sheet)', () => {
+  // A drag by `pointerType` from `el` (bubbling up to the sheet): dx/dy in px, over a few 16ms moves
+  function swipe(el: Element, pointerType: string, dx: number, dy = 0) {
+    const ev = (type: string, x: number, y: number) =>
+      el.dispatchEvent(new PointerEvent(type, { clientX: 100 + x, clientY: 300 + y, pointerId: 7, pointerType, isPrimary: true, bubbles: true }))
+    ev('pointerdown', 0, 0)
+    for (let i = 1; i <= 4; i++) {
+      vi.advanceTimersByTime(16)
+      ev('pointermove', (dx * i) / 4, (dy * i) / 4)
+    }
+    ev('pointerup', dx, dy)
+  }
+  const body = () => document.querySelector<HTMLElement>('.body')!
+
+  it('a horizontal touch drag on the content dismisses the sheet', async () => {
+    const w = open(MSideSheet)
+    await settle()
+    swipe(body(), 'touch', 200)
+    expect(w.emitted('update:modelValue')?.[0]).toEqual([false])
+    w.unmount()
+  })
+
+  it('follows the finger once past the touch slop, and a pen drags it too', async () => {
+    const w = open(MSideSheet)
+    await settle()
+    const el = body()
+    const ev = (type: string, x: number, y = 0) =>
+      el.dispatchEvent(new PointerEvent(type, { clientX: 100 + x, clientY: 300 + y, pointerId: 3, pointerType: 'pen', isPrimary: true, bubbles: true }))
+    ev('pointerdown', 0)
+    vi.advanceTimersByTime(16)
+    ev('pointermove', 10) // past the 8px slop: captured here, no jump
+    vi.advanceTimersByTime(16)
+    ev('pointermove', 74) // 64px on: 64 / 320 = 20%
+    expect(panel()!.style.transform).toBe('translateX(20%)')
+    w.unmount()
+  })
+
+  it('a mostly vertical touch move is the content\'s scroll, not a drag', async () => {
+    const w = open(MSideSheet)
+    await settle()
+    swipe(body(), 'touch', 120, 200)
+    expect(w.emitted('update:modelValue')).toBeUndefined()
+    expect(panel()!.style.transform).toBe('translateX(0%)')
+    w.unmount()
+  })
+
+  it('a mouse drag on the content selects text instead (the mouse drags from the inner edge)', async () => {
+    const w = open(MSideSheet)
+    await settle()
+    swipe(body(), 'mouse', 200)
+    expect(w.emitted('update:modelValue')).toBeUndefined()
+    w.unmount()
+  })
+
+  it('fields and data-sheet-no-drag keep their own gestures; swipeEnabled false turns it off', async () => {
+    let w = mount(MSideSheet, {
+      props: { modelValue: true },
+      slots: { default: '<input class="field" /><div data-sheet-no-drag><span class="own">x</span></div>' },
+      attachTo: document.body,
+      global: { stubs: { transition: false } },
+    })
+    await settle()
+    swipe(document.querySelector('.field')!, 'touch', 200)
+    swipe(document.querySelector('.own')!, 'touch', 200)
+    expect(w.emitted('update:modelValue')).toBeUndefined()
+    w.unmount()
+    w = open(MSideSheet, { swipeEnabled: false })
+    await settle()
+    swipe(body(), 'touch', 200)
+    expect(w.emitted('update:modelValue')).toBeUndefined()
+    w.unmount()
+  })
+
+  it('the sheet and its scroll container let the browser scroll vertically only (touch-action: pan-y)', async () => {
+    const w = open(MSideSheet)
+    await settle()
+    expect(dialog()!.classList.contains('touch-pan-y')).toBe(true)
+    expect(body().parentElement!.classList.contains('touch-pan-y')).toBe(true)
+    w.unmount()
+  })
+})
+
 describe('MBottomSheetScaffold handle', () => {
   it('handle false hides the drag handle', () => {
     const w = mount(MBottomSheetScaffold, { props: { handle: false }, slots: { sheet: 'S' }, attachTo: document.body })

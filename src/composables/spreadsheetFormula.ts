@@ -250,6 +250,12 @@ function numbers(args: Arg[]): number[] {
   return out
 }
 const flat = (args: Arg[]): Val[] => args.flatMap((a) => (Array.isArray(a) ? a : [a]))
+/** AND / OR's values: a range's blank and text cells are skipped (as in Excel and Sheets), none left is #VALUE! */
+function logicals(args: Arg[]): Val[] {
+  const out = args.flatMap((a) => (Array.isArray(a) ? a.filter((v) => v != null && typeof v !== 'string') : [a]))
+  if (!out.length) throw new FormulaError('#VALUE!')
+  return out
+}
 const scalar = (a: Arg | undefined): Val => {
   if (a === undefined) throw new FormulaError('#VALUE!')
   if (Array.isArray(a)) throw new FormulaError('#VALUE!')
@@ -294,8 +300,8 @@ export const spreadsheetFunctions: Record<string, SpreadsheetFunction> = {
   INT: (a) => Math.floor(num(scalar(a[0]))),
   IF: (a) => (bool(scalar(a[0])) ? (a[1] === undefined ? true : scalar(a[1])) : (a[2] === undefined ? false : scalar(a[2]))),
   IFERROR: (a) => { const v = a[0]; return v instanceof FormulaError ? scalar(a[1]) : scalar(v) },
-  AND: (a) => flat(a).every((v) => bool(v)),
-  OR: (a) => flat(a).some((v) => bool(v)),
+  AND: (a) => logicals(a).every((v) => bool(v)),
+  OR: (a) => logicals(a).some((v) => bool(v)),
   NOT: (a) => !bool(scalar(a[0])),
   CONCAT: (a) => flat(a).map(str).join(''),
   CONCATENATE: (a) => flat(a).map(str).join(''),

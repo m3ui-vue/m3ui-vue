@@ -56,3 +56,19 @@ describe('MButtonGroup', () => {
     expect(buttons.map((el) => el.style.width)).toEqual(['', '', ''])
   })
 })
+
+describe('MButtonGroup selected icon', () => {
+  const icon = (b: { find: (s: string) => { exists: () => boolean; text: () => string; attributes: (n: string) => string | undefined } }) => b.find('.material-symbols-outlined')
+  it('no ✓ by default: the icon filled, or checkedIcon; checkmark brings the ✓ back', async () => {
+    const options = [{ value: 'a', label: 'A', icon: 'work' }, { value: 'b', label: 'B', icon: 'home', checkedIcon: 'cottage' }, { value: 'c', label: 'C' }]
+    const w = mount(MButtonGroup, { props: { modelValue: ['a', 'b', 'c'], multiSelect: true, options } })
+    const [a, b, c] = w.findAll('button')
+    expect(icon(a!).text()).toBe('work')
+    expect(icon(a!).attributes('style') ?? '').toContain("'FILL' 1")
+    expect(icon(b!).text()).toBe('cottage')
+    expect(icon(c!).exists()).toBe(false)
+    await w.setProps({ checkmark: true })
+    expect(w.findAll('button').map((x) => icon(x).text())).toEqual(['check', 'check', 'check'])
+    w.unmount()
+  })
+})

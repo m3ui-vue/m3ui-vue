@@ -3,6 +3,8 @@ export interface ButtonGroupOption<T = unknown> {
   value: T
   label?: string
   icon?: string
+  /** Icon while selected (default: `icon`, filled) */
+  checkedIcon?: string
   disabled?: boolean
 }
 </script>
@@ -40,6 +42,11 @@ const props = withDefaults(defineProps<{
   color?: 'primary' | 'secondary' | 'tertiary'
   /** Any CSS color for the press ripple; defaults to the button's content color */
   rippleColor?: string
+  /**
+   * A ✓ in place of the icon of a selected button, as the older segmented buttons did. Off by default: like
+   * Compose's ToggleButtons, a selected button shows its `checkedIcon`, or its icon filled
+   */
+  checkmark?: boolean
 }>(), {
   variant: 'standard',
   size: 'sm',
@@ -239,12 +246,13 @@ useSpring(
       @pointercancel="onPointerUp"
       @click="toggle(opt)"
     >
+      <MIcon v-if="checkmark && isSelected(opt.value)" name="check" :size="s.check" />
       <MIcon
-        v-if="isSelected(opt.value)"
-        name="check"
-        :size="s.check"
+        v-else-if="opt.icon || (opt.checkedIcon && isSelected(opt.value))"
+        :name="(isSelected(opt.value) && opt.checkedIcon) || opt.icon!"
+        :filled="isSelected(opt.value)"
+        :size="s.icon"
       />
-      <MIcon v-else-if="opt.icon" :name="opt.icon" :size="s.icon" />
       <span v-if="opt.label">{{ opt.label }}</span>
     </button>
   </div>

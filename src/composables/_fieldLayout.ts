@@ -59,18 +59,126 @@ export interface FieldLabelOptions {
   color: string
   /** A shorter box (MTextField's `density`): a floated filled label sits higher. Default 56px */
   density?: 'default' | 'comfortable' | 'compact'
+  /** Alignment of the floated (minimized) label. Default start */
+  align?: FieldLabelAlign
+  /** Alignment of the expanded label (resting in the box). Default start */
+  expandedAlign?: FieldLabelAlign
+}
+
+/** Horizontal alignment of a label (Compose's TextFieldLabelPosition `minimizedAlignment` / `expandedAlignment` / `Above(alignment)`) */
+export type FieldLabelAlign = 'start' | 'center' | 'end'
+
+/** Where the label sits (Compose's TextFieldLabelPosition): inside the box, cut into the outlined border, or above the box */
+export type FieldLabelPosition = 'inside' | 'cutout' | 'above'
+
+/** The label alignment props every field has, documented once (API.md reads them from here) */
+export interface FieldLabelAlignProps {
+  /**
+   * Horizontal alignment of the label while it's small: floated (inside the box or on the outlined border), always
+   * minimized, or `labelPosition="above"` (Compose's TextFieldLabelPosition `minimizedAlignment` / `Above(alignment)`).
+   * Default `'start'`
+   */
+  labelAlignment?: 'start' | 'center' | 'end'
+  /** Horizontal alignment of the label while it rests large in the empty, unfocused box (Compose's `expandedAlignment`). Default `'start'` */
+  labelExpandedAlignment?: 'start' | 'center' | 'end'
+}
+
+/**
+ * The look props a component built on fields (MAddressField, MCronField, MCreditCardInput…) passes on to them,
+ * documented once; `fieldLookBindings()` picks them for a `v-bind` on each inner field
+ */
+export interface FieldLookProps extends FieldLabelAlignProps {
+  /** The expressive look (Compose's `roundedShape` + `tonalColors()`): 12dp corners all round; filled on `surface-container` with no indicator line, outlined with an `outline-variant` border and its label inside the box */
+  tonal?: boolean
+  /**
+   * Where the label sits (Compose's TextFieldLabelPosition): `'inside'` the box (filled's default, and a tonal outlined
+   * field's), `'cutout'` into the outlined border (outlined's default), or `'above'` the box, always small
+   */
+  labelPosition?: 'inside' | 'cutout' | 'above'
+  /** Keeps the label small even when the field is empty and unfocused, so its placeholder shows (Compose's `isAlwaysMinimized`) */
+  labelAlwaysMinimized?: boolean
+}
+
+/** The FieldLookProps of `p` that are set, for `v-bind` on an inner field (unset ones leave the field's defaults) */
+export function fieldLookBindings(p: FieldLookProps): FieldLookProps {
+  const out: FieldLookProps = {}
+  if (p.tonal) out.tonal = true
+  if (p.labelPosition) out.labelPosition = p.labelPosition
+  if (p.labelAlwaysMinimized) out.labelAlwaysMinimized = true
+  if (p.labelAlignment) out.labelAlignment = p.labelAlignment
+  if (p.labelExpandedAlignment) out.labelExpandedAlignment = p.labelExpandedAlignment
+  return out
+}
+
+/** The field props of the dropdown pickers (MDatePicker, MDateRangePicker, MTimePicker, MColorPicker), documented once */
+export interface PickerFieldProps {
+  /**
+   * The field's box: `'outlined'` (default) or `'filled'` (on `surface-container-highest` with a bottom indicator, as
+   * Compose's TextField). With `tonal`, filled is the tonal box on `surface-container` with no indicator
+   */
+  variant?: 'filled' | 'outlined'
+  /**
+   * Where the label sits, always small (the field has no text to type): `'cutout'` into the outlined border (outlined's
+   * default), `'inside'` the box (filled's and tonal's default), or `'above'` the box (Compose's TextFieldLabelPosition)
+   */
+  labelPosition?: 'inside' | 'cutout' | 'above'
+  /** Horizontal alignment of the label (Compose's `minimizedAlignment` / `Above(alignment)`). Default `'start'` */
+  labelAlignment?: 'start' | 'center' | 'end'
+}
+
+// Literal class names (Tailwind only sees complete strings). An inside label spans the box between its insets, so its
+// text aligns; a label cut into the outlined border shrinks to its text, so its margins place it between the 16dp
+// paddings (Compose aligns the minimized label in `width - startPadding - endPadding`, whatever the icons)
+const TEXT_ALIGN: Record<FieldLabelAlign, string> = { start: 'text-start', center: 'text-center', end: 'text-end' }
+const PEER_TEXT_ALIGN: Record<FieldLabelAlign, string> = {
+  start: 'peer-focus:text-start peer-[&:not(:placeholder-shown)]:text-start',
+  center: 'peer-focus:text-center peer-[&:not(:placeholder-shown)]:text-center',
+  end: 'peer-focus:text-end peer-[&:not(:placeholder-shown)]:text-end',
+}
+const CUTOUT_ALIGN: Record<Exclude<FieldLabelAlign, 'start'>, string> = {
+  center: 'start-3 end-3 w-fit mx-auto max-w-[calc(100%-1.5rem)]',
+  end: 'start-3 end-3 w-fit ms-auto max-w-[calc(100%-1.5rem)]',
+}
+const PEER_CUTOUT_ALIGN: Record<Exclude<FieldLabelAlign, 'start'>, string> = {
+  center:
+    'peer-focus:start-3 peer-focus:end-3 peer-focus:w-fit peer-focus:mx-auto peer-focus:max-w-[calc(100%-1.5rem)] ' +
+    'peer-[&:not(:placeholder-shown)]:start-3 peer-[&:not(:placeholder-shown)]:end-3 peer-[&:not(:placeholder-shown)]:w-fit peer-[&:not(:placeholder-shown)]:mx-auto peer-[&:not(:placeholder-shown)]:max-w-[calc(100%-1.5rem)]',
+  end:
+    'peer-focus:start-3 peer-focus:end-3 peer-focus:w-fit peer-focus:ms-auto peer-focus:max-w-[calc(100%-1.5rem)] ' +
+    'peer-[&:not(:placeholder-shown)]:start-3 peer-[&:not(:placeholder-shown)]:end-3 peer-[&:not(:placeholder-shown)]:w-fit peer-[&:not(:placeholder-shown)]:ms-auto peer-[&:not(:placeholder-shown)]:max-w-[calc(100%-1.5rem)]',
+}
+
+/**
+ * Alignment classes for a label that's always floated (the picker triggers): `inside` for a label inside the box
+ * (filled, tonal), `cutout` for one on the outlined border. Empty for start, the default
+ */
+export function floatedLabelAlignClasses(position: 'inside' | 'cutout', align: FieldLabelAlign | undefined): string {
+  if (!align || align === 'start') return ''
+  return position === 'inside' ? TEXT_ALIGN[align] : CUTOUT_ALIGN[align]
+}
+
+/** Alignment of a label above the box (Compose's `TextFieldLabelPosition.Above(alignment)`) */
+export function aboveLabelAlignClass(align: FieldLabelAlign | undefined): string {
+  return align && align !== 'start' ? TEXT_ALIGN[align] : ''
 }
 
 export function fieldLabelClasses(o: FieldLabelOptions): string {
   const outlined = o.variant === 'outlined'
+  const align = o.align ?? 'start'
+  const expandedAlign = o.expandedAlign ?? 'start'
   const left = o.leading ? (outlined ? 'start-11' : 'start-12') : outlined ? 'start-3' : 'start-4'
   const base = ['pointer-events-none absolute truncate transition-all duration-200', left, o.right]
   const rest = outlined ? 'top-1/2 -translate-y-1/2 text-body-large' : 'top-[53%] -translate-y-1/2 text-body-large'
+  const restAlign = expandedAlign === 'start' ? '' : TEXT_ALIGN[expandedAlign]
 
   if (o.floated === 'peer') {
     // Literal class names (Tailwind only sees complete strings)
     const floatedPeer = outlined
-      ? o.leading
+      ? align !== 'start'
+        ? 'peer-focus:-top-2.5 peer-focus:translate-y-0 peer-focus:text-label-small peer-focus:bg-[var(--field-bg)] peer-focus:px-1 ' +
+          'peer-[&:not(:placeholder-shown)]:-top-2.5 peer-[&:not(:placeholder-shown)]:translate-y-0 peer-[&:not(:placeholder-shown)]:text-label-small peer-[&:not(:placeholder-shown)]:bg-[var(--field-bg)] peer-[&:not(:placeholder-shown)]:px-1 ' +
+          PEER_CUTOUT_ALIGN[align]
+        : o.leading
         ? 'peer-focus:-top-2.5 peer-focus:translate-y-0 peer-focus:text-label-small peer-focus:end-auto peer-focus:max-w-[calc(100%-3.5rem)] peer-focus:bg-[var(--field-bg)] peer-focus:px-1 ' +
           'peer-[&:not(:placeholder-shown)]:-top-2.5 peer-[&:not(:placeholder-shown)]:translate-y-0 peer-[&:not(:placeholder-shown)]:text-label-small peer-[&:not(:placeholder-shown)]:end-auto peer-[&:not(:placeholder-shown)]:max-w-[calc(100%-3.5rem)] peer-[&:not(:placeholder-shown)]:bg-[var(--field-bg)] peer-[&:not(:placeholder-shown)]:px-1'
         : 'peer-focus:-top-2.5 peer-focus:translate-y-0 peer-focus:text-label-small peer-focus:end-auto peer-focus:max-w-[calc(100%-1.5rem)] peer-focus:bg-[var(--field-bg)] peer-focus:px-1 ' +
@@ -83,13 +191,19 @@ export function fieldLabelClasses(o: FieldLabelOptions): string {
             'peer-[&:not(:placeholder-shown)]:top-1 peer-[&:not(:placeholder-shown)]:translate-y-0 peer-[&:not(:placeholder-shown)]:text-label-small'
           : 'peer-focus:top-2 peer-focus:translate-y-0 peer-focus:text-label-small ' +
             'peer-[&:not(:placeholder-shown)]:top-2 peer-[&:not(:placeholder-shown)]:translate-y-0 peer-[&:not(:placeholder-shown)]:text-label-small'
-    return [...base, rest, floatedPeer, o.color].join(' ')
+    // An inside label keeps its insets floated: its text aligns (classes only when the two alignments differ)
+    const insideAlign = !outlined && align !== expandedAlign ? PEER_TEXT_ALIGN[align] : ''
+    return [...base, rest, restAlign, floatedPeer, insideAlign, o.color].filter(Boolean).join(' ')
   }
 
+  if (o.floated && outlined && align !== 'start') {
+    // Placed by CUTOUT_ALIGN's own insets, not the expanded label's
+    return ['pointer-events-none absolute truncate transition-all duration-200', `-top-2.5 translate-y-0 text-label-small bg-[var(--field-bg)] px-1 ${CUTOUT_ALIGN[align]}`, o.color].join(' ')
+  }
   const floated = outlined
     ? `-top-2.5 translate-y-0 text-label-small bg-[var(--field-bg)] px-1 end-auto ${o.leading ? 'max-w-[calc(100%-3.5rem)]' : 'max-w-[calc(100%-1.5rem)]'}`
-    : `${o.density === 'compact' ? 'top-0.5' : o.density === 'comfortable' ? 'top-1' : 'top-2'} translate-y-0 text-label-small`
-  return [...base, o.floated ? floated : rest, o.color].join(' ')
+    : `${o.density === 'compact' ? 'top-0.5' : o.density === 'comfortable' ? 'top-1' : 'top-2'} translate-y-0 text-label-small${align === 'start' ? '' : ` ${TEXT_ALIGN[align]}`}`
+  return [...base, o.floated ? floated : rest, o.floated ? '' : restAlign, o.color].filter(Boolean).join(' ')
 }
 
 /**
@@ -159,16 +273,37 @@ const DISABLED_FILLED_BG = 'bg-[color-mix(in_srgb,var(--color-on-surface)_4%,var
 const DISABLED_FILLED_BG_CSS = 'disabled:bg-[color-mix(in_srgb,var(--color-on-surface)_4%,var(--color-surface-container-highest))]'
 
 // Literal class names, per CSS state (Tailwind only sees complete strings). Filled fields color their bottom
-// border only (`border-b-*`), so a multiline field's transparent top band (MTextField) stays transparent
+// border only (`border-b-*`), so a multiline field's transparent top band (MTextField) stays transparent.
+// The focused indicator's second dp is an inset shadow inside the 1dp border, not a wider border: Compose draws the
+// indicator over the container without laying anything out, so a box with an auto height (chips, multiline) must
+// not grow 1-2px on focus (MMultiAutocomplete, MTagInput, MMultiSelect did)
 const ACTIVE_OUTLINED: Record<Exclude<FieldActive, boolean>, [ok: string, error: string]> = {
-  focus: ['focus:border-2 focus:border-primary', 'focus:border-2 focus:border-error'],
-  'focus-within': ['focus-within:border-2 focus-within:border-primary', 'focus-within:border-2 focus-within:border-error'],
-  'focus-visible': ['focus-visible:border-2 focus-visible:border-primary', 'focus-visible:border-2 focus-visible:border-error'],
+  focus: ['focus:border-primary focus:shadow-[inset_0_0_0_1px_var(--color-primary)]', 'focus:border-error focus:shadow-[inset_0_0_0_1px_var(--color-error)]'],
+  'focus-within': ['focus-within:border-primary focus-within:shadow-[inset_0_0_0_1px_var(--color-primary)]', 'focus-within:border-error focus-within:shadow-[inset_0_0_0_1px_var(--color-error)]'],
+  'focus-visible': ['focus-visible:border-primary focus-visible:shadow-[inset_0_0_0_1px_var(--color-primary)]', 'focus-visible:border-error focus-visible:shadow-[inset_0_0_0_1px_var(--color-error)]'],
 }
 const ACTIVE_FILLED: Record<Exclude<FieldActive, boolean>, [ok: string, error: string]> = {
-  focus: ['focus:border-b-2 focus:border-b-primary', 'focus:border-b-2 focus:border-b-error'],
-  'focus-within': ['focus-within:border-b-2 focus-within:border-b-primary', 'focus-within:border-b-2 focus-within:border-b-error'],
-  'focus-visible': ['focus-visible:border-b-2 focus-visible:border-b-primary', 'focus-visible:border-b-2 focus-visible:border-b-error'],
+  focus: ['focus:border-b-primary focus:shadow-[inset_0_-1px_0_0_var(--color-primary)]', 'focus:border-b-error focus:shadow-[inset_0_-1px_0_0_var(--color-error)]'],
+  'focus-within': ['focus-within:border-b-primary focus-within:shadow-[inset_0_-1px_0_0_var(--color-primary)]', 'focus-within:border-b-error focus-within:shadow-[inset_0_-1px_0_0_var(--color-error)]'],
+  'focus-visible': ['focus-visible:border-b-primary focus-visible:shadow-[inset_0_-1px_0_0_var(--color-primary)]', 'focus-visible:border-b-error focus-visible:shadow-[inset_0_-1px_0_0_var(--color-error)]'],
+}
+const FOCUSED_OUTLINED: [ok: string, error: string] = [
+  'border-primary shadow-[inset_0_0_0_1px_var(--color-primary)]',
+  'border-error shadow-[inset_0_0_0_1px_var(--color-error)]',
+]
+const FOCUSED_FILLED: [ok: string, error: string] = [
+  'border-b-primary shadow-[inset_0_-1px_0_0_var(--color-primary)]',
+  'border-b-error shadow-[inset_0_-1px_0_0_var(--color-error)]',
+]
+
+/**
+ * Vertical padding of a box whose height follows its content (a row of chips and an input: MMultiSelect,
+ * MMultiAutocomplete, MTagInput), for `_MFieldShell`'s `padding`. A 24px row (a body-large input; 20px chips center in
+ * it) sits where Compose puts the text: under the minimized label (8dp + 16dp) when the label floats, with 8dp
+ * below it counting the 1dp indicator, so one row stays 56px tall whether the label floats or the field is focused
+ */
+export function chipFieldPadding(floated: boolean): { outlined: string; filled: string } {
+  return { outlined: 'py-2', filled: floated ? 'pt-6 pb-[7px]' : 'pt-4 pb-[7px]' }
 }
 
 /**
@@ -222,7 +357,7 @@ export function fieldBoxClasses(o: FieldBoxOptions): string {
       return [shape, o.error ? 'border-error hover:border-on-error-container' : 'border-outline hover:border-on-surface', ACTIVE_OUTLINED.focus[o.error ? 1 : 0], 'disabled:border-on-surface/12'].join(' ')
     }
     if (o.disabled) return `${shape} border-on-surface/12`
-    if (o.active === true) return `${shape} ${o.error ? 'border-2 border-error' : 'border-2 border-primary'}`
+    if (o.active === true) return `${shape} ${FOCUSED_OUTLINED[o.error ? 1 : 0]}`
     const rest = o.error ? 'border-error hover:border-on-error-container' : 'border-outline hover:border-on-surface'
     return css ? `${shape} ${rest} ${ACTIVE_OUTLINED[css][o.error ? 1 : 0]}` : `${shape} ${rest}`
   }
@@ -237,7 +372,7 @@ export function fieldBoxClasses(o: FieldBoxOptions): string {
     ].join(' ')
   }
   if (o.disabled) return `rounded-t-xs border-b border-b-on-surface/38 ${DISABLED_FILLED_BG}`
-  if (o.active === true) return `${shape} ${o.error ? 'border-b-2 border-b-error' : 'border-b-2 border-b-primary'}`
+  if (o.active === true) return `${shape} ${FOCUSED_FILLED[o.error ? 1 : 0]}`
   const rest = o.error ? 'border-b-error hover:border-b-on-error-container' : 'border-b-on-surface-variant hover:border-b-on-surface'
   return css ? `${shape} ${rest} ${ACTIVE_FILLED[css][o.error ? 1 : 0]}` : `${shape} ${rest}`
 }

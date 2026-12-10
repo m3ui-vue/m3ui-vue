@@ -10,10 +10,11 @@
 import { computed, onMounted } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MAutocomplete from './MAutocomplete.vue'
+import { fieldLookBindings, type FieldLookProps } from '../composables/_fieldLayout'
 import { useLocale } from '../composables/useLocale'
 
 const props = withDefaults(
-  defineProps<{
+  defineProps<FieldLookProps & {
     /** The IANA time zone name (v-model), or null */
     modelValue?: string | null
     /** Field label (the locale's "Time zone" by default) */
@@ -112,6 +113,7 @@ onMounted(() => {
     :options="options"
     :label="label ?? t.timeZone"
     :variant="variant"
+    v-bind="fieldLookBindings(props)"
     :mode="mode"
     :clearable="clearable"
     :hint="hint"

@@ -25,14 +25,14 @@ import { useLocale } from '../composables/useLocale'
 import { useFieldValidation } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import { useSplitAttrs } from '../composables/_splitAttrs'
-import { vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
+import { vOverflowTitle, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
 import { REVEAL_DURATION, applyShownEdit, isSingleGlyph, maskText } from '../composables/_secureText'
 
 defineOptions({ inheritAttrs: false })
 
 const locale = useLocale()
 const props = withDefaults(
-  defineProps<{
+  defineProps<FieldLabelAlignProps & {
     /** Bound value (v-model) */
     modelValue: string | number;
     /** Field label */
@@ -254,7 +254,7 @@ const rightInset = computed<FieldEndInset>(() => (slots.trailing || props.cleara
 // The input's own look; the box (padding, border, shape), the label and the affixes come from _MFieldShell
 const inputClasses = computed(() => [
   "peer block w-full text-body-large text-on-surface outline-none",
-  "transition-[border-color,border-width] duration-150",
+  "transition-[border-color,box-shadow] duration-150",
   "disabled:cursor-not-allowed disabled:text-on-surface/38",
   hasError.value ? "caret-error" : "caret-primary",
   props.multiline
@@ -302,6 +302,8 @@ defineExpose({
     :tonal="tonal"
     :label-position="labelPosition"
     :label-always-minimized="labelAlwaysMinimized"
+    :label-alignment="labelAlignment"
+    :label-expanded-alignment="labelExpandedAlignment"
     :label="label"
     :required="required"
     :input-id="id"

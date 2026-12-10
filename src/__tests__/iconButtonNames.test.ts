@@ -114,7 +114,7 @@ describe('MSelect keyboard focus', () => {
     expect(combo.classes()).toContain('outline-none')
     expect(combo.classes()).not.toContain('border-primary')
     await combo.trigger('focus')
-    expect(combo.classes()).toEqual(expect.arrayContaining(['border-2', 'border-primary']))
+    expect(combo.classes()).toEqual(expect.arrayContaining(['border-primary', 'shadow-[inset_0_0_0_1px_var(--color-primary)]']))
     expect(wrapper.find('label').classes()).toContain('text-primary')
     await combo.trigger('blur')
     expect(combo.classes()).not.toContain('border-primary')

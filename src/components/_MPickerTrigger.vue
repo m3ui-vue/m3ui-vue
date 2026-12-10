@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * The field of the dropdown pickers (internal, not exported): MDatePicker, MDateRangePicker, MTimePicker and
- * MColorPicker. An outlined (or tonal) box that's a button opening the picker's panel or dialog, with its label always
- * floated (cut into the border, or inside the tonal box), a leading icon, the value or a placeholder, an optional
+ * MColorPicker. An outlined, filled or tonal box that's a button opening the picker's panel or dialog, with its label always
+ * floated (cut into the border, inside the box, or above it), a leading icon, the value or a placeholder, an optional
  * clear button and trailing content, and the error or hint below it.
  *
  * Not on _MFieldShell: the label never expands here (no input to follow, nothing to animate), the box is a button
@@ -10,20 +10,36 @@
  * slot, affixes and group measuring would add elements these fields don't have. It shares the look through
  * _fieldLayout (fieldBoxClasses, fieldLabelColor, the floated-label constants) and useFieldBg, as the shell does.
  *
- * Renders two roots (the box, then its message), so the picker keeps its own root element, listeners and attrs;
+ * Renders two or three roots (the label above the box when it sits there, the box, then its message), so the picker keeps its own root element, listeners and attrs;
  * `field` (the box's wrapper, the panel's anchor) and `button` are exposed.
  */
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import MIcon from './MIcon.vue'
 import { useFieldBg } from '../composables/useFieldBg'
-import { OUTLINED_FLOATED_LABEL, TONAL_FLOATED_LABEL, vOverflowTitle, fieldBoxClasses, fieldLabelColor } from '../composables/_fieldLayout'
+import {
+  OUTLINED_FLOATED_LABEL,
+  TONAL_FLOATED_LABEL,
+  vOverflowTitle,
+  aboveLabelAlignClass,
+  fieldBoxClasses,
+  fieldLabelColor,
+  floatedLabelAlignClasses,
+  type FieldLabelAlign,
+  type FieldLabelPosition,
+  type FieldVariant,
+} from '../composables/_fieldLayout'
 
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<{
   label?: string
   required?: boolean
+  /** The box: outlined (the pickers' default) or filled */
+  variant?: FieldVariant
   tonal?: boolean
+  /** Where the always-small label sits: cut into the outlined border, inside the box (filled's, tonal's), or above it */
+  labelPosition?: FieldLabelPosition
+  labelAlignment?: FieldLabelAlign
   disabled?: boolean
   /** Shows the error colors */
   error?: boolean
@@ -53,7 +69,18 @@ const props = withDefaults(defineProps<{
    * a focusable button that ignores the pointer
    */
   nativeDisabled?: boolean
-}>(), { gap: 2 })
+}>(), { gap: 2, variant: 'outlined' })
+
+// As _MFieldShell resolves it: Inside for a filled or tonal box, Cutout for an outlined one (a filled box has no border
+// to cut into)
+const labelPos = computed<FieldLabelPosition>(() => {
+  const p = props.labelPosition ?? (props.variant === 'outlined' && !props.tonal ? 'cutout' : 'inside')
+  return p === 'cutout' && props.variant !== 'outlined' ? 'inside' : p
+})
+const labelInside = computed(() => !!props.label && labelPos.value === 'inside')
+const labelColor = computed(() =>
+  fieldLabelColor({ variant: props.variant, tonal: props.tonal, disabled: !!props.disabled, error: !!props.error, active: !!props.open }),
+)
 
 const emit = defineEmits<{ toggle: []; clear: [] }>()
 
@@ -72,7 +99,14 @@ defineExpose({ field, button })
 </script>
 
 <template>
-  <div ref="field" class="group/field relative" :class="tonal ? '' : 'mt-2'" :style="tonal ? undefined : { '--field-bg': resolvedFieldBg }">
+  <!-- Label above the box (Compose's TextFieldLabelPosition.Above): 4dp in, and 4dp over it from the picker's gap-1 column -->
+  <label
+    v-if="label && labelPos === 'above'"
+    :class="['px-1 text-body-small transition-colors', aboveLabelAlignClass(labelAlignment), labelColor]"
+  >
+    {{ label }}<span v-if="required" class="text-error">&nbsp;*</span>
+  </label>
+  <div ref="field" class="group/field relative" :class="labelPos === 'cutout' ? 'mt-2' : ''" :style="labelPos === 'cutout' ? { '--field-bg': resolvedFieldBg } : undefined">
     <button
       ref="button"
       :aria-invalid="error || undefined"
@@ -86,16 +120,16 @@ defineExpose({ field, button })
         GAP[gap],
         'px-4 text-start text-body-large',
         nativeDisabled ? 'outline-none' : '',
-        'transition-[border-color,border-width] duration-150',
+        'transition-[border-color,box-shadow] duration-150',
         disabled ? (nativeDisabled ? 'cursor-not-allowed' : 'pointer-events-none cursor-not-allowed') : 'cursor-pointer',
-        fieldBoxClasses({ variant: 'outlined', tonal, disabled, error, active: nativeDisabled ? open || 'focus-visible' : open }),
+        fieldBoxClasses({ variant, tonal, disabled, error, active: nativeDisabled ? open || 'focus-visible' : open }),
       ]"
       @click="onClick"
     >
       <MIcon v-if="icon" :name="icon" :size="24" class="shrink-0" :class="disabled ? 'text-on-surface/38' : 'text-on-surface-variant'" />
       <slot v-else name="leading" />
-      <span v-overflow-title v-if="value || placeholder === undefined" class="min-w-0 truncate flex-1" :class="[valueClass, tonal && label ? 'pt-4' : '', disabled ? 'text-on-surface/38' : 'text-on-surface']">{{ value }}</span>
-      <span v-overflow-title v-else class="min-w-0 truncate flex-1" :class="[tonal && label ? 'pt-4' : '', disabled ? 'text-on-surface/38' : 'text-on-surface-variant']">{{ placeholder }}</span>
+      <span v-overflow-title v-if="value || placeholder === undefined" class="min-w-0 truncate flex-1" :class="[valueClass, labelInside ? 'pt-4' : '', disabled ? 'text-on-surface/38' : 'text-on-surface']">{{ value }}</span>
+      <span v-overflow-title v-else class="min-w-0 truncate flex-1" :class="[labelInside ? 'pt-4' : '', disabled ? 'text-on-surface/38' : 'text-on-surface-variant']">{{ placeholder }}</span>
       <MIcon
         v-if="clearable"
         name="close"
@@ -106,8 +140,13 @@ defineExpose({ field, button })
       <slot name="trailing" />
     </button>
     <label
-      v-if="label"
-      :class="[tonal ? `${TONAL_FLOATED_LABEL} ${LABEL_START[gap]}` : OUTLINED_FLOATED_LABEL, 'transition-colors', fieldLabelColor({ variant: 'outlined', tonal, disabled, error, active: open })]"
+      v-if="label && labelPos !== 'above'"
+      :class="[
+        labelInside ? `${TONAL_FLOATED_LABEL} ${LABEL_START[gap]}` : OUTLINED_FLOATED_LABEL,
+        floatedLabelAlignClasses(labelInside ? 'inside' : 'cutout', labelAlignment),
+        'transition-colors',
+        labelColor,
+      ]"
     >
       {{ label }}<span v-if="required" class="text-error">&nbsp;*</span>
     </label>

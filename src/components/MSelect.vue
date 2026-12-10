@@ -133,7 +133,7 @@ function closeModal() { modalOpen.value = false }
 const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-16' : 'end-10'))
 
 const triggerClasses = computed(() => [
-  'flex h-14 w-full min-w-0 items-center text-body-large outline-none transition-[border-color,border-width] duration-150',
+  'flex h-14 w-full min-w-0 items-center text-body-large outline-none transition-[border-color,box-shadow] duration-150',
   isDisabled.value ? 'cursor-not-allowed' : 'cursor-pointer',
 ].join(' '))
 // The box's padding by layout (the rest of the box, the label and the icon come from _MFieldShell)
@@ -166,6 +166,8 @@ watchEffect(() => {
     :tonal="tonal"
     :label-position="labelPosition"
     :label-always-minimized="labelAlwaysMinimized"
+    :label-alignment="labelAlignment"
+    :label-expanded-alignment="labelExpandedAlignment"
     :label="label"
     :required="required"
     :label-id="labelId"

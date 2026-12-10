@@ -30,6 +30,7 @@ import { computed, nextTick, onMounted, provide, reactive, ref, watch } from 'vu
 import { FORM_KEY, useFieldValidation, useFocusLeave, type FormContext } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MTextField from './MTextField.vue'
+import { fieldLookBindings, type FieldLookProps } from '../composables/_fieldLayout'
 import { useLocale } from '../composables/useLocale'
 import {
   detectCardBrand,
@@ -42,7 +43,7 @@ import {
 const locale = useLocale()
 
 const props = withDefaults(
-  defineProps<{
+  defineProps<FieldLookProps & {
     /** Card value (v-model) */
     modelValue: CreditCardValue
     /** Shows the card preview above the fields */
@@ -337,6 +338,7 @@ defineExpose({
           :model-value="formattedNumber"
           :label="locale.cardNumber"
           :variant="variant"
+          v-bind="fieldLookBindings(props)"
           :disabled="isDisabled"
           autocomplete="cc-number"
           leading-icon="credit_card"
@@ -351,6 +353,7 @@ defineExpose({
           :model-value="modelValue.name ?? ''"
           :label="locale.cardName"
           :variant="variant"
+          v-bind="fieldLookBindings(props)"
           :disabled="isDisabled"
           autocomplete="cc-name"
           :error="!!errors?.name"
@@ -365,6 +368,7 @@ defineExpose({
             :model-value="modelValue.expiry ?? ''"
             :label="locale.cardExpiry"
             :variant="variant"
+            v-bind="fieldLookBindings(props)"
             :disabled="isDisabled"
             autocomplete="cc-exp"
             :error="!!errorFor('expiry')"
@@ -378,6 +382,7 @@ defineExpose({
             :model-value="modelValue.cvc ?? ''"
             :label="locale.cardCvc"
             :variant="variant"
+            v-bind="fieldLookBindings(props)"
             :disabled="isDisabled"
             autocomplete="cc-csc"
             :error="!!errorFor('cvc')"

@@ -15,14 +15,14 @@ import MIcon from './MIcon.vue'
 import { useSplitAttrs } from '../composables/_splitAttrs'
 import { useDebounce } from '../composables/useDebounce'
 import { useLocale } from '../composables/useLocale'
-import { vOverflowTitle, type FieldEndInset} from '../composables/_fieldLayout'
+import { vOverflowTitle, chipFieldPadding, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
 
 const locale = useLocale()
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
-  defineProps<{
+  defineProps<FieldLabelAlignProps & {
     /** Array of tags (v-model) */
     modelValue: string[]
     /** Floating label text */
@@ -203,11 +203,11 @@ const rightInset = computed<FieldEndInset>(() => ('end-10'))
 
 const triggerClasses = computed(() => [
   'flex min-h-[56px] w-full min-w-0 items-center gap-1.5 flex-wrap',
-  'transition-[border-color,border-width] duration-150',
+  'transition-[border-color,box-shadow] duration-150',
   isDisabled.value ? 'cursor-not-allowed' : 'cursor-text',
 ].join(' '))
 // The box's padding by layout (the rest of the box, the label and the icon come from _MFieldShell)
-const shellPadding = computed(() => ({ outlined: 'py-2', filled: ['pb-2', hasValue.value || focused.value ? 'pt-7' : 'pt-4'].join(' ') }))
+const shellPadding = computed(() => chipFieldPadding(hasValue.value || focused.value || !!props.labelAlwaysMinimized))
 
 
 defineExpose({
@@ -243,6 +243,8 @@ watchEffect(() => {
     :tonal="tonal"
     :label-position="labelPosition"
     :label-always-minimized="labelAlwaysMinimized"
+    :label-alignment="labelAlignment"
+    :label-expanded-alignment="labelExpandedAlignment"
     :label="label"
     :required="required"
     :input-id="id"

@@ -15,19 +15,19 @@ describe('fieldBoxClasses', () => {
   it('outlined: 1dp outline, onSurface on hover, 2dp primary focused, 12% onSurface disabled', () => {
     const base = { variant: 'outlined' as const, disabled: false, error: false }
     has(fieldBoxClasses({ ...base, active: false }), 'rounded-xs', 'border', 'bg-transparent', 'border-outline', 'hover:border-on-surface')
-    has(fieldBoxClasses({ ...base, active: true }), 'border-2', 'border-primary')
+    has(fieldBoxClasses({ ...base, active: true }), 'border', 'border-primary', 'shadow-[inset_0_0_0_1px_var(--color-primary)]')
     has(fieldBoxClasses({ ...base, error: true, active: false }), 'border-error')
-    has(fieldBoxClasses({ ...base, error: true, active: true }), 'border-2', 'border-error')
+    has(fieldBoxClasses({ ...base, error: true, active: true }), 'border-error', 'shadow-[inset_0_0_0_1px_var(--color-error)]')
     const off = fieldBoxClasses({ ...base, disabled: true, active: true })
     has(off, 'border-on-surface/12')
-    lacks(off, 'border-2', 'hover:border-on-surface', 'border-primary')
+    lacks(off, 'border-2', 'hover:border-on-surface', 'border-primary', 'shadow-[inset_0_0_0_1px_var(--color-primary)]')
   })
 
   it('filled: bottom indicator on surfaceContainerHighest, 38% indicator and a 4% container disabled', () => {
     const base = { variant: 'filled' as const, disabled: false, error: false }
     has(fieldBoxClasses({ ...base, active: false }), 'rounded-t-xs', 'border-b', 'bg-surface-container-highest', 'border-b-on-surface-variant', 'hover:border-b-on-surface')
-    has(fieldBoxClasses({ ...base, active: true }), 'border-b-2', 'border-b-primary')
-    has(fieldBoxClasses({ ...base, error: true, active: true }), 'border-b-2', 'border-b-error')
+    has(fieldBoxClasses({ ...base, active: true }), 'border-b', 'border-b-primary', 'shadow-[inset_0_-1px_0_0_var(--color-primary)]')
+    has(fieldBoxClasses({ ...base, error: true, active: true }), 'border-b-error', 'shadow-[inset_0_-1px_0_0_var(--color-error)]')
     const off = fieldBoxClasses({ ...base, disabled: true, active: false })
     has(off, 'border-b-on-surface/38')
     expect(off).toContain('color-mix(in_srgb,var(--color-on-surface)_4%')
@@ -35,12 +35,12 @@ describe('fieldBoxClasses', () => {
   })
 
   it('leaves focus to CSS on a native input, a box around one or a button', () => {
-    has(fieldBoxClasses({ variant: 'outlined', disabled: false, error: false, active: 'focus' }), 'focus:border-2', 'focus:border-primary', 'disabled:border-on-surface/12')
-    has(fieldBoxClasses({ variant: 'filled', disabled: true, error: false, active: 'focus' }), 'focus:border-b-2', 'disabled:border-b-on-surface/38')
-    has(fieldBoxClasses({ variant: 'filled', disabled: false, error: true, active: 'focus-within' }), 'border-b-error', 'focus-within:border-b-2', 'focus-within:border-b-error')
-    has(fieldBoxClasses({ variant: 'outlined', disabled: false, error: false, active: 'focus-visible' }), 'focus-visible:border-2', 'focus-visible:border-primary')
+    has(fieldBoxClasses({ variant: 'outlined', disabled: false, error: false, active: 'focus' }), 'focus:border-primary', 'focus:shadow-[inset_0_0_0_1px_var(--color-primary)]', 'disabled:border-on-surface/12')
+    has(fieldBoxClasses({ variant: 'filled', disabled: true, error: false, active: 'focus' }), 'focus:shadow-[inset_0_-1px_0_0_var(--color-primary)]', 'disabled:border-b-on-surface/38')
+    has(fieldBoxClasses({ variant: 'filled', disabled: false, error: true, active: 'focus-within' }), 'border-b-error', 'focus-within:shadow-[inset_0_-1px_0_0_var(--color-error)]', 'focus-within:border-b-error')
+    has(fieldBoxClasses({ variant: 'outlined', disabled: false, error: false, active: 'focus-visible' }), 'focus-visible:shadow-[inset_0_0_0_1px_var(--color-primary)]', 'focus-visible:border-primary')
     // Outside a native input the component's own disabled wins: no CSS focus look
-    lacks(fieldBoxClasses({ variant: 'outlined', disabled: true, error: false, active: 'focus-within' }), 'focus-within:border-2')
+    lacks(fieldBoxClasses({ variant: 'outlined', disabled: true, error: false, active: 'focus-within' }), 'focus-within:border-primary')
   })
 })
 

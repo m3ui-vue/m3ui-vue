@@ -20,6 +20,7 @@ import MAvatar from './MAvatar.vue'
 import MIcon from './MIcon.vue'
 import MSpinner from './MSpinner.vue'
 import MTextField from './MTextField.vue'
+import { fieldLookBindings, type FieldLookProps } from '../composables/_fieldLayout'
 import { useLocale } from '../composables/useLocale'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useFollowAnchor } from '../composables/_useFollowAnchor'
@@ -62,7 +63,7 @@ export interface MentionRef {
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
-  defineProps<{
+  defineProps<FieldLookProps & {
     /** The text (v-model) */
     modelValue: string
     /** The picked items still in the text (v-model:mentions) */
@@ -331,6 +332,7 @@ defineExpose({
       :model-value="modelValue"
       :label="label"
       :variant="variant"
+      v-bind="fieldLookBindings(props)"
       :multiline="multiline"
       :rows="rows"
       :auto-grow="autoGrow"

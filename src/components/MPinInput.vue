@@ -218,7 +218,7 @@ const boxClasses = computed(() => {
   const base = [
     // Shrinks below 48px when the row is narrower than all the boxes (flex: 0 1 3rem)
     'h-14 w-12 min-w-0 shrink text-center text-title-large outline-none',
-    'transition-[border-color,border-width] duration-150',
+    'transition-[border-color,box-shadow] duration-150',
     'disabled:cursor-not-allowed disabled:text-on-surface/38',
     hasError.value ? 'caret-error' : 'caret-primary',
   ]

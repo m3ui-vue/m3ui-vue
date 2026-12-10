@@ -9,12 +9,13 @@
 import { computed } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MAutocomplete from './MAutocomplete.vue'
+import { fieldLookBindings, type FieldLookProps } from '../composables/_fieldLayout'
 import { useLocale } from '../composables/useLocale'
 import { flagEmoji } from '../composables/phoneNumber'
 import { PHONE_COUNTRIES } from '../data/phone-countries'
 
 const props = withDefaults(
-  defineProps<{
+  defineProps<FieldLookProps & {
     /** The country's ISO alpha-2 code (v-model), or null */
     modelValue?: string | null
     /** Field label (the locale's "Country" by default) */
@@ -85,6 +86,7 @@ const options = computed(() => {
     :options="options"
     :label="label ?? t.country"
     :variant="variant"
+    v-bind="fieldLookBindings(props)"
     :mode="mode"
     :clearable="clearable"
     :hint="hint"

@@ -10,11 +10,12 @@ import { computed, ref, watch, watchEffect } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MPickerTrigger from './_MPickerTrigger.vue'
+import type { PickerFieldProps } from '../composables/_fieldLayout'
 import MCalendarMonth from './_MCalendarMonth.vue'
 import { useLocale } from '../composables/useLocale'
 import { useDropdownPopup } from '../composables/_useDropdownPopup'
 
-const props = defineProps<{
+const props = defineProps<PickerFieldProps & {
   /** Selected date (YYYY-MM-DD, v-model) */
   modelValue: string | null
   /** Field label */
@@ -39,7 +40,7 @@ const props = defineProps<{
   selectableYears?: (year: number) => boolean
   /** Disables the picker */
   disabled?: boolean
-  /** The expressive look (Compose's `roundedShape` + `tonalColors()`): 12dp corners all round, an `outline-variant` border and the label inside the box */
+  /** The expressive look (Compose's `roundedShape` + `tonalColors()`): 12dp corners all round and the label inside the box; outlined with an `outline-variant` border, filled on `surface-container` with no indicator line */
   tonal?: boolean
   /** Error state. A string is also the message (`:error="errors.x"`) */
   error?: boolean | string
@@ -167,6 +168,9 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
       :label="label"
       :required="required"
       :tonal="tonal"
+      :variant="variant"
+      :label-position="labelPosition"
+      :label-alignment="labelAlignment"
       :disabled="isDisabled"
       :error="hasError"
       :open="open"

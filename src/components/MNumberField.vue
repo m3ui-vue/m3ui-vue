@@ -17,7 +17,7 @@ import { useSplitAttrs } from '../composables/_splitAttrs'
 import { useLocale } from '../composables/useLocale'
 import MIconButton from './MIconButton.vue'
 import { useDebounce } from '../composables/useDebounce'
-import { vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
+import { vOverflowTitle, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
 
 defineOptions({ inheritAttrs: false })
@@ -25,7 +25,7 @@ defineOptions({ inheritAttrs: false })
 const locale = useLocale()
 
 const props = withDefaults(
-  defineProps<{
+  defineProps<FieldLabelAlignProps & {
     /** Bound numeric value (v-model) */
     modelValue: number | null
     /** Field label */
@@ -178,7 +178,7 @@ const rightInset = computed<FieldEndInset>(() => (props.stepper ? 'end-24' : 'en
 // The input's own look; the box (padding, border, shape), the label and the affixes come from _MFieldShell
 const inputClasses = computed(() => [
   'peer block w-full text-body-large text-on-surface outline-none',
-  'transition-[border-color,border-width] duration-150',
+  'transition-[border-color,box-shadow] duration-150',
   'disabled:cursor-not-allowed disabled:text-on-surface/38',
   hasError.value ? 'caret-error' : 'caret-primary',
   'h-14',
@@ -209,6 +209,8 @@ defineExpose({
     :tonal="tonal"
     :label-position="labelPosition"
     :label-always-minimized="labelAlwaysMinimized"
+    :label-alignment="labelAlignment"
+    :label-expanded-alignment="labelExpandedAlignment"
     :label="label"
     :required="required"
     :input-id="id"

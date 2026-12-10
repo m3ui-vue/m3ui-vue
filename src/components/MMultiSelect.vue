@@ -19,7 +19,7 @@ import { computed, ref, nextTick, watch, watchEffect } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import MCheckbox from './MCheckbox.vue'
-import { FIELD_VALUE, type FieldEndInset} from '../composables/_fieldLayout'
+import { FIELD_VALUE, chipFieldPadding, type FieldEndInset } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
 
 export interface MultiSelectOption {
@@ -189,11 +189,11 @@ const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-16' : '
 
 const triggerClasses = computed(() => [
   'flex min-h-[56px] w-full min-w-0 items-center gap-1.5 flex-wrap outline-none',
-  'transition-[border-color,border-width] duration-150',
+  'transition-[border-color,box-shadow] duration-150',
   isDisabled.value ? 'cursor-not-allowed' : 'cursor-pointer',
 ].join(' '))
 // The box's padding by layout (the rest of the box, the label and the icon come from _MFieldShell)
-const shellPadding = computed(() => ({ outlined: 'py-2', filled: ['pb-2', hasValue.value || highlighted.value ? 'pt-7' : 'pt-4'].join(' ') }))
+const shellPadding = computed(() => chipFieldPadding(hasValue.value || highlighted.value || !!props.labelAlwaysMinimized))
 
 
 defineExpose({
@@ -220,6 +220,8 @@ watchEffect(() => {
     :tonal="tonal"
     :label-position="labelPosition"
     :label-always-minimized="labelAlwaysMinimized"
+    :label-alignment="labelAlignment"
+    :label-expanded-alignment="labelExpandedAlignment"
     :label="label"
     :required="required"
     :label-id="`${id}-label`"

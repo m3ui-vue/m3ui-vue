@@ -75,6 +75,8 @@ const props = withDefaults(
     tonal?: boolean
     /** Where the label sits (Compose's TextFieldLabelPosition): on/inside the box as its variant puts it, or `'above'` it */
     labelPosition?: 'inside' | 'cutout' | 'above'
+    /** Horizontal alignment of the label (always small here: the calling code is always shown), Compose's `minimizedAlignment` / `Above(alignment)`. Default `'start'` */
+    labelAlignment?: 'start' | 'center' | 'end'
     /** Marks as required — adds a red asterisk after the label */
     required?: boolean
     /** After leaving the field, show an error when the number doesn't fit its country's length (and block an `MForm`'s submit) */
@@ -376,6 +378,7 @@ defineExpose({
     :variant="variant"
     :tonal="tonal"
     :label-position="labelPosition"
+    :label-alignment="labelAlignment"
     :label="label"
     :required="required"
     :input-id="id"
@@ -393,7 +396,7 @@ defineExpose({
     <!-- The label stays floated: the calling code is always there -->
     <template #default="{ boxClass, boxStyle, layout }">
       <div
-        class="flex h-14 transition-[border-color,border-width] duration-150"
+        class="flex h-14 transition-[border-color,box-shadow] duration-150"
         :class="[layout === 'outlined' ? 'items-center' : 'items-end', boxClass]"
         :style="boxStyle"
       >

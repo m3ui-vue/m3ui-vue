@@ -20,19 +20,22 @@ import {
   fieldLabelClasses,
   fieldLabelColor,
   fieldLayoutVariant,
+  aboveLabelAlignClass,
   type FieldActive,
   type FieldEndInset,
   type FieldLabelActive,
+  type FieldLabelAlign,
+  type FieldLabelPosition,
   type FieldVariant,
 } from '../composables/_fieldLayout'
-
-export type FieldLabelPosition = 'inside' | 'cutout' | 'above'
 
 const props = withDefaults(defineProps<{
   variant?: FieldVariant
   tonal?: boolean
   labelPosition?: FieldLabelPosition
   labelAlwaysMinimized?: boolean
+  labelAlignment?: FieldLabelAlign
+  labelExpandedAlignment?: FieldLabelAlign
   label?: string
   required?: boolean
   /** The id of the control the label is for */
@@ -202,10 +205,15 @@ const labelClasses = computed(() =>
     floated: props.labelAlwaysMinimized ? true : props.floated,
     density: props.multiline ? 'default' : props.density,
     color: fieldLabelColor({ variant: props.variant, disabled: !!props.disabled, error: !!props.error, active: props.labelActive, tonal: props.tonal }),
+    align: props.labelAlignment,
+    expandedAlign: props.labelExpandedAlignment,
   }),
 )
 const aboveLabelColor = computed(() =>
-  fieldLabelColor({ variant: props.variant, disabled: !!props.disabled, error: !!props.error, active: 'focus-within', tonal: props.tonal }),
+  [
+    fieldLabelColor({ variant: props.variant, disabled: !!props.disabled, error: !!props.error, active: 'focus-within', tonal: props.tonal }),
+    aboveLabelAlignClass(props.labelAlignment),
+  ].join(' '),
 )
 
 const iconPos = computed(() => {
@@ -307,7 +315,7 @@ defineExpose({ root: rootEl, field: fieldBgEl, layout, labelPos })
 .m3-field-anim,
 .m3-field-ph,
 .m3-field-shift {
-  transition-property: border-color, border-width, --m3-field-ph, padding-top, padding-bottom;
+  transition-property: border-color, box-shadow, --m3-field-ph, padding-top, padding-bottom;
   transition-duration: 150ms, 150ms, 110ms, 200ms, 200ms;
   transition-timing-function: ease, ease, ease-out, cubic-bezier(0.4, 0, 0.2, 1), cubic-bezier(0.4, 0, 0.2, 1);
 }

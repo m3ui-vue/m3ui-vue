@@ -19,6 +19,7 @@ import MIcon from './MIcon.vue'
 import MIconButton from './MIconButton.vue'
 import MSpinner from './MSpinner.vue'
 import MTextField from './MTextField.vue'
+import { fieldLookBindings, type FieldLookProps } from '../composables/_fieldLayout'
 import { useLocale } from '../composables/useLocale'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useDropdownPopup } from '../composables/_useDropdownPopup'
@@ -28,7 +29,7 @@ import { nominatimProvider, placeIcon, type MapSearchProvider, type MapSearchRes
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
-  defineProps<{
+  defineProps<FieldLookProps & {
     /** The picked place (v-model), or null */
     modelValue?: MapSearchResult | null
     /** Where to search: `nominatimProvider(options)` by default, or your own function */
@@ -281,6 +282,7 @@ defineExpose({
       :model-value="text"
       :label="label ?? t.mapAddress"
       :variant="variant"
+      v-bind="fieldLookBindings(props)"
       :leading-icon="leadingIcon"
       :leading-icon-filled="leadingIconFilled"
       :hint="hint"

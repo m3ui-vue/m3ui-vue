@@ -15,7 +15,7 @@ import MIcon from './MIcon.vue'
 import { useSplitAttrs } from '../composables/_splitAttrs'
 import { useDebounce } from '../composables/useDebounce'
 import { useLocale } from '../composables/useLocale'
-import { vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
+import { vOverflowTitle, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
 
 export type MaskPreset = 'credit-card' | 'phone' | 'date' | 'time' | 'cpf' | 'cnpj' | 'zip'
@@ -34,7 +34,7 @@ const PRESETS: Record<MaskPreset, string> = {
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
-  defineProps<{
+  defineProps<FieldLabelAlignProps & {
     /** Masked value (v-model) */
     modelValue: string
     /** Field label */
@@ -196,7 +196,7 @@ const rightInset = computed<FieldEndInset>(() => (hasTrailing.value ? 'end-12' :
 // The input's own look; the box (padding, border, shape), the label and the affixes come from _MFieldShell
 const inputClasses = computed(() => [
   'peer block w-full text-body-large text-on-surface outline-none',
-  'transition-[border-color,border-width] duration-150',
+  'transition-[border-color,box-shadow] duration-150',
   'disabled:cursor-not-allowed disabled:text-on-surface/38',
   hasError.value ? 'caret-error' : 'caret-primary',
   'h-14',
@@ -229,6 +229,8 @@ defineExpose({
     :tonal="tonal"
     :label-position="labelPosition"
     :label-always-minimized="labelAlwaysMinimized"
+    :label-alignment="labelAlignment"
+    :label-expanded-alignment="labelExpandedAlignment"
     :label="label"
     :required="required"
     :input-id="id"

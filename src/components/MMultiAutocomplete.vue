@@ -20,7 +20,7 @@ import MIcon from './MIcon.vue'
 import MCheckbox from './MCheckbox.vue'
 import { useDebounce } from '../composables/useDebounce'
 import type { MultiSelectOption } from './MMultiSelect.vue'
-import { type FieldEndInset} from '../composables/_fieldLayout'
+import { chipFieldPadding, type FieldEndInset } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
 
 // Root is a fragment (field div + a sibling Teleport for the dropdown panel), so Vue can't
@@ -251,10 +251,10 @@ const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-16' : '
 
 const triggerClasses = computed(() => [
   'flex min-h-[56px] w-full min-w-0 items-center gap-1.5 flex-wrap',
-  'transition-[border-color,border-width] duration-150',
+  'transition-[border-color,box-shadow] duration-150',
 ].join(' '))
 // The box's padding by layout (the rest of the box, the label and the icon come from _MFieldShell)
-const shellPadding = computed(() => ({ outlined: 'py-2', filled: ['pb-2', isFloated.value ? 'pt-7' : 'pt-4'].join(' ') }))
+const shellPadding = computed(() => chipFieldPadding(isFloated.value || !!props.labelAlwaysMinimized))
 
 
 defineExpose({
@@ -281,6 +281,8 @@ watchEffect(() => {
     :tonal="tonal"
     :label-position="labelPosition"
     :label-always-minimized="labelAlwaysMinimized"
+    :label-alignment="labelAlignment"
+    :label-expanded-alignment="labelExpandedAlignment"
     :label="label"
     :required="required"
     :input-id="controlId()"

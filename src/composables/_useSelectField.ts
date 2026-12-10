@@ -8,6 +8,7 @@ import { useDropdownPopup } from './_useDropdownPopup'
 import { useScrollLock } from './_useScrollLock'
 import { useEscapeStack } from './_useEscapeStack'
 import { useModalLayer } from './_useModalLayer'
+import type { FieldLabelAlignProps } from './_fieldLayout'
 
 /*
  * Internal (not exported from index.ts): what the select family (MSelect, MMultiSelect, MAutocomplete,
@@ -20,7 +21,7 @@ import { useModalLayer } from './_useModalLayer'
  */
 
 /** The props every member of the select family has, documented once (API.md reads them from here) */
-export interface SelectFieldBaseProps {
+export interface SelectFieldBaseProps extends FieldLabelAlignProps {
   /** Field label */
   label?: string
   /** Placeholder when nothing is selected */

@@ -14,6 +14,7 @@ import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MChip from './MChip.vue'
 import MIcon from './MIcon.vue'
 import MNumberField from './MNumberField.vue'
+import { fieldLookBindings, type FieldLookProps } from '../composables/_fieldLayout'
 import MTextField from './MTextField.vue'
 import MTimePicker from './MTimePicker.vue'
 import { useLocale } from '../composables/useLocale'
@@ -22,7 +23,7 @@ import { describeCron, nextCronRuns, parseCron } from '../composables/cron'
 type Frequency = 'minutes' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'custom'
 
 const props = withDefaults(
-  defineProps<{
+  defineProps<FieldLookProps & {
     /** The expression (v-model): `minute hour day-of-month month day-of-week`, or a macro (`@daily`) */
     modelValue: string
     /** Field label (the locale's "Cron expression" by default) */
@@ -222,6 +223,7 @@ defineExpose({
           :min="1"
           :max="59"
           :variant="variant"
+          v-bind="fieldLookBindings(props)"
           :disabled="isDisabled"
           class="w-44"
           @update:model-value="setEvery"
@@ -233,12 +235,24 @@ defineExpose({
           :min="0"
           :max="59"
           :variant="variant"
+          v-bind="fieldLookBindings(props)"
           :disabled="isDisabled"
           class="w-44"
           @update:model-value="setMinute"
         />
         <template v-else>
-          <MTimePicker :model-value="time" :label="t.cronTime" :minute-step="1" :disabled="isDisabled" class="w-44" @update:model-value="setTime" />
+          <MTimePicker
+            :model-value="time"
+            :label="t.cronTime"
+            :minute-step="1"
+            :disabled="isDisabled"
+            :variant="variant"
+            :tonal="tonal"
+            :label-position="labelPosition"
+            :label-alignment="labelAlignment"
+            class="w-44"
+            @update:model-value="setTime"
+          />
           <MNumberField
             v-if="shown === 'monthly'"
             :model-value="dayOfMonth"
@@ -246,6 +260,7 @@ defineExpose({
             :min="1"
             :max="31"
             :variant="variant"
+            v-bind="fieldLookBindings(props)"
             :disabled="isDisabled"
             class="w-44"
             @update:model-value="setDay"
@@ -271,6 +286,7 @@ defineExpose({
       :model-value="text"
       :label="label ?? t.cronExpression"
       :variant="variant"
+      v-bind="fieldLookBindings(props)"
       :disabled="disabled"
       :error="invalid ? t.cronInvalid : (errorMessage || hasError)"
       :required="required"

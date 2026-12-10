@@ -89,6 +89,7 @@ export const texKeyGroups: MathKeyGroup[] = [
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import MTextField from './MTextField.vue'
+import { fieldLookBindings, type FieldLookProps } from '../composables/_fieldLayout'
 import MIconButton from './MIconButton.vue'
 import MIcon from './MIcon.vue'
 import MMath from './MMath.vue'
@@ -99,7 +100,7 @@ import { useDebounce } from '../composables/useDebounce'
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
-  defineProps<{
+  defineProps<FieldLookProps & {
     /** The text (v-model) */
     modelValue: string
     /** Field label */
@@ -238,7 +239,7 @@ defineExpose({
   <div class="m3-math-field" v-bind="{ class: $attrs.class, style: $attrs.style as any }">
     <MTextField
       ref="field"
-      v-bind="{ ...$attrs, class: undefined, style: undefined }"
+      v-bind="{ ...$attrs, ...fieldLookBindings(props), class: undefined, style: undefined }"
       :model-value="modelValue"
       :label="label"
       :variant="variant"

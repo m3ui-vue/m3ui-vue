@@ -21,6 +21,7 @@ import { computed, ref } from 'vue'
 import MIcon from './MIcon.vue'
 import { FAST_SPATIAL, useSpring } from '../composables/_useSpring'
 import { vRipple } from '../directives/vRipple'
+import { toggleColorClasses, toggleDisabledClasses, type ToggleVariant } from '../composables/_toggleColors'
 
 const props = withDefaults(defineProps<{
   /**
@@ -38,7 +39,12 @@ const props = withDefaults(defineProps<{
   multiSelect?: boolean
   /** At least one must be selected */
   selectionRequired?: boolean
-  /** Selected button color */
+  /**
+   * The buttons' style, as MToggleButton's (Compose's ToggleButton, ElevatedToggleButton, FilledTonalToggleButton,
+   * OutlinedToggleButton). Default `'filled'`
+   */
+  buttonVariant?: ToggleVariant
+  /** Selected button color, for the filled style */
   color?: 'primary' | 'secondary' | 'tertiary'
   /** Any CSS color for the press ripple; defaults to the button's content color */
   rippleColor?: string
@@ -53,6 +59,7 @@ const props = withDefaults(defineProps<{
   multiSelect: false,
   selectionRequired: false,
   color: 'primary',
+  buttonVariant: 'filled',
 })
 
 const emit = defineEmits<{ 'update:modelValue': [M] }>()
@@ -104,18 +111,18 @@ const sizeMap = {
 
 const s = computed(() => sizeMap[props.size] ?? sizeMap.sm)
 
-const selectedColors = computed(() => {
-  const map = {
-    primary: 'bg-primary text-on-primary',
-    secondary: 'bg-secondary text-on-secondary',
-    tertiary: 'bg-tertiary text-on-tertiary',
-  }
-  return map[props.color] ?? map.primary
-})
-
-// ToggleButton's (Filled) unchecked colors: FilledButtonTokens.UnselectedContainerColor / UnselectedLabelTextColor
-const unselectedColors = 'bg-surface-container text-on-surface-variant'
-
+// MToggleButton's colors per style; the filled style's selected color can be secondary or tertiary (not M3)
+const FILLED_SELECTED = {
+  primary: 'bg-primary text-on-primary',
+  secondary: 'bg-secondary text-on-secondary',
+  tertiary: 'bg-tertiary text-on-tertiary',
+}
+function colorsFor(selected: boolean) {
+  const look = props.buttonVariant === 'filled' && selected
+    ? FILLED_SELECTED[props.color] ?? FILLED_SELECTED.primary
+    : toggleColorClasses(props.buttonVariant, selected)
+  return `${look} ${toggleDisabledClasses(props.buttonVariant, selected)}`
+}
 
 const buttons: (HTMLElement | null)[] = []
 const pressedIndex = ref(-1)
@@ -231,11 +238,11 @@ useSpring(
       :key="String(opt.value)"
       type="button"
       :ref="(el) => { buttons[i] = el as HTMLElement | null }"
-      class="btn-group-item relative inline-flex shrink-0 items-center justify-center gap-2 font-medium whitespace-nowrap transition-[background-color,color] duration-200"
+      class="btn-group-item relative inline-flex shrink-0 items-center justify-center gap-2 font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-200"
       :class="[
         TOUCH_TARGET, s.h, s.px, s.text,
-        opt.disabled ? 'cursor-not-allowed opacity-[0.38]' : 'cursor-pointer',
-        isSelected(opt.value) ? selectedColors : unselectedColors,
+        opt.disabled ? '' : 'cursor-pointer',
+        colorsFor(isSelected(opt.value)),
       ]"
       :disabled="opt.disabled"
       :aria-pressed="isSelected(opt.value)"

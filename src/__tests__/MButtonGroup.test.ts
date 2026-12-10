@@ -72,3 +72,23 @@ describe('MButtonGroup selected icon', () => {
     w.unmount()
   })
 })
+
+describe('MButtonGroup buttonVariant', () => {
+  it("takes MToggleButton's styles, and its disabled colors", () => {
+    const options = [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }, { value: 'c', label: 'C', disabled: true }]
+    const w = mount(MButtonGroup, { props: { modelValue: 'a', options, buttonVariant: 'outlined' } })
+    const [a, b, c] = w.findAll('button')
+    expect(a!.classes()).toEqual(expect.arrayContaining(['bg-inverse-surface', 'text-inverse-on-surface']))
+    expect(b!.classes()).toEqual(expect.arrayContaining(['border', 'border-outline-variant', 'text-on-surface-variant']))
+    expect(c!.classes()).toEqual(expect.arrayContaining(['disabled:border-outline-variant/10', 'disabled:text-on-surface/38']))
+    expect(c!.classes()).not.toContain('opacity-[0.38]')
+    w.unmount()
+  })
+  it('tonal and elevated', () => {
+    const options = [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]
+    const w = mount(MButtonGroup, { props: { modelValue: 'a', options, buttonVariant: 'tonal' } })
+    expect(w.findAll('button')[1]!.classes()).toContain('bg-secondary-container')
+    expect(w.findAll('button')[0]!.classes()).toContain('bg-secondary')
+    w.unmount()
+  })
+})

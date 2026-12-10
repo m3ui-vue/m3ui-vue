@@ -7,6 +7,7 @@
  * @slot default The button's label, after the icon.
  * @event update:checked Emitted when clicked — powers v-model:checked
  */
+import { toggleColorClasses, toggleDisabledClasses } from '../composables/_toggleColors'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import MIcon from './MIcon.vue'
 import { vRipple } from '../directives/vRipple'
@@ -69,42 +70,8 @@ const base =
   'before:bg-current before:opacity-0 before:transition-opacity before:duration-150 ' +
   'enabled:hover:before:opacity-[0.08] enabled:focus-visible:before:opacity-[0.1] enabled:active:before:opacity-[0.1]'
 
-// FilledButtonTokens/TonalButtonTokens/ElevatedButtonTokens/OutlinedButtonTokens: unchecked
-// containers are neutral (SurfaceContainer / SecondaryContainer / SurfaceContainerLow /
-// transparent-with-border), NOT the same tone the checked state uses — despite the class doc
-// comment loosely saying it "switches between primary and tonal colors", the actual unchecked
-// token for the filled variant is SurfaceContainer, not a tonal color at all. Checked outlined
-// is the odd one out: it fills solid with InverseSurface/InverseOnSurface, not Primary.
-const containerClasses = computed(() => {
-  switch (props.variant) {
-    case 'filled':
-      return props.checked
-        ? 'bg-primary text-on-primary'
-        : 'bg-surface-container text-on-surface-variant'
-    case 'tonal':
-      return props.checked
-        ? 'bg-secondary text-on-secondary'
-        : 'bg-secondary-container text-on-secondary-container'
-    case 'elevated':
-      return props.checked
-        ? 'bg-primary text-on-primary shadow-elevation-1 enabled:hover:shadow-elevation-2'
-        : 'bg-surface-container-low text-primary shadow-elevation-1 enabled:hover:shadow-elevation-2'
-    case 'outlined':
-      return props.checked
-        ? 'bg-inverse-surface text-inverse-on-surface'
-        : 'border border-outline-variant text-on-surface-variant'
-    default:
-      return ''
-  }
-})
-
-// DisabledContainerOpacity = 0.1 across every variant's tokens. OutlinedButtonTokens has no
-// container color at all when unchecked (border-only), so its disabled treatment dims the
-// border instead — same distinction MButton's own outlined variant already makes.
-const disabledContainerClasses = computed(() => {
-  if (props.variant === 'outlined' && !props.checked) return 'disabled:border-outline-variant/10'
-  return 'disabled:bg-on-surface/10'
-})
+const containerClasses = computed(() => toggleColorClasses(props.variant, !!props.checked))
+const disabledContainerClasses = computed(() => toggleDisabledClasses(props.variant, !!props.checked))
 
 const rootEl = ref<HTMLElement | null>(null)
 const pressed = ref(false)

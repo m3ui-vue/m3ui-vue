@@ -14,6 +14,7 @@ import { vStateLayer } from './directives/vStateLayer'
 import { vTooltip } from './directives/vTooltip'
 import { vFocusRing } from './directives/vFocusRing'
 import { vScrollElevation } from './directives/vScrollElevation'
+import { vScrollbar } from './directives/vScrollbar'
 import { vLongPress } from './directives/vLongPress'
 import { vSwipe } from './directives/vSwipe'
 import { vClickOutside } from './directives/vClickOutside'
@@ -170,6 +171,7 @@ export function createM3UI(options: M3UIOptions = {}) {
       app.directive('tooltip', vTooltip)
       app.directive('focus-ring', vFocusRing)
       app.directive('scroll-elevation', vScrollElevation)
+      app.directive('scrollbar', vScrollbar)
       app.directive('long-press', vLongPress)
       app.directive('swipe', vSwipe)
       app.directive('click-outside', vClickOutside)
@@ -242,6 +244,7 @@ declare module 'vue' {
     vTooltip: typeof vTooltip
     vFocusRing: typeof vFocusRing
     vScrollElevation: typeof vScrollElevation
+    vScrollbar: typeof vScrollbar
     vLongPress: typeof vLongPress
     vSwipe: typeof vSwipe
     vClickOutside: typeof vClickOutside

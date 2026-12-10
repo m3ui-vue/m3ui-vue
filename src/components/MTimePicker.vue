@@ -147,7 +147,8 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
           isDisabled ? 'pointer-events-none cursor-not-allowed' : 'cursor-pointer',
           fieldBoxClasses({ variant: 'outlined', disabled: isDisabled, error: hasError, active: open }),
         ]"
-        :aria-haspopup="mode === 'modal' ? 'dialog' : undefined"
+        aria-haspopup="dialog"
+        :aria-expanded="open"
         @click="!isDisabled && (open = !open)"
       >
         <MIcon name="schedule" :size="24" class="shrink-0" :class="isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant'" />
@@ -182,6 +183,8 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
         <div
           v-if="open && mode !== 'modal'"
           ref="panelEl"
+          role="dialog"
+          :aria-label="label || locale.selectTime"
           class="fixed z-500 w-[328px] max-w-[calc(100vw-1rem)] rounded-[28px] bg-surface-container-high shadow-elevation-3"
           :style="dropPos"
         >

@@ -85,6 +85,12 @@ export interface M3Locale {
   selectRange: string
   pickStart: string
   pickEnd: string
+  /** Announced on a range picker's start day, before its date (Compose's DateRangePickerStartHeadline) */
+  dateRangeStart: string
+  /** Announced on a range picker's end day */
+  dateRangeEnd: string
+  /** Announced on the days between a range's start and end */
+  dateInRange: string
   previousMonth: string
   nextMonth: string
 
@@ -1145,6 +1151,9 @@ export const defaultLocale: M3Locale = {
   selectRange: 'Select range',
   pickStart: 'Select start',
   pickEnd: 'Select end',
+  dateRangeStart: 'Start date',
+  dateRangeEnd: 'End date',
+  dateInRange: 'In range',
   previousMonth: 'Previous month',
   nextMonth: 'Next month',
   selectColor: 'Select color',

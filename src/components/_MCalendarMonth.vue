@@ -5,7 +5,7 @@
  * (YearPicker), the month arrows, the weekdays and the days. A single date is `start` alone; a range also has `end`,
  * and with `preview` the days up to the hovered one are marked while its end is being picked.
  */
-import { ref, watch } from 'vue'
+import { ref, watch, computed } from 'vue'
 import MIconButton from './MIconButton.vue'
 import MMonthYearButton from './_MMonthYearButton.vue'
 import MYearGrid from './_MYearGrid.vue'
@@ -28,7 +28,9 @@ const props = withDefaults(defineProps<{
   nextLabel?: string
   /** Space under the title row */
   navClass?: string
-}>(), { end: null, navClass: 'mb-2' })
+  /** A range picker's: its days say whether they're the start, the end or in between */
+  range?: boolean
+}>(), { end: null, navClass: 'mb-2', range: false })
 
 const emit = defineEmits<{ pick: [iso: string] }>()
 
@@ -73,6 +75,24 @@ function dayClass(day: CalendarDay) {
   return 'cursor-pointer text-on-surface-variant/50 rounded-full hover:bg-on-surface/8'
 }
 
+// Each day reads as Compose's Day: a button, pressed when selected, named by its full date after its state
+// (dayContentDescription: "Start date" / "End date" / "In range", then "Today"); today is also aria-current
+const fullDate = computed(() => {
+  try { return new Intl.DateTimeFormat(props.locale, { dateStyle: 'full' }) } catch { return new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }) }
+})
+function dayLabel(day: CalendarDay) {
+  const state: string[] = []
+  if (props.range) {
+    if (day.iso === props.start) state.push(t.dateRangeStart)
+    else if (day.iso === props.end) state.push(t.dateRangeEnd)
+    else if (inRange(day.iso)) state.push(t.dateInRange)
+  }
+  if (isToday(day.iso)) state.push(t.today)
+  const date = fullDate.value.format(new Date(`${day.iso}T00:00:00`))
+  return state.length ? `${state.join(', ')}, ${date}` : date
+}
+const isSelected = (day: CalendarDay) => day.iso === props.start || day.iso === props.end
+
 function pick(day: CalendarDay) {
   if (!day.disabled) emit('pick', day.iso)
 }
@@ -105,6 +125,9 @@ function pick(day: CalendarDay) {
         type="button"
         class="flex h-10 w-full items-center justify-center text-body-medium transition-colors duration-100"
         :class="dayClass(day)"
+        :aria-label="dayLabel(day)"
+        :aria-pressed="isSelected(day)"
+        :aria-current="isToday(day.iso) ? 'date' : undefined"
         :disabled="day.disabled"
         @mouseenter="preview && (hovered = day.iso)"
         @click="pick(day)"

@@ -145,6 +145,7 @@ function onDialog(open: boolean) {
     <!-- Calendar -->
     <div class="px-4 pt-3 pb-2">
       <MCalendarMonth
+        range
         v-model:view="viewDate"
         :start="start"
         :end="end"

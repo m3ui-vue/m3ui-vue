@@ -33,7 +33,7 @@ const day = (n: number, current = true) => {
   const list = current ? all.slice(first) : all
   return list.find((b) => b.textContent!.trim() === String(n))!
 }
-const title = () => document.body.querySelector<HTMLElement>('[aria-expanded]')!.textContent!.trim()
+const title = () => document.body.querySelector<HTMLElement>('[aria-expanded]:not([aria-haspopup])')!.textContent!.trim()
 const button = (label: RegExp) =>
   [...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) => label.test(b.getAttribute('aria-label') ?? b.textContent ?? ''))!
 
@@ -93,7 +93,7 @@ describe.each(cases)('$name month grid', (c) => {
 
   it('jumps to a year from the month title', async () => {
     await open(c, value)
-    document.body.querySelector<HTMLElement>('[aria-expanded]')!.click()
+    document.body.querySelector<HTMLElement>('[aria-expanded]:not([aria-haspopup])')!.click()
     await settle()
     const year = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.trim() === '2030')!
     year.click()

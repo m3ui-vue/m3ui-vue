@@ -82,7 +82,7 @@ describe('useCalendarMonth (the date pickers\' shared month grid)', () => {
     const w = mount(MDatePickerModal, { props: { modelValue: '2026-03-12', show: false, locale: 'en-US', max: '2026-12-31' }, attachTo: document.body })
     await w.setProps({ show: true })
     await nextTick()
-    const toggle = document.querySelector<HTMLElement>('[aria-expanded]')!
+    const toggle = document.querySelector<HTMLElement>('[aria-expanded]:not([aria-haspopup])')!
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     toggle.click()
     await nextTick()
@@ -118,7 +118,7 @@ describe('useCalendarMonth (the date pickers\' shared month grid)', () => {
 
   // The other three pickers share the grid (_MYearGrid) and the menu button (_MMonthYearButton)
   const openYearsAndPick = async (year: string) => {
-    const toggle = document.querySelector<HTMLElement>('[aria-expanded]')!
+    const toggle = document.querySelector<HTMLElement>('[aria-expanded]:not([aria-haspopup])')!
     toggle.click()
     await nextTick()
     await nextTick()
@@ -150,11 +150,11 @@ describe('useCalendarMonth (the date pickers\' shared month grid)', () => {
     const w = mount(C, { props: { modelValue: { start: '2026-03-12', end: null }, show: false, locale: 'en-US', max: '2026-12-31' }, attachTo: document.body })
     await w.setProps({ show: true })
     await nextTick()
-    document.querySelector<HTMLElement>('[aria-expanded]')!.click()
+    document.querySelector<HTMLElement>('[aria-expanded]:not([aria-haspopup])')!.click()
     await nextTick()
     const later = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="radio"]')).find((b) => b.textContent!.trim() === '2027')!
     expect(later.disabled).toBe(true)
-    document.querySelector<HTMLElement>('[aria-expanded]')!.click()
+    document.querySelector<HTMLElement>('[aria-expanded]:not([aria-haspopup])')!.click()
     await nextTick()
     await openYearsAndPick('2001')
     expect(document.body.textContent).toContain('March 2001')

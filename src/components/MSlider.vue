@@ -48,14 +48,16 @@ const props = withDefaults(
     showTooltip?: boolean
     /** Slider orientation */
     orientation?: 'horizontal' | 'vertical'
-    /** Track and thumb size */
+    /** M3 size tier: track height, corner and handle height (xs 16/44, sm 24/44, md 40/44, lg 56/68, xl 96/108) */
     size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
     /** Standard, centered (from middle), or range (two thumbs) */
     variant?: 'standard' | 'centered' | 'range'
     /** Show stop dots at each step (max 30 visible), and make a dragged thumb snap from step to step instead of following the pointer smoothly (a discrete slider) */
     stops?: boolean
-    /** Material Symbol icon shown before the slider — hides once the fill reaches it */
+    /** Inset icon (Material Symbol) 10px in from the track's start, on the active piece; when the thumb gets too close it moves to just after the thumb, on the inactive piece, and back (sized per tier) */
     icon?: string
+    /** Inset icon (Material Symbol) 10px in from the track's end, on the inactive piece; when the thumb gets too close it moves to just before the thumb, on the active piece, and back. Takes the place of the end stop indicator */
+    endIcon?: string
     /** Base color — used for the fill and thumb unless overridden by fillColor/thumbColor */
     color?: 'primary' | 'secondary' | 'tertiary' | 'error'
     /** Custom color (hex, rgb(), a CSS var, etc.) for the filled/active portion of the track and the corner dot. Defaults to `color`'s M3 token. */
@@ -163,27 +165,60 @@ const pctHi = computed(() => {
 })
 const centerPct = computed(() => toPct(0))
 
-// Start/end anchor dots hide once the fill has actually covered their spot —
-// visible while that corner is still "unreached" track, hidden once passed.
-// Standard never gets a start indicator at all (matches the official M3
-// slider: only the far/unreached end is ever marked).
-const startDotHidden = computed(() => {
-  if (startLen.value < s.value.dotInset + s.value.dot / 2) return true
-  if (props.variant === 'centered') return Math.min(pctLo.value, centerPct.value) <= 0
-  if (props.variant === 'range') return pctLo.value <= 0
-  return true
-})
-const endDotHidden = computed(() => {
-  if (endLen.value < s.value.dotInset + s.value.dot / 2) return true
-  if (props.variant === 'centered') return Math.max(pctLo.value, centerPct.value) >= 100
-  if (props.variant === 'range') return pctHi.value >= 100
-  return pctLo.value >= 100
+// The size tiers are M3's (md.comp.slider.xsmall … xlarge, as generated into MDC-Android's slider tokens.xml and
+// its Widget.Material3Expressive.Slider.* styles): track height, its outer corner, the handle's height and, from
+// medium up, the inset icon size. The handle is 4dp wide in every tier, 6dp from the track on each side, and the
+// corners facing it are 2dp (SliderTokens / Slider.kt's TrackInsideCornerSize). xs/sm have no icon size token: our
+// 14/16px are a plus, like `thumbIcon` and its sizes.
+const sizeMap = {
+  xs: { track: 16, corner: 8, thumbH: 44, iconSize: 14, thumbIconSize: 22, iconThumbInset: 5 },
+  sm: { track: 24, corner: 8, thumbH: 44, iconSize: 16, thumbIconSize: 28, iconThumbInset: 6 },
+  md: { track: 40, corner: 12, thumbH: 44, iconSize: 24, thumbIconSize: 42, iconThumbInset: 7 },
+  lg: { track: 56, corner: 16, thumbH: 68, iconSize: 24, thumbIconSize: 52, iconThumbInset: 8 },
+  xl: { track: 96, corner: 28, thumbH: 108, iconSize: 32, thumbIconSize: 66, iconThumbInset: 9 },
+}
+/** SliderTokens.HandleWidth */
+const THUMB_W = 4
+/** SliderTokens.ActiveHandleLeadingSpace: between the handle's edge and the track */
+const THUMB_GAP = 6
+/** Slider.kt's TrackInsideCornerSize: the track's corners facing a handle */
+const INSIDE_CORNER = 2
+/** SliderTokens.StopIndicatorSize, for the end stop indicators and the ticks */
+const DOT = 4
+/** m3_slider_track_icon_padding (MDC) / SliderWithTrackIconsSample: from the icon to its segment's end */
+const ICON_PADDING = 10
+/** SliderTokens.ValueIndicatorActiveBottomSpace: between the value indicator and the handle */
+const LABEL_SPACE = 12
+
+const s = computed(() => sizeMap[props.size] ?? sizeMap.xs)
+const hitArea = computed(() => Math.max(48, s.value.thumbH, props.thumbIcon ? s.value.thumbIconSize : 0))
+
+// How far a thumb's center stays from the track's ends. Compose lets the handle reach them (its center at the
+// track's end, its edge at the slider's); an icon thumb keeps its own margin.
+const thumbInset = computed(() => props.thumbIcon ? s.value.iconThumbInset : THUMB_W / 2)
+
+// From a thumb's center to the track piece next to it: half the handle plus the 6dp gap (Compose measures the gap
+// from the handle's resting width, so it stays put while a press narrows the handle). A thumbIcon is much wider
+// along the track, so the gap clears the icon's half instead.
+const gap = computed(() => {
+  const bar = THUMB_W / 2 + THUMB_GAP
+  return props.thumbIcon ? Math.max(bar, s.value.thumbIconSize / 2 + 4) : bar
 })
 
-// Near the ends, the inactive piece between a thumb and the track's end gets shorter than its own corner: like
-// Compose's Slider (drawTrack only draws an inactive piece longer than its corner radius, with its stop indicator),
-// it goes, and the dot goes as soon as it no longer fits inside it (it was left floating in the thumb's gap).
-// Needs the track's length in px, measured; before that (server render) both behave as before.
+// A discrete slider (`stops`) places its steps between the track's two end corners, like Compose's (only the first
+// and last step sit at the very ends), so the ticks keep clear of the rounded ends.
+const isDiscrete = computed(() => props.stops)
+
+/** A position along the track as CSS, from the start: where the thumb for `pct` is */
+function clampedPos(pct: number) {
+  const inset = thumbInset.value
+  const c = s.value.corner
+  const at = isDiscrete.value && pct > 0 && pct < 100 ? `calc(${c}px + (100% - ${2 * c}px) * ${pct / 100})` : `${pct}%`
+  return `clamp(${inset}px, ${at}, calc(100% - ${inset}px))`
+}
+
+// The track's length in px, measured: the pieces, stop indicators, ticks and inset icons that must fit in a
+// piece need it. Before that (server render) everything is drawn as if it fit.
 const trackLen = ref(0)
 let resizeObserver: ResizeObserver | undefined
 const measureTrack = () => {
@@ -197,52 +232,90 @@ onMounted(() => {
   resizeObserver.observe(trackEl.value)
 })
 onBeforeUnmount(() => resizeObserver?.disconnect())
-/** A thumb's clamped position (clampedPos) in px from the start */
-const posPx = (pct: number) => {
-  const inset = s.value.thumbInset
-  return Math.min(Math.max((pct / 100) * trackLen.value, inset), trackLen.value - inset)
+
+/** clampedPos in px */
+function posPx(pct: number) {
+  const L = trackLen.value
+  const c = s.value.corner
+  const raw = isDiscrete.value && pct > 0 && pct < 100 ? c + (L - 2 * c) * (pct / 100) : L * (pct / 100)
+  return Math.min(Math.max(raw, thumbInset.value), L - thumbInset.value)
 }
-// Length of the inactive piece at each end that a thumb bounds (Infinity where no thumb does, or before measuring)
-const startLen = computed(() => {
-  if (!trackLen.value) return Infinity
-  if (props.variant === 'range') return posPx(pctLo.value) - gap.value
-  if (props.variant === 'centered' && pctLo.value <= centerPct.value) return posPx(pctLo.value) - gap.value
-  return Infinity
-})
-const endLen = computed(() => {
-  if (!trackLen.value) return Infinity
-  if (props.variant === 'range') return trackLen.value - posPx(pctHi.value) - gap.value
-  if (props.variant === 'centered' && pctLo.value < centerPct.value) return Infinity
-  return trackLen.value - posPx(pctLo.value) - gap.value
-})
-const startPieceHidden = computed(() => startLen.value <= fullR.value)
-const endPieceHidden = computed(() => endLen.value <= fullR.value)
+/** Where the tick for a step fraction is, in px and as CSS (Compose: lerp(corner, end - corner, fraction)) */
+const tickPx = (f: number) => s.value.corner + (trackLen.value - 2 * s.value.corner) * f
+const tickCss = (f: number) => `calc(${s.value.corner}px + (100% - ${2 * s.value.corner}px) * ${f})`
 
-const sizeMap = {
-  // thumbH 44 matches SliderTokens.HandleHeight exactly — hitArea bumped from
-  // 38 to 46 to keep containing it (was sized for the old 32px handle).
-  xs: { track: 16, thumbW: 4, thumbH: 44, dot: 4, gap: 6, hitArea: 46, radius: 6, dotInset: 12, thumbInset: 5, iconSize: 14, thumbIconSize: 22 },
-  sm: { track: 28, thumbW: 4, thumbH: 40, dot: 5, gap: 7, hitArea: 46, radius: 8, dotInset: 13, thumbInset: 6, iconSize: 16, thumbIconSize: 28 },
-  md: { track: 54, thumbW: 5, thumbH: 62, dot: 5, gap: 8, hitArea: 66, radius: 12, dotInset: 15, thumbInset: 7, iconSize: 20, thumbIconSize: 42 },
-  lg: { track: 72, thumbW: 5, thumbH: 78, dot: 6, gap: 10, hitArea: 82, radius: 14, dotInset: 17, thumbInset: 8, iconSize: 24, thumbIconSize: 52 },
-  xl: { track: 96, thumbW: 6, thumbH: 98, dot: 7, gap: 10, hitArea: 100, radius: 18, dotInset: 19, thumbInset: 9, iconSize: 28, thumbIconSize: 66 },
+interface Segment {
+  start: number
+  end: number
+  active: boolean
+  /** Starts at a thumb's gap */
+  afterThumb: boolean
+  /** Ends at a thumb's gap */
+  beforeThumb: boolean
+}
+// The track's pieces in px from its start, as Compose's drawTrack cuts them. Centered: the inactive piece on the
+// far side of the center from the thumb stops 6dp short of it (a gap with no handle in it), the active one starts
+// right at it.
+const segments = computed<Segment[] | null>(() => {
+  const L = trackLen.value
+  if (!L) return null
+  const g = gap.value
+  const lo = posPx(pctLo.value)
+  if (props.variant === 'range') {
+    const hi = posPx(pctHi.value)
+    return [
+      { start: 0, end: lo - g, active: false, afterThumb: false, beforeThumb: true },
+      { start: lo + g, end: hi - g, active: true, afterThumb: true, beforeThumb: true },
+      { start: hi + g, end: L, active: false, afterThumb: true, beforeThumb: false },
+    ]
+  }
+  if (props.variant === 'centered') {
+    const c = L * (centerPct.value / 100)
+    if (pctLo.value >= centerPct.value) {
+      return [
+        { start: 0, end: c - THUMB_GAP, active: false, afterThumb: false, beforeThumb: false },
+        { start: c, end: lo - g, active: true, afterThumb: false, beforeThumb: true },
+        { start: lo + g, end: L, active: false, afterThumb: true, beforeThumb: false },
+      ]
+    }
+    return [
+      { start: 0, end: lo - g, active: false, afterThumb: false, beforeThumb: true },
+      { start: lo + g, end: c, active: true, afterThumb: true, beforeThumb: false },
+      { start: c + THUMB_GAP, end: L, active: false, afterThumb: false, beforeThumb: false },
+    ]
+  }
+  return [
+    { start: 0, end: lo - g, active: true, afterThumb: false, beforeThumb: true },
+    { start: lo + g, end: L, active: false, afterThumb: true, beforeThumb: false },
+  ]
+})
+const segLen = (seg: Segment | undefined) => (seg ? seg.end - seg.start : Infinity)
+
+// Compose draws a piece only while it is longer than its corner: the inactive pieces and the standard active one
+// (rounded at the track's end) than the outer corner, the active piece between two gaps than the 2dp inside one.
+// Template order: standard [active, inactive]; centered [active, far inactive, near inactive]; range [inactive,
+// active, inactive].
+function pieceHidden(i: number) {
+  const segs = segments.value
+  if (!segs) return false
+  const seg = segs[i]!
+  return segLen(seg) <= (seg.active && props.variant !== 'standard' ? INSIDE_CORNER : s.value.corner)
 }
 
-const s = computed(() => sizeMap[props.size] ?? sizeMap.xs)
-
-// The corner `icon` is much bigger than the plain dot, so dotInset alone
-// isn't enough clearance from the thumb's resting spot — it reads as jammed
-// into the corner right at 0%/100%. Give it its own, thumb-aware inset. This
-// only meaningfully changes the "not yet reached" look; once the thumb has
-// moved past, it's already far away regardless of the exact inset.
-const iconInset = computed(() => s.value.thumbInset + s.value.thumbW / 2 + s.value.iconSize / 2 + 3)
-
-// A thumbIcon is much wider along the travel axis than the plain bar, so the
-// fixed track gap isn't enough to clear it — it'd visually touch the fill on
-// both sides. Widen the gap to the icon's own half-width when thumbIcon is set.
-const gap = computed(() => {
-  if (!props.thumbIcon) return s.value.gap
-  return Math.max(s.value.gap, s.value.thumbIconSize / 2 + 4)
+// The stop indicators, at the track's ends (their centers a corner in, Compose's drawStopIndicator), drawn with
+// the inactive piece they sit on: the end one always (the start one too for centered and range), unless an inset
+// icon takes that end (SliderWithTrackIconsSample draws none). It goes once the piece is too short to hold it,
+// instead of floating in the thumb's gap.
+const dotFits = (seg: Segment | undefined) => !seg || (!seg.active && segLen(seg) >= s.value.corner + DOT / 2)
+const startDotHidden = computed(() => {
+  if (props.variant === 'standard' || props.icon) return true
+  if (pctLo.value <= 0) return true
+  return !dotFits(segments.value?.[0])
+})
+const endDotHidden = computed(() => {
+  if (props.endIcon) return true
+  if ((isRange.value ? pctHi.value : pctLo.value) >= 100) return true
+  return !dotFits(segments.value?.at(-1))
 })
 
 const activeColorMap: Record<string, string> = {
@@ -268,14 +341,61 @@ function resolveActive(custom: string | undefined, base: 'primary' | 'secondary'
 const DISABLED_ACTIVE = 'color-mix(in srgb, var(--color-on-surface) 38%, transparent)'
 const DISABLED_INACTIVE = 'color-mix(in srgb, var(--color-on-surface) 12%, transparent)'
 
-// `ct` (fill + corner dot) and `thumbCt` (thumb bar/icon) each fall back to the
-// base `color` prop, but can be overridden independently via `fillColor`/`thumbColor`.
+// `ct` (track) and `thumbCt` (thumb bar/icon) each fall back to the base `color` prop, but can be overridden
+// independently via `fillColor`/`thumbColor`. Ticks, stop indicators and inset icons take the other piece's color,
+// like SliderDefaults.colors(): activeTickColor = the inactive track's, inactiveTickColor = the active track's (and
+// disabled, the disabled inactive/active track's).
 const ct = computed(() => isDisabled.value
   ? { active: DISABLED_ACTIVE, inactive: DISABLED_INACTIVE }
   : { active: resolveActive(props.fillColor, props.color), inactive: 'var(--color-secondary-container)' })
 const thumbCt = computed(() => isDisabled.value
   ? { active: DISABLED_ACTIVE, inactive: DISABLED_INACTIVE }
   : { active: resolveActive(props.thumbColor, props.color), inactive: 'var(--color-secondary-container)' })
+const tickColor = (onActive: boolean) => (onActive ? ct.value.inactive : ct.value.active)
+
+// Inset icons, as SliderWithTrackIconsSample and MDC's track icons draw them: `icon` 10dp in from the start of the
+// piece at the track's start, `endIcon` 10dp in from the end of the piece at its end, each tinted for the piece it
+// is on. A piece holds an icon only while it is at least the icon plus 10dp on each side long; when the thumb gets
+// too close, the icon moves past it to the piece on its other side (`icon` to just after the thumb, `endIcon` to
+// just before it), recolored, and comes back when there is room again. Instant, as both draw it every frame.
+interface TrackIcon { key: 'start' | 'end'; name: string; /** CSS, from the track's start */ at: string; onActive: boolean }
+const trackIcons = computed<TrackIcon[]>(() => {
+  const size = s.value.iconSize
+  const room = size + 2 * ICON_PADDING
+  const segs = segments.value
+  const out: TrackIcon[] = []
+  if (!segs) {
+    // Not measured yet: each in the piece at its end
+    const firstActive = props.variant === 'standard'
+    if (props.icon) out.push({ key: 'start', name: props.icon, at: `${ICON_PADDING}px`, onActive: firstActive })
+    if (props.endIcon) out.push({ key: 'end', name: props.endIcon, at: `calc(100% - ${ICON_PADDING + size}px)`, onActive: false })
+    return out
+  }
+  const used = new Map<Segment, number>()
+  const place = (candidates: (Segment | undefined)[]) => {
+    for (const seg of candidates) {
+      if (!seg) continue
+      // Two icons in one piece need room for both
+      if (segLen(seg) >= room * ((used.get(seg) ?? 0) + 1)) {
+        used.set(seg, (used.get(seg) ?? 0) + 1)
+        return seg
+      }
+    }
+    return undefined
+  }
+  const endSeg = props.endIcon ? place([segs.at(-1), [...segs].reverse().find((x) => x.beforeThumb)]) : undefined
+  const startSeg = props.icon ? place([segs[0], segs.find((x) => x.afterThumb)]) : undefined
+  if (startSeg && props.icon) out.push({ key: 'start', name: props.icon, at: `${startSeg.start + ICON_PADDING}px`, onActive: startSeg.active })
+  if (endSeg && props.endIcon) out.push({ key: 'end', name: props.endIcon, at: `${endSeg.end - ICON_PADDING - size}px`, onActive: endSeg.active })
+  return out
+})
+function iconStyle(ic: TrackIcon) {
+  const across = `${(s.value.track - s.value.iconSize) / 2}px`
+  return {
+    color: tickColor(ic.onActive),
+    ...(isVertical.value ? { left: across, bottom: ic.at } : { top: across, left: ic.at }),
+  }
+}
 
 function clamp(v: number) {
   const stepped = Math.round((v - props.min) / props.step) * props.step + props.min
@@ -402,122 +522,114 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointercancel', onPointerUp)
 })
 
-const stopPositions = computed(() => {
+// Ticks of a discrete slider (`stops`), like Compose's: one per step between the track's corners (the first one too
+// for standard), except the last (and, for centered and range, the first), where the stop indicators are; none in
+// a thumb's gap or in the center's, nor under an inset icon. A tick on the active piece takes activeTickColor, one
+// on the inactive pieces inactiveTickColor. More than 28 steps draw none.
+interface Tick { pos: string; color: string }
+const ticks = computed<Tick[]>(() => {
   if (!props.stops) return []
-  const positions: number[] = []
   const range = props.max - props.min
-  const iconClearPct = props.icon ? (s.value.iconSize + s.value.radius) / 2 : 0
-  for (let v = props.min + props.step; v < props.max; v += props.step) {
-    const pct = ((v - props.min) / range) * 100
-    if (props.icon && pct < iconClearPct) continue
-    positions.push(pct)
-  }
-  return positions.length <= 28 ? positions : []
+  if (range <= 0 || props.step <= 0) return []
+  const fractions: number[] = [0]
+  for (let v = props.min + props.step; v < props.max - 1e-9; v += props.step) fractions.push((v - props.min) / range)
+  if (fractions.length - 1 > 28) return []
+  const out: Tick[] = []
+  const segs = segments.value
+  const g = gap.value
+  const iconSize = s.value.iconSize
+  const iconBoxes = segs ? trackIcons.value.map((ic) => parseFloat(ic.at)) : []
+  fractions.forEach((f, i) => {
+    if (i === 0 && props.variant !== 'standard') return
+    const pct = f * 100
+    if (segs) {
+      const px = tickPx(f)
+      const near = (at: number, half: number) => px >= at - half && px <= at + half
+      if (near(posPx(pctLo.value), g) || (isRange.value && near(posPx(pctHi.value), g))) return
+      if (isCentered.value && near(trackLen.value * (centerPct.value / 100), THUMB_GAP)) return
+      if (iconBoxes.some((at) => px >= at - DOT && px <= at + iconSize + DOT)) return
+      const active = segs.find((x) => x.active)!
+      out.push({ pos: tickCss(f), color: tickColor(px >= active.start && px <= active.end) })
+    } else {
+      // Not measured: by value
+      const lo = Math.min(pctLo.value, isCentered.value ? centerPct.value : isRange.value ? pctLo.value : 0)
+      const hi = isRange.value ? pctHi.value : Math.max(pctLo.value, isCentered.value ? centerPct.value : 0)
+      if (Math.abs(pct - pctLo.value) < 0.01 || (isRange.value && Math.abs(pct - pctHi.value) < 0.01)) return
+      out.push({ pos: tickCss(f), color: tickColor(pct > lo && pct < hi) })
+    }
+  })
+  return out
 })
 
-// Standard variant: the fill pill always keeps a gap on the side facing the
-// thumb, even at 0%/100% — matches the official M3 slider, which never lets
-// the track touch the handle.
-// Standard variant fill edges must track the thumb's *clamped* position, not
-// the raw pct — otherwise, near 0%/100% where the thumb is pinned by
-// thumbInset, the pill (still sized off the raw value) creeps past the pinned
-// thumb and swallows the gap that's supposed to stay visible there.
+// Each piece's length along the track as CSS, ending a gap short of the thumb it faces (the thumb's clamped
+// position), or '0px' while Compose wouldn't draw it.
+const sized = (i: number, css: string) => (pieceHidden(i) ? '0px' : css)
 function fillActiveSize(pct: number) {
-  return `calc(${clampedPos(pct)} - ${gap.value}px)`
+  return sized(0, `calc(${clampedPos(pct)} - ${gap.value}px)`)
 }
 function fillInactiveSize(pct: number) {
-  if (endPieceHidden.value) return '0px'
-  return `calc(100% - ${clampedPos(pct)} - ${gap.value}px)`
+  return sized(1, `calc(100% - ${clampedPos(pct)} - ${gap.value}px)`)
 }
-
-// Range & centered variants: same fix as above — any fill edge that sits at a
-// real draggable thumb must anchor to its clamped (thumbInset-aware) position,
-// not the raw pct, or the fill creeps past a thumb pinned near 0%/100% and
-// swallows the gap that's supposed to stay visible there.
 
 // Range: both pctLo and pctHi are thumbs.
 function rangeInactiveBeforeSize() {
-  if (startPieceHidden.value) return '0px'
-  return `calc(${clampedPos(pctLo.value)} - ${gap.value}px)`
+  return sized(0, `calc(${clampedPos(pctLo.value)} - ${gap.value}px)`)
 }
 function rangeActiveStart() {
   return `calc(${clampedPos(pctLo.value)} + ${gap.value}px)`
 }
 function rangeActiveSize() {
-  return `calc(${clampedPos(pctHi.value)} - ${clampedPos(pctLo.value)} - ${gap.value * 2}px)`
+  return sized(1, `calc(${clampedPos(pctHi.value)} - ${clampedPos(pctLo.value)} - ${gap.value * 2}px)`)
 }
 function rangeInactiveAfterSize() {
-  if (endPieceHidden.value) return '0px'
-  return `calc(100% - ${clampedPos(pctHi.value)} - ${gap.value}px)`
+  return sized(2, `calc(100% - ${clampedPos(pctHi.value)} - ${gap.value}px)`)
 }
 
-// Centered: only pctLo is a thumb — centerPct is a fixed anchor, never inset.
+// Centered: only pctLo is a thumb; the center is a fixed point the active piece starts from, and the inactive
+// piece on its other side stops THUMB_GAP short of it.
 function centeredActiveStart() {
   return pctLo.value >= centerPct.value
     ? `${centerPct.value}%`
     : `calc(${clampedPos(pctLo.value)} + ${gap.value}px)`
 }
 function centeredActiveSize() {
-  return pctLo.value >= centerPct.value
+  return sized(1, pctLo.value >= centerPct.value
     ? `calc(${clampedPos(pctLo.value)} - ${centerPct.value}% - ${gap.value}px)`
-    : `calc(${centerPct.value}% - ${clampedPos(pctLo.value)} - ${gap.value}px)`
+    : `calc(${centerPct.value}% - ${clampedPos(pctLo.value)} - ${gap.value}px)`)
 }
 function centeredFarInactiveSize() {
-  if (endPieceHidden.value) return '0px'
-  return pctLo.value >= centerPct.value
+  return sized(2, pctLo.value >= centerPct.value
     ? `calc(100% - ${clampedPos(pctLo.value)} - ${gap.value}px)`
-    : `calc(100% - ${centerPct.value}% - ${gap.value}px)`
+    : `calc(100% - ${centerPct.value}% - ${THUMB_GAP}px)`)
 }
 function centeredNearInactiveSize() {
-  if (startPieceHidden.value) return '0px'
-  return pctLo.value <= centerPct.value
+  return sized(0, pctLo.value <= centerPct.value
     ? `calc(${clampedPos(pctLo.value)} - ${gap.value}px)`
-    : `calc(${centerPct.value}% - ${gap.value}px)`
+    : `calc(${centerPct.value}% - ${THUMB_GAP}px)`)
 }
 
-const r = computed(() => s.value.radius)
-const smallR = computed(() => Math.max(2, r.value / 4))
-// Outer track-end corners: the original `r` shape-scale token, just a touch
-// softer/rounder than the plain token value.
-const fullR = computed(() => r.value * 1.3)
-
-// A segment bounded by a gap on *both* sides — range's middle (active)
-// segment between the two thumbs, and centered's active segment (its far
-// side sits at the fixed center junction, its near side at the thumb gap;
-// it never touches a real track end since the near/far inactive segments
-// always cover those) — goes square on every corner, never a rounded cap.
+// The corners: the tier's outer corner at the track's ends, 2dp facing a gap.
 function pillRadiusSquareBoth() {
-  return `${smallR.value}px`
+  return `${INSIDE_CORNER}px`
 }
-
-// The pill's outer end (away from the thumb/gap) stays a full stadium cap;
-// the end facing a thumb-gap goes square, matching the official M3 slider's
-// track segments.
 function pillRadiusOuterStart() {
+  const r = s.value.corner
   return isVertical.value
-    ? `${smallR.value}px ${smallR.value}px ${fullR.value}px ${fullR.value}px`
-    : `${fullR.value}px ${smallR.value}px ${smallR.value}px ${fullR.value}px`
+    ? `${INSIDE_CORNER}px ${INSIDE_CORNER}px ${r}px ${r}px`
+    : `${r}px ${INSIDE_CORNER}px ${INSIDE_CORNER}px ${r}px`
 }
 function pillRadiusOuterEnd() {
+  const r = s.value.corner
   return isVertical.value
-    ? `${fullR.value}px ${fullR.value}px ${smallR.value}px ${smallR.value}px`
-    : `${smallR.value}px ${fullR.value}px ${fullR.value}px ${smallR.value}px`
+    ? `${r}px ${r}px ${INSIDE_CORNER}px ${INSIDE_CORNER}px`
+    : `${INSIDE_CORNER}px ${r}px ${r}px ${INSIDE_CORNER}px`
 }
 const nd = computed(() => dragging.value === false)
 const tr = computed(() => nd.value ? '75ms ease' : '0s')
 
-// Keeps the thumb from ever touching the very ends of the track. Sits closer
-// to the edge than the corner dot (dot stays visible further in, toward
-// center) — only bites near 0%/100%; elsewhere it's a no-op (thumb still
-// tracks pct% exactly, staying flush with the fill edge as always).
-function clampedPos(pct: number) {
-  const inset = s.value.thumbInset
-  return `clamp(${inset}px, ${pct}%, calc(100% - ${inset}px))`
-}
-
 function thumbPos(pct: number, idx: 0 | 1 = 0) {
-  const tw = isVertical.value ? s.value.thumbH : s.value.thumbW
-  const th = isVertical.value ? s.value.thumbW : s.value.thumbH
+  const tw = isVertical.value ? s.value.thumbH : THUMB_W
+  const th = isVertical.value ? THUMB_W : s.value.thumbH
   const br = Math.min(tw, th) / 2
   const isDragging = dragging.value !== false
   const base: Record<string, string> = {
@@ -531,22 +643,18 @@ function thumbPos(pct: number, idx: 0 | 1 = 0) {
     zIndex: '2',
     transition: nd.value ? 'left 75ms ease, bottom 75ms ease, transform 80ms ease' : 'transform 80ms ease',
   }
-  // Pressed state pinches the thumb thinner along the travel axis (like the
-  // official M3 slider handle) while slightly growing the cross axis. Exact
-  // ratio matches SliderTokens.PressedHandleWidth/FocusHandleWidth = 2dp,
-  // i.e. half of the base 4dp width — applies on keyboard focus too, not
-  // just an active pointer drag (Compose's isFocused covers both).
+  // Pressed, dragged or focused, the handle is half as wide along the track (ThumbContent: thumbSize.width / 2,
+  // SliderTokens.PressedHandleWidth/FocusHandleWidth = 2dp); its height doesn't change.
   const isNarrowed = isRange.value ? dragging.value === idx || focusedThumb.value === idx : isDragging || focused.value
-  const grow = (isRange.value ? dragging.value === idx : isDragging) ? 1.08 : 1
   const narrow = isNarrowed ? 0.5 : 1
   if (isVertical.value) {
     base.left = '50%'
     base.bottom = clampedPos(pct)
-    base.transform = `translateX(-50%) translateY(50%) scaleX(${grow}) scaleY(${narrow})`
+    base.transform = `translateX(-50%) translateY(50%) scaleY(${narrow})`
   } else {
     base.left = clampedPos(pct)
     base.top = '50%'
-    base.transform = `translateX(-50%) translateY(-50%) scaleY(${grow}) scaleX(${narrow})`
+    base.transform = `translateX(-50%) translateY(-50%) scaleX(${narrow})`
   }
   return base
 }
@@ -575,13 +683,15 @@ function thumbIconPos(pct: number) {
   return base
 }
 
+// The value indicator sits 12dp (ValueIndicatorActiveBottomSpace) beyond the handle's end: above it, or for a
+// vertical slider, before it.
 function tooltipPos(pct: number) {
-  const offsetH = s.value.track / 2 + 36
-  const offsetV = s.value.track / 2 + 40
+  const handle = props.thumbIcon ? s.value.thumbIconSize : s.value.thumbH
+  const away = `calc(50% + ${handle / 2 + LABEL_SPACE}px)`
   if (isVertical.value) {
-    return { left: `calc(50% - ${offsetV}px)`, bottom: clampedPos(pct), transform: 'translateY(50%)', transition: nd.value ? 'bottom ' + tr.value : 'none' }
+    return { right: away, bottom: clampedPos(pct), transform: 'translateY(50%)', transition: nd.value ? 'bottom ' + tr.value : 'none' }
   }
-  return { left: clampedPos(pct), top: `calc(50% - ${offsetH}px)`, transform: 'translateX(-50%)', transition: nd.value ? 'left ' + tr.value : 'none' }
+  return { left: clampedPos(pct), bottom: away, transform: 'translateX(-50%)', transition: nd.value ? 'left ' + tr.value : 'none' }
 }
 
 const displayValue = computed(() => {
@@ -633,8 +743,8 @@ defineExpose({
         class="group relative touch-none cursor-pointer outline-none"
         :class="[isDisabled && 'cursor-not-allowed', !isVertical && 'm3-rtl:-scale-x-100']"
         :style="isVertical
-          ? { width: `${s.hitArea}px`, flex: '1 1 160px', minHeight: '0' }
-          : { height: `${s.hitArea}px`, width: '100%' }
+          ? { width: `${hitArea}px`, flex: '1 1 160px', minHeight: '0' }
+          : { height: `${hitArea}px`, width: '100%' }
         "
         @pointerdown="onPointerDown"
         @keydown="!isRange && onKeyDown($event)"
@@ -645,8 +755,8 @@ defineExpose({
         <div
           class="absolute"
           :style="isVertical
-            ? { left: '50%', top: '0', bottom: '0', width: `${s.track}px`, transform: 'translateX(-50%)', borderRadius: `${fullR}px` }
-            : { top: '50%', left: '0', right: '0', height: `${s.track}px`, transform: 'translateY(-50%)', borderRadius: `${fullR}px` }
+            ? { left: '50%', top: '0', bottom: '0', width: `${s.track}px`, transform: 'translateX(-50%)', borderRadius: `${s.corner}px` }
+            : { top: '50%', left: '0', right: '0', height: `${s.track}px`, transform: 'translateY(-50%)', borderRadius: `${s.corner}px` }
           "
         >
           <!-- Standard: active from left/bottom -->
@@ -720,68 +830,60 @@ defineExpose({
             }" />
           </template>
 
-          <!-- Start dot / icon -->
-          <MIcon
-            v-if="icon"
-            :name="icon"
-            :size="s.iconSize"
-            class="absolute z-[1]"
-            :style="{
-              color: (variant === 'standard' && pctLo > 0) || (variant === 'range' && pctLo > 0) ? ct.inactive : ct.active,
-              ...(isVertical
-                ? { left: '50%', bottom: `${iconInset}px`, transform: 'translateX(-50%)' }
-                : { top: '50%', left: `${iconInset}px`, transform: 'translateY(-50%)' }
-              ),
-              transition: 'color 150ms ease',
-            }"
-          />
+          <!-- Inset icons (the glyph un-mirrored again inside the mirrored right-to-left track) -->
+          <span
+            v-for="ic in trackIcons"
+            :key="ic.key"
+            :data-slider-icon="ic.key"
+            class="pointer-events-none absolute z-[1] flex"
+            :class="!isVertical && 'm3-rtl:-scale-x-100'"
+            :style="iconStyle(ic)"
+          >
+            <MIcon :name="ic.name" :size="s.iconSize" />
+          </span>
+          <!-- Stop indicators at the start (centered, range) and the end -->
           <div
-            v-else-if="!stops"
             class="absolute rounded-full"
             :style="{
-              width: `${s.dot}px`, height: `${s.dot}px`,
-              backgroundColor: ct.active,
+              width: `${DOT}px`, height: `${DOT}px`,
+              backgroundColor: tickColor(false),
               opacity: startDotHidden ? 0 : 1,
               ...(isVertical
-                ? { left: '50%', bottom: `${s.dotInset}px`, transform: 'translateX(-50%)' }
-                : { top: '50%', left: `${s.dotInset}px`, transform: 'translateY(-50%)' }
+                ? { left: '50%', bottom: `${s.corner - DOT / 2}px`, transform: 'translateX(-50%)' }
+                : { top: '50%', left: `${s.corner - DOT / 2}px`, transform: 'translateY(-50%)' }
               ),
               transition: 'opacity 150ms ease',
             }"
           />
-          <!-- End dot -->
           <div
-            v-if="!stops"
             class="absolute rounded-full"
             :style="{
-              width: `${s.dot}px`, height: `${s.dot}px`,
-              backgroundColor: ct.active,
+              width: `${DOT}px`, height: `${DOT}px`,
+              backgroundColor: tickColor(false),
               opacity: endDotHidden ? 0 : 1,
               ...(isVertical
-                ? { left: '50%', top: `${s.dotInset}px`, transform: 'translateX(-50%)' }
-                : { top: '50%', right: `${s.dotInset}px`, transform: 'translateY(-50%)' }
+                ? { left: '50%', top: `${s.corner - DOT / 2}px`, transform: 'translateX(-50%)' }
+                : { top: '50%', right: `${s.corner - DOT / 2}px`, transform: 'translateY(-50%)' }
               ),
               transition: 'opacity 150ms ease',
             }"
           />
 
-          <!-- Stops (skip first and last to avoid duplicating end dots) -->
-          <template v-if="stops">
-            <div
-              v-for="(pos, i) in stopPositions"
-              :key="i"
-              class="absolute rounded-full"
-              :style="{
-                width: `${s.dot}px`, height: `${s.dot}px`,
-                backgroundColor: pos <= pctLo ? ct.inactive : ct.active,
-                opacity: Math.abs(pos - pctLo) < 0.01 || (isRange && Math.abs(pos - pctHi) < 0.01) ? 0 : 1,
-                ...(isVertical
-                  ? { left: '50%', bottom: `${pos}%`, transform: 'translateX(-50%) translateY(50%)' }
-                  : { top: '50%', left: `${pos}%`, transform: 'translateX(-50%) translateY(-50%)' }
-                ),
-              }"
-            />
-          </template>
+          <!-- Ticks of a discrete slider -->
+          <div
+            v-for="(tick, i) in ticks"
+            :key="i"
+            data-slider-tick
+            class="absolute rounded-full"
+            :style="{
+              width: `${DOT}px`, height: `${DOT}px`,
+              backgroundColor: tick.color,
+              ...(isVertical
+                ? { left: '50%', bottom: tick.pos, transform: 'translateX(-50%) translateY(50%)' }
+                : { top: '50%', left: tick.pos, transform: 'translateX(-50%) translateY(-50%)' }
+              ),
+            }"
+          />
         </div>
 
         <!-- Thumb(s). Standard/centered: the track is the slider and its focus rings the thumb. Range: each thumb
@@ -814,7 +916,7 @@ defineExpose({
           </div>
         </template>
 
-        <!-- Tooltip -->
+        <!-- Value indicator (SliderTokens.ValueIndicator*: inverse-surface, label large) -->
         <Transition
           enter-active-class="transition-opacity duration-100"
           enter-from-class="opacity-0"
@@ -823,7 +925,8 @@ defineExpose({
         >
           <div
             v-if="showTooltip && dragging !== false"
-            class="pointer-events-none absolute z-10 flex h-7 min-w-7 items-center justify-center rounded-full bg-inverse-surface px-2 text-label-small tabular-nums text-inverse-on-surface"
+            data-slider-value-indicator
+            class="pointer-events-none absolute z-10 flex items-center justify-center whitespace-nowrap rounded-full bg-inverse-surface px-2.5 py-3 text-label-large tabular-nums text-inverse-on-surface"
             :style="tooltipPos(tooltipPct)"
           >
             <span class="inline-block" :class="!isVertical && 'm3-rtl:-scale-x-100'">{{ tooltipValue }}</span>

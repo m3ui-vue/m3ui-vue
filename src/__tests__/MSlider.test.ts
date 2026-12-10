@@ -71,7 +71,12 @@ describe('MSlider', () => {
   describe('dragging', () => {
     // The track is 100px long from 0. Where the thumb is, read off the active piece, which ends at it (happy-dom
     // drops the thumb's own clamp() left)
-    const thumbLeft = (w: VueWrapper) => Number(/clamp\([^,]+, ([\d.]+)%/.exec(pieces(w)[0]!.style.width)![1])
+    // (a discrete slider's steps sit between the end corners: calc(8px + (100% - 16px) * fraction))
+    const thumbLeft = (w: VueWrapper) => {
+      const width = pieces(w)[0]!.style.width
+      const discrete = /\* ([\d.]+)\)/.exec(width)
+      return discrete ? Number(discrete[1]) * 100 : Number(/clamp\([^,]+, ([\d.]+)%/.exec(width)![1])
+    }
     const mountSingle = (props: Record<string, unknown>) => {
       const w = mount(MSlider, {
         props: { modelValue: 1, min: 1, max: 30, ...props, 'onUpdate:modelValue': (v: unknown) => w.setProps({ modelValue: v as number }) },
@@ -204,5 +209,114 @@ describe('MSlider vertical sizing', () => {
     expect(style.flex).toBe('1 1 160px')
     expect(style.height).toBe('')
     expect(track(wrapper).element.parentElement!.classList.contains('min-h-0')).toBe(true)
+  })
+})
+
+// The M3 re-audit against Compose's Slider.kt / SliderWithTrackIconsSample and the tier tokens (md.comp.slider.*)
+describe('MSlider M3 details', () => {
+  const icon = (w: VueWrapper, key: 'start' | 'end') => w.find(`[data-slider-icon="${key}"]`)
+  const iconStyle = (w: VueWrapper, key: 'start' | 'end') => (icon(w, key).element as HTMLElement).style
+  const thumb = (w: VueWrapper) => track(w).element.children[1] as HTMLElement
+  const mockRect = (w: VueWrapper) => {
+    ;(track(w).element as HTMLElement).getBoundingClientRect = () => ({ left: 0, top: 0, width: 880, height: 48, right: 880, bottom: 48, x: 0, y: 0, toJSON() {} })
+  }
+
+  it('puts the start icon 10px into the active piece, in activeTickColor', async () => {
+    wrapper = mount(MSlider, { props: { modelValue: 50, size: 'md', icon: 'volume_up' } })
+    await nextTick()
+    expect(iconStyle(wrapper, 'start').left).toBe('10px')
+    // A 24px icon (md) centered on the 40px track
+    expect(iconStyle(wrapper, 'start').top).toBe('8px')
+    expect(iconStyle(wrapper, 'start').color).toBe('var(--color-secondary-container)')
+  })
+
+  it('moves the start icon past the thumb, onto the inactive piece and recolored, once the active one is too short', async () => {
+    // 4 of 880: the thumb at 35.2px, an active piece of 27.2px, shorter than the 24px icon + 2 x 10px
+    wrapper = mount(MSlider, { props: { modelValue: 4, size: 'md', icon: 'volume_up' } })
+    await nextTick()
+    expect(parseFloat(iconStyle(wrapper, 'start').left)).toBeCloseTo(35.2 + 8 + 10, 5)
+    expect(iconStyle(wrapper, 'start').color).toBe('var(--color-primary)')
+    await wrapper.setProps({ modelValue: 50 })
+    expect(iconStyle(wrapper, 'start').left).toBe('10px')
+  })
+
+  it('draws an end icon at the end of the inactive piece, before the thumb once that is too short, instead of the end stop indicator', async () => {
+    wrapper = mount(MSlider, { props: { modelValue: 50, size: 'md', endIcon: 'volume_off' } })
+    await nextTick()
+    expect(iconStyle(wrapper, 'end').left).toBe(`${880 - 10 - 24}px`)
+    expect(iconStyle(wrapper, 'end').color).toBe('var(--color-primary)')
+    expect(endDot(wrapper).style.opacity).toBe('0')
+    // 97: an inactive piece of 18.4px
+    await wrapper.setProps({ modelValue: 97 })
+    expect(parseFloat(iconStyle(wrapper, 'end').left)).toBeCloseTo(853.6 - 8 - 10 - 24, 5)
+    expect(iconStyle(wrapper, 'end').color).toBe('var(--color-secondary-container)')
+  })
+
+  it('takes the M3 size tier tokens: track, corner, handle and touch target', async () => {
+    wrapper = mount(MSlider, { props: { modelValue: 50, size: 'lg' } })
+    const bar = track(wrapper).element.firstElementChild as HTMLElement
+    expect(bar.style.height).toBe('56px')
+    expect(bar.style.borderRadius).toBe('16px')
+    expect(thumb(wrapper).style.height).toBe('68px')
+    expect(thumb(wrapper).style.width).toBe('4px')
+    expect((track(wrapper).element as HTMLElement).style.height).toBe('68px')
+    await wrapper.setProps({ size: 'xl' })
+    expect(bar.style.height).toBe('96px')
+    expect(bar.style.borderRadius).toBe('28px')
+    expect(thumb(wrapper).style.height).toBe('108px')
+    await wrapper.setProps({ size: 'xs' })
+    // 48px minimum touch target
+    expect((track(wrapper).element as HTMLElement).style.height).toBe('48px')
+  })
+
+  it('leaves 6px between the handle\'s edge and the track (2px half handle + 6px from its center)', async () => {
+    wrapper = mount(MSlider, { props: { modelValue: 50 } })
+    await nextTick()
+    expect(pieces(wrapper)[0]!.style.width).toMatch(/- 8px\)$/)
+    expect(pieces(wrapper)[1]!.style.width).toMatch(/- 8px\)$/)
+  })
+
+  it('narrows the pressed handle to half its width without growing its height', async () => {
+    wrapper = mount(MSlider, { props: { modelValue: 50 }, attachTo: document.body })
+    mockRect(wrapper)
+    track(wrapper).element.dispatchEvent(new PointerEvent('pointerdown', { clientX: 440, bubbles: true }))
+    await nextTick()
+    expect(thumb(wrapper).style.transform).toContain('scaleX(0.5)')
+    expect(thumb(wrapper).style.transform).not.toContain('scaleY')
+    window.dispatchEvent(new PointerEvent('pointerup', { clientX: 440 }))
+  })
+
+  it('centers the stop indicator a corner in from the track\'s end', async () => {
+    wrapper = mount(MSlider, { props: { modelValue: 50 } })
+    expect(endDot(wrapper).style.right).toBe('6px')
+    await wrapper.setProps({ size: 'xl' })
+    expect(endDot(wrapper).style.right).toBe('26px')
+  })
+
+  it('keeps the stop indicators on a discrete slider, and colors its ticks by the piece they are on', async () => {
+    wrapper = mount(MSlider, { props: { variant: 'range', modelValue: [20, 60], step: 10, stops: true } })
+    await nextTick()
+    const ticks = wrapper.findAll('[data-slider-tick]').map((t) => t.element as HTMLElement)
+    // 10 … 90 but the two under the thumbs; the steps sit between the end corners
+    expect(ticks).toHaveLength(7)
+    expect(ticks[0]!.style.left).toBe('calc(8px + (100% - 16px) * 0.1)')
+    expect(ticks.map((t) => t.style.backgroundColor)).toEqual([
+      'var(--color-primary)',
+      'var(--color-secondary-container)', 'var(--color-secondary-container)', 'var(--color-secondary-container)',
+      'var(--color-primary)', 'var(--color-primary)', 'var(--color-primary)',
+    ])
+    const dots = [...bar(wrapper).children].filter((c) => c.classList.contains('rounded-full') && !c.hasAttribute('data-slider-tick')) as HTMLElement[]
+    expect(dots.map((d) => d.style.opacity)).toEqual(['1', '1'])
+  })
+
+  it('shows the value indicator in label large, 12px beyond the handle', async () => {
+    wrapper = mount(MSlider, { props: { modelValue: 50, showTooltip: true }, attachTo: document.body })
+    mockRect(wrapper)
+    track(wrapper).element.dispatchEvent(new PointerEvent('pointerdown', { clientX: 440, bubbles: true }))
+    await nextTick()
+    const label = wrapper.find('.bg-inverse-surface')
+    expect(label.classes()).toContain('text-label-large')
+    expect((label.element as HTMLElement).style.bottom).toBe('calc(50% + 34px)')
+    window.dispatchEvent(new PointerEvent('pointerup', { clientX: 440 }))
   })
 })

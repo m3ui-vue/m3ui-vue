@@ -232,6 +232,9 @@ export function parseMath(src: string, options: MathParseOptions = {}): MathNode
       return { type: 'op', op: '^', args: [{ type: 'call', name, args: [arg] }, exp] }
     }
     if (isOp('(')) return { type: 'call', name, args: parenArgs(name, at) }
+    // A Greek letter's name that's also a function (gamma), with nothing to apply to: the letter, a variable
+    // (MMathField's γ key types `gamma`)
+    if (!startsAtom() && TEX_GREEK.has(name)) return { type: 'sym', name }
     if (!startsAtom()) throw new MathExprError(`"${name}" needs an argument`, peek().i)
     return { type: 'call', name, args: [bareArg()] }
   }

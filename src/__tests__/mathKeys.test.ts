@@ -38,6 +38,16 @@ describe('MMathField key groups', () => {
     expect(evaluateMath('3!')).toBe(6)
   })
 
+  it('greek letter keys type one symbol each (a variable, or a constant like tau), never a product of letters', () => {
+    for (const key of exprKeyGroups.find((g) => g.label === 'αβγ')!.keys) {
+      expect(() => parseMath(`2${key.insert}`), key.insert).not.toThrow()
+      expect(parseMath(key.insert), key.insert).toMatchObject({ type: 'sym', name: key.insert })
+    }
+    // gamma is also Γ(x): with an argument it's still the function
+    expect(evaluateMath('gamma(5)')).toBeCloseTo(24)
+    expect(mathVariables(parseMath('2gamma + 1'))).toEqual(['gamma'])
+  })
+
   it('TeX keys with a caret put it inside a group to fill', () => {
     for (const key of texKeys.filter((k) => k.caretBack)) {
       const at = key.insert.length - key.caretBack!

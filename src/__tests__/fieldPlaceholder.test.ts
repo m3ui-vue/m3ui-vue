@@ -39,3 +39,19 @@ describe('field placeholder', () => {
     }
   })
 })
+
+// Compose's text sits under the label, whose height eases 24dp → 16dp with it: the placeholder and affixes rise
+// 8dp as the label floats (m3-field-shift, CSS on the unfocused empty input)
+describe('text rising with the label', () => {
+  it('a filled field with an expanding label shifts its text and affixes', () => {
+    const w = mount(MTextField, { props: { modelValue: '', label: 'L', placeholder: 'P', prefix: '$' } })
+    expect(w.find('input').classes()).toContain('m3-field-shift')
+    expect(w.find('span[aria-hidden="true"]').classes()).toContain('translate-y-2')
+  })
+  it('not when the label never expands, or on the outlined border', () => {
+    for (const props of [{ labelAlwaysMinimized: true }, { labelPosition: 'above' }, { variant: 'outlined' }, { label: undefined }, { density: 'compact' }]) {
+      const w = mount(MTextField, { props: { modelValue: '', label: 'L', placeholder: 'P', ...props } as never })
+      expect(w.find('input').classes()).not.toContain('m3-field-shift')
+    }
+  })
+})

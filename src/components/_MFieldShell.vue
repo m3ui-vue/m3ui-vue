@@ -155,7 +155,16 @@ onBeforeUnmount(() => {
 
 const END_PX: Record<FieldEndInset, number> = { 'end-4': 16, 'end-10': 40, 'end-12': 48, 'end-16': 64, 'end-24': 96 }
 
+// Compose lays the text under the label, whose height eases from 24dp (expanded) to 16dp (minimized) with it
+// (textFieldLabelMinHeight + lerp(bodyLarge, bodySmall)): the text, placeholder and affixes sit 8dp lower while
+// the label is expanded and rise as it floats. With a native input the expanded state is CSS (unfocused, empty)
+const shifts = computed(() =>
+  props.floated === 'peer' && layout.value === 'filled' && !props.multiline && (props.density ?? 'default') === 'default'
+  && !!props.label && !minimized.value && props.padding?.filled === undefined,
+)
+
 const boxClass = computed(() => [
+  shifts.value ? 'm3-field-shift' : '',
   props.inlinePadding ? (props.leadingIcon ? 'ps-12' : 'ps-4') : '',
   props.inlinePadding ? FIELD_PADDING_END[props.rightInset] : '',
   verticalPad.value,
@@ -204,7 +213,10 @@ const iconPos = computed(() => {
 
 // Shown while the label is minimized: from CSS with a native input, else from `floated`; FastEffects ≈ 110ms
 const affixClasses = computed(() => [
-  'pointer-events-none absolute inset-y-0 flex items-center whitespace-pre text-body-large transition-opacity duration-[110ms]',
+  'pointer-events-none absolute inset-y-0 flex items-center whitespace-pre text-body-large',
+  // Opacity on FastEffects (~110ms); the rise with the label (its 200ms standard ease)
+  '[transition:opacity_110ms,translate_200ms_cubic-bezier(0.4,0,0.2,1)]',
+  shifts.value ? 'translate-y-2 peer-focus:translate-y-0 peer-[&:not(:placeholder-shown)]:translate-y-0' : '',
   affixPad.value,
   props.disabled ? 'text-on-surface/38' : 'text-on-surface-variant',
   minimized.value || props.floated === true
@@ -276,11 +288,29 @@ defineExpose({ root: rootEl, field: fieldBgEl, layout, labelPos })
 }
 .m3-field-ph {
   --m3-field-ph: 0;
-  transition: --m3-field-ph 110ms ease-out;
 }
 .m3-field-ph:focus {
   --m3-field-ph: 1;
-  transition-duration: 230ms;
+}
+/*
+ * The rise of the text under an expanding label (see `shifts`): while it's expanded (unfocused, empty) the box's
+ * content sits 8px lower, the same height kept (padding moves from the bottom to the top), and eases up with the
+ * label's own 200ms transition. One transition list for both classes: they sit on the same input, and these rules
+ * are unlayered, so they'd also drop the border transition the input gets from its utilities if they didn't
+ * repeat it.
+ */
+.m3-field-ph,
+.m3-field-shift {
+  transition-property: border-color, border-width, --m3-field-ph, padding-top, padding-bottom;
+  transition-duration: 150ms, 150ms, 110ms, 200ms, 200ms;
+  transition-timing-function: ease, ease, ease-out, cubic-bezier(0.4, 0, 0.2, 1), cubic-bezier(0.4, 0, 0.2, 1);
+}
+.m3-field-ph:focus {
+  transition-duration: 150ms, 150ms, 230ms, 200ms, 200ms;
+}
+.m3-field-shift:not(:focus):placeholder-shown {
+  padding-top: 2rem;
+  padding-bottom: 0;
 }
 .m3-field-ph::placeholder {
   color: color-mix(in srgb, var(--color-on-surface-variant) calc(var(--m3-field-ph) * 100%), transparent);

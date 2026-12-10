@@ -5,8 +5,10 @@
  * any of them can react to scrolling: change color, hide, or collapse to the small bar.
  *
  * @slot navigation Custom leading area (default: an MIconButton built from the navigationIcon prop)
- * @slot title Custom title content (default: renders the title prop)
- * @slot subtitle Custom subtitle content (default: renders the subtitle prop)
+ * @slot title Custom title content (default: renders the title prop). Props: `{ expanded }`, true in a medium/large
+ *   bar's big bottom row and false in its small top row (and in a single-row bar), so each can show a different title
+ *   (Compose's TwoRowsTopAppBar `title(expanded)`)
+ * @slot subtitle Custom subtitle content (default: renders the subtitle prop). Props: `{ expanded }`, as #title's
  * @slot actions Trailing action buttons
  * @event navigation Emitted when the default navigation icon button is clicked (not emitted when the
  *   #navigation slot is overridden — that content is fully custom)
@@ -60,6 +62,16 @@ const props = withDefaults(defineProps<{
    * draws under them (viewport-fit=cover, Capacitor). Turn it off for a bar that doesn't sit at the top of the screen
    */
   safeArea?: boolean
+  /**
+   * Height in px of a medium/large bar's top row, the bar's height once collapsed (Compose's `collapsedHeight`).
+   * Default 64
+   */
+  collapsedHeight?: number
+  /**
+   * Height in px of the bar expanded (Compose's `expandedHeight`): a medium/large bar's two rows together, or a
+   * single-row bar's height. Default: the variant's (64, 112, 152; flexible 112/136, 120/152)
+   */
+  expandedHeight?: number
 }>(), { variant: 'small', flexible: false, titleAlignment: 'start', scrollTarget: null, safeArea: true })
 
 defineEmits<{ navigation: [] }>()
@@ -70,9 +82,13 @@ const slots = useSlots()
 const twoRow = computed(() => props.variant === 'medium' || props.variant === 'large')
 const hasSubtitle = computed(() => !!(props.subtitle || slots.subtitle))
 const COLLAPSED = 64
-// AppBarMedium/Large(Flexible)Tokens container heights
-const expandedHeight = computed(() => {
-  if (!twoRow.value) return COLLAPSED
+const collapsedH = computed(() => (twoRow.value ? props.collapsedHeight ?? COLLAPSED : expandedH.value))
+// AppBarMedium/Large(Flexible)Tokens container heights, or the consumer's (never below the top row's, as Compose
+// requires)
+const expandedH = computed(() => {
+  const own = props.expandedHeight
+  if (!twoRow.value) return own ?? COLLAPSED
+  if (own != null) return Math.max(own, props.collapsedHeight ?? COLLAPSED)
   if (!props.flexible) return props.variant === 'large' ? 152 : 112
   if (props.variant === 'large') return hasSubtitle.value ? 152 : 120
   return hasSubtitle.value ? 136 : 112
@@ -91,7 +107,7 @@ const subtitleClass = computed(() => (props.variant === 'large' ? 'text-title-me
 // same amount: it keeps taking its expanded height in the layout, and its bottom edge stays on the content's
 // top edge, one-to-one with the finger.
 const overlay = computed(() => props.scrollBehavior === 'enter-always' || props.scrollBehavior === 'exit-until-collapsed')
-const limit = () => -(twoRow.value ? expandedHeight.value - COLLAPSED : COLLAPSED)
+const limit = () => -(twoRow.value ? expandedH.value - collapsedH.value : expandedH.value)
 
 const barEl = ref<HTMLElement>()
 const bottomRowEl = ref<HTMLElement>()
@@ -123,11 +139,11 @@ function write() {
   const f = offset === 0 ? 0 : offset / limit()
   collapsedHalf.value = f >= 0.5
   if (barEl.value) {
-    barEl.value.style.height = props.scrollBehavior && offset !== 0 ? `${insetTop + expandedHeight.value + offset}px` : ''
+    barEl.value.style.height = props.scrollBehavior && offset !== 0 ? `${insetTop + expandedH.value + offset}px` : ''
     barEl.value.style.marginBottom = overlay.value && offset !== 0 ? `${-offset}px` : ''
   }
   if (!twoRow.value) return
-  if (bottomRowEl.value) bottomRowEl.value.style.height = `${expandedHeight.value - COLLAPSED + offset}px`
+  if (bottomRowEl.value) bottomRowEl.value.style.height = `${expandedH.value - collapsedH.value + offset}px`
   if (smallTitleEl.value) smallTitleEl.value.style.opacity = String(topTitleAlpha(f))
   if (bigTitleEl.value) bigTitleEl.value.style.opacity = String(1 - f)
   // A two-row bar's container follows the collapse continuously (TwoRowsTopAppBar's colorTransitionFraction)
@@ -238,7 +254,7 @@ watch(() => props.safeArea, () => {
   measureInset()
   write()
 }, { flush: 'post' })
-watch(() => [props.variant, props.flexible, hasSubtitle.value], () => {
+watch(() => [props.variant, props.flexible, hasSubtitle.value, props.collapsedHeight, props.expandedHeight], () => {
   offset = Math.min(0, Math.max(limit(), offset))
   write()
 }, { flush: 'post' })
@@ -272,7 +288,7 @@ const scrolledLook = computed(() => props.elevated || (!twoRow.value && scrolled
          a 48dp touch target — MIconButton doesn't implement that invisible expansion, so it's
          folded into this row padding instead to land the icon glyph at the real 16dp inset.
          A single-row bar's row is capped by the (shrinking) bar, keeping its content centered as it hides. -->
-    <div class="flex h-16 shrink-0 items-center gap-1 px-2" :class="twoRow ? '' : 'max-h-full'">
+    <div class="flex shrink-0 items-center gap-1 px-2" :class="twoRow ? '' : 'max-h-full'" :style="{ height: `${collapsedH}px` }">
       <!-- Navigation -->
       <slot name="navigation">
         <MIconButton
@@ -291,10 +307,10 @@ const scrolledLook = computed(() => props.elevated || (!twoRow.value && scrolled
         :class="variant === 'center' ? 'items-center text-center' : ''"
       >
         <h1 class="w-full truncate text-title-large text-on-surface">
-          <slot name="title">{{ title }}</slot>
+          <slot name="title" :expanded="false">{{ title }}</slot>
         </h1>
         <p v-if="hasSubtitle" class="w-full truncate text-label-medium text-on-surface-variant">
-          <slot name="subtitle">{{ subtitle }}</slot>
+          <slot name="subtitle" :expanded="false">{{ subtitle }}</slot>
         </p>
       </div>
 
@@ -308,10 +324,10 @@ const scrolledLook = computed(() => props.elevated || (!twoRow.value && scrolled
         :aria-hidden="!collapsedHalf || undefined"
       >
         <span class="w-full truncate text-title-large text-on-surface">
-          <slot name="title">{{ title }}</slot>
+          <slot name="title" :expanded="false">{{ title }}</slot>
         </span>
         <span v-if="flexible && hasSubtitle" class="w-full truncate text-label-medium text-on-surface-variant">
-          <slot name="subtitle">{{ subtitle }}</slot>
+          <slot name="subtitle" :expanded="false">{{ subtitle }}</slot>
         </span>
       </div>
 
@@ -336,10 +352,10 @@ const scrolledLook = computed(() => props.elevated || (!twoRow.value && scrolled
     >
       <div ref="bigTitleEl" class="min-w-0" :aria-hidden="collapsedHalf || undefined">
         <h1 class="truncate text-on-surface" :class="titleClass">
-          <slot name="title">{{ title }}</slot>
+          <slot name="title" :expanded="true">{{ title }}</slot>
         </h1>
         <p v-if="flexible && hasSubtitle" class="truncate text-on-surface-variant" :class="subtitleClass">
-          <slot name="subtitle">{{ subtitle }}</slot>
+          <slot name="subtitle" :expanded="true">{{ subtitle }}</slot>
         </p>
       </div>
     </div>

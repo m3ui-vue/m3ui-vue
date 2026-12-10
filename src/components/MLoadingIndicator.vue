@@ -2,9 +2,11 @@
 /**
  * The M3 Expressive loading indicator — continuously morphs between rounded shapes (soft burst, cookie,
  * pentagon, pill, sunny, oval) via an underdamped spring while slowly rotating. Comes in a plain and a
- * contained (circle-backed) variant.
+ * contained (circle-backed) variant. With `progress` it's determinate (Compose's `LoadingIndicator(progress)`): a circle
+ * that grows into the soft burst as the value goes from 0 to 1, turning half a turn counterclockwise.
  */
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { useSpring } from '../composables/_useSpring';
 import { shouldReduceMotion } from '../composables/motion';
 import { useLocale } from '../composables/useLocale';
 
@@ -24,8 +26,15 @@ const props = withDefaults(
     color?: "primary" | "secondary" | "tertiary" | "error";
     /** Aria label for the indicator's status role — falls back to the locale string ('Loading') when omitted */
     label?: string;
+    /**
+     * Makes it determinate: the progress from 0 to 1 (coerced into that range). The shape morphs from a circle to
+     * the soft burst and turns counterclockwise up to 180° as it grows (Compose's determinate `LoadingIndicator`);
+     * changes ease in on ProgressIndicatorDefaults.ProgressAnimationSpec. Leave it out (or null) for the
+     * indeterminate loop
+     */
+    progress?: number | null;
   }>(),
-  { size: 48, contained: false, color: "primary" },
+  { size: 48, contained: false, color: "primary", progress: null },
 );
 
 const locale = useLocale();
@@ -89,6 +98,9 @@ const shapeFns: ShapeFn[] = [
 ];
 const shapes: number[][] = shapeFns.map((fn) => angles.map(fn));
 const SHAPE_COUNT = shapes.length;
+// LoadingIndicatorDefaults.DeterminateIndicatorPolygons: Circle (turned 360°/20, which a circle doesn't show) →
+// SoftBurst, one morph across the whole range
+const CIRCLE: number[] = angles.map(() => 1);
 
 // Timing/physics mirror the real component: ~650ms per shape, morphed by an
 // underdamped spring (dampingRatio 0.6, stiffness 200) rather than a fixed
@@ -177,10 +189,51 @@ function tick(now: number) {
   rafId = requestAnimationFrame(tick);
 }
 
-onMounted(() => {
-  prefersReducedMotion.value = shouldReduceMotion();
+// ── Determinate ─────────────────────────────────────────────────────────────
+const determinate = computed(() => props.progress != null);
+const coerced = computed(() => {
+  const v = Number(props.progress);
+  return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0;
+});
+// ProgressIndicatorDefaults.ProgressAnimationSpec: spring(DampingRatioNoBouncy, StiffnessVeryLow), what Compose
+// recommends for animating a progress (its sample does so). Sprung in percent so the settle threshold is fine
+const PROGRESS_SPRING = { dampingRatio: 1, stiffness: 50 };
+function drawDeterminate(p: number) {
+  pathEl.value?.setAttribute("d", buildPath(CIRCLE, shapes[0]!, p));
+  // Counterclockwise, -progress × 180°
+  if (svgEl.value) svgEl.value.style.transform = `rotate(${(-p * 180).toFixed(2)}deg)`;
+}
+const progressSpring = useSpring(
+  () => [determinate.value ? coerced.value * 100 : 0],
+  ([v]) => { if (determinate.value) drawDeterminate(v! / 100) },
+  PROGRESS_SPRING,
+);
+
+function startLoop() {
+  cancelAnimationFrame(rafId);
+  mountTime = -1;
+  segStart = -1;
+  shapeIndex = 0;
+  morphRotationTarget = 90;
   pathEl.value?.setAttribute("d", buildPath(shapes[0]!, shapes[0]!, 0));
   rafId = requestAnimationFrame(tick);
+}
+
+// Switching modes: the loop stops for a progress and restarts without one
+watch(determinate, (d) => {
+  if (d) {
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+    progressSpring.snap();
+  } else {
+    startLoop();
+  }
+});
+
+onMounted(() => {
+  prefersReducedMotion.value = shouldReduceMotion();
+  if (determinate.value) progressSpring.snap();
+  else startLoop();
 });
 onUnmounted(() => cancelAnimationFrame(rafId));
 </script>
@@ -190,8 +243,11 @@ onUnmounted(() => cancelAnimationFrame(rafId));
     class="inline-flex shrink-0 items-center justify-center"
     :class="contained ? 'rounded-full' : undefined"
     :style="{ width: `${size}px`, height: `${size}px`, backgroundColor: contained ? svgColor.container : undefined }"
-    role="status"
+    :role="determinate ? 'progressbar' : 'status'"
     :aria-label="label ?? locale.loading"
+    :aria-valuemin="determinate ? 0 : undefined"
+    :aria-valuemax="determinate ? 100 : undefined"
+    :aria-valuenow="determinate ? Math.round(coerced * 100) : undefined"
   >
     <svg
       ref="svgEl"

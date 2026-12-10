@@ -31,4 +31,19 @@ describe('spreadsheet functions behave like Excel / Sheets', () => {
     expect(ev('AND("x")')).toBeInstanceOf(FormulaError)
     expect(ev('OR(FALSE, 1)')).toBe(true)
   })
+
+  it('COUNTIF / SUMIF: a number condition never matches text or blank cells; "<>" and "" do', () => {
+    expect(ev('COUNTIF(A1:A4, ">1")')).toBe(1)
+    expect(ev('COUNTIF(A1:A4, "<5")')).toBe(2)
+    expect(ev('COUNTIF(A1:A4, 0)')).toBe(0)
+    expect(ev('COUNTIF(A1:A4, "=0")')).toBe(0)
+    expect(ev('SUMIF(A1:A4, ">=0")')).toBe(3)
+    // Text compares with text only
+    expect(ev('COUNTIF(A1:A4, ">a")')).toBe(1)
+    // Still counted: everything not equal, and blanks for ""
+    expect(ev('COUNTIF(A1:A4, "<>x")')).toBe(3)
+    expect(ev('COUNTIF(A1:A4, "<>1")')).toBe(3)
+    expect(ev('COUNTIF(A1:A4, "")')).toBe(1)
+    expect(ev('COUNTIF(A1:A4, "x")')).toBe(1)
+  })
 })

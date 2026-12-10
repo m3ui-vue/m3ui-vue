@@ -331,11 +331,17 @@ function criterion(c: Val): (v: Val) => boolean {
     const target: Val = raw !== '' && !Number.isNaN(Number(raw)) ? Number(raw) : raw
     return (v) => {
       if (v instanceof FormulaError) return false
+      // As in Excel and Sheets: "<>" takes every other cell, blanks included; a blank matches only "" (or "=");
+      // and a comparison or a number only matches a value of its own type (">1" skips text, "<5" skips blanks)
+      if (op !== '<>') {
+        if (v == null || v === '') return op === '=' && target === ''
+        if (typeof v !== typeof target) return false
+      }
       const d = compare(v, target)
       return op === '=' ? d === 0 : op === '<>' ? d !== 0 : op === '<' ? d < 0 : op === '>' ? d > 0 : op === '<=' ? d <= 0 : d >= 0
     }
   }
-  return (v) => !(v instanceof FormulaError) && compare(v, c) === 0
+  return (v) => !(v instanceof FormulaError) && (c == null || (v != null && v !== '')) && compare(v, c) === 0
 }
 
 /** Where a formula reads cells from: their values (formulas already worked out) */

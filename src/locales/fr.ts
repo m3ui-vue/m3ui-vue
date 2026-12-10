@@ -497,6 +497,7 @@ export const frLocale: M3Locale = {
   pdfMatchCount: '{current} sur {total}',
   pdfNoMatches: 'Aucun résultat',
   pdfMore: 'Plus d\'options',
+  moreOptions: 'Plus d\'options',
   pdfRotate: 'Faire pivoter',
   pdfDownload: 'Télécharger',
   pdfPrint: 'Imprimer',

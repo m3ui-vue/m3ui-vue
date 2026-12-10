@@ -613,6 +613,8 @@ export interface M3Locale {
   pdfMatchCount: string
   pdfNoMatches: string
   pdfMore: string
+  /** The overflow ⋮ button of MAppBarRow / MAppBarColumn (Compose's FloatingToolbarMoreOptions) */
+  moreOptions: string
   pdfRotate: string
   pdfDownload: string
   pdfPrint: string
@@ -1563,6 +1565,7 @@ export const defaultLocale: M3Locale = {
   pdfMatchCount: '{current} of {total}',
   pdfNoMatches: 'No matches',
   pdfMore: 'More options',
+  moreOptions: 'More options',
   pdfRotate: 'Rotate',
   pdfDownload: 'Download',
   pdfPrint: 'Print',

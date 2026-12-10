@@ -497,6 +497,7 @@ export const koLocale: M3Locale = {
   pdfMatchCount: '{current}/{total}',
   pdfNoMatches: '결과 없음',
   pdfMore: '옵션 더보기',
+  moreOptions: '옵션 더보기',
   pdfRotate: '회전',
   pdfDownload: '다운로드',
   pdfPrint: '인쇄',

@@ -502,6 +502,7 @@ export const arLocale: M3Locale = {
   pdfMatchCount: '{current} من {total}',
   pdfNoMatches: 'لا توجد تطابقات',
   pdfMore: 'خيارات أخرى',
+  moreOptions: 'خيارات أخرى',
   pdfRotate: 'تدوير',
   pdfDownload: 'تنزيل',
   pdfPrint: 'طباعة',

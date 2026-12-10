@@ -497,6 +497,7 @@ export const jaLocale: M3Locale = {
   pdfMatchCount: '{current} / {total}',
   pdfNoMatches: '一致なし',
   pdfMore: 'その他のオプション',
+  moreOptions: 'その他のオプション',
   pdfRotate: '回転',
   pdfDownload: 'ダウンロード',
   pdfPrint: '印刷',

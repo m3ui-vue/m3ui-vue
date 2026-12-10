@@ -228,7 +228,7 @@ watch(() => [props.scrollBehavior, props.scrollTarget, props.transparent], attac
           <slot />
         </MSearchBar>
       </div>
-      <div v-if="$slots.actions" class="flex shrink-0 items-center gap-1" style="color: var(--color-on-surface-variant)">
+      <div v-if="$slots.actions" class="flex min-w-0 items-center gap-1" style="color: var(--color-on-surface-variant)">
         <slot name="actions" />
       </div>
     </div>

@@ -497,6 +497,7 @@ export const zhLocale: M3Locale = {
   pdfMatchCount: '{current} / {total}',
   pdfNoMatches: '无匹配项',
   pdfMore: '更多选项',
+  moreOptions: '更多选项',
   pdfRotate: '旋转',
   pdfDownload: '下载',
   pdfPrint: '打印',

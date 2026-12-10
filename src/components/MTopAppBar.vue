@@ -316,7 +316,8 @@ const scrolledLook = computed(() => props.elevated || (!twoRow.value && scrolled
       </div>
 
       <!-- Trailing actions -->
-      <div v-if="$slots.actions" class="flex items-center gap-1">
+      <!-- min-w-0: an MAppBarRow in here can shrink to the room left and collapse into its ⋮ menu -->
+      <div v-if="$slots.actions" class="flex min-w-0 items-center gap-1">
         <slot name="actions" />
       </div>
     </div>

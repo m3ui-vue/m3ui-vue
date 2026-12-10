@@ -317,7 +317,7 @@ const origin = computed(() => `${originX.value} ${openAbove.value ? 'bottom' : '
         >
           <div
             ref="navBox"
-            class="relative overflow-x-hidden overflow-y-auto overscroll-contain py-1"
+            class="relative overflow-x-hidden overflow-y-auto overscroll-contain py-2"
             :style="{ maxHeight: dropStyle.maxHeight, touchAction: currentNav ? 'pan-y' : undefined }"
             @pointerdown="onNavPointerDown"
           >
@@ -326,11 +326,11 @@ const origin = computed(() => `${originX.value} ${openAbove.value ? 'bottom' : '
                 <!-- Back: a header row in the menu's own item metrics, labelled like an M3 menu group, then a divider -->
                 <button
                   type="button"
-                  class="flex w-full items-center gap-3 px-4 py-2.5 text-start text-label-large outline-none transition-colors focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3"
+                  class="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-start text-label-large font-medium outline-none transition-colors focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3"
                   :class="color === 'vibrant' ? 'text-on-tertiary-container hover:bg-on-tertiary-container/8' : 'text-on-surface-variant hover:bg-on-surface/8'"
                   @click="popNav"
                 >
-                  <MIcon name="arrow_back" :size="20" class="shrink-0" />
+                  <MIcon name="arrow_back" :size="24" class="shrink-0" />
                   <span class="flex-1 truncate"><RenderNodes :nodes="() => currentNav?.header?.()" /></span>
                 </button>
                 <hr class="my-1 border-outline-variant" />

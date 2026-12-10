@@ -246,7 +246,7 @@ onUnmounted(() => {
              on each patch, which undid the push transition's inline overflow-y: hidden (the scrollbar flashed) -->
         <div
           ref="navBox"
-          class="relative overflow-x-hidden overflow-y-auto overscroll-contain py-1"
+          class="relative overflow-x-hidden overflow-y-auto overscroll-contain py-2"
           :style="{ maxHeight: `calc(100vh - ${2 * POPUP_MARGIN}px)`, touchAction: currentNav ? 'pan-y' : undefined }"
           @pointerdown="onNavPointerDown"
           :class="[
@@ -259,11 +259,11 @@ onUnmounted(() => {
               <!-- Back: a header row in the menu's own item metrics, labelled like an M3 menu group, then a divider -->
               <button
                 type="button"
-                class="flex w-full items-center gap-3 px-4 py-2.5 text-start text-label-large outline-none transition-colors focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3"
+                class="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-start text-label-large font-medium outline-none transition-colors focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3"
                 :class="color === 'vibrant' ? 'text-on-tertiary-container hover:bg-on-tertiary-container/8' : 'text-on-surface-variant hover:bg-on-surface/8'"
                 @click="popNav"
               >
-                <MIcon name="arrow_back" :size="20" class="shrink-0" />
+                <MIcon name="arrow_back" :size="24" class="shrink-0" />
                 <span class="flex-1 truncate"><RenderNodes :nodes="() => currentNav?.header?.()" /></span>
               </button>
               <hr class="my-1 border-outline-variant" />

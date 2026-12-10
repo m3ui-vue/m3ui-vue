@@ -7,7 +7,7 @@
  *
  * @slot default Item label text.
  * @slot icon Replaces the leading icon (an `MIcon` with a class, an image, an avatar…), `{ on }` while selected or
- *   checked. It gets the icon's 20px box and color
+ *   checked. It gets the icon's box (24px, 20px on selectable items) and color
  * @slot children Nested submenu items. In the parent MMenu's default 'flyout' mode, clicking or hovering (mouse
  *   only) the item opens a side panel — supports unlimited nesting depth. In 'push' mode, clicking the item
  *   instead swaps the whole menu panel to the submenu with a back header; hover does nothing.
@@ -137,6 +137,8 @@ const iconClass = computed(() => {
   if (!vibrant.value) return 'text-on-surface-variant'
   return props.disabled ? 'text-on-tertiary-container' : 'text-on-tertiary-container group-hover:text-tertiary group-active:text-tertiary'
 })
+// Plain items take the baseline list metrics (24dp icons); selectable ones SegmentedMenuTokens' 20dp
+const iconSize = computed(() => (selectable.value ? 20 : 24))
 const mutedClass = computed(() => (vibrant.value ? 'text-on-tertiary-container' : 'text-on-surface-variant'))
 const nav = inject<{
   mode: 'flyout' | 'push'
@@ -270,17 +272,19 @@ function onSubPointerLeave(e: PointerEvent) {
       :type="to ? undefined : 'button'"
       :role="selectable ? (checkable ? 'menuitemcheckbox' : 'menuitemradio') : undefined"
       :aria-checked="selectable ? on : undefined"
-      class="group flex items-center gap-3 py-2.5 text-start text-body-large transition-colors outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3"
+      class="group flex items-center gap-3 text-start transition-colors outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3"
       :class="selectable
         ? [
-          'relative mx-1 w-[calc(100%-0.5rem)] px-3 duration-150 before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-current before:opacity-0 before:transition-opacity',
+          'relative mx-1 w-[calc(100%-0.5rem)] px-3 py-2.5 text-body-large duration-150 before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-current before:opacity-0 before:transition-opacity',
           on
             ? (vibrant ? 'bg-tertiary text-on-tertiary' : 'bg-tertiary-container text-on-tertiary-container')
             : (vibrant ? 'text-on-tertiary-container' : 'text-on-surface'),
           disabled ? 'cursor-not-allowed opacity-[0.38]' : 'cursor-pointer hover:before:opacity-[0.08] focus-visible:before:opacity-[0.1] active:before:opacity-[0.1]',
         ]
         : [
-          'w-full px-4',
+          // Compose's DropdownMenuItem (AndroidMenu.android.kt → DropdownMenuItemContent): 48dp tall, 12dp sides,
+          // labelLarge, 24dp icons, 12dp between icon and text
+          'min-h-12 w-full px-3 py-2 text-label-large font-medium',
           disabled ? ['cursor-not-allowed opacity-[0.38]', vibrant ? 'text-on-tertiary-container' : 'text-on-surface'] : 'cursor-pointer',
           !disabled && danger ? 'text-error hover:bg-error/8 focus-visible:bg-error/10 active:bg-error/10' : '',
           !disabled && !danger
@@ -298,8 +302,8 @@ function onSubPointerLeave(e: PointerEvent) {
       </span>
       <span
         v-else-if="$slots.icon"
-        class="flex size-5 shrink-0 items-center justify-center"
-        :class="iconClass"
+        class="flex shrink-0 items-center justify-center"
+        :class="[iconSize === 24 ? 'size-6' : 'size-5', iconClass]"
       >
         <slot name="icon" :on="on" />
       </span>
@@ -307,13 +311,13 @@ function onSubPointerLeave(e: PointerEvent) {
         v-else-if="icon"
         :name="on && onIcon ? onIcon : icon"
         :filled="on && !onIcon"
-        :size="20"
+        :size="iconSize"
         class="shrink-0"
         :class="iconClass"
       />
       <span class="flex-1"><slot /></span>
       <span v-if="shortcut && !hasChildren" class="ms-4 shrink-0 text-label-small opacity-60" :class="mutedClass">{{ shortcut }}</span>
-      <MIcon v-if="hasChildren" name="chevron_right" :size="18" class="shrink-0" :class="mutedClass" />
+      <MIcon v-if="hasChildren" name="chevron_right" :size="iconSize" class="shrink-0" :class="mutedClass" />
     </component>
 
     <!-- Submenu (flyout variant only — "push" mode is rendered by the root MMenu/MContextMenu panel) -->
@@ -328,7 +332,7 @@ function onSubPointerLeave(e: PointerEvent) {
         >
           <!-- overflow-hidden lives here, separate from shadow-elevation-2 above —
                overflow-hidden clips an element's own box-shadow too -->
-          <div class="overflow-hidden py-1" :class="[expressive ? 'rounded-lg' : 'rounded-xs', subGrouped ? '' : panelBg]">
+          <div class="overflow-hidden py-2" :class="[expressive ? 'rounded-lg' : 'rounded-xs', subGrouped ? '' : panelBg]">
             <div v-if="subGrouped" class="flex flex-col gap-1 px-1.5">
               <div v-for="(group, i) in subGroups" :key="i" class="rounded-lg shadow-elevation-2">
                 <div class="overflow-hidden rounded-lg" :class="panelBg">

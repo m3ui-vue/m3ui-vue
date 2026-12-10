@@ -124,6 +124,9 @@ let last = 0
 let settleTimer = 0
 let lastScroll = 0
 let target: HTMLElement | Window | null = null
+// A reversed list (flex-direction: column-reverse, a chat) starts at its bottom and its scrollTop goes negative
+// toward its top (Compose: reverseScrolling, EnterAlwaysTopAppBarWithReverseScrolling)
+let reverse = false
 
 // TopTitleAlphaEasing = CubicBezierEasing(.8, 0, .8, .15); the container lerps on FastOutLinearInEasing
 const topTitleAlpha = cubicBezier(0.8, 0, 0.8, 0.15)
@@ -163,10 +166,15 @@ function stopSnap() {
   vel = 0
 }
 
+// The scroll position, clamped to the list's range (no overscroll bounce), and its distance from the list's start
+const clampedScroll = () => (reverse ? Math.min(0, scrollTop()) : Math.max(0, scrollTop()))
+
 function onScroll() {
-  const y = Math.max(0, scrollTop())
-  const dy = y - lastScroll
-  lastScroll = y
+  const raw = clampedScroll()
+  const y = Math.abs(raw)
+  // A finger moving up raises scrollTop in both directions: the bar hides on it either way
+  const dy = raw - lastScroll
+  lastScroll = raw
   // SingleRowTopAppBar: the scrolled color as soon as content sits under the bar (overlappedFraction)
   scrolled.value = y > 0
   if (props.scrollBehavior === 'exit-until-collapsed') {
@@ -228,7 +236,8 @@ function attach() {
   if (!target) return
   measureInset()
   window.addEventListener('resize', measureInset)
-  lastScroll = Math.max(0, scrollTop())
+  reverse = target instanceof HTMLElement && getComputedStyle(target).flexDirection === 'column-reverse'
+  lastScroll = clampedScroll()
   target.addEventListener('scroll', onScroll, { passive: true })
   onScroll()
 }

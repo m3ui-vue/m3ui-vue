@@ -6,7 +6,7 @@
  * @event update:modelValue Emitted when the end date is confirmed — powers v-model
  * @event update:show Emitted when the dialog opens or closes — powers v-model:show
  */
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, onBeforeMount } from 'vue'
 import MButton from './MButton.vue'
 import MDialog from './MDialog.vue'
 import MCalendarMonth from './_MCalendarMonth.vue'
@@ -59,16 +59,18 @@ const start = ref<string | null>(null)
 const end = ref<string | null>(null)
 const viewDate = ref(new Date())
 
-watch(() => props.show, (open) => {
-  if (open) {
-    start.value = props.modelValue?.start ?? null
-    end.value = props.modelValue?.end ?? null
-    picking.value = start.value && !end.value ? 'end' : 'start'
-    viewDate.value = props.modelValue?.start
-      ? new Date(props.modelValue.start + 'T00:00:00')
-      : new Date()
-  }
-})
+// Loads the value each time it opens, and on mount when it's mounted already open (after setup: load() reads
+// computeds declared further down)
+function load() {
+  start.value = props.modelValue?.start ?? null
+  end.value = props.modelValue?.end ?? null
+  picking.value = start.value && !end.value ? 'end' : 'start'
+  viewDate.value = props.modelValue?.start
+    ? new Date(props.modelValue.start + 'T00:00:00')
+    : new Date()
+}
+watch(() => props.show, (open) => { if (open) load() })
+onBeforeMount(() => { if (props.show) load() })
 
 function selectDay(iso: string) {
   if (picking.value === 'start') {

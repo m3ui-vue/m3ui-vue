@@ -7,7 +7,7 @@
  * @event update:modelValue Emitted when a time is confirmed — powers v-model
  * @event update:show Emitted when the dialog opens or closes — powers v-model:show
  */
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, onBeforeMount } from 'vue'
 import MButton from './MButton.vue'
 import MDialog from './MDialog.vue'
 import MIconButton from './MIconButton.vue'
@@ -58,21 +58,23 @@ function parseTime(t: string | null | undefined) {
   return { h: hh ?? 12, m: mm ?? 0 }
 }
 
-watch(() => props.show, (open) => {
-  if (open) {
-    const { h, m } = parseTime(props.modelValue)
-    if (props.use24h) {
-      selectedHour.value = h
-    } else {
-      period.value = h >= 12 ? 'PM' : 'AM'
-      selectedHour.value = h % 12 || 12
-    }
-    // The minute wheel only has multiples of minuteStep: start on the one it shows
-    selectedMinute.value = props.mode === 'scroll' ? Math.floor(m / props.minuteStep) * props.minuteStep : m
-    step.value = 'hour'
-    inputMode.value = props.mode
+// Loads the value each time it opens, and on mount when it's mounted already open (after setup: load() reads
+// computeds declared further down)
+function load() {
+  const { h, m } = parseTime(props.modelValue)
+  if (props.use24h) {
+    selectedHour.value = h
+  } else {
+    period.value = h >= 12 ? 'PM' : 'AM'
+    selectedHour.value = h % 12 || 12
   }
-})
+  // The minute wheel only has multiples of minuteStep: start on the one it shows
+  selectedMinute.value = props.mode === 'scroll' ? Math.floor(m / props.minuteStep) * props.minuteStep : m
+  step.value = 'hour'
+  inputMode.value = props.mode
+}
+watch(() => props.show, (open) => { if (open) load() })
+onBeforeMount(() => { if (props.show) load() })
 
 // ── Dial geometry ──────────────────────────────────────────────────
 const SIZE = 256

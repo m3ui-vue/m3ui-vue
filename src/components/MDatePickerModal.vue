@@ -6,7 +6,7 @@
  * @event update:modelValue Emitted when a date is confirmed — powers v-model
  * @event update:show Emitted when the dialog opens or closes — powers v-model:show
  */
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, onBeforeMount } from 'vue'
 import MButton from './MButton.vue'
 import MDialog from './MDialog.vue'
 import MIconButton from './MIconButton.vue'
@@ -56,14 +56,16 @@ const selected = ref<string | null>(null)
 const viewDate = ref(new Date())
 const dateInput = ref('')
 
-watch(() => props.show, (open) => {
-  if (open) {
-    selected.value = props.modelValue ?? null
-    viewDate.value = props.modelValue ? new Date(props.modelValue + 'T00:00:00') : new Date()
-    inputMode.value = 'calendar'
-    dateInput.value = props.modelValue ? isoToDisplay(props.modelValue) : ''
-  }
-})
+// Loads the value each time it opens, and on mount when it's mounted already open (after setup: load() reads
+// computeds declared further down)
+function load() {
+  selected.value = props.modelValue ?? null
+  viewDate.value = props.modelValue ? new Date(props.modelValue + 'T00:00:00') : new Date()
+  inputMode.value = 'calendar'
+  dateInput.value = props.modelValue ? isoToDisplay(props.modelValue) : ''
+}
+watch(() => props.show, (open) => { if (open) load() })
+onBeforeMount(() => { if (props.show) load() })
 
 function selectDay(iso: string) {
   selected.value = iso

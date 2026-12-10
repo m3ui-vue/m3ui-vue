@@ -117,6 +117,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **MSideSheet closes with a touch or pen swipe anywhere on the sheet (SideSheetBehavior drags the whole sheet), not only from its 12px inner edge; a mouse still drags from the edge so text stays selectable**
 - **MSwitch's thumb sits at Compose's centers (16 / 36dp, a 20px travel; the off thumb was 2px toward the middle), keeps its icon 16px when pressed, and has no shadow when on**
 - **The modal MNavigationRail panel goes away as soon as it has shrunk back (its DefaultEffects progress, Compose's `isCollapsed`), without waiting for the labels' spring**
+- **Deprecated: MDatePickerModal, MDateRangePickerModal, MTimePickerModal and MColorPickerModal.** Use MDatePicker, MDateRangePicker, MTimePicker or MColorPicker with `mode="modal"` (a field that opens the same dialog), or MDatePickerInline / MDateRangePickerInline / MTimePickerInline inside an MDialog. They keep working until a later major removes them
 
 ### Fixed
 - MFab: a large extended FAB that started collapsed kept its collapsed start padding after expanding, and in right-to-left the padding animated on the wrong side

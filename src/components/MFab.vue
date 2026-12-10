@@ -14,7 +14,7 @@ import MPortal from './_MPortal.vue'
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, useSlots, watch } from 'vue'
 import MIcon from './MIcon.vue'
 import { vRipple } from '../directives/vRipple'
-import { DEFAULT_EFFECTS, DEFAULT_SPATIAL, FAST_EFFECTS, FAST_SPATIAL, useSpring, type SpringSpec } from '../composables/_useSpring'
+import { schemeSpring, useSpring, type SpringSpec } from '../composables/_useSpring'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useFollowAnchor } from '../composables/_useFollowAnchor'
 import { playSamples, prefersReducedMotion, springTrack } from '../composables/_springAnimation'
@@ -110,6 +110,12 @@ const props = withDefaults(
     closeOnScroll?: boolean
     /** Any CSS color for the press ripple; defaults to the FAB's content color */
     rippleColor?: string
+    /**
+     * Motion scheme of the FAB's springs: 'expressive', 'standard', or 'app' (createM3UI's `motionScheme`). Unset,
+     * the toggle FAB's morph uses Expressive (ToggleFloatingActionButton is an Expressive component, and bounces
+     * there) and everything else follows the app
+     */
+    motionScheme?: 'expressive' | 'standard' | 'app'
   }>(),
   {
     color: undefined,
@@ -346,6 +352,15 @@ function writeButton() {
   if (centered !== e.lead) el.style[leadProp.value] = `${centered + (e.lead - centered) * t}px`
 }
 
+// The springs of the FAB's motion scheme (the app's unless `motionScheme` says otherwise)
+const scheme = () => props.motionScheme ?? 'app'
+const FAST_SPATIAL = schemeSpring('fastSpatial', scheme)
+const DEFAULT_SPATIAL = schemeSpring('defaultSpatial', scheme)
+const FAST_EFFECTS = schemeSpring('fastEffects', scheme)
+const DEFAULT_EFFECTS = schemeSpring('defaultEffects', scheme)
+// The toggle morph is Expressive unless a scheme is picked
+const TOGGLE_SPATIAL = schemeSpring('fastSpatial', () => props.motionScheme ?? 'expressive')
+
 // The spec for the current direction and size, read when each frame runs (useSpring reads it every frame)
 const pick = (spec: () => SpringSpec): SpringSpec => ({
   get dampingRatio() { return spec().dampingRatio },
@@ -378,7 +393,7 @@ useSpring(
     if ((p > 0.5) !== showChecked.value) showChecked.value = p > 0.5
     writeButton()
   },
-  FAST_SPATIAL,
+  TOGGLE_SPATIAL,
 )
 
 // Show/hide (FabVisibleNode in FloatingActionButton.kt): scale lerp(0.2, 1, progress) about the alignment point on

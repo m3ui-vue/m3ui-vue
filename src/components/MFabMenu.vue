@@ -12,7 +12,7 @@ import MFab from './MFab.vue'
 import MIcon from './MIcon.vue'
 import { vRipple } from '../directives/vRipple'
 import { useLocale } from '../composables/useLocale'
-import { FAST_EFFECTS, FAST_SPATIAL, SLOW_EFFECTS, useSpring } from '../composables/_useSpring'
+import { schemeSpring, useSpring } from '../composables/_useSpring'
 
 export interface FabMenuItem {
   icon: string
@@ -65,6 +65,12 @@ const props = withDefaults(
     persistent?: boolean
     /** Disables the trigger FAB */
     disabled?: boolean
+    /**
+     * Motion scheme of the menu's springs (the reveal and the toggle FAB's morph). 'expressive' (default), as the
+     * component is Expressive-only in Compose: each item's width overshoots and bounces back as it opens. 'app'
+     * follows createM3UI's `motionScheme`; 'standard' is the calmer scheme
+     */
+    motionScheme?: 'expressive' | 'standard' | 'app'
   }>(),
   {
     modelValue: undefined,
@@ -78,6 +84,7 @@ const props = withDefaults(
     scrim: undefined,
     persistent: false,
     disabled: false,
+    motionScheme: 'expressive',
   },
 )
 
@@ -111,11 +118,19 @@ const sizeClasses: Record<string, string> = {
 }
 const iconSize: Record<string, number> = { small: 18, regular: 20, large: 24 }
 
+// FloatingActionButtonMenu is @ExperimentalMaterial3ExpressiveApi, used under MaterialExpressiveTheme, whose
+// MotionScheme.expressive() gives FastSpatial dampingRatio 0.6 / stiffness 800: the width spring overshoots ~10%
+// past the item's width and settles back, the bounce of each item at the end of its reveal
+const scheme = () => props.motionScheme
+const FAST_SPATIAL = schemeSpring('fastSpatial', scheme)
+const FAST_EFFECTS = schemeSpring('fastEffects', scheme)
+const SLOW_EFFECTS = schemeSpring('slowEffects', scheme)
+
 // The reveal (FloatingActionButtonMenu.kt). A visible count springs from 0 to the number of items on SlowEffects
 // (with a visibility threshold of 1, so the last item doesn't wait for the tail), and back to 0 on close; items
 // show from the one nearest the FAB as the count passes them, and hide from the farthest. Each item then springs
-// its own width progress on FastSpatial (the pill's real width: the rounded edge moves, the content stays
-// anchored to the aligned side) and its alpha on FastEffects. Items mount on the first open and stay.
+// its own width progress on FastSpatial (the pill's real width, past 100% while it overshoots: the rounded edge
+// moves, the content stays anchored to the aligned side) and its alpha on FastEffects. Items mount on the first open and stay.
 const count = computed(() => props.items.length)
 const visibleCount = ref(open.value ? count.value : 0)
 useSpring(
@@ -202,6 +217,7 @@ const fab = ref<{ focus: () => void }>()
     :persistent="!modal || persistent"
     :close-on-scroll="modal"
     :disabled="disabled"
+    :motion-scheme="motionScheme"
     ref="fab"
     content-transition="none"
     keep-content

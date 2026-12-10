@@ -3,7 +3,7 @@
 // substeps so a stiff spring stays stable on a dropped frame. `useSpring` is public (index.ts, with the
 // motion tokens); the constants below are the library's internal shorthands for the app's scheme.
 import { onMounted, onUnmounted, watch } from 'vue'
-import { appSprings, cubicBezier, shouldReduceMotion, type SpringSpec } from './motion'
+import { appSprings, cubicBezier, motionSprings, shouldReduceMotion, type MotionScheme, type SpringSpec } from './motion'
 
 export type { SpringSpec }
 
@@ -25,6 +25,20 @@ export const DEFAULT_EFFECTS: SpringSpec = live('defaultEffects')
 export const DEFAULT_SPATIAL: SpringSpec = live('defaultSpatial')
 /** MotionSchemeKeyTokens.SlowSpatial in the app's scheme */
 export const SLOW_SPATIAL: SpringSpec = live('slowSpatial')
+
+/**
+ * A spring of a given scheme, or of the app's for 'app', read when each frame runs (so a prop that picks the scheme
+ * takes effect on the next animation). For components that pin a scheme: an Expressive-only component (the FAB menu,
+ * the toggle FAB) uses the Expressive springs whatever the app's scheme, as it does in Compose under
+ * MaterialExpressiveTheme.
+ */
+export function schemeSpring(name: keyof ReturnType<typeof appSprings>, scheme: () => MotionScheme | 'app'): SpringSpec {
+  const spec = () => { const s = scheme(); return s === 'app' ? appSprings()[name] : motionSprings[s][name] }
+  return {
+    get dampingRatio() { return spec().dampingRatio },
+    get stiffness() { return spec().stiffness },
+  }
+}
 
 const SUBSTEP = 0.004
 

@@ -88,18 +88,41 @@ describe('MFabMenu', () => {
     w.unmount()
   })
 
-  it('grows each pill\'s real width, past its natural width on an Expressive spring', async () => {
-    document.documentElement.dataset.m3MotionScheme = 'expressive'
-    const w = menu()
+  const peakWidth = async (props: Record<string, unknown> = {}) => {
+    const w = menu(props)
     await trigger(w).trigger('click')
     let max = 0
     for (let i = 0; i < 60; i++) {
       await frames(1)
       max = Math.max(max, parseFloat(rows()[0]!.style.width || '0'))
     }
-    // FastSpatial Expressive (damping 0.6) overshoots ~9%
-    expect(max).toBeGreaterThan(125)
+    w.unmount()
+    return max
+  }
+
+  it('bounces each pill past its natural width by default (Expressive FastSpatial, whatever the app scheme)', async () => {
+    // FastSpatial Expressive (damping 0.6) overshoots ~9% of the 120px row
+    expect(await peakWidth()).toBeGreaterThan(126)
+  })
+
+  it('follows the app scheme with motionScheme="app", and settles without a visible bounce on Standard', async () => {
+    expect(await peakWidth({ motionScheme: 'app' })).toBeLessThan(121)
+    expect(await peakWidth({ motionScheme: 'standard' })).toBeLessThan(121)
+    document.documentElement.dataset.m3MotionScheme = 'expressive'
+    expect(await peakWidth({ motionScheme: 'app' })).toBeGreaterThan(126)
     delete document.documentElement.dataset.m3MotionScheme
+  })
+
+  it('morphs the toggle FAB on the Expressive spring too: a large FAB shrinks past the 56px close button', async () => {
+    const w = menu({ size: 'large' })
+    await trigger(w).trigger('click')
+    let min = Infinity
+    for (let i = 0; i < 60; i++) {
+      await frames(1)
+      const px = parseFloat((trigger(w).element as HTMLElement).style.height)
+      if (!Number.isNaN(px)) min = Math.min(min, px)
+    }
+    expect(min).toBeLessThan(54)
     w.unmount()
   })
 

@@ -33,6 +33,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MColorPicker's panel is placed like the other dropdown pickers: against the field's start edge, its right edge right to left
 
 ### Fixed
+- **MButtonGroup unselected buttons are `surface-container` / `on-surface-variant`** (were `surface-container-highest` / `on-surface`): the group's items are ToggleButtons in Compose, with FilledButtonTokens' unselected colors
 - MContextMenu never opened on iPhone: iOS Safari sends no `contextmenu` event. It now also opens on a touch long press (500ms, `v-long-press`; `longPress: false` turns it off), and Android's own `contextmenu` during that press doesn't reopen it
 - MMenuItem's `to` without vue-router rendered an unresolved `<routerlink>` tag: it's now a plain link to a string `to` (the navigation items' `_useItemLink`)
 - Menus had no ARIA menu semantics: MMenu's trigger is now a menu button (its first button or link gets `aria-haspopup="menu"`, `aria-expanded` and `aria-controls`; the `#trigger` slot also gets them as `props`), MMenu, MContextMenu and flyout submenu panels are `role="menu"` (named by the trigger or the parent item), and plain items and the push submenu's back row are `menuitem`s

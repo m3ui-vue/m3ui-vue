@@ -23,6 +23,7 @@ import MIcon from './MIcon.vue'
 import { isRtl } from '../composables/_rtl'
 import { FAST_EFFECTS, FAST_SPATIAL, useSpring } from '../composables/_useSpring'
 import { fitPopup, safeX, safeY, popupMaxWidth } from '../composables/_popupPosition'
+import { useMenuMotion } from '../composables/_useMenuMotion'
 
 const props = withDefaults(defineProps<{
   /** Material Symbol icon name */
@@ -147,6 +148,11 @@ const itemEl = ref<HTMLElement>()
 const controlEl = ref<HTMLElement | { $el: HTMLElement }>()
 const iconSlotEl = ref<HTMLElement>()
 const showSub = ref(false)
+// A flyout submenu is its own popup in Compose (MenuWithCascadingMenusSample), so it opens and closes as the menu
+// does: scale on FastSpatial and alpha on FastEffects, from the side touching its item (calculateTransformOrigin)
+const menuSpeed = inject<(() => number) | null>('m-menu-speed', null)
+const subMotion = useMenuMotion(() => menuSpeed?.() ?? 1)
+onUnmounted(() => subMotion.stop())
 const subStyle = ref<Record<string, string>>({})
 
 // To the item's right, else its left (the other way round in RTL), else clamped on screen (see _popupPosition.ts); placeSub() settles it once
@@ -177,6 +183,23 @@ function placeSub(el: Element) {
   subStyle.value = { ...subStyle.value, left: `${left}px`, top: `${top}px` }
   sub.style.left = `${left}px`
   sub.style.top = `${top}px`
+  sub.style.transformOrigin = transformOrigin(rect, { left, top, right: left + w, bottom: top + h }, w, h)
+}
+
+// Compose's calculateTransformOrigin: the pivot on the submenu's edge that touches the item, or the middle of
+// where they overlap when the screen pushed it over the item
+function transformOrigin(a: DOMRect, m: { left: number, top: number, right: number, bottom: number }, w: number, h: number) {
+  const pivot = (aStart: number, aEnd: number, mStart: number, mEnd: number, size: number) => {
+    if (mStart >= aEnd || size === 0) return 0
+    if (mEnd <= aStart) return 1
+    return ((Math.max(aStart, mStart) + Math.min(aEnd, mEnd)) / 2 - mStart) / size
+  }
+  return `${pivot(a.left, a.right, m.left, m.right, w) * 100}% ${pivot(a.top, a.bottom, m.top, m.bottom, h) * 100}%`
+}
+
+function subEnter(el: Element, done: () => void) {
+  placeSub(el)
+  subMotion.enter(el, done)
 }
 
 function toggleSub() {
@@ -295,13 +318,7 @@ function onSubPointerLeave(e: PointerEvent) {
 
     <!-- Submenu (flyout variant only — "push" mode is rendered by the root MMenu/MContextMenu panel) -->
     <MPortal v-if="hasChildren && nav?.mode !== 'push'">
-      <Transition
-        enter-active-class="transition-opacity duration-100"
-        enter-from-class="opacity-0"
-        leave-active-class="transition-opacity duration-75"
-        leave-to-class="opacity-0"
-        @enter="placeSub"
-      >
+      <Transition :css="false" @enter="subEnter" @leave="subMotion.leave">
         <div
           v-if="showSub"
           class="m3-submenu min-w-44"

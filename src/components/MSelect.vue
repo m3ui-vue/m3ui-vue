@@ -12,7 +12,8 @@ import MSelectModal from './_MSelectModal.vue'
 import { computed, ref } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
-import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD, selectOptionClasses, selectOptionRadius } from '../composables/_selectMenuStyle'
+import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD } from '../composables/_selectMenuStyle'
+import MSelectOption from './_MSelectOption.vue'
 import { useSelectField, sameValue, type SelectFieldBaseProps } from '../composables/_useSelectField'
 import { useListboxNav } from '../composables/_useListboxNav'
 import { FIELD_PADDING_END, FIELD_VALUE, fieldLabelClasses, fieldLabelColor, fieldLayoutVariant, vOverflowTitle, type FieldEndInset, fieldBoxClasses } from '../composables/_fieldLayout'
@@ -255,7 +256,9 @@ defineExpose({
         :class="expressiveMenu ? `${SELECT_PANEL_EXPRESSIVE} py-2` : `${SELECT_PANEL_STANDARD} py-1`"
         :style="dropPos"
       >
-        <div
+        <component
+          :is="expressiveMenu ? MSelectOption : 'div'"
+          v-bind="expressiveMenu ? { on: eq(opt.value, modelValue), index: i, count: options.length, disabled: opt.disabled } : {}"
           v-for="(opt, i) in options"
           :id="optionId(i)"
           :key="i"
@@ -266,27 +269,25 @@ defineExpose({
             // The keyboard's active option: the focus ring of a menu item (MMenuItem's focus-visible)
             nav.fromKeyboard.value && nav.active.value === i ? 'outline-3 outline-solid outline-secondary -outline-offset-3' : '',
             expressiveMenu
-              ? selectOptionClasses({ on: eq(opt.value, modelValue), disabled: opt.disabled })
+              ? ''
               : [
                 'flex cursor-pointer items-center gap-3 px-4 py-3 text-body-large',
                 opt.disabled ? 'cursor-not-allowed opacity-38 text-on-surface' : 'text-on-surface hover:bg-on-surface/8',
                 eq(opt.value, modelValue) ? 'bg-secondary-container text-on-secondary-container font-medium' : '',
               ],
           ]"
-          :style="expressiveMenu ? { borderRadius: selectOptionRadius(i, options.length, eq(opt.value, modelValue)) } : undefined"
           @click="select(opt)"
           @pointermove="!opt.disabled && nav.active.value !== i && nav.setActive(i)"
         >
           <MIcon
-            v-if="eq(opt.value, modelValue)"
+            v-if="!expressiveMenu && eq(opt.value, modelValue)"
             name="check"
-            :size="expressiveMenu ? 20 : 18"
-            class="shrink-0"
-            :class="expressiveMenu ? '' : 'text-on-secondary-container'"
+            :size="18"
+            class="shrink-0 text-on-secondary-container"
           />
           <span v-else-if="!expressiveMenu" class="w-[18px] shrink-0" />
           {{ opt.label }}
-        </div>
+        </component>
         <p
           v-if="!options.length"
           class="px-4 py-3 text-center text-body-small text-on-surface-variant"

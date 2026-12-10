@@ -11,7 +11,8 @@
 import MPortal from './_MPortal.vue'
 import MSelectModal from './_MSelectModal.vue'
 import MSelectChips from './_MSelectChips.vue'
-import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD, selectOptionClasses, selectOptionRadius } from '../composables/_selectMenuStyle'
+import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD } from '../composables/_selectMenuStyle'
+import MSelectOption from './_MSelectOption.vue'
 import { useSelectField, sameValue, type SelectFieldBaseProps } from '../composables/_useSelectField'
 import { computed, ref, watch, nextTick } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
@@ -388,25 +389,25 @@ defineExpose({
         :style="dropPos"
       >
         <div :id="`${id}-list`" role="group" :aria-label="label || undefined" class="flex flex-col" :class="expressiveMenu ? 'py-2' : 'py-1'">
-          <label
+          <component
+            :is="expressiveMenu ? MSelectOption : 'label'"
+            v-bind="expressiveMenu ? { on: includes(modelValue, opt.value), index: i, count: filteredOptions.length, disabled: opt.disabled, highlighted: getEnabledIndex(opt) === highlightIndex } : {}"
             v-for="(opt, i) in filteredOptions"
             :key="i"
             data-option
             :class="expressiveMenu
-              ? selectOptionClasses({ on: includes(modelValue, opt.value), disabled: opt.disabled, highlighted: getEnabledIndex(opt) === highlightIndex })
+              ? ''
               : [
                 'flex cursor-pointer items-center gap-3 px-4 py-2 hover:bg-on-surface/8',
                 opt.disabled ? 'cursor-not-allowed opacity-38' : '',
                 getEnabledIndex(opt) === highlightIndex && !opt.disabled ? 'bg-on-surface/12' : '',
               ]"
-            :style="expressiveMenu ? { borderRadius: selectOptionRadius(i, filteredOptions.length, includes(modelValue, opt.value)) } : undefined"
             @mousedown.prevent="!opt.disabled && toggle(opt.value)"
           >
             <!-- Expressive: a checked item (Compose's DropdownMenuItem(checked)) instead of a checkbox; the
                  checkbox-less label still needs its toggle state for assistive tech -->
             <template v-if="expressiveMenu">
               <input type="checkbox" class="sr-only" :checked="includes(modelValue, opt.value)" :disabled="opt.disabled" tabindex="-1" />
-              <MIcon v-if="includes(modelValue, opt.value)" name="check" :size="20" class="shrink-0" />
               {{ opt.label }}
             </template>
             <template v-else>
@@ -416,7 +417,7 @@ defineExpose({
               />
               <span class="text-body-large text-on-surface">{{ opt.label }}</span>
             </template>
-          </label>
+          </component>
           <p
             v-if="!filteredOptions.length"
             class="px-4 py-3 text-center text-body-small text-on-surface-variant"

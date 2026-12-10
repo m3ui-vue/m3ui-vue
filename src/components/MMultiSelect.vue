@@ -11,7 +11,8 @@
 import MPortal from './_MPortal.vue'
 import MSelectModal from './_MSelectModal.vue'
 import MSelectChips from './_MSelectChips.vue'
-import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD, selectOptionClasses, selectOptionRadius } from '../composables/_selectMenuStyle'
+import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD } from '../composables/_selectMenuStyle'
+import MSelectOption from './_MSelectOption.vue'
 import { useSelectField, sameValue, type SelectFieldBaseProps } from '../composables/_useSelectField'
 import { useListboxNav } from '../composables/_useListboxNav'
 import { computed, ref, nextTick, watch } from 'vue'
@@ -331,7 +332,9 @@ defineExpose({
         </div>
 
         <div :id="listId" role="listbox" aria-multiselectable="true" :aria-label="label || undefined" class="flex flex-col" :class="expressiveMenu ? (searchable ? 'pb-2' : 'py-2') : 'py-1'">
-          <div
+          <component
+            :is="expressiveMenu ? MSelectOption : 'div'"
+            v-bind="expressiveMenu ? { on: includes(modelValue, opt.value), index: i, count: filteredOptions.length, disabled: opt.disabled } : {}"
             v-for="(opt, i) in filteredOptions"
             :id="optionId(i)"
             :key="i"
@@ -340,19 +343,17 @@ defineExpose({
             :aria-disabled="opt.disabled || undefined"
             :class="[
               expressiveMenu
-                ? selectOptionClasses({ on: includes(modelValue, opt.value), disabled: opt.disabled })
+                ? ''
                 : ['flex cursor-pointer items-center gap-3 px-4 py-2 hover:bg-on-surface/8', opt.disabled ? 'cursor-not-allowed opacity-38' : ''],
               // The keyboard's active option: the focus ring of a menu item (MMenuItem's focus-visible)
               nav.fromKeyboard.value && nav.active.value === i ? 'outline-3 outline-solid outline-secondary -outline-offset-3' : '',
             ]"
-            :style="expressiveMenu ? { borderRadius: selectOptionRadius(i, filteredOptions.length, includes(modelValue, opt.value)) } : undefined"
             @click="!opt.disabled && toggle(opt.value)"
             @pointermove="!opt.disabled && nav.active.value !== i && nav.setActive(i)"
           >
             <!-- Only the look of a checkbox: the option is what's focused, read and clicked -->
             <!-- Expressive: a checked item (Compose's DropdownMenuItem(checked)) instead of a checkbox -->
             <template v-if="expressiveMenu">
-              <MIcon v-if="includes(modelValue, opt.value)" name="check" :size="20" class="shrink-0" />
               {{ opt.label }}
             </template>
             <template v-else>
@@ -361,7 +362,7 @@ defineExpose({
               </span>
               <span class="text-body-large text-on-surface">{{ opt.label }}</span>
             </template>
-          </div>
+          </component>
           <slot v-if="filteredOptions.length === 0" name="no-results">
             <p class="px-4 py-3 text-center text-body-small text-on-surface-variant">
               {{ noResultsText ?? locale.noResults }}

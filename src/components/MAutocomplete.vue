@@ -10,7 +10,8 @@
  */
 import MPortal from './_MPortal.vue'
 import MSelectModal from './_MSelectModal.vue'
-import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD, selectOptionClasses, selectOptionRadius } from '../composables/_selectMenuStyle'
+import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD } from '../composables/_selectMenuStyle'
+import MSelectOption from './_MSelectOption.vue'
 import { useSelectField, sameValue, type SelectFieldBaseProps } from '../composables/_useSelectField'
 import { computed, ref, watch, nextTick } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
@@ -356,7 +357,9 @@ defineExpose({
         :class="expressiveMenu ? `${SELECT_PANEL_EXPRESSIVE} py-2` : `${SELECT_PANEL_STANDARD} py-1`"
         :style="dropPos"
       >
-        <div
+        <component
+          :is="expressiveMenu ? MSelectOption : 'div'"
+          v-bind="expressiveMenu ? { on: eq(opt.value, modelValue), index: i, count: filteredOptions.length, disabled: opt.disabled, highlighted: getEnabledIndex(opt) === highlightIndex } : {}"
           v-for="(opt, i) in filteredOptions"
           :id="optionId(i)"
           :key="i"
@@ -365,26 +368,24 @@ defineExpose({
           :aria-disabled="opt.disabled || undefined"
           data-option
           :class="expressiveMenu
-            ? selectOptionClasses({ on: eq(opt.value, modelValue), disabled: opt.disabled, highlighted: getEnabledIndex(opt) === highlightIndex })
+            ? ''
             : [
               'flex cursor-pointer items-center gap-3 px-4 py-3 text-body-large',
               opt.disabled ? 'cursor-not-allowed opacity-38 text-on-surface' : 'text-on-surface hover:bg-on-surface/8',
               eq(opt.value, modelValue) ? 'bg-secondary-container text-on-secondary-container font-medium' : '',
               getEnabledIndex(opt) === highlightIndex && !opt.disabled ? 'bg-on-surface/12' : '',
             ]"
-          :style="expressiveMenu ? { borderRadius: selectOptionRadius(i, filteredOptions.length, eq(opt.value, modelValue)) } : undefined"
           @mousedown.prevent="select(opt)"
         >
           <MIcon
-            v-if="eq(opt.value, modelValue)"
+            v-if="!expressiveMenu && eq(opt.value, modelValue)"
             name="check"
-            :size="expressiveMenu ? 20 : 18"
-            class="shrink-0"
-            :class="expressiveMenu ? '' : 'text-on-secondary-container'"
+            :size="18"
+            class="shrink-0 text-on-secondary-container"
           />
           <span v-else-if="!expressiveMenu" class="w-[18px] shrink-0" />
           {{ opt.label }}
-        </div>
+        </component>
         <p
           v-if="!filteredOptions.length"
           class="px-4 py-3 text-center text-body-small text-on-surface-variant"

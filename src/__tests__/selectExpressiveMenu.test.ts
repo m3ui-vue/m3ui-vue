@@ -40,8 +40,12 @@ describe('select family expressive menu', () => {
       expect(opts[2]!.style.borderRadius).toBe('4px 4px 12px 12px')
       expect(opts[1]!.style.borderRadius).toBe('12px')
       expect(opts[1]!.className).toContain('bg-tertiary-container')
-      expect(opts[1]!.textContent).toContain('check')
-      expect(opts[0]!.textContent).not.toContain('check')
+      // the check slides in: its slot is 32px (20dp icon + 12dp) and opaque only on the selected option
+      const slot = (o: HTMLElement) => o.querySelector<HTMLElement>('span.overflow-hidden')!
+      expect(slot(opts[1]!).style.width).toBe('32px')
+      expect(slot(opts[1]!).style.opacity).toBe('1')
+      expect(slot(opts[0]!).style.width).toBe('0px')
+      expect(slot(opts[0]!).style.opacity).toBe('0')
     })
     it(`${name}: expressiveMenu false keeps the baseline menu`, async () => {
       const opts = await openList(C, { ...props, expressiveMenu: false }, how)
@@ -54,5 +58,18 @@ describe('select family expressive menu', () => {
   it('MMultiSelect baseline menu: the checkbox is only a look, not focusable', async () => {
     await openList(MMultiSelect, { modelValue: [2], searchable: false, expressiveMenu: false }, 'click')
     expect(document.body.querySelector('[role="listbox"] [inert] input')).not.toBeNull()
+  })
+
+  it('MSelect: picking another option morphs the shapes and slides the check (springs, not a jump)', async () => {
+    const opts = await openList(MSelect, { modelValue: 2 }, 'click')
+    await w!.setProps({ modelValue: 3 })
+    await new Promise((r) => setTimeout(r, 40))
+    // mid-spring: neither at the old value nor at the new one yet
+    const r = opts[2]!.style.borderRadius
+    expect(r).not.toBe('4px 4px 12px 12px')
+    expect(r).not.toBe('12px')
+    await new Promise((r) => setTimeout(r, 600))
+    expect(opts[2]!.style.borderRadius).toBe('12px')
+    expect(opts[1]!.style.borderRadius).toBe('4px')
   })
 })

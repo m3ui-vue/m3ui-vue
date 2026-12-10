@@ -8,19 +8,11 @@
  *   are `SelectableDropdownMenuItem`s shaped by `MenuDefaults.itemShape(index, count)` (4dp, 12dp on the group's
  *   outer corners, 12dp all round once selected), `bodyLarge` text, `ExposedDropdownMenuDefaults.ItemContentPadding`
  *   (16dp sides), selected on `tertiary-container` with a 20dp check in front (`selectedLeadingIcon`). Same item
- *   look as MMenuItem's selectable items in an expressive MMenu.
+ *   look and motion as MMenuItem's selectable items in an expressive MMenu (`_MSelectOption.vue`).
  */
 
 export const SELECT_PANEL_STANDARD = 'rounded-xs bg-surface-container'
 export const SELECT_PANEL_EXPRESSIVE = 'rounded-lg bg-surface-container-low'
-
-/** The option's corners, by its place among `count` options and whether it's selected */
-export function selectOptionRadius(index: number, count: number, on: boolean): string {
-  if (on) return '12px'
-  const top = index === 0 ? 12 : 4
-  const bottom = index === count - 1 ? 12 : 4
-  return `${top}px ${top}px ${bottom}px ${bottom}px`
-}
 
 /**
  * An expressive option row. `highlighted` is the keyboard's/typing's active option of the autocompletes, shown as

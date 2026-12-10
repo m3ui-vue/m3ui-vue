@@ -263,3 +263,99 @@ describe('MNavigationDrawer collapsedLabels', () => {
     expect(plain.findAll('.nd-rail-label')).toHaveLength(0)
   })
 })
+
+describe('MNavigationDrawer items (NavigationDrawerItem)', () => {
+  const tree = [{
+    items: [
+      { value: 'inbox', label: 'Inbox', icon: 'inbox', selectedIcon: 'inbox_filled', badge: 4 },
+      { value: 'web', label: 'Web', icon: 'public', to: '/web' },
+      { value: 'labels', label: 'Labels', icon: 'label', children: [{ value: 'work', label: 'Work', icon: 'work', selectedIcon: 'work_filled' }] },
+    ],
+  }]
+  const mountInline = (props: Record<string, unknown> = {}) =>
+    (wrapper = mount(MNavigationDrawer, { props: { modelValue: true, modal: false, sections: tree, ...props } }))
+  const row = (label: string) => wrapper!.findAll('button, a').find((b) => b.text().includes(label))!
+  const modalRow = (label: string) =>
+    Array.from(document.body.querySelectorAll<HTMLElement>('.nd-panel button, .nd-panel a')).find((b) => b.textContent!.includes(label))!
+
+  it('swaps to selectedIcon while selected, nested items included', async () => {
+    mountInline({ selected: 'inbox' })
+    expect(row('Inbox').find('.material-symbols-outlined').text()).toBe('inbox_filled')
+    await wrapper!.setProps({ selected: 'work' })
+    expect(row('Inbox').find('.material-symbols-outlined').text()).toBe('inbox')
+    expect(row('Work').find('.material-symbols-outlined').text()).toBe('work_filled')
+  })
+
+  it('swaps the icon in the modal drawer too', () => {
+    open({ sections: tree, selected: 'inbox' })
+    expect(modalRow('Inbox').querySelector('.material-symbols-outlined')!.textContent).toBe('inbox_filled')
+  })
+
+  it('renders a string `to` as a plain link without vue-router, not an unresolved RouterLink tag', () => {
+    mountInline()
+    const web = row('Web')
+    expect(web.element.tagName).toBe('A')
+    expect(web.attributes('href')).toBe('/web')
+    expect(wrapper!.html()).not.toMatch(/routerlink/i)
+  })
+
+  it('marks the selected item with aria-current and emits update:selected', async () => {
+    mountInline({ selected: 'inbox' })
+    expect(row('Inbox').attributes('aria-current')).toBe('page')
+    expect(row('Web').attributes('aria-current')).toBeUndefined()
+    await row('Web').trigger('click')
+    expect(wrapper!.emitted('update:selected')).toEqual([['web']])
+  })
+
+  it('names the drawer "Navigation menu" (Compose paneTitle), modal and inline', () => {
+    open({ sections: tree })
+    expect(document.body.querySelector('[role="dialog"]')!.getAttribute('aria-label')).toBe('Navigation menu')
+    wrapper!.unmount()
+    mountInline()
+    expect(wrapper!.find('nav').attributes('aria-label')).toBe('Navigation menu')
+  })
+
+  it('makes a closed inline drawer inert so its items leave the Tab order', async () => {
+    mountInline()
+    expect(wrapper!.find('nav').attributes('inert')).toBeUndefined()
+    await wrapper!.setProps({ modelValue: false })
+    expect(wrapper!.find('nav').attributes('inert')).toBeDefined()
+  })
+
+  it('gives each row a state layer (hover, focus, press), but not the rail look, which has its pill', () => {
+    mountInline({ selected: 'inbox' })
+    expect(row('Inbox').attributes('data-m3-state-layer')).toBe('')
+    expect(row('Web').attributes('data-m3-state-layer')).toBe('')
+    expect(row('Web').classes().some((c) => c.startsWith('hover:bg-'))).toBe(false)
+    wrapper!.unmount()
+    mountInline({ collapsed: true, collapsedLabels: true })
+    expect(row('Inbox').attributes('data-m3-state-layer')).toBe('off')
+  })
+
+  it('pads rows 24dp at the end and colors the badge like the label (LabelLarge)', () => {
+    mountInline({ selected: 'inbox' })
+    expect(row('Inbox').classes()).toContain('pe-6')
+    const badge = row('Inbox').findAll('span').find((s) => s.text() === '4')!
+    expect(badge.classes()).toContain('text-label-large')
+    expect(badge.classes()).not.toContain('text-on-surface-variant')
+    wrapper!.unmount()
+    open({ sections: tree, selected: 'web' })
+    const inbox = modalRow('Inbox')
+    expect(inbox.classList).toContain('pe-6')
+    const modalBadge = Array.from(inbox.querySelectorAll('span')).find((s) => s.textContent!.trim() === '4')!
+    expect(modalBadge.classList).toContain('text-on-surface-variant')
+  })
+
+  it('pins the #footer slot under the scrolling list', () => {
+    wrapper = mount(MNavigationDrawer, {
+      props: { modelValue: true, sections: tree },
+      slots: { footer: '<button class="logout">Sign out</button>' },
+      attachTo: document.body,
+      global: { stubs: { transition: false } },
+    })
+    const footer = document.body.querySelector('.logout')!
+    expect(footer).not.toBeNull()
+    expect(footer.closest('[data-nd-list]')).toBeNull()
+    expect(footer.closest('.nd-panel')).not.toBeNull()
+  })
+})

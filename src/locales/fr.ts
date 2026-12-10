@@ -17,6 +17,7 @@ export const frLocale: M3Locale = {
   next: 'Suivant',
   today: "Aujourd'hui",
   more: 'plus',
+  navigationMenu: 'Menu de navigation',
 
   // Tables
   selectedCount: '{count, plural, one {# sélectionné} other {# sélectionnés}}',

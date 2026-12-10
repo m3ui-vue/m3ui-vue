@@ -21,6 +21,7 @@ export const arLocale: M3Locale = {
   next: 'التالي',
   today: 'اليوم',
   more: 'المزيد',
+  navigationMenu: 'قائمة التنقل',
 
   // Tables
   selectedCount: 'تم تحديد {count}',

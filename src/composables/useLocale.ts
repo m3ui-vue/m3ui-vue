@@ -18,6 +18,8 @@ export interface M3Locale {
   next: string
   today: string
   more: string
+  /** A navigation drawer's accessible name (Compose's `Strings.NavigationMenu`) */
+  navigationMenu: string
 
   // Tables
   /** Selected rows with their count, `{count}` (plural block allowed): '{count} selected' */
@@ -1101,6 +1103,7 @@ export const defaultLocale: M3Locale = {
   next: 'Next',
   today: 'Today',
   more: 'more',
+  navigationMenu: 'Navigation menu',
 
   selectedCount: '{count} selected',
   recordCount: '{count, plural, one {# record} other {# records}}',

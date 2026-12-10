@@ -9,11 +9,14 @@
  *   `headerBleed` (else `0px`)
  * @slot default Free content rendered at the end of the scrollable area, after all sections. Use for footers,
  *   logout buttons, or any custom content.
+ * @slot footer Content pinned under the scrollable area (it doesn't scroll with the items): a sign-out button,
+ *   an account row, a version line
  * @slot toggle Collapse/expand toggle button area (inline variant only). Renders inside a 72px centered
  *   container with a bottom border that aligns with MTopAppBar (64px height). The icon stays anchored in the
  *   same position during collapse/expand transitions.
  * @event update:modelValue Open/closed state for v-model
  * @event select Fires when an item is clicked — use to track the selected item
+ * @event update:selected The clicked item's value, for `v-model:selected`
  */
 import MPortal from './_MPortal.vue'
 import { ref, reactive, watch, provide, computed, nextTick, onBeforeUnmount, useSlots } from "vue";
@@ -22,6 +25,9 @@ import { vTooltip } from '../directives/vTooltip'
 import type { TooltipPlacement } from '../composables/_tooltipTrigger'
 import MBadge from "./MBadge.vue";
 import MDrawerItemList from "./_MDrawerItemList.vue";
+import { vStateLayer } from '../directives/vStateLayer'
+import { useItemLink } from '../composables/_useItemLink'
+import { useLocale } from '../composables/useLocale'
 import { type SpringSpec } from "../composables/motion";
 // Springs of the app's motion scheme, read when each animation starts
 import { DEFAULT_SPATIAL, FAST_EFFECTS } from "../composables/_useSpring";
@@ -36,8 +42,11 @@ export interface DrawerItem {
   value: string | number;
   label: string;
   icon?: string;
+  /** Icon shown instead of `icon` while the item is selected (e.g. a filled variant, as Compose's samples do) */
+  selectedIcon?: string;
   badge?: string | number;
   disabled?: boolean;
+  /** A vue-router location (rendered as a RouterLink), or a URL (a plain link without vue-router) */
   to?: string | Record<string, any>;
   children?: DrawerItem[];
   iconSize?: number;
@@ -105,7 +114,14 @@ const props = withDefaults(
 const emit = defineEmits<{
   "update:modelValue": [boolean];
   select: [string | number];
+  "update:selected": [string | number];
 }>();
+const locale = useLocale();
+const itemLink = useItemLink();
+// The selected item swaps to its selectedIcon, when it has one
+function iconOf(item: DrawerItem) {
+  return item.value === props.selected && item.selectedIcon ? item.selectedIcon : item.icon;
+}
 
 const openSections = ref<Record<string, boolean>>({});
 const openItems = reactive<Record<string | number, boolean>>({});
@@ -168,6 +184,7 @@ function select(item: DrawerItem) {
   if (item.children?.length) toggleItem(item);
   item.click?.()
   emit("select", item.value);
+  emit("update:selected", item.value);
   if (props.modal && !item.children?.length) close();
 }
 
@@ -175,6 +192,7 @@ function onChildSelect(item: DrawerItem) {
   if (item.disabled) return;
   item.click?.()
   emit("select", item.value);
+  emit("update:selected", item.value);
   if (props.modal && !item.children?.length) close();
 }
 
@@ -242,10 +260,6 @@ function badgeProps(badge: string | number) {
 }
 
 defineExpose({ openItems })
-
-function itemTag(item: DrawerItem) {
-  return item.to && !item.disabled ? "RouterLink" : "button";
-}
 
 useScrollLock(() => props.modal && props.modelValue);
 // Modal: focus moves into the drawer on open, Tab stays inside, and closing returns it to the opener
@@ -531,6 +545,7 @@ function onPanelClickCapture(e: MouseEvent) {
         ref="modalEl"
         role="dialog"
         aria-modal="true"
+        :aria-label="locale.navigationMenu"
         class="fixed inset-0 flex" :style="{ zIndex: layer }" @wheel="containWheel"
         :class="[
           (physicalSide === 'right' && !rtl) || (physicalSide === 'left' && rtl) ? 'justify-end' : '',
@@ -621,23 +636,25 @@ function onPanelClickCapture(e: MouseEvent) {
                 >
                   <div class="nd-section-body">
                     <template v-for="item in section.items" :key="item.value">
+                      <!-- NavigationDrawerItem: 56dp min height, 16dp start / 24dp end, 12dp gaps; a state
+                           layer in the content color (8% hover, 10% focus and press), selected or not -->
                       <component
-                        :is="itemTag(item)"
-                        :to="item.to && !item.disabled ? item.to : undefined"
-                        :type="item.to ? undefined : 'button'"
-                        class="flex w-full items-center gap-3 rounded-full py-4 text-start transition-colors focus-visible:outline-none"
+                        :is="itemLink(item).tag"
+                        v-bind="itemLink(item).attrs"
+                        v-state-layer
+                        :aria-current="item.value === selected ? 'page' : undefined"
+                        class="relative flex w-full items-center gap-3 rounded-full py-4 text-start transition-colors focus-visible:outline-none"
                         :class="[
-                          section.collapsible ? 'ps-8 pe-3' : 'px-4',
+                          section.collapsible ? 'ps-8 pe-6' : 'ps-4 pe-6',
                           item.disabled
                             ? 'cursor-not-allowed opacity-[0.38]'
                             : item.value === selected
                               ? 'bg-secondary-container text-on-secondary-container'
-                              : 'cursor-pointer text-on-surface-variant hover:bg-on-surface/8',
+                              : 'cursor-pointer text-on-surface-variant',
                         ]"
-                        :disabled="item.disabled && !item.to"
                         @click="select(item)"
                       >
-                        <MIcon v-if="item.icon" :name="item.icon" :size="item.iconSize ?? 24" />
+                        <MIcon v-if="item.icon" :name="iconOf(item)!" :size="item.iconSize ?? 24" />
                         <span class="flex-1 font-medium" :class="item.labelClass ?? 'text-label-large'">{{
                           item.label
                         }}</span>
@@ -651,7 +668,8 @@ function onPanelClickCapture(e: MouseEvent) {
                         />
                         <span
                           v-else-if="item.badge != null"
-                          class="text-label-medium text-on-surface-variant"
+                          class="text-label-large"
+                          :class="item.value === selected && !item.disabled ? '' : 'text-on-surface-variant'"
                         >
                           {{ item.badge }}
                         </span>
@@ -678,6 +696,9 @@ function onPanelClickCapture(e: MouseEvent) {
             </template>
             <slot />
           </div>
+          <div v-if="$slots.footer" class="shrink-0">
+            <slot name="footer" />
+          </div>
         </nav>
       </div>
     </Transition>
@@ -685,8 +706,12 @@ function onPanelClickCapture(e: MouseEvent) {
 
   <!-- ── Standard (inline) variant ──────────────────────────── -->
   <template v-else>
+    <!-- Closed, it's 0 wide but still in the page: inert keeps its items out of Tab order and the a11y tree, as
+         Compose doesn't place a closed drawer -->
     <nav
+      :aria-label="locale.navigationMenu"
       v-bind="$attrs"
+      :inert="!modelValue"
       class="nd-inline flex h-full shrink-0 flex-col bg-surface"
       :class="[
         rail ? 'nd-rail' : '',
@@ -767,22 +792,24 @@ function onPanelClickCapture(e: MouseEvent) {
               <div class="nd-section-body">
                 <template v-for="item in section.items" :key="item.value">
                   <component
-                    :is="itemTag(item)"
-                    :to="item.to && !item.disabled ? item.to : undefined"
-                    :type="item.to ? undefined : 'button'"
+                    :is="itemLink(item).tag"
+                    v-bind="itemLink(item).attrs"
+                    v-state-layer="!rail"
+                    :aria-current="item.value === selected ? 'page' : undefined"
                     v-tooltip="{ text: item.label, disabled: !collapsed || rail, placement: tooltipPlacement }"
                     class="relative flex w-full shrink-0 items-center gap-3 overflow-hidden whitespace-nowrap text-start focus-visible:outline-none"
                     :class="[
                       // Rail look: 56px tall, the icon in a 56×32 pill at the top and the label under it, the
                       // icon at the same x as expanded (8 + 16 = 12 + 12) so collapsing never moves it sideways
-                      rail ? 'px-4 pt-2 pb-6' : ['rounded-full py-4', section.collapsible && !collapsed ? 'ps-8 pe-3' : 'px-3'],
+                      // Expanded: 24dp end padding (NavigationDrawerItem); the start stays 12 so the icon sits where
+                      // the collapsed 72px drawer centers it
+                      rail ? 'px-4 pt-2 pb-6' : ['rounded-full py-4', collapsed ? 'px-3' : section.collapsible ? 'ps-8 pe-6' : 'ps-3 pe-6'],
                       item.disabled
                         ? 'cursor-not-allowed opacity-[0.38]'
                         : item.value === selected
                           ? rail ? 'text-on-secondary-container' : 'bg-secondary-container text-on-secondary-container'
-                          : rail ? 'group cursor-pointer text-on-surface-variant' : 'cursor-pointer text-on-surface-variant hover:bg-on-surface/8',
+                          : rail ? 'group cursor-pointer text-on-surface-variant' : 'cursor-pointer text-on-surface-variant',
                     ]"
-                    :disabled="item.disabled && !item.to"
                     @click="select(item)"
                   >
                     <span
@@ -796,11 +823,11 @@ function onPanelClickCapture(e: MouseEvent) {
                       v-bind="badgeProps(item.badge)"
                       class="shrink-0"
                     >
-                      <MIcon :name="item.icon" :size="item.iconSize ?? 24" />
+                      <MIcon :name="iconOf(item)!" :size="item.iconSize ?? 24" />
                     </MBadge>
                     <MIcon
                       v-else-if="item.icon"
-                      :name="item.icon"
+                      :name="iconOf(item)!"
                       :size="item.iconSize ?? 24"
                       class="relative shrink-0"
                     />
@@ -817,7 +844,8 @@ function onPanelClickCapture(e: MouseEvent) {
                     />
                     <span
                       v-else-if="item.badge != null"
-                      class="nd-label text-label-medium text-on-surface-variant"
+                      class="nd-label text-label-large"
+                      :class="item.value === selected && !item.disabled ? '' : 'text-on-surface-variant'"
                     >
                       {{ item.badge }}
                     </span>
@@ -849,6 +877,9 @@ function onPanelClickCapture(e: MouseEvent) {
           </Transition>
         </template>
         <slot />
+      </div>
+      <div v-if="$slots.footer" class="shrink-0">
+        <slot name="footer" />
       </div>
     </nav>
   </template>

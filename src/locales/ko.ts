@@ -17,6 +17,7 @@ export const koLocale: M3Locale = {
   next: '다음',
   today: '오늘',
   more: '더보기',
+  navigationMenu: '탐색 메뉴',
 
   // Tables
   selectedCount: '{count}개 선택됨',

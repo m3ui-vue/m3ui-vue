@@ -17,6 +17,7 @@ export const deLocale: M3Locale = {
   next: 'Weiter',
   today: 'Heute',
   more: 'mehr',
+  navigationMenu: 'Navigationsmenü',
 
   // Tables
   selectedCount: '{count} ausgewählt',

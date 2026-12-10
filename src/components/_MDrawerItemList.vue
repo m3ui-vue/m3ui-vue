@@ -3,12 +3,14 @@ import { defineComponent, inject, type PropType, type Ref } from 'vue'
 import type { DrawerItem } from './MNavigationDrawer.vue'
 import MIcon from './MIcon.vue'
 import { vTooltip } from '../directives/vTooltip'
+import { vStateLayer } from '../directives/vStateLayer'
+import { useItemLink } from '../composables/_useItemLink'
 import type { TooltipPlacement } from '../composables/_tooltipTrigger'
 
 export default defineComponent({
   name: 'MDrawerItemList',
   components: { MIcon },
-  directives: { tooltip: vTooltip },
+  directives: { tooltip: vTooltip, stateLayer: vStateLayer },
   props: {
     items: { type: Array as PropType<DrawerItem[]>, required: true },
     selected: { type: [String, Number] as PropType<string | number>, default: undefined },
@@ -22,11 +24,12 @@ export default defineComponent({
     const rail = inject<Ref<boolean>>('nd-rail')!
     const collapsedLabels = inject<Ref<boolean>>('nd-collapsed-labels')!
     const tooltipPlacement = inject<Ref<TooltipPlacement>>('nd-tooltip-placement')!
-    return { openItems, toggleItem, selectItem, collapsed, rail, collapsedLabels, tooltipPlacement }
+    const itemLink = useItemLink()
+    return { openItems, toggleItem, selectItem, collapsed, rail, collapsedLabels, tooltipPlacement, itemLink }
   },
   methods: {
-    itemTag(item: DrawerItem) {
-      return item.to && !item.disabled ? 'RouterLink' : 'button'
+    iconOf(item: DrawerItem) {
+      return item.value === this.selected && item.selectedIcon ? item.selectedIcon : item.icon
     },
     onClick(item: DrawerItem) {
       if (item.children?.length) this.toggleItem(item)
@@ -77,9 +80,10 @@ export default defineComponent({
 <template>
   <template v-for="item in items" :key="item.value">
     <component
-      :is="itemTag(item)"
-      :to="item.to && !item.disabled ? item.to : undefined"
-      :type="item.to ? undefined : 'button'"
+      :is="itemLink(item).tag"
+      v-bind="itemLink(item).attrs"
+      v-state-layer="!rail"
+      :aria-current="item.value === selected ? 'page' : undefined"
       v-tooltip="{ text: item.label, disabled: !collapsed || rail, placement: tooltipPlacement }"
       class="relative flex w-full shrink-0 items-center gap-2.5 overflow-hidden whitespace-nowrap text-start transition-colors focus-visible:outline-none"
       :class="[
@@ -88,10 +92,9 @@ export default defineComponent({
           ? 'cursor-not-allowed opacity-[0.38]'
           : item.value === selected
             ? rail ? 'text-on-secondary-container' : 'bg-secondary-container text-on-secondary-container'
-            : rail ? 'group cursor-pointer text-on-surface-variant' : 'cursor-pointer text-on-surface-variant hover:bg-on-surface/8',
+            : rail ? 'group cursor-pointer text-on-surface-variant' : 'cursor-pointer text-on-surface-variant',
       ]"
       :style="itemStyle(item)"
-      :disabled="item.disabled && !item.to"
       @click="onClick(item)"
     >
       <span
@@ -100,7 +103,7 @@ export default defineComponent({
         class="pointer-events-none absolute start-0 top-1 h-8 w-14 rounded-full transition-colors"
         :class="item.value === selected && !item.disabled ? 'bg-secondary-container' : 'group-hover:bg-on-surface/8'"
       />
-      <MIcon v-if="item.icon" :name="item.icon" :size="iSize(item)" class="relative shrink-0" />
+      <MIcon v-if="item.icon" :name="iconOf(item)!" :size="iSize(item)" class="relative shrink-0" />
       <span class="nd-label min-w-0 flex-1" :class="lClass(item)">{{ item.label }}</span>
       <MIcon
         v-if="item.children?.length"

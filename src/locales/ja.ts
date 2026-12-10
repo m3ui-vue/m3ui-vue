@@ -17,6 +17,7 @@ export const jaLocale: M3Locale = {
   next: '次へ',
   today: '今日',
   more: '件',
+  navigationMenu: 'ナビゲーション メニュー',
 
   // Tables
   selectedCount: '{count}件選択中',

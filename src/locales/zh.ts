@@ -17,6 +17,7 @@ export const zhLocale: M3Locale = {
   next: '下一个',
   today: '今天',
   more: '更多',
+  navigationMenu: '导航菜单',
 
   // Tables
   selectedCount: '已选择 {count} 项',

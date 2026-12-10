@@ -18,6 +18,7 @@ export const plLocale: M3Locale = {
   next: 'Dalej',
   today: 'Dziś',
   more: 'więcej',
+  navigationMenu: 'Menu nawigacji',
 
   selectedCount: 'Zaznaczono: {count}',
   recordCount: '{count, plural, one {# rekord} few {# rekordy} many {# rekordów} other {# rekordu}}',

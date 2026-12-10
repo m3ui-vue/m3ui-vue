@@ -74,6 +74,20 @@ describe('MCodeEditor', () => {
     w.unmount()
   })
 
+  it('unmounted before CodeMirror is ready, it never builds an editor (whose window listeners would leak)', async () => {
+    const w = mount(MCodeEditor, { props: { modelValue: 'x' }, attachTo: document.body })
+    const add = vi.spyOn(window, 'addEventListener')
+    const remove = vi.spyOn(window, 'removeEventListener')
+    w.unmount()
+    await new Promise((r) => setTimeout(r, 50))
+    await flushPromises()
+    const added = add.mock.calls.filter(([type]) => type === 'resize').length
+    const removed = remove.mock.calls.filter(([type]) => type === 'resize').length
+    expect(added - removed).toBe(0)
+    add.mockRestore()
+    remove.mockRestore()
+  })
+
   it('validates with rules, the error going on the editor', async () => {
     const w = await setup({ modelValue: '', rules: [(v: string) => !!v || 'Write something'] })
     expect(await w.vm.validate()).toBe(false)

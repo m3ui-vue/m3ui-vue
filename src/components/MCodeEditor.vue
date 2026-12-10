@@ -238,6 +238,8 @@ function buildExtensions(mods: any) {
 async function createEditor() {
   if (!containerRef.value) return
   const mods = await loadModules()
+  // Unmounted while the modules loaded: an editor built now would never be destroyed (its window listeners leak)
+  if (disposed || !containerRef.value) return
   const { viewMod, stateMod } = mods
 
   view?.destroy()
@@ -261,7 +263,12 @@ watch(() => props.modelValue, (val) => {
 
 watch([() => props.language, () => props.theme, () => props.readonly, () => props.lineNumbers, () => props.wrap, () => props.placeholder], createEditor)
 
-onBeforeUnmount(() => view?.destroy())
+let disposed = false
+onBeforeUnmount(() => {
+  disposed = true
+  view?.destroy()
+  view = null
+})
 
 defineExpose({
   /** Checks its rules and shows the result; resolves to whether they pass */

@@ -60,9 +60,9 @@ describe('MScaffold', () => {
 })
 
 describe('MScaffold FAB', () => {
-  it('moves up out of the way of a snackbar (as in Gmail), and back down after', async () => {
+  it('with snackbar-placement="above-bar", moves up out of the way of a snackbar (as in Gmail), and back down after', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(48)
-    wrapper = mount(MScaffold, { slots: { fab: () => h('button', { class: 'fab' }, '+') }, global: { stubs: { transition: false } } })
+    wrapper = mount(MScaffold, { props: { snackbarPlacement: 'above-bar' }, slots: { fab: () => h('button', { class: 'fab' }, '+') }, global: { stubs: { transition: false } } })
     const fab = () => wrapper!.find('.fab').element.parentElement as HTMLElement
     expect(fab().style.transform).toBe('translateY(0px)')
     ;(wrapper.vm as unknown as { showSnackbar: (m: string) => void }).showSnackbar('Saved')
@@ -259,7 +259,8 @@ describe('MScaffold bottom bar that comes later', () => {
       }),
     }), { attachTo: document.body })
     const fab = () => wrapper!.find('.fab').element.parentElement as HTMLElement
-    expect(fab().style.bottom).toBe('16px')
+    // No bottom bar: clear of the gesture bar (Compose's contentWindowInsets)
+    expect(fab().style.bottom).toBe('calc(16px + var(--m3-safe-bottom))')
     phone.value = true
     await nextTick()
     await nextTick()

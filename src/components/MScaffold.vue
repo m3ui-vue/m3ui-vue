@@ -4,8 +4,10 @@
  * button and a snackbar host, each in its place. The content scrolls on its own between the bars, and its element
  * is handed to the `#topBar` slot as `scrollTarget`, so an `MTopAppBar` can react to it (`scroll-behavior`). The FAB
  * sits 16dp above the bottom bar (or over it with `fab-position="end-overlay"`). Snackbars shown with
- * `showSnackbar()` (a template ref) appear one at a time just above the bottom bar, and the FAB moves up out of
- * their way, as in Gmail. It has no size of its own: give it one (`class="h-dvh"`).
+ * `showSnackbar()` (a template ref) appear one at a time above the FAB (or the bottom bar when there's no FAB), and
+ * the FAB stays put, as Compose places them; `snackbar-placement="above-bar"` keeps them just above the bottom bar
+ * and moves the FAB up out of their way instead, as in Gmail. Without a bottom bar the FAB and the snackbar keep
+ * clear of the gesture bar (`safe-area`). It has no size of its own: give it one (`class="h-dvh"`).
  *
  * @slot topBar The top app bar: `{ scrollTarget }`, the scrolling content element
  * @slot default The content, which scrolls between the bars: `{ scrollTarget }`
@@ -13,7 +15,7 @@
  * @slot fab The floating action button
  * @slot snackbar Draws the snackbar instead of the default one (Compose's `SnackbarHost(snackbar = ...)`): `{ data,
  *   performAction, dismiss }`, where `data` is the shown one's `{ message, actionLabel, withDismissAction, duration,
- *   actionOnNewLine }`. It still appears one at a time, animated, above the bottom bar
+ *   actionOnNewLine }`. It still appears one at a time, animated, in the same place
  * @event snackbar Emitted when a snackbar closes, with how: `'action'` or `'dismissed'`
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
@@ -41,7 +43,18 @@ export interface ScaffoldSnackbarData extends ScaffoldSnackbarOptions { message:
 const props = withDefaults(defineProps<{
   /** Where the FAB sits: start, center or end 16dp above the bottom bar, or `end-overlay`, over the bottom bar */
   fabPosition?: 'start' | 'center' | 'end' | 'end-overlay'
-}>(), { fabPosition: 'end' })
+  /**
+   * Where snackbars show: `above-fab` (Compose's Scaffold) stacks them on top of the FAB, or of the bottom bar
+   * without a FAB, and the FAB doesn't move; `above-bar` (Gmail, CoordinatorLayout) keeps them just above the
+   * bottom bar and moves the FAB up out of their way
+   */
+  snackbarPlacement?: 'above-fab' | 'above-bar'
+  /**
+   * Keeps the FAB and the snackbar clear of the device's safe areas (`--m3-safe-*`: gesture bar, rounded corners)
+   * where no bottom bar does it for them, as Compose's `contentWindowInsets` does
+   */
+  safeArea?: boolean
+}>(), { fabPosition: 'end', snackbarPlacement: 'above-fab', safeArea: true })
 
 const emit = defineEmits<{ snackbar: [result: ScaffoldSnackbarResult] }>()
 
@@ -58,31 +71,55 @@ const scrollEl = ref<HTMLElement | null>(null)
 const bottomBarEl = ref<HTMLElement | null>(null)
 const fabEl = ref<HTMLElement | null>(null)
 const bottomBarHeight = ref(0)
+const fabHeight = ref(0)
+const hasBottomBar = computed(() => !!bottomBarEl.value)
 
-// Scaffold.kt: FabSpacing 16dp above the bottom bar (or the bottom, overlaying it). Departure: Compose stacks the
-// snackbar on top of the FAB; Android apps like Gmail (CoordinatorLayout) keep it just above the bottom bar and
-// move the FAB up out of its way, which is what this does.
+// Scaffold.kt (ScaffoldLayout): FabSpacing 16dp above the bottom bar, or above the bottom plus the bottom inset
+// when there's no bar or with EndOverlay (over the bar). The snackbar sits on top of the FAB
+// (snackbarOffsetFromBottom = snackbarHeight + (fabOffsetFromBottom ?: bottomBarHeight ?: bottomInset)) and the FAB
+// never moves for it. The host's 12dp padding is Snackbar(data)'s own `padding(12.dp)`.
 const FAB_SPACING = 16
 const SNACKBAR_MARGIN = 12
 const snackbarEl = ref<HTMLElement | null>(null)
 const snackbarHeight = ref(0)
-const fabBottom = computed(() => (props.fabPosition === 'end-overlay' ? 0 : bottomBarHeight.value) + FAB_SPACING)
-// How far the FAB moves up while a snackbar shows: to 16dp above the snackbar
+// The bottom inset, where no bottom bar takes care of it (Compose's contentWindowInsets.getBottom)
+const inset = (px: number) => (props.safeArea ? `calc(${px}px + var(--m3-safe-bottom))` : `${px}px`)
+const fabOverBar = computed(() => hasBottomBar.value && props.fabPosition !== 'end-overlay')
+const fabBottom = computed(() => (fabOverBar.value ? `${bottomBarHeight.value + FAB_SPACING}px` : inset(FAB_SPACING)))
+const hasFab = computed(() => !!fabEl.value && fabHeight.value > 0)
+const snackbarBottom = computed(() => {
+  if (props.snackbarPlacement === 'above-fab' && hasFab.value) {
+    if (fabOverBar.value) return `${bottomBarHeight.value + FAB_SPACING + fabHeight.value}px`
+    const top = FAB_SPACING + fabHeight.value
+    // Plus: with EndOverlay, Compose stacks it on the FAB even when the FAB is shorter than the bar (a 56dp FAB
+    // over an 80dp navigation bar); never let it go below the bar's top, where it would cover the bar's items
+    if (!hasBottomBar.value) return inset(top)
+    const safe = props.safeArea ? ' + var(--m3-safe-bottom)' : ''
+    return `calc(max(${top}px${safe}, ${bottomBarHeight.value}px))`
+  }
+  return hasBottomBar.value ? `${bottomBarHeight.value}px` : inset(0)
+})
+// above-bar only: how far the FAB moves up while a snackbar shows, to 16dp above the snackbar
 const fabLift = computed(() => {
-  if (!snackbarHeight.value) return 0
+  if (props.snackbarPlacement !== 'above-bar' || !snackbarHeight.value) return 0
   const top = bottomBarHeight.value + SNACKBAR_MARGIN + snackbarHeight.value
-  return Math.max(0, top + FAB_SPACING - fabBottom.value)
+  const from = fabOverBar.value ? bottomBarHeight.value : 0
+  return Math.max(0, top + FAB_SPACING - from - FAB_SPACING)
 })
 
-// The bottom bar can come and go (a navigation bar only on phones): follow whichever element is there
+// The bottom bar can come and go (a navigation bar only on phones): follow whichever element is there; same for
+// the FAB, whose height places the snackbar
 let observer: ResizeObserver | undefined
 onMounted(() => {
-  if (typeof ResizeObserver === 'undefined') return
-  observer = new ResizeObserver(() => { bottomBarHeight.value = bottomBarEl.value?.offsetHeight ?? 0 })
-  watch(bottomBarEl, (el, old) => {
-    if (old) observer?.unobserve(old)
-    if (el) observer?.observe(el)
-    bottomBarHeight.value = el?.offsetHeight ?? 0
+  const measure = () => {
+    bottomBarHeight.value = bottomBarEl.value?.offsetHeight ?? 0
+    fabHeight.value = fabEl.value?.offsetHeight ?? 0
+  }
+  if (typeof ResizeObserver !== 'undefined') observer = new ResizeObserver(measure)
+  watch([bottomBarEl, fabEl], (els, olds) => {
+    olds?.forEach((el) => { if (el) observer?.unobserve(el) })
+    els.forEach((el) => { if (el) observer?.observe(el) })
+    measure()
   }, { immediate: true, flush: 'post' })
 })
 
@@ -192,24 +229,29 @@ defineExpose({ showSnackbar, dismissSnackbar })
         <slot :scroll-target="scrollEl" />
       </div>
     </div>
-    <div v-if="$slots.bottomBar" ref="bottomBarEl" class="relative z-1 shrink-0">
+    <!-- Scaffold.kt's z-order: content, top bar, snackbar 2, bottom bar 3, FAB 4 -->
+    <div v-if="$slots.bottomBar" ref="bottomBarEl" class="relative z-3 shrink-0">
       <slot name="bottomBar" />
     </div>
 
     <div
       v-if="$slots.fab"
       ref="fabEl"
-      class="m3-scaffold-fab absolute z-2"
-      :class="fabPosition === 'start' ? 'start-4' : fabPosition === 'center' ? 'left-1/2 -translate-x-1/2' : 'end-4'"
-      :style="{ bottom: `${fabBottom}px`, transform: `translateY(${-fabLift}px)` }"
+      class="m3-scaffold-fab absolute z-4"
+      :class="fabPosition === 'start'
+        ? (safeArea ? 'start-[calc(1rem+var(--m3-safe-start))]' : 'start-4')
+        : fabPosition === 'center' ? 'left-1/2 -translate-x-1/2'
+        : (safeArea ? 'end-[calc(1rem+var(--m3-safe-end))]' : 'end-4')"
+      :style="{ bottom: fabBottom, transform: `translateY(${-fabLift}px)` }"
     >
       <slot name="fab" />
     </div>
 
     <!-- SnackbarHost: 12dp around the snackbar; the outgoing one fades out in the same spot as the next comes in -->
     <div
-      class="pointer-events-none absolute inset-x-0 z-3 grid items-end justify-items-center p-3"
-      :style="{ bottom: `${bottomBarHeight}px` }"
+      class="m3-scaffold-snackbar-host pointer-events-none absolute inset-x-0 z-2 grid items-end justify-items-center p-3"
+      :class="safeArea ? 'ps-[calc(0.75rem+var(--m3-safe-start))] pe-[calc(0.75rem+var(--m3-safe-end))]' : ''"
+      :style="{ bottom: snackbarBottom }"
       aria-live="polite"
     >
       <Transition :css="false" @enter="onSnackbarEnter" @leave="onSnackbarLeave">

@@ -3,6 +3,8 @@ export interface CarouselItem {
   src: string
   alt?: string
   label?: string
+  /** Second line under the label, in a smaller type (default rendering only) */
+  sublabel?: string
 }
 
 export type CarouselVariant = 'multi-browse' | 'uncontained' | 'hero' | 'full-screen'
@@ -16,7 +18,7 @@ export type CarouselFlingBehavior = 'single-advance' | 'multi-browse' | 'no-snap
  * shrink as they leave. Drag it (touch or mouse), scroll it with a trackpad or a horizontal wheel, or focus it
  * and use the arrow keys. For fixed-width slides with arrows and autoplay, see MSimpleCarousel.
  *
- * @slot item Content of each item, filling its full (unmasked) box. Replaces the default image and label. Each item
+ * @slot item Content of each item, filling its full (unmasked) box. Replaces the default image, label and sublabel. Each item
  *   carries Compose's CarouselItemDrawInfo as CSS variables: --m3-carousel-mask-start / --m3-carousel-mask-size
  *   (the visible part), --m3-carousel-min-size / --m3-carousel-max-size, and --m3-carousel-reveal (0 at the smallest
  *   size, 1 at the largest)
@@ -235,8 +237,8 @@ function render() {
     const span = s.maxItemSize - s.minItemSize
     el.style.setProperty('--m3-carousel-reveal', String(span > 0 ? Math.round(Math.min(1, Math.max(0, (p.maskSize - s.minItemSize) / span)) * 1000) / 1000 : 1))
 
-    // Default label: fades in once the mask is wide enough to show it whole (the Compose
-    // FadingHorizontalMultiBrowseCarouselSample formula).
+    // Default label (with its sublabel, measured as one block): fades in once the mask is wide
+    // enough to show it whole (the Compose FadingHorizontalMultiBrowseCarouselSample formula).
     const label = labelEls[i]
     const labelWidth = labelWidths[i] ?? 0
     if (label && labelWidth > 0) {
@@ -393,6 +395,9 @@ function onPointerDown(e: PointerEvent) {
     samples: [],
     wasAnimating,
   }
+  // Every press is a possible drag, so nothing may start a text selection from here on: by the
+  // time the drag activates (past the slop) a mouse selection would already be under way.
+  document.body.style.userSelect = 'none'
   window.addEventListener('pointermove', onPointerMove)
   window.addEventListener('pointerup', onPointerUp)
   window.addEventListener('pointercancel', onPointerCancel)
@@ -413,7 +418,6 @@ function onPointerMove(e: PointerEvent) {
     press.active = true
     press.base = main
     try { rootEl.value?.setPointerCapture(e.pointerId) } catch { /* not capturable */ }
-    document.body.style.userSelect = 'none'
   }
   const sign = horizontal.value && rtl ? 1 : -1
   scroll = clampScroll(press.startScroll + sign * (main - press.base))
@@ -457,6 +461,16 @@ function endPress() {
   window.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('pointerup', onPointerUp)
   window.removeEventListener('pointercancel', onPointerCancel)
+}
+
+// Belt and braces for the body lock above: a selection (drag, double or triple click) can't
+// start inside the carousel while a press is down, unless the content opts in with an explicit
+// `user-select: text` (e.g. Tailwind's select-text in a custom #item).
+function onSelectStart(e: Event) {
+  if (!press) return
+  const target = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement
+  if (target && getComputedStyle(target).userSelect === 'text') return
+  e.preventDefault()
 }
 
 function onClickCapture(e: MouseEvent) {
@@ -599,6 +613,7 @@ defineExpose({
     @pointerdown="onPointerDown"
     @click.capture="onClickCapture"
     @dragstart.prevent
+    @selectstart="onSelectStart"
     @keydown="onKeydown"
   >
     <div
@@ -619,13 +634,20 @@ defineExpose({
           draggable="false"
           class="pointer-events-none size-full select-none object-cover"
         />
-        <template v-if="(item as CarouselItem).label">
-          <div class="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/60 to-transparent" />
-          <span
+        <template v-if="(item as CarouselItem).label || (item as CarouselItem).sublabel">
+          <div
+            class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent"
+            :class="(item as CarouselItem).sublabel ? 'h-32' : 'h-24'"
+          />
+          <div
             :ref="(el) => (labelEls[i] = el as HTMLElement | null)"
-            class="pointer-events-none absolute bottom-4 whitespace-nowrap text-title-medium text-white"
+            data-carousel-label
+            class="pointer-events-none absolute bottom-4 flex select-none flex-col whitespace-nowrap text-white"
             style="inset-inline-start: calc(var(--m3-carousel-mask-start, 0px) + 16px)"
-          >{{ (item as CarouselItem).label }}</span>
+          >
+            <span v-if="(item as CarouselItem).label" class="text-title-medium">{{ (item as CarouselItem).label }}</span>
+            <span v-if="(item as CarouselItem).sublabel" class="text-body-medium">{{ (item as CarouselItem).sublabel }}</span>
+          </div>
         </template>
       </slot>
     </div>

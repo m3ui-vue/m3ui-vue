@@ -194,6 +194,66 @@ describe('MCarousel', () => {
     expect(wrapper!.props('modelValue')).toBe(1)
   })
 
+  it('locks text selection from the press itself, before the drag activates', async () => {
+    await mountCarousel()
+    const item = itemEls()[0]!
+    item.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, button: 0, clientX: 300, clientY: 100, bubbles: true }))
+    // Still within the slop: a mouse selection would already start here.
+    expect(document.body.style.userSelect).toBe('none')
+    const label = item.querySelector('[data-carousel-label]')!
+    const start = new Event('selectstart', { bubbles: true, cancelable: true })
+    label.firstChild!.dispatchEvent(start)
+    expect(start.defaultPrevented).toBe(true)
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, clientX: 300, clientY: 100 }))
+    expect(document.body.style.userSelect).toBe('')
+  })
+
+  it('a press leaves content that opts into select-text selectable', async () => {
+    wrapper = mount(MCarousel, {
+      props: { items },
+      slots: { item: `<template #item="{ item }"><p class="custom" style="user-select: text">{{ item.label }}</p></template>` },
+      attachTo: document.body,
+    })
+    await nextTick()
+    await nextTick()
+    const p = wrapper.find('.custom').element
+    p.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, button: 0, clientX: 300, clientY: 100, bubbles: true }))
+    const start = new Event('selectstart', { bubbles: true, cancelable: true })
+    p.dispatchEvent(start)
+    expect(start.defaultPrevented).toBe(false)
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, clientX: 300, clientY: 100 }))
+  })
+
+  it('the default label can never be selected (double/triple click included)', async () => {
+    await mountCarousel()
+    const label = itemEls()[0]!.querySelector('[data-carousel-label]')!
+    expect(label.classList.contains('select-none')).toBe(true)
+  })
+
+  it('renders a sublabel under the label and fades both as one measured block', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get() { return this.hasAttribute?.('data-carousel-label') ? 100 : 0 },
+    })
+    try {
+      await mountCarousel({ items: items.map((it, i) => ({ ...it, sublabel: `Sub ${i}` })) })
+      const [first, second, third] = itemEls().map((el) => el.querySelector('[data-carousel-label]') as HTMLElement)
+      expect(first!.textContent).toContain('Item 0')
+      expect(first!.querySelector('.text-body-medium')!.textContent).toBe('Sub 0')
+      expect(first!.style.opacity).toBe('1')
+      // Medium item (122px of 186): (100 - 186 + 122) / 100
+      expect(Number(second!.style.opacity)).toBeCloseTo(0.36, 3)
+      expect(third!.style.opacity).toBe('0')
+      // A sublabel alone still gets the block.
+      wrapper!.unmount()
+      await mountCarousel({ items: [{ src: 'a.jpg', sublabel: 'Only sub' }, ...items] })
+      expect(itemEls()[0]!.querySelector('[data-carousel-label]')!.textContent).toBe('Only sub')
+    } finally {
+      // @ts-expect-error restore happy-dom's own getter
+      delete HTMLElement.prototype.offsetWidth
+    }
+  })
+
   it('renders a custom #item slot', async () => {
     wrapper = mount(MCarousel, {
       props: { items },

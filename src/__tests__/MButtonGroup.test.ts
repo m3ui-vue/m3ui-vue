@@ -91,6 +91,17 @@ describe('MButtonGroup buttonVariant', () => {
     expect(w.findAll('button')[0]!.classes()).toContain('bg-secondary')
     w.unmount()
   })
+  it('text (not M3): no container and a Primary label, SecondaryContainer when selected, no disabled container', () => {
+    const options = [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }, { value: 'c', label: 'C', disabled: true }]
+    const w = mount(MButtonGroup, { props: { modelValue: 'a', options, buttonVariant: 'text' } })
+    const [a, b, c] = w.findAll('button')
+    expect(a!.classes()).toEqual(expect.arrayContaining(['bg-secondary-container', 'text-on-secondary-container']))
+    expect(b!.classes()).toEqual(expect.arrayContaining(['bg-transparent', 'text-primary']))
+    expect(b!.classes()).not.toContain('bg-surface-container')
+    expect(c!.classes()).toContain('disabled:text-on-surface/38')
+    expect(c!.classes()).not.toContain('disabled:bg-on-surface/10')
+    w.unmount()
+  })
 })
 
 describe('MButtonGroup a11y', () => {

@@ -6,8 +6,16 @@
 
 export type ToggleVariant = 'filled' | 'tonal' | 'outlined' | 'elevated'
 
-export function toggleColorClasses(variant: ToggleVariant, checked: boolean): string {
+// Not M3: there is no text toggle button (TextButtonTokens has no Unselected*/Selected* tokens), so a text style
+// in a selection group (MButtonGroup) is our extension. Unchecked is TextButtonTokens' look (no container, Primary
+// label); checked takes the selected-button color M3 uses where containerless buttons get selected
+// (StandardToolbarTokens.SelectedButtonContainerColor: SecondaryContainer / OnSecondaryContainer).
+export type ButtonStyleVariant = ToggleVariant | 'text'
+
+export function toggleColorClasses(variant: ButtonStyleVariant, checked: boolean): string {
   switch (variant) {
+    case 'text':
+      return checked ? 'bg-secondary-container text-on-secondary-container' : 'bg-transparent text-primary'
     case 'tonal':
       return checked ? 'bg-secondary text-on-secondary' : 'bg-secondary-container text-on-secondary-container'
     case 'elevated':
@@ -24,7 +32,9 @@ export function toggleColorClasses(variant: ToggleVariant, checked: boolean): st
 // DisabledContainerOpacity = 0.1 across every variant's tokens, content OnSurface at 38%. OutlinedButtonTokens has
 // no container when unchecked (border-only), so its disabled treatment dims the border instead, as MButton's
 // outlined variant does.
-export function toggleDisabledClasses(variant: ToggleVariant, checked: boolean): string {
-  const container = variant === 'outlined' && !checked ? 'disabled:border-outline-variant/10' : 'disabled:bg-on-surface/10'
+export function toggleDisabledClasses(variant: ButtonStyleVariant, checked: boolean): string {
+  const container = variant === 'outlined' && !checked
+    ? 'disabled:border-outline-variant/10'
+    : variant === 'text' && !checked ? '' : 'disabled:bg-on-surface/10'
   return `${container} disabled:text-on-surface/38 disabled:shadow-none disabled:cursor-not-allowed`
 }

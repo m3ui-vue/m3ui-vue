@@ -30,7 +30,7 @@ import { vTooltip } from '../directives/vTooltip'
 import MIconButton from './MIconButton.vue'
 import MMenu from './MMenu.vue'
 import MMenuItem from './MMenuItem.vue'
-import { toggleColorClasses, toggleDisabledClasses, type ToggleVariant } from '../composables/_toggleColors'
+import { toggleColorClasses, toggleDisabledClasses, type ButtonStyleVariant } from '../composables/_toggleColors'
 
 const props = withDefaults(defineProps<{
   /**
@@ -55,9 +55,10 @@ const props = withDefaults(defineProps<{
   selectionRequired?: boolean
   /**
    * The buttons' style, as MToggleButton's (Compose's ToggleButton, ElevatedToggleButton, FilledTonalToggleButton,
-   * OutlinedToggleButton). Default `'filled'`
+   * OutlinedToggleButton). Default `'filled'`. `'text'` is not M3 (there is no text toggle button): no container
+   * and a Primary label like a text button, a SecondaryContainer fill when selected
    */
-  buttonVariant?: ToggleVariant
+  buttonVariant?: ButtonStyleVariant
   /** Selected button color, for the filled style */
   color?: 'primary' | 'secondary' | 'tertiary'
   /** Any CSS color for the press ripple; defaults to the button's content color */

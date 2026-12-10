@@ -23,11 +23,37 @@ import MTimezoneSelect from '../components/MTimezoneSelect.vue'
 afterEach(() => { document.body.innerHTML = '' })
 
 describe('label alignment (TextFieldLabelPosition minimizedAlignment / expandedAlignment)', () => {
-  it('a centered label on the outlined border is placed by its margins between the 16dp paddings', () => {
-    const w = mount(MTextField, { props: { modelValue: '', label: 'Name', variant: 'outlined', labelAlignment: 'center' } })
-    const label = w.find('label').classes()
-    expect(label).toEqual(expect.arrayContaining(['peer-focus:mx-auto', 'peer-focus:w-fit', 'peer-focus:start-3', 'peer-focus:end-3']))
-    expect(label).not.toContain('peer-focus:end-auto')
+  it('a centered label on the outlined border slides from its expanded place to the middle of the 16dp paddings', () => {
+    const w = mount(MTextField, { props: { modelValue: '', label: 'Name', variant: 'outlined', labelAlignment: 'center', leadingIcon: 'person' } })
+    const label = w.find('label')
+    // expanded: the room after the icon (52dp to the end padding), start-aligned; minimized: between the 16dp
+    // paddings, centered. Insets and bias ease (Compose lerps the label's x between the two)
+    expect(label.classes()).toEqual(expect.arrayContaining([
+      'start-13', 'end-4', '[--m3-label-x:0]',
+      'peer-focus:start-4', 'peer-focus:end-4', 'peer-focus:[--m3-label-x:0.5]', 'peer-[&:not(:placeholder-shown)]:[--m3-label-x:0.5]',
+    ]))
+    // no margins (auto margins can't ease), and the label itself paints no cutout: its text does, wherever it slides
+    expect(label.classes().join(' ')).not.toMatch(/mx-auto|ms-auto|w-fit|bg-\[var\(--field-bg\)\]|truncate/)
+    expect(label.classes()).toContain('peer-focus:[--m3-label-cut:var(--field-bg)]')
+    const text = label.find('span')
+    expect(text.text()).toBe('Name')
+    expect(text.classes()).toEqual(expect.arrayContaining([
+      '-mx-1', 'px-1', 'transition-all', 'bg-[var(--m3-label-cut,transparent)]',
+      'start-[calc(var(--m3-label-x,0)*100%)]', '-translate-x-[calc(var(--m3-label-x,0)*(100%-0.5rem)*var(--m3-dir,1))]',
+    ]))
+  })
+
+  it('outlined, expanded centered and minimized start: slides too (the select family, component-driven)', () => {
+    const w = mount(MSelect, { props: { modelValue: null, options: [], label: 'Pick', variant: 'outlined', labelExpandedAlignment: 'center' } })
+    const label = w.find('label')
+    expect(label.classes()).toEqual(expect.arrayContaining(['start-4', '[--m3-label-x:0.5]']))
+    expect(label.classes().join(' ')).not.toMatch(/text-center/)
+    expect(label.find('span').classes()).toContain('bg-[var(--m3-label-cut,transparent)]')
+  })
+
+  it('outlined, both start: the plain label, no sliding span', () => {
+    const w = mount(MTextField, { props: { modelValue: '', label: 'Name', variant: 'outlined' } })
+    expect(w.find('label span').exists()).toBe(false)
   })
 
   it('always minimized and centered on the border: no expanded insets left on it', () => {

@@ -15,7 +15,7 @@ import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } fr
 import MIcon from './MIcon.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import {
-  FIELD_LABEL_SLIDE,
+  fieldLabelSlideClass,
   FIELD_PADDING_END,
   fieldBoxClasses,
   fieldLabelClasses,
@@ -212,7 +212,7 @@ const labelClasses = computed(() =>
     alwaysMinimized: props.labelAlwaysMinimized,
   }),
 )
-// Inside the box with two alignments: the text slides between them (Compose lerps the label's x)
+// The text slides between the expanded and minimized alignments (Compose lerps the label's x); on the outlined border it paints its own cutout
 const labelSlides = computed(() =>
   fieldLabelSlides({ variant: layout.value, align: props.labelAlignment, expandedAlign: props.labelExpandedAlignment, alwaysMinimized: props.labelAlwaysMinimized }),
 )
@@ -284,7 +284,7 @@ defineExpose({ root: rootEl, field: fieldBgEl, layout, labelPos })
       <span v-if="hasSuffix" ref="suffixEl" aria-hidden="true" :class="[affixClasses, rightInset]">{{ suffix }}</span>
 
       <label v-if="!labelAbove" :id="labelId" :for="inputId" :class="labelClasses">
-        <span v-if="labelSlides" :class="FIELD_LABEL_SLIDE">{{ label }}<span v-if="required" class="text-error">&nbsp;*</span></span>
+        <span v-if="labelSlides" :class="fieldLabelSlideClass(layout)">{{ label }}<span v-if="required" class="text-error">&nbsp;*</span></span>
         <template v-else>{{ label }}<span v-if="required" class="text-error">&nbsp;*</span></template>
       </label>
 

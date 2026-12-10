@@ -136,14 +136,6 @@ const CUTOUT_ALIGN: Record<Exclude<FieldLabelAlign, 'start'>, string> = {
   center: 'start-3 end-3 w-fit mx-auto max-w-[calc(100%-1.5rem)]',
   end: 'start-3 end-3 w-fit ms-auto max-w-[calc(100%-1.5rem)]',
 }
-const PEER_CUTOUT_ALIGN: Record<Exclude<FieldLabelAlign, 'start'>, string> = {
-  center:
-    'peer-focus:start-3 peer-focus:end-3 peer-focus:w-fit peer-focus:mx-auto peer-focus:max-w-[calc(100%-1.5rem)] ' +
-    'peer-[&:not(:placeholder-shown)]:start-3 peer-[&:not(:placeholder-shown)]:end-3 peer-[&:not(:placeholder-shown)]:w-fit peer-[&:not(:placeholder-shown)]:mx-auto peer-[&:not(:placeholder-shown)]:max-w-[calc(100%-1.5rem)]',
-  end:
-    'peer-focus:start-3 peer-focus:end-3 peer-focus:w-fit peer-focus:ms-auto peer-focus:max-w-[calc(100%-1.5rem)] ' +
-    'peer-[&:not(:placeholder-shown)]:start-3 peer-[&:not(:placeholder-shown)]:end-3 peer-[&:not(:placeholder-shown)]:w-fit peer-[&:not(:placeholder-shown)]:ms-auto peer-[&:not(:placeholder-shown)]:max-w-[calc(100%-1.5rem)]',
-}
 
 /**
  * Alignment classes for a label that's always floated (the picker triggers): `inside` for a label inside the box
@@ -176,9 +168,45 @@ export const FIELD_LABEL_SLIDE =
   'relative inline-block max-w-full truncate align-top transition-all duration-200 ' +
   'start-[calc(var(--m3-label-x,0)*100%)] -translate-x-[calc(var(--m3-label-x,0)*100%*var(--m3-dir,1))]'
 
-/** The label slides between its alignments (inside the box, with different expanded and minimized ones): its text goes in a FIELD_LABEL_SLIDE span */
+/**
+ * The text of a sliding label cut into the outlined border: the cutout (the field's background, 4dp each side, Compose's
+ * OutlinedTextFieldInnerPadding) is painted by the text itself, so it follows the text wherever it slides. Its 4dp
+ * padding is cancelled by a negative margin (the text stays where the bias puts it), which the translate leaves out
+ */
+export const FIELD_LABEL_SLIDE_CUTOUT =
+  'relative inline-block -mx-1 px-1 max-w-[calc(100%+0.5rem)] truncate align-top transition-all duration-200 bg-[var(--m3-label-cut,transparent)] ' +
+  'start-[calc(var(--m3-label-x,0)*100%)] -translate-x-[calc(var(--m3-label-x,0)*(100%-0.5rem)*var(--m3-dir,1))]'
+
+/**
+ * The label slides between its alignments, its text in a `fieldLabelSlideClass` span: inside the box when the expanded
+ * and minimized alignments differ; on the outlined border whenever either isn't start, since there the two are
+ * measured in different room (after the icons expanded, between the 16dp paddings minimized), as Compose's
+ * TextFieldLayout lerps it
+ */
 export function fieldLabelSlides(o: Pick<FieldLabelOptions, 'variant' | 'align' | 'expandedAlign' | 'alwaysMinimized'>): boolean {
-  return o.variant !== 'outlined' && !o.alwaysMinimized && (o.align ?? 'start') !== (o.expandedAlign ?? 'start')
+  if (o.alwaysMinimized) return false
+  const align = o.align ?? 'start'
+  const expandedAlign = o.expandedAlign ?? 'start'
+  return o.variant === 'outlined' ? align !== 'start' || expandedAlign !== 'start' : align !== expandedAlign
+}
+
+/** The class of a sliding label's text span */
+export function fieldLabelSlideClass(variant: FieldVariant): string {
+  return variant === 'outlined' ? FIELD_LABEL_SLIDE_CUTOUT : FIELD_LABEL_SLIDE
+}
+
+// A sliding label on the outlined border: expanded it spans the room after the icons, minimized the room between the
+// 16dp paddings (the insets ease), and its text paints the cutout (--m3-label-cut) only while minimized
+const CUTOUT_SLIDE_FLOATED = '-top-2.5 translate-y-0 text-label-small start-4 end-4 [--m3-label-cut:var(--field-bg)]'
+const PEER_CUTOUT_SLIDE_FLOATED =
+  'peer-focus:-top-2.5 peer-focus:translate-y-0 peer-focus:text-label-small peer-focus:start-4 peer-focus:end-4 peer-focus:[--m3-label-cut:var(--field-bg)] ' +
+  'peer-[&:not(:placeholder-shown)]:-top-2.5 peer-[&:not(:placeholder-shown)]:translate-y-0 peer-[&:not(:placeholder-shown)]:text-label-small peer-[&:not(:placeholder-shown)]:start-4 peer-[&:not(:placeholder-shown)]:end-4 peer-[&:not(:placeholder-shown)]:[--m3-label-cut:var(--field-bg)]'
+
+function cutoutSlideLabelClasses(o: FieldLabelOptions, align: FieldLabelAlign, expandedAlign: FieldLabelAlign): string {
+  const head = 'pointer-events-none absolute transition-all duration-200'
+  const rest = [o.leading ? 'start-13' : 'start-4', o.right, 'top-1/2 -translate-y-1/2 text-body-large', LABEL_X[expandedAlign]].join(' ')
+  if (o.floated === 'peer') return [head, rest, PEER_CUTOUT_SLIDE_FLOATED, PEER_LABEL_X[align], o.color].join(' ')
+  return [head, o.floated ? `${CUTOUT_SLIDE_FLOATED} ${LABEL_X[align]}` : rest, o.color].join(' ')
 }
 
 /**
@@ -192,6 +220,7 @@ export function fieldLabelClasses(o: FieldLabelOptions): string {
   const align = o.align ?? 'start'
   const expandedAlign = o.expandedAlign ?? 'start'
   const slides = fieldLabelSlides(o)
+  if (slides && outlined) return cutoutSlideLabelClasses(o, align, expandedAlign)
   const left = o.floated === true && outlined ? 'start-3' : o.leading ? 'start-13' : 'start-4'
   const base = ['pointer-events-none absolute truncate transition-all duration-200', left, o.right]
   const rest = outlined ? 'top-1/2 -translate-y-1/2 text-body-large' : 'top-[53%] -translate-y-1/2 text-body-large'
@@ -199,12 +228,9 @@ export function fieldLabelClasses(o: FieldLabelOptions): string {
 
   if (o.floated === 'peer') {
     // Literal class names (Tailwind only sees complete strings)
+    // (outlined here means both alignments are start: the others slide, above)
     const floatedPeer = outlined
-      ? align !== 'start'
-        ? 'peer-focus:-top-2.5 peer-focus:translate-y-0 peer-focus:text-label-small peer-focus:bg-[var(--field-bg)] peer-focus:px-1 ' +
-          'peer-[&:not(:placeholder-shown)]:-top-2.5 peer-[&:not(:placeholder-shown)]:translate-y-0 peer-[&:not(:placeholder-shown)]:text-label-small peer-[&:not(:placeholder-shown)]:bg-[var(--field-bg)] peer-[&:not(:placeholder-shown)]:px-1 ' +
-          PEER_CUTOUT_ALIGN[align]
-        : 'peer-focus:-top-2.5 peer-focus:translate-y-0 peer-focus:text-label-small peer-focus:start-3 peer-focus:end-auto peer-focus:max-w-[calc(100%-1.5rem)] peer-focus:bg-[var(--field-bg)] peer-focus:px-1 ' +
+      ? 'peer-focus:-top-2.5 peer-focus:translate-y-0 peer-focus:text-label-small peer-focus:start-3 peer-focus:end-auto peer-focus:max-w-[calc(100%-1.5rem)] peer-focus:bg-[var(--field-bg)] peer-focus:px-1 ' +
           'peer-[&:not(:placeholder-shown)]:-top-2.5 peer-[&:not(:placeholder-shown)]:translate-y-0 peer-[&:not(:placeholder-shown)]:text-label-small peer-[&:not(:placeholder-shown)]:start-3 peer-[&:not(:placeholder-shown)]:end-auto peer-[&:not(:placeholder-shown)]:max-w-[calc(100%-1.5rem)] peer-[&:not(:placeholder-shown)]:bg-[var(--field-bg)] peer-[&:not(:placeholder-shown)]:px-1'
       : o.density === 'compact'
         ? 'peer-focus:top-0.5 peer-focus:translate-y-0 peer-focus:text-label-small ' +

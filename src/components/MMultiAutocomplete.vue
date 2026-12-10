@@ -154,11 +154,17 @@ function closeDropdown() {
   highlightIndex.value = -1
 }
 
+// Focused with the list closed (after Escape or a pick) still looks focused, as M3's text field
+const focused = ref(false)
+const active = computed(() => open.value || focused.value)
+
 function onInputFocus() {
+  focused.value = true
   openDropdown()
 }
 
 function onInputBlur(e: FocusEvent) {
+  focused.value = false
   if (modalOpen.value) return
   const related = e.relatedTarget as Node | null
   if (dropdownEl.value?.contains(related) || fieldEl.value?.contains(related)) return
@@ -175,10 +181,10 @@ function onInput(e: Event) {
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
     // Closing the list uses the key: keep it from also closing a dialog around the field. With nothing open it
-    // only leaves the field and passes on
+    // passes on. The focus stays in the field (WAI-ARIA combobox; Compose's editable ExposedDropdownMenu): the
+    // arrows or typing open the list again
     if (open.value || modalOpen.value) e.stopPropagation()
     closeDropdown()
-    inputEl.value?.blur()
     return
   }
 
@@ -234,7 +240,7 @@ watch(filteredOptions, () => {
   if (open.value) nextTick(place)
 })
 
-const isFloated = computed(() => hasValue.value || open.value)
+const isFloated = computed(() => hasValue.value || active.value)
 
 // Chips wrap before the trailing controls; the label stops there too
 const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-16' : 'end-10'))
@@ -245,7 +251,7 @@ const triggerClasses = computed(() => [
   props.leadingIcon ? 'ps-12' : 'ps-4',
   FIELD_PADDING_END[rightInset.value],
   props.variant === 'outlined' ? 'py-2' : ['pb-2', isFloated.value ? 'pt-7' : 'pt-4'].join(' '),
-  fieldBoxClasses({ variant: props.variant ?? 'filled', disabled: isDisabled.value, error: hasError.value, active: open.value }),
+  fieldBoxClasses({ variant: props.variant ?? 'filled', disabled: isDisabled.value, error: hasError.value, active: active.value }),
 ].join(' '))
 
 const labelClasses = computed(() =>
@@ -254,7 +260,7 @@ const labelClasses = computed(() =>
     leading: !!props.leadingIcon,
     right: rightInset.value,
     floated: isFloated.value,
-    color: fieldLabelColor({ variant: props.variant, disabled: isDisabled.value, error: hasError.value, active: open.value }),
+    color: fieldLabelColor({ variant: props.variant, disabled: isDisabled.value, error: hasError.value, active: active.value }),
   }),
 )
 

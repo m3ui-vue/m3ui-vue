@@ -25,7 +25,7 @@ import { useLocale } from '../composables/useLocale'
 import { useFieldValidation } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import { useSplitAttrs } from '../composables/_splitAttrs'
-import { vOverflowTitle, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
+import { FIELD_ICON_BOX, FIELD_SLOT_BOX, FIELD_TRAILING, vOverflowTitle, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
 import { REVEAL_DURATION, applyShownEdit, isSingleGlyph, maskText } from '../composables/_secureText'
 
 defineOptions({ inheritAttrs: false })
@@ -249,7 +249,7 @@ onUnmounted(() => clearTimeout(revealTimer));
 const showClear = computed(() => props.clearable && !showReveal.value && String(props.modelValue).length > 0 && !isDisabled.value)
 
 // The label and the text both stop before a trailing button (the #trailing slot, the clear button or the reveal toggle)
-const rightInset = computed<FieldEndInset>(() => (slots.trailing || props.clearable || showReveal.value ? "end-12" : "end-4"));
+const rightInset = computed<FieldEndInset>(() => (slots.trailing || props.clearable || showReveal.value ? "end-13" : "end-4"));
 
 // The input's own look; the box (padding, border, shape), the label and the affixes come from _MFieldShell
 const inputClasses = computed(() => [
@@ -366,30 +366,37 @@ defineExpose({
       />
     </template>
 
+    <!-- Compose's trailing slot: a box of at least 48dp flush with the end edge, its content centered
+         (TextFieldLayout + minimumInteractiveComponentSize); the text stops 4dp before it (end-13) -->
     <template #trailing>
-      <div v-if="$slots.trailing" class="absolute end-2 top-1/2 -translate-y-1/2">
-        <slot name="trailing" />
+      <div v-if="$slots.trailing" :class="FIELD_TRAILING">
+        <div :class="FIELD_SLOT_BOX"><slot name="trailing" /></div>
       </div>
-      <div v-else-if="showReveal" class="absolute end-1 top-1/2 -translate-y-1/2">
-        <MTooltip :text="pwVisible ? locale.hidePassword : locale.showPassword">
-          <MIconButton
-            :icon="pwVisible ? 'visibility_off' : 'visibility'"
-            icon-filled
-            :label="pwVisible ? locale.hidePassword : locale.showPassword"
-            :disabled="isDisabled"
-            @click="togglePassword"
-          />
-        </MTooltip>
+      <div v-else-if="showReveal" :class="FIELD_TRAILING">
+        <div :class="FIELD_SLOT_BOX">
+          <MTooltip :text="pwVisible ? locale.hidePassword : locale.showPassword">
+            <MIconButton
+              :icon="pwVisible ? 'visibility_off' : 'visibility'"
+              icon-filled
+              :label="pwVisible ? locale.hidePassword : locale.showPassword"
+              :disabled="isDisabled"
+              @click="togglePassword"
+            />
+          </MTooltip>
+        </div>
       </div>
-      <button
-        :aria-label="locale.clear"
-        v-else-if="showClear"
-        type="button"
-        class="absolute end-3 top-1/2 -translate-y-1/2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-on-surface/8 hover:text-on-surface"
-        @click="cancelDebounce(); emit('update:modelValue', '')"
-      >
-        <MIcon name="close" :size="18" />
-      </button>
+      <div v-else-if="showClear" :class="FIELD_TRAILING">
+        <span :class="FIELD_ICON_BOX">
+          <button
+            :aria-label="locale.clear"
+            type="button"
+            class="pointer-events-auto flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-on-surface/8 hover:text-on-surface"
+            @click="cancelDebounce(); emit('update:modelValue', '')"
+          >
+            <MIcon name="close" :size="18" />
+          </button>
+        </span>
+      </div>
     </template>
 
     <template #after>

@@ -16,7 +16,7 @@ import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD } from '../composables/_
 import MSelectOption from './_MSelectOption.vue'
 import { useSelectField, sameValue, type SelectFieldBaseProps } from '../composables/_useSelectField'
 import { useListboxNav } from '../composables/_useListboxNav'
-import { FIELD_VALUE, vOverflowTitle, type FieldEndInset} from '../composables/_fieldLayout'
+import { FIELD_ICON_BOX, FIELD_TRAILING, FIELD_VALUE, vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
 
 export interface SelectOption {
@@ -130,7 +130,7 @@ function onKeydown(e: KeyboardEvent) {
 function closeModal() { modalOpen.value = false }
 
 // The value and the label stop before the clear button and the arrow
-const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-16' : 'end-10'))
+const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-25' : 'end-13'))
 
 const triggerClasses = computed(() => [
   'flex h-14 w-full min-w-0 items-center text-body-large outline-none transition-[border-color,box-shadow] duration-150',
@@ -215,28 +215,30 @@ watchEffect(() => {
     </template>
 
     <template #trailing>
-      <!-- Clear button -->
-      <button
-        :aria-label="locale.clear"
-        v-if="clearable && hasValue && !isDisabled"
-        type="button"
-        class="absolute end-9 top-1/2 -translate-y-1/2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-on-surface/8 hover:text-on-surface"
-        @click.stop="emit('update:modelValue', null); open = false"
-      >
-        <MIcon name="close" :size="18" />
-      </button>
-
-      <!-- Arrow icon -->
-      <div class="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 flex h-6 items-center">
-        <MIcon
-          name="arrow_drop_down"
-          :size="24"
-          class="transition-transform duration-200"
-          :class="[
-            open || modalOpen ? 'rotate-180' : '',
-            isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
-          ]"
-        />
+      <!-- Compose's trailing slot: 48dp boxes flush with the end edge (see _fieldLayout's FIELD_TRAILING): the
+           clear button, then the arrow (ExposedDropdownMenuDefaults.TrailingIcon, 12dp from the edge) -->
+      <div :class="FIELD_TRAILING">
+        <span v-if="clearable && hasValue && !isDisabled" :class="FIELD_ICON_BOX">
+          <button
+            :aria-label="locale.clear"
+            type="button"
+            @click.stop="emit('update:modelValue', null); open = false"
+            class="pointer-events-auto flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-on-surface/8 hover:text-on-surface"
+          >
+            <MIcon name="close" :size="18" />
+          </button>
+        </span>
+        <span :class="FIELD_ICON_BOX">
+          <MIcon
+            name="arrow_drop_down"
+            :size="24"
+            class="transition-transform duration-200"
+            :class="[
+              open || modalOpen ? 'rotate-180' : '',
+              isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
+            ]"
+          />
+        </span>
       </div>
     </template>
 

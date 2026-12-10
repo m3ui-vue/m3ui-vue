@@ -15,7 +15,7 @@ import MIcon from './MIcon.vue'
 import { useSplitAttrs } from '../composables/_splitAttrs'
 import { useDebounce } from '../composables/useDebounce'
 import { useLocale } from '../composables/useLocale'
-import { vOverflowTitle, chipFieldPadding, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
+import { FIELD_ICON_BOX, FIELD_TRAILING_TOP, vOverflowTitle, chipFieldPadding, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
 
 const locale = useLocale()
@@ -198,8 +198,8 @@ function focusInput() {
   }
 }
 
-// Chips wrap before the trailing controls; the label stops there too
-const rightInset = computed<FieldEndInset>(() => ('end-10'))
+// Chips wrap before the clear button's 48px box (4px before it, as Compose's text); the label stops there too
+const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-13' : 'end-4'))
 
 const triggerClasses = computed(() => [
   'flex min-h-[56px] w-full min-w-0 items-center gap-1.5 flex-wrap',
@@ -316,15 +316,19 @@ watchEffect(() => {
     </template>
 
     <template #trailing>
-      <button
-        :aria-label="locale.clear"
-        v-if="clearable && hasValue && !isDisabled"
-        type="button"
-        class="absolute end-2 top-4 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-on-surface/8 hover:text-on-surface"
-        @click.stop="cancelDebounce(); emit('update:modelValue', []); inputValue = ''"
-      >
-        <MIcon name="close" :size="18" />
-      </button>
+      <!-- Compose's trailing slot: a 48dp box flush with the end edge, on the first row (see _fieldLayout) -->
+      <div v-if="clearable && hasValue && !isDisabled" :class="FIELD_TRAILING_TOP">
+        <span :class="FIELD_ICON_BOX">
+          <button
+            :aria-label="locale.clear"
+            type="button"
+            class="pointer-events-auto flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-on-surface/8 hover:text-on-surface"
+            @click.stop="cancelDebounce(); emit('update:modelValue', []); inputValue = ''"
+          >
+            <MIcon name="close" :size="18" />
+          </button>
+        </span>
+      </div>
     </template>
 
     <template #after>

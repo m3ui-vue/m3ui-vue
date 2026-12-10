@@ -17,7 +17,7 @@ import { useSplitAttrs } from '../composables/_splitAttrs'
 import { useLocale } from '../composables/useLocale'
 import MIconButton from './MIconButton.vue'
 import { useDebounce } from '../composables/useDebounce'
-import { vOverflowTitle, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
+import { FIELD_TRAILING, vOverflowTitle, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
 
 defineOptions({ inheritAttrs: false })
@@ -173,7 +173,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 // The label and the text both stop before the trailing controls
-const rightInset = computed<FieldEndInset>(() => (props.stepper ? 'end-24' : 'end-4'))
+const rightInset = computed<FieldEndInset>(() => (props.stepper ? 'end-25' : 'end-4'))
 
 // The input's own look; the box (padding, border, shape), the label and the affixes come from _MFieldShell
 const inputClasses = computed(() => [
@@ -250,9 +250,11 @@ defineExpose({
     </template>
 
     <template #trailing>
-      <div v-if="stepper" class="absolute end-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
-        <MIconButton icon="remove" :label="locale.decrease" :size="32" :disabled="isDisabled || (min !== undefined && (modelValue ?? 0) <= min)" @click="decrement" />
-        <MIconButton icon="add" :label="locale.increase" :size="32" :disabled="isDisabled || (max !== undefined && (modelValue ?? 0) >= max)" @click="increment" />
+      <!-- Not M3: two 32px icon buttons in Compose's trailing slot, each in its 48px minimum interactive box, flush
+           with the end edge and centered on the 56px box; the text stops 4px before them (end-25) -->
+      <div v-if="stepper" :class="FIELD_TRAILING">
+        <MIconButton class="pointer-events-auto" icon="remove" :label="locale.decrease" :size="32" :disabled="isDisabled || (min !== undefined && (modelValue ?? 0) <= min)" @click="decrement" />
+        <MIconButton class="pointer-events-auto" icon="add" :label="locale.increase" :size="32" :disabled="isDisabled || (max !== undefined && (modelValue ?? 0) >= max)" @click="increment" />
       </div>
     </template>
 

@@ -32,13 +32,14 @@ describe('long content in narrow fields', () => {
 
   it('MSelect reserves room for the clear button as well as the arrow', () => {
     const plain = mount(MSelect, { props: { modelValue: 'x', label: 'Estado', options } })
-    expect(cls(plain.find('[role="combobox"]').element)).toContain('pe-10')
+    // Compose's trailing slot: a 48px box flush with the end, the text 4px before it
+    expect(cls(plain.find('[role="combobox"]').element)).toContain('pe-13')
     const clearable = mount(MSelect, { props: { modelValue: 'x', label: 'Estado', options, clearable: true } })
     const trigger = clearable.find('[role="combobox"]')
-    expect(cls(trigger.element)).toContain('pe-16')
-    expect(cls(trigger.element)).not.toContain('pe-10')
+    expect(cls(trigger.element)).toContain('pe-25')
+    expect(cls(trigger.element)).not.toContain('pe-13')
     // The floated label stops there too (filled: it sits in the same row as the clear button)
-    expect(cls(clearable.find('label').element)).toContain('end-16')
+    expect(cls(clearable.find('label').element)).toContain('end-25')
   })
 
   it('MSelect puts the whole value in a title only when it is cut', async () => {
@@ -55,8 +56,8 @@ describe('long content in narrow fields', () => {
 
   it('MTextField: the label stops before a trailing button, and the outlined floated label before the corner', () => {
     const w = mount(MTextField, { props: { modelValue: '', label: 'Etiqueta larga', clearable: true } })
-    expect(cls(w.find('label').element)).toContain('end-12')
-    expect(cls(w.find('input').element)).toContain('pe-12')
+    expect(cls(w.find('label').element)).toContain('end-13')
+    expect(cls(w.find('input').element)).toContain('pe-13')
 
     const icon = mount(MTextField, { props: { modelValue: '', label: 'Etiqueta', variant: 'outlined', leadingIcon: 'search' } })
     const label = cls(icon.find('label').element)
@@ -77,7 +78,7 @@ describe('long content in narrow fields', () => {
 
   it('MAutocomplete reserves room for the clear button', () => {
     const w = mount(MAutocomplete, { props: { modelValue: 'x', label: 'Estado', options, clearable: true } })
-    expect(cls(w.find('input').element)).toContain('pe-16')
+    expect(cls(w.find('input').element)).toContain('pe-25')
   })
 
   it('chip fields cut a long chip instead of overflowing the field', () => {

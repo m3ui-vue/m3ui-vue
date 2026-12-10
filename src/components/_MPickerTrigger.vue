@@ -17,6 +17,7 @@ import { computed, ref } from 'vue'
 import MIcon from './MIcon.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import {
+  FIELD_ICON_BOX,
   OUTLINED_FLOATED_LABEL,
   TONAL_FLOATED_LABEL,
   vOverflowTitle,
@@ -90,6 +91,9 @@ const { resolvedFieldBg } = useFieldBg(field, () => props.fieldBg)
 
 const GAP = { 2: 'gap-2', 3: 'gap-3' } as const
 const LABEL_START = { 2: 'start-12', 3: 'start-13' } as const
+// The trailing boxes come 4dp after the value (Compose's 16dp end padding minus the 12dp icon padding): the flex gap
+// minus this
+const TRAILING_START = { 2: '-ms-1', 3: '-ms-2' } as const
 
 function onClick() {
   if (!props.disabled) emit('toggle')
@@ -130,14 +134,19 @@ defineExpose({ field, button })
       <slot v-else name="leading" />
       <span v-overflow-title v-if="value || placeholder === undefined" class="min-w-0 truncate flex-1" :class="[valueClass, labelInside ? 'pt-4' : '', disabled ? 'text-on-surface/38' : 'text-on-surface']">{{ value }}</span>
       <span v-overflow-title v-else class="min-w-0 truncate flex-1" :class="[labelInside ? 'pt-4' : '', disabled ? 'text-on-surface/38' : 'text-on-surface-variant']">{{ placeholder }}</span>
-      <MIcon
-        v-if="clearable"
-        name="close"
-        :size="18"
-        class="shrink-0 cursor-pointer text-on-surface-variant hover:text-on-surface"
-        @click.stop="emit('clear')"
-      />
-      <slot name="trailing" />
+      <!-- Compose's trailing slot: 48dp boxes flush with the end edge (out of the box's 16dp end padding), the value
+           stopping 4dp before them; a 24dp icon then sits 12dp from the edge -->
+      <span v-if="clearable || $slots.trailing" class="-me-4 flex shrink-0 items-center" :class="TRAILING_START[gap]">
+        <span v-if="clearable" :class="FIELD_ICON_BOX">
+          <MIcon
+            name="close"
+            :size="18"
+            class="shrink-0 cursor-pointer text-on-surface-variant hover:text-on-surface"
+            @click.stop="emit('clear')"
+          />
+        </span>
+        <span v-if="$slots.trailing" :class="FIELD_ICON_BOX"><slot name="trailing" /></span>
+      </span>
     </button>
     <label
       v-if="label && labelPos !== 'above'"

@@ -17,6 +17,7 @@ import { useFieldBg } from '../composables/useFieldBg'
 import {
   fieldLabelSlideClass,
   FIELD_PADDING_END,
+  FIELD_END_PX,
   fieldBoxClasses,
   fieldLabelClasses,
   fieldLabelSlides,
@@ -158,7 +159,6 @@ onBeforeUnmount(() => {
   affixObserver?.disconnect()
 })
 
-const END_PX: Record<FieldEndInset, number> = { 'end-4': 16, 'end-10': 40, 'end-12': 48, 'end-16': 64, 'end-24': 96 }
 
 // Compose lays the text under the label, whose height eases from 24dp (expanded) to 16dp (minimized) with it
 // (textFieldLabelMinHeight + lerp(bodyLarge, bodySmall)): the text, placeholder and affixes sit 8dp lower while
@@ -186,7 +186,7 @@ const boxStyle = computed(() => {
     style.borderRadius = `${top}px ${top}px ${bottom}px ${bottom}px`
   }
   if (hasPrefix.value) style.paddingInlineStart = `${(props.leadingIcon ? 52 : 16) + prefixW.value}px`
-  if (hasSuffix.value) style.paddingInlineEnd = `${END_PX[props.rightInset] + suffixW.value}px`
+  if (hasSuffix.value) style.paddingInlineEnd = `${FIELD_END_PX[props.rightInset] + suffixW.value}px`
   return style
 })
 

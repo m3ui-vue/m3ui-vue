@@ -43,9 +43,11 @@ const titleId = `${useId()}-title`
         aria-modal="true"
         :aria-labelledby="titleId"
       >
-        <div class="flex items-center justify-between px-6 pt-6 pb-4">
+        <!-- The close button keeps its container 24px from the edge and the header's height: its 48px minimum
+             interactive box takes 4px of the end padding and gives back its 4px above and below -->
+        <div class="flex items-center justify-between ps-6 pe-5 pt-6 pb-4">
           <h2 :id="titleId" class="text-headline-small text-on-surface">{{ title }}</h2>
-          <MIconButton icon="close" :label="closeLabel" @click="emit('close')" />
+          <MIconButton icon="close" :label="closeLabel" class="-my-1" @click="emit('close')" />
         </div>
 
         <div v-if="search !== undefined" class="px-6 pb-3">

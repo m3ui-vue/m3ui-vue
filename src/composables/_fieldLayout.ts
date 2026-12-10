@@ -27,20 +27,37 @@ export function fieldLayoutVariant(variant: FieldVariant | undefined, tonal?: bo
 }
 
 /**
- * End inset of the label (right in LTR, left in RTL), which must equal the field's end padding: `end-4` with nothing trailing,
- * `end-10` with a dropdown arrow, `end-12` with one trailing button, `end-16` with a clear button and
- * an arrow, `end-24` with two 32px buttons (MNumberField's stepper).
+ * End inset of the label (right in LTR, left in RTL), which must equal the field's end padding. Compose's
+ * TextFieldLayout puts the trailing content in a box of at least 48dp (minimumInteractiveComponentSize) flush with the
+ * end edge, and the text 16dp - textFieldHorizontalIconPadding (12dp) = 4dp before it: `end-4` (16px) with nothing
+ * trailing, `end-13` (52px) with one 48px trailing box (an icon button, a dropdown arrow, a clear button), `end-25`
+ * (100px) with two (a clear button and an arrow, MNumberField's stepper).
  */
-export type FieldEndInset = 'end-4' | 'end-10' | 'end-12' | 'end-16' | 'end-24'
+export type FieldEndInset = 'end-4' | 'end-13' | 'end-25'
 
 /** Padding matching each inset, for the box itself */
 export const FIELD_PADDING_END: Record<FieldEndInset, string> = {
   'end-4': 'pe-4',
-  'end-10': 'pe-10',
-  'end-12': 'pe-12',
-  'end-16': 'pe-16',
-  'end-24': 'pe-24',
+  'end-13': 'pe-13',
+  'end-25': 'pe-25',
 }
+
+/** The same insets in px */
+export const FIELD_END_PX: Record<FieldEndInset, number> = { 'end-4': 16, 'end-13': 52, 'end-25': 100 }
+
+/**
+ * Compose's trailing icon slot: a row of 48px boxes flush with the field's end edge, centered on a single-line box
+ * (`FIELD_TRAILING`) or on the first 56px row of one that grows (`FIELD_TRAILING_TOP`, the chip fields). An
+ * MIconButton takes its 48px box by itself (its minimum interactive size); anything smaller (an icon, a 24px clear
+ * button) goes in a `FIELD_ICON_BOX`, centered, so a 24dp icon sits 12dp from the edge as in Compose. The row lets
+ * clicks through to the field under it (an arrow opens the select): its controls take them back with
+ * `pointer-events-auto`
+ */
+export const FIELD_TRAILING = 'pointer-events-none absolute end-0 top-1/2 flex -translate-y-1/2 items-center'
+export const FIELD_TRAILING_TOP = 'pointer-events-none absolute end-0 top-1 flex items-center'
+export const FIELD_ICON_BOX = 'flex size-12 shrink-0 items-center justify-center'
+/** Slot content of unknown size: at least the 48px box, centered (the trailing Box's minimumInteractiveComponentSize) */
+export const FIELD_SLOT_BOX = 'pointer-events-auto flex min-h-12 min-w-12 shrink-0 items-center justify-center'
 
 /** One line, cut with "…", allowed to shrink inside its flex row */
 export const FIELD_VALUE = 'block min-w-0 flex-1 truncate'

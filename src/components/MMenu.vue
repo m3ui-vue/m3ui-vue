@@ -72,8 +72,10 @@ const props = withDefaults(
      * `'gap'` for an expressive group split). Choosing one calls its `onSelect` and emits `select`
      */
     items?: MenuItemData[]
+    /** The trigger doesn't open it (and it closes if open); disable the trigger's own button too for its look */
+    disabled?: boolean
   }>(),
-  { align: 'end', submenuMode: 'flyout', variant: 'standard', color: 'standard', maxHeight: 400, speed: 1, modelValue: undefined },
+  { align: 'end', submenuMode: 'flyout', variant: 'standard', color: 'standard', maxHeight: 400, speed: 1, modelValue: undefined, disabled: false },
 )
 
 const emit = defineEmits<{
@@ -241,6 +243,7 @@ function onPanelKeydown(e: KeyboardEvent) {
 
 function toggle() {
   if (!open.value) {
+    if (props.disabled) return
     if (siblingGroup && siblingGroup.current && siblingGroup.current !== close) {
       siblingGroup.current()
     }
@@ -329,6 +332,7 @@ watch(open, (v) => {
   if (v) emit('open')
   else emit('close')
 })
+watch(() => props.disabled, (d) => { if (d && open.value) close() })
 // v-model from outside
 function show() { if (!open.value) toggle() }
 watch(() => props.modelValue, (v) => {

@@ -8,6 +8,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [2.0.0] - Unreleased
 
 ### Added
+- MContextMenu `maxHeight`, `disabled` (the browser's own menu shows instead) and `longPress`
 - MMenu and MContextMenu `items`: build the menu from data instead of slot content, with a `select` event. Entries are `MenuItemData` (exported), the same as MMenuBar's (`MenuBarItem` is now an alias of it), which also gain `to` / `href` / `target`, `trailingIcon`, `supportingText`, `keepOpen` and `divider: 'gap'` (an expressive group split)
 - MMenuItem `trailingIcon` and a `#trailing` slot (Compose's `trailingIcon` / `trailingContent`: a badge, a counter), and `href` / `target` for plain links
 - MMenu and MContextMenu `v-model` (whether it's open, Compose's `expanded`) to open or close them from outside, and `open` / `close` events. MContextMenu opened by v-model appears at its area's start corner. MMenu also exposes `show()` and `toggle()` beside `close()`
@@ -29,6 +30,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MColorPicker's panel is placed like the other dropdown pickers: against the field's start edge, its right edge right to left
 
 ### Fixed
+- MContextMenu never opened on iPhone: iOS Safari sends no `contextmenu` event. It now also opens on a touch long press (500ms, `v-long-press`; `longPress: false` turns it off), and Android's own `contextmenu` during that press doesn't reopen it
 - MMenuItem's `to` without vue-router rendered an unresolved `<routerlink>` tag: it's now a plain link to a string `to` (the navigation items' `_useItemLink`)
 - Menus had no ARIA menu semantics: MMenu's trigger is now a menu button (its first button or link gets `aria-haspopup="menu"`, `aria-expanded` and `aria-controls`; the `#trigger` slot also gets them as `props`), MMenu, MContextMenu and flyout submenu panels are `role="menu"` (named by the trigger or the parent item), and plain items and the push submenu's back row are `menuitem`s
 - The date pickers' days told a screen reader only their number: each one is now named by its full date ("Saturday, March 14, 2026", in the picker's locale), after "Start date", "End date" or "In range" on a range and "Today" (as Compose's `Day`), is pressed when selected, and today is `aria-current="date"`. New locale keys `dateRangeStart`, `dateRangeEnd`, `dateInRange`. The docked MDatePicker, MDateRangePicker and MTimePicker fields also announce their panel (`aria-haspopup="dialog"`, `aria-expanded`), a `dialog` named by the label, as MColorPicker's

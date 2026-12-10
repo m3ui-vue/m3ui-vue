@@ -15,6 +15,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MColorPicker's panel is placed like the other dropdown pickers: against the field's start edge, its right edge right to left
 
 ### Fixed
+- MContextMenu opened with a right click or a long press no longer shows a focus ring on its first item (it did on the first open in Chrome): the panel takes the focus and the arrow keys go to the items; opened from the keyboard (Menu key, Shift+F10) the first item is focused as before
 - MPhoneInput's disabled filled box has the 4% container of the other disabled fields
 - MMultiSelect's and MMultiAutocomplete's modal lists are dialogs for assistive technology (`role="dialog"`, `aria-modal`, titled by the label), like MSelect's and MAutocomplete's
 

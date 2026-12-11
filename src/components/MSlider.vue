@@ -524,12 +524,21 @@ const KEY_DELTA: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft
  * top-to-bottom vertical one (up moves the thumb up, toward the minimum), as in Compose's Slider
  */
 function keyDelta(e: KeyboardEvent): number | undefined {
+  if (e.key === 'PageUp' || e.key === 'PageDown') {
+    // Compose: a tenth of the steps, 1 to 10 of them; up raises the value, except on a top-to-bottom vertical
+    // slider, where it moves the thumb up like the arrow (slideOnKeyEvents: -page * sign vertically, +page
+    // horizontally, whatever the direction)
+    const n = props.step > 0 ? Math.round((props.max - props.min) / props.step) : 0
+    const page = Math.min(10, Math.max(1, Math.floor(n / 10)))
+    const up = e.key === 'PageUp' ? page : -page
+    return flipY.value ? -up : up
+  }
   const d = KEY_DELTA[e.key]
   if (d === undefined) return undefined
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') return !isVertical.value && isRtl(trackEl.value) ? -d : d
   return flipY.value ? -d : d
 }
-const FINISH_KEYS = new Set(['ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'Home', 'End'])
+const FINISH_KEYS = new Set(['ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])
 function onKeyUp(e: KeyboardEvent) {
   if (isDisabled.value || !FINISH_KEYS.has(e.key)) return
   finishChange()

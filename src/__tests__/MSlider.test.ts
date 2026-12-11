@@ -354,6 +354,29 @@ describe('MSlider Compose parity (round 2)', () => {
     expect(wrapper.emitted('change')).toHaveLength(1)
   })
 
+  // Slider.kt slideOnKeyEvents: PageUp/PageDown move (actualSteps / 10).coerceIn(1, 10) steps, and KeyUp finishes
+  it('moves a page (a tenth of the steps, 1 to 10) with Page Up/Down, and emits change on key up', async () => {
+    wrapper = mountModel({})
+    await track(wrapper).trigger('keydown', { key: 'PageUp' })
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([60])
+    await track(wrapper).trigger('keyup', { key: 'PageUp' })
+    expect(wrapper.emitted('change')).toEqual([[60]])
+    await nextTick()
+    await track(wrapper).trigger('keydown', { key: 'PageDown' })
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([50])
+    // 0–10 by 1: a tenth is one step
+    const small = mount(MSlider, { props: { modelValue: 5, max: 10 } })
+    await track(small).trigger('keydown', { key: 'PageUp' })
+    expect(small.emitted('update:modelValue')![0]).toEqual([6])
+    small.unmount()
+  })
+
+  it('moves a top-to-bottom vertical slider up with Page Up, like its up arrow', async () => {
+    wrapper = mountModel({ orientation: 'vertical' })
+    await track(wrapper).trigger('keydown', { key: 'PageUp' })
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([40])
+  })
+
   it('puts a vertical slider\'s minimum at the top by default, like VerticalSlider(topToBottom = true)', async () => {
     wrapper = mountModel({ orientation: 'vertical' })
     rect(wrapper, { width: 48, height: 200 })

@@ -155,9 +155,17 @@ describe('MTabs', () => {
     const w = mount(MTabs, { props: { modelValue: 'flights', tabs, scrollable: true } })
     const list = w.find('[role="tablist"]').element as HTMLElement
     expect(list.style.paddingInline).toBe('52px')
-    expect(w.find('button').classes()).toContain('min-w-[90px]')
+    expect((w.find('button').element as HTMLElement).style.minWidth).toBe('90px')
     const none = mount(MTabs, { props: { modelValue: 'flights', tabs, scrollable: true, edgePadding: 0 } })
     expect((none.find('[role="tablist"]').element as HTMLElement).style.paddingInline).toBe('')
+  })
+
+  // TabRow.kt: PrimaryScrollableTabRow/SecondaryScrollableTabRow(minTabWidth = ScrollableTabRowMinTabWidth)
+  it('takes minTabWidth for a scrollable row\'s tabs, and leaves fixed rows alone', () => {
+    const w = mount(MTabs, { props: { modelValue: 'flights', tabs, scrollable: true, minTabWidth: 120 } })
+    expect((w.find('button').element as HTMLElement).style.minWidth).toBe('120px')
+    const fixed = mount(MTabs, { props: { modelValue: 'flights', tabs, minTabWidth: 120 } })
+    expect((fixed.find('button').element as HTMLElement).style.minWidth).toBe('')
   })
 
   describe('primary indicator: as wide as the tab content, centered (matchContentSize)', () => {

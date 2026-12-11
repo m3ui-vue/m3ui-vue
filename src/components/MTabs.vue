@@ -64,7 +64,9 @@ const props = withDefaults(defineProps<{
   edgePadding?: number
   /** The 1px divider under the row (Compose's `divider`, a `HorizontalDivider`) */
   divider?: boolean
-}>(), { variant: 'primary', scrollable: false, edgePadding: 52, divider: true })
+  /** Narrowest a tab of a scrollable row gets, whatever its content, in px (Compose's `minTabWidth`, `ScrollableTabRowMinTabWidth` = 90dp) */
+  minTabWidth?: number
+}>(), { variant: 'primary', scrollable: false, edgePadding: 52, divider: true, minTabWidth: 90 })
 
 const leading = computed(() => (props.iconPosition ?? (props.variant === 'primary' ? 'top' : 'leading')) === 'leading')
 
@@ -361,8 +363,8 @@ const rippleColor = computed(() => (props.variant === 'primary' ? 'var(--color-p
           class="relative flex items-center justify-center px-4 text-title-small transition-colors duration-150 outline-none before:pointer-events-none before:absolute before:inset-0 before:opacity-0 before:transition-opacity before:duration-150 enabled:hover:before:opacity-[0.08] enabled:focus-visible:before:opacity-[0.1] enabled:active:before:opacity-[0.1] focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-solid focus-visible:outline-secondary"
           :class="[
             variant === 'primary' ? 'before:bg-primary' : 'before:bg-on-surface',
-            // ScrollableTabRowMinTabWidth: 90dp
-            scrollable ? 'shrink-0 min-w-[90px]' : 'flex-1 min-w-0',
+            // Scrollable: at least minTabWidth (ScrollableTabRowMinTabWidth, 90dp), in :style
+            scrollable ? 'shrink-0' : 'flex-1 min-w-0',
             // Tab: 16dp text padding; 64dp with an icon above the label (the text's baseline 14dp over the
             // indicator), else 48dp. LeadingIconTab: 48dp, 8dp from the icon to the label.
             stacked(tab) ? 'min-h-16 pb-1.5' : 'min-h-12',
@@ -372,6 +374,7 @@ const rippleColor = computed(() => (props.variant === 'primary' ? 'var(--color-p
                 ? 'cursor-not-allowed text-on-surface/38'
                 : 'cursor-pointer text-on-surface-variant hover:text-on-surface focus-visible:text-on-surface active:text-on-surface',
           ]"
+          :style="scrollable ? { minWidth: `${minTabWidth}px` } : undefined"
           :disabled="tab.disabled"
           @click="select(tab)"
         >

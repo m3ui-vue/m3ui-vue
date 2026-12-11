@@ -130,7 +130,8 @@ function paintStyle() {
       return { color: main }
   }
 }
-const tag = computed(() => (isToggle.value ? 'button' : props.href && !props.disabled ? 'a' : props.to ? 'RouterLink' : 'button'))
+// A disabled link renders as a disabled button: no href, no navigation
+const tag = computed(() => (isToggle.value || props.disabled ? 'button' : props.href ? 'a' : props.to ? 'RouterLink' : 'button'))
 const linkRel = computed(() => props.rel ?? (props.target === '_blank' ? 'noopener noreferrer' : undefined))
 
 // Container height/width (square by default; the `width` prop's narrow/wide options are

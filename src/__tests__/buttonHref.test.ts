@@ -65,4 +65,15 @@ describe('MIconButton href', () => {
     expect(w.find('a').exists()).toBe(false)
     expect(w.find('button').exists()).toBe(true)
   })
+
+  it('a disabled `to` button renders a disabled button, not a RouterLink that navigates', () => {
+    const RouterLink = { name: 'RouterLink', props: ['to'], template: '<a href="#r"><slot /></a>' }
+    const opts = { global: { components: { RouterLink } } }
+    const b = mount(MButton, { props: { to: '/x', disabled: true }, slots: { default: 'Go' }, ...opts })
+    expect(b.element.tagName).toBe('BUTTON')
+    expect((b.element as HTMLButtonElement).disabled).toBe(true)
+    const i = mount(MIconButton, { props: { to: '/x', disabled: true, icon: 'home', label: 'Home' }, ...opts })
+    expect(i.element.tagName).toBe('BUTTON')
+    expect((i.element as HTMLButtonElement).disabled).toBe(true)
+  })
 })

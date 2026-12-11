@@ -91,7 +91,8 @@ const props = withDefaults(
   },
 )
 
-const tag = computed(() => (props.href && !props.disabled && !props.loading ? 'a' : props.to ? 'RouterLink' : 'button'))
+// A disabled (or loading) link renders as a disabled button: no href, no navigation
+const tag = computed(() => (props.disabled || props.loading ? 'button' : props.href ? 'a' : props.to ? 'RouterLink' : 'button'))
 const linkRel = computed(() => props.rel ?? (props.target === '_blank' ? 'noopener noreferrer' : undefined))
 
 const isCustomColor = computed(

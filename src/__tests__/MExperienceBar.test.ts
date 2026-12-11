@@ -53,6 +53,33 @@ describe('MExperienceBar', () => {
     w.unmount()
   })
 
+  it('writes the carried-over level and XP back through v-model, and keeps animating', async () => {
+    vi.useFakeTimers()
+    const w = mount(MExperienceBar, {
+      props: {
+        xp: 80, level: 1, xpForLevel: 100,
+        'onUpdate:level': (l: number) => w.setProps({ level: l }),
+        'onUpdate:xp': (x: number) => w.setProps({ xp: x }),
+      },
+      attachTo: document.body,
+    })
+    await w.vm.$nextTick()
+    expect(w.emitted('update:level')).toBeUndefined()
+    await w.setProps({ xp: 80 + 150 })
+    await w.vm.$nextTick()
+    expect(w.emitted('update:level')).toEqual([[3]])
+    expect(w.emitted('update:xp')).toEqual([[30]])
+    expect(w.props('level')).toBe(3)
+    expect(w.props('xp')).toBe(30)
+    // The parent writing the values back doesn't cut the ceremony short
+    for (let i = 0; i < 40; i++) { await vi.advanceTimersByTimeAsync(100); finishAnimations(w) }
+    expect(w.emitted('level-up')).toEqual([[2], [3]])
+    expect(w.get('[data-xp-level]').text()).toBe('3')
+    expect(fill(w)).toBe(30)
+    expect(w.emitted('update:level')).toHaveLength(1)
+    w.unmount()
+  })
+
   it('passes extra levels at once past maxAnimatedLevels', async () => {
     vi.useFakeTimers()
     const w = mount(MExperienceBar, { props: { xp: 0, level: 1, maxAnimatedLevels: 1 }, attachTo: document.body })

@@ -3,10 +3,14 @@
  * An experience bar: the level in a badge, the progress toward the next one in a bar. When the XP crosses a level
  * (the parent raises `level`, or passes more `xp` than the level needs) the bar fills up, the badge bursts, the bar
  * starts again from empty and goes on to the new progress, once per level gained, emitting `level-up` each time.
- * XP within a level that needs `xpForLevel(level)`; a lower level or XP just jumps there. Not an M3 spec component.
+ * XP within a level that needs `xpForLevel(level)`; a lower level or XP just jumps there. With `v-model:level` and
+ * `v-model:xp` the carried-over values are written back, so the parent's state matches the bar: pass the XP gained
+ * as `xp += 250` and read the new level from `level`. Not an M3 spec component.
  *
  * @slot badge The level badge; replaces the shape. Scope: `{ level, levelingUp }`
  * @event level-up Emitted with the new level each time the bar passes one
+ * @event update:level The level after carrying surplus XP over (for `v-model:level`), when it differs from `level`
+ * @event update:xp The XP left within that level (for `v-model:xp`), when it differs from `xp`
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import MShape, { type ShapeName } from './MShape.vue'
@@ -37,7 +41,7 @@ const props = withDefaults(
   { level: 1, xpForLevel: 100, color: 'primary', badgeShape: 'Cookie9Sided', showLabel: true, size: 'md', maxAnimatedLevels: 3 },
 )
 
-const emit = defineEmits<{ 'level-up': [level: number] }>()
+const emit = defineEmits<{ 'level-up': [level: number]; 'update:level': [level: number]; 'update:xp': [xp: number] }>()
 
 const locale = useLocale()
 const need = (level: number) => {
@@ -55,6 +59,13 @@ const target = computed(() => {
   }
   return { level, xp }
 })
+
+// XP past the level rolled over: hand the carried values back (v-model:level / v-model:xp). The parent writing them
+// leaves `target` unchanged, so the level-up animation below goes on undisturbed.
+watch(target, ({ level, xp }) => {
+  if (level !== props.level) emit('update:level', level)
+  if (xp !== props.xp) emit('update:xp', xp)
+}, { immediate: true })
 
 const colors = computed(() => resolveColor(props.color)!)
 const thickness = computed(() => ({ sm: 6, md: 12, lg: 20 })[props.size])

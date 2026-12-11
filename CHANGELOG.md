@@ -5,7 +5,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [2.0.1] - Unreleased
+## [2.0.1] - 2026-12-11
 
 ### Added
 - MTable and MDataTable `mobileLayout`, for tables narrower than `mobileBreakpoint` (600px of their own width, the M3 compact class): `'priority'` keeps the columns ranked by the new column `priority` (`mobileColumns` of them, 2 by default) and a tap opens each row in place with the rest of its fields as label / value pairs and its actions (MDataTable: on `v-model:expanded`, with `#row-expand`); `'list'` turns the rows into an M3 list (the top three columns as headline, supporting and trailing text) whose tap shows every field in a bottom sheet. A row-click listener keeps the tap for itself. Default `'table'`, as before. Not an M3 pattern: a plus built from M3 lists and sheets

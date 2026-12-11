@@ -383,8 +383,13 @@ describe('MSlider Compose parity (round 2)', () => {
     track(wrapper).element.dispatchEvent(new PointerEvent('pointerdown', { clientY: 50, bubbles: true }))
     window.dispatchEvent(new PointerEvent('pointerup', { clientY: 50 }))
     expect(wrapper.emitted('update:modelValue')![0]).toEqual([25])
-    // Drawn flipped, and up moves the thumb up: toward the minimum
-    expect(track(wrapper).classes()).toContain('-scale-y-100')
+    // Laid out from the top (not mirrored with scaleY(-1): Chrome left stray pixels in the mirrored box), and up
+    // moves the thumb up: toward the minimum
+    expect(track(wrapper).classes()).not.toContain('-scale-y-100')
+    expect(track(wrapper).html()).not.toContain('scaleY(-1)')
+    await nextTick()
+    const indicator = wrapper.find('[data-slider-value-indicator]')
+    if (indicator.exists()) expect(indicator.attributes('style')).toContain('top:')
     await nextTick()
     await track(wrapper).trigger('keydown', { key: 'ArrowUp' })
     expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([24])

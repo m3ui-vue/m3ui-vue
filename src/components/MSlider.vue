@@ -158,10 +158,25 @@ function onThumbBlur() {
   keyboardThumb.value = null
 }
 const isVertical = computed(() => props.orientation === 'vertical')
-// Top to bottom, the vertical track is drawn flipped (like Compose's track canvas, scale(1, -1)), so its minimum is
-// at the top; text and icons inside it are flipped back upright.
+// Top to bottom, the vertical track runs from its top edge (Compose flips its track canvas, scale(1, -1)). We
+// position from `top` instead of mirroring the element: Chrome left stray pixels behind the value indicator inside
+// a scaleY(-1) box while dragging. `fv` turns a bottom-up vertical style into the top-down one.
 const flipY = computed(() => isVertical.value && props.topToBottom)
-const upright = computed(() => (flipY.value ? ' scaleY(-1)' : ''))
+function fv<T extends Record<string, unknown>>(style: T): T {
+  if (!flipY.value) return style
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(style)) {
+    if (k === 'top') out.bottom = v
+    else if (k === 'bottom') out.top = v
+    else if (k === 'transform' && typeof v === 'string') out.transform = v.replace(/translateY\((-?)50%\)/, (_m, neg) => `translateY(${neg ? '' : '-'}50%)`)
+    else if (k === 'transition' && typeof v === 'string') out.transition = v.replace(/\bbottom\b/g, 'top')
+    else if (k === 'borderRadius' && typeof v === 'string' && v.trim().split(/\s+/).length === 4) {
+      const [a, b, c, d] = v.trim().split(/\s+/)
+      out.borderRadius = `${d} ${c} ${b} ${a}`
+    } else out[k] = v
+  }
+  return out as T
+}
 const isRange = computed(() => props.variant === 'range')
 const isCentered = computed(() => props.variant === 'centered')
 
@@ -423,8 +438,7 @@ function iconStyle(ic: TrackIcon) {
   const across = `${(s.value.track - s.value.iconSize) / 2}px`
   return {
     color: tickColor(ic.onActive),
-    ...(flipY.value ? { transform: 'scaleY(-1)' } : {}),
-    ...(isVertical.value ? { left: across, bottom: ic.at } : { top: across, left: ic.at }),
+    ...(isVertical.value ? fv({ left: across, bottom: ic.at }) : { top: across, left: ic.at }),
   }
 }
 
@@ -669,14 +683,15 @@ function pillRadiusSquareBoth() {
 }
 function pillRadiusOuterStart() {
   const r = s.value.corner
+  // Vertical, the start is the bottom (the top, top to bottom)
   return isVertical.value
-    ? `${INSIDE_CORNER}px ${INSIDE_CORNER}px ${r}px ${r}px`
+    ? (flipY.value ? `${r}px ${r}px ${INSIDE_CORNER}px ${INSIDE_CORNER}px` : `${INSIDE_CORNER}px ${INSIDE_CORNER}px ${r}px ${r}px`)
     : `${r}px ${INSIDE_CORNER}px ${INSIDE_CORNER}px ${r}px`
 }
 function pillRadiusOuterEnd() {
   const r = s.value.corner
   return isVertical.value
-    ? `${r}px ${r}px ${INSIDE_CORNER}px ${INSIDE_CORNER}px`
+    ? (flipY.value ? `${INSIDE_CORNER}px ${INSIDE_CORNER}px ${r}px ${r}px` : `${r}px ${r}px ${INSIDE_CORNER}px ${INSIDE_CORNER}px`)
     : `${INSIDE_CORNER}px ${r}px ${r}px ${INSIDE_CORNER}px`
 }
 const nd = computed(() => dragging.value === false)
@@ -711,7 +726,7 @@ function thumbPos(pct: number, idx: 0 | 1 = 0) {
     base.top = '50%'
     base.transform = `translateX(-50%) translateY(-50%) scaleX(${narrow})`
   }
-  return base
+  return isVertical.value ? fv(base) : base
 }
 
 // Icon-thumb variant: same clamped position, but grows slightly on press
@@ -729,16 +744,16 @@ function thumbIconPos(pct: number) {
   if (isVertical.value) {
     base.left = '50%'
     base.bottom = clampedPos(pct)
-    base.transform = `translateX(-50%) translateY(50%) scale(${scale})${upright.value}`
+    base.transform = `translateX(-50%) translateY(50%) scale(${scale})`
   } else {
     base.left = clampedPos(pct)
     base.top = '50%'
     base.transform = `translateX(-50%) translateY(-50%) scale(${scale})`
   }
-  return base
+  return isVertical.value ? fv(base) : base
 }
 
-// A `#thumb` slot: centered on the thumb's position, its own size; upright inside a flipped track
+// A `#thumb` slot: centered on the thumb's position, its own size
 function slotThumbPos(pct: number) {
   const base: Record<string, string> = {
     position: 'absolute',
@@ -749,13 +764,13 @@ function slotThumbPos(pct: number) {
   if (isVertical.value) {
     base.left = '50%'
     base.bottom = clampedPos(pct)
-    base.transform = `translateX(-50%) translateY(50%)${upright.value}`
+    base.transform = 'translateX(-50%) translateY(50%)'
   } else {
     base.left = clampedPos(pct)
     base.top = '50%'
     base.transform = 'translateX(-50%) translateY(-50%)'
   }
-  return base
+  return isVertical.value ? fv(base) : base
 }
 const slotThumbScope = (idx: 0 | 1) => ({
   value: isRange.value ? (idx === 0 ? val.value.lo : val.value.hi) : (props.modelValue as number),
@@ -784,7 +799,7 @@ function tooltipPos(pct: number) {
   const handle = props.thumbIcon ? s.value.thumbIconSize : s.value.thumbH
   const away = `calc(50% + ${handle / 2 + LABEL_SPACE}px)`
   if (isVertical.value) {
-    return { right: away, bottom: clampedPos(pct), transform: 'translateY(50%)', transition: nd.value ? 'bottom ' + tr.value : 'none' }
+    return fv({ right: away, bottom: clampedPos(pct), transform: 'translateY(50%)', transition: nd.value ? 'bottom ' + tr.value : 'none' })
   }
   return { left: clampedPos(pct), bottom: away, transform: 'translateX(-50%)', transition: nd.value ? 'left ' + tr.value : 'none' }
 }
@@ -836,7 +851,7 @@ defineExpose({
         :aria-describedby="errorMessage ? messageId : undefined"
         :aria-orientation="isRange ? undefined : orientation"
         class="group relative touch-none cursor-pointer outline-none"
-        :class="[isDisabled && 'cursor-not-allowed', !isVertical && 'm3-rtl:-scale-x-100', flipY && '-scale-y-100']"
+        :class="[isDisabled && 'cursor-not-allowed', !isVertical && 'm3-rtl:-scale-x-100']"
         :style="isVertical
           ? { width: `${hitArea}px`, flex: '1 1 160px', minHeight: '0' }
           : { height: `${hitArea}px`, width: '100%' }
@@ -855,19 +870,20 @@ defineExpose({
             : { top: '50%', left: '0', right: '0', height: `${s.track}px`, transform: 'translateY(-50%)', borderRadius: `${s.corner}px` }
           "
         >
-          <slot v-if="$slots.track" name="track" v-bind="trackScope" />
+          <!-- A custom track gets bottom-up percentages; top to bottom it is mirrored, as Compose's canvas -->
+          <div v-if="$slots.track" class="absolute inset-0" :style="flipY ? { transform: 'scaleY(-1)' } : undefined"><slot name="track" v-bind="trackScope" /></div>
           <!-- Standard: active from left/bottom -->
           <template v-else-if="variant === 'standard'">
             <div class="absolute" :style="{
               ...(isVertical
-                ? { left: 0, right: 0, bottom: 0, height: fillActiveSize(pctLo) }
+                ? fv({ left: 0, right: 0, bottom: 0, height: fillActiveSize(pctLo) })
                 : { top: 0, bottom: 0, left: 0, width: fillActiveSize(pctLo) }
               ),
               borderRadius: pillRadiusOuterStart(), backgroundColor: ct.active, transition: `all ${tr}`,
             }" />
             <div class="absolute" :style="{
               ...(isVertical
-                ? { left: 0, right: 0, top: 0, height: fillInactiveSize(pctLo) }
+                ? fv({ left: 0, right: 0, top: 0, height: fillInactiveSize(pctLo) })
                 : { top: 0, bottom: 0, right: 0, width: fillInactiveSize(pctLo) }
               ),
               borderRadius: pillRadiusOuterEnd(), backgroundColor: ct.inactive, transition: `all ${tr}`,
@@ -879,7 +895,7 @@ defineExpose({
             <!-- Active: from center to thumb (thumb edge uses its clamped position) -->
             <div class="absolute" :style="{
               ...(isVertical
-                ? { left: 0, right: 0, bottom: centeredActiveStart(), height: centeredActiveSize() }
+                ? fv({ left: 0, right: 0, bottom: centeredActiveStart(), height: centeredActiveSize() })
                 : { top: 0, bottom: 0, left: centeredActiveStart(), width: centeredActiveSize() }
               ),
               borderRadius: pillRadiusSquareBoth(), backgroundColor: ct.active, transition: `all ${tr}`,
@@ -887,7 +903,7 @@ defineExpose({
             <!-- Inactive: above/right of thumb -->
             <div class="absolute" :style="{
               ...(isVertical
-                ? { left: 0, right: 0, top: 0, height: centeredFarInactiveSize() }
+                ? fv({ left: 0, right: 0, top: 0, height: centeredFarInactiveSize() })
                 : { top: 0, bottom: 0, right: 0, width: centeredFarInactiveSize() }
               ),
               borderRadius: pillRadiusOuterEnd(), backgroundColor: ct.inactive, transition: `all ${tr}`,
@@ -895,7 +911,7 @@ defineExpose({
             <!-- Inactive: below/left of thumb -->
             <div class="absolute" :style="{
               ...(isVertical
-                ? { left: 0, right: 0, bottom: 0, height: centeredNearInactiveSize() }
+                ? fv({ left: 0, right: 0, bottom: 0, height: centeredNearInactiveSize() })
                 : { top: 0, bottom: 0, left: 0, width: centeredNearInactiveSize() }
               ),
               borderRadius: pillRadiusOuterStart(), backgroundColor: ct.inactive, transition: `all ${tr}`,
@@ -906,21 +922,21 @@ defineExpose({
           <template v-else-if="variant === 'range'">
             <div class="absolute" :style="{
               ...(isVertical
-                ? { left: 0, right: 0, bottom: 0, height: rangeInactiveBeforeSize() }
+                ? fv({ left: 0, right: 0, bottom: 0, height: rangeInactiveBeforeSize() })
                 : { top: 0, bottom: 0, left: 0, width: rangeInactiveBeforeSize() }
               ),
               borderRadius: pillRadiusOuterStart(), backgroundColor: ct.inactive, transition: `all ${tr}`,
             }" />
             <div class="absolute" :style="{
               ...(isVertical
-                ? { left: 0, right: 0, bottom: rangeActiveStart(), height: rangeActiveSize() }
+                ? fv({ left: 0, right: 0, bottom: rangeActiveStart(), height: rangeActiveSize() })
                 : { top: 0, bottom: 0, left: rangeActiveStart(), width: rangeActiveSize() }
               ),
               borderRadius: pillRadiusSquareBoth(), backgroundColor: ct.active, transition: `all ${tr}`,
             }" />
             <div class="absolute" :style="{
               ...(isVertical
-                ? { left: 0, right: 0, top: 0, height: rangeInactiveAfterSize() }
+                ? fv({ left: 0, right: 0, top: 0, height: rangeInactiveAfterSize() })
                 : { top: 0, bottom: 0, right: 0, width: rangeInactiveAfterSize() }
               ),
               borderRadius: pillRadiusOuterEnd(), backgroundColor: ct.inactive, transition: `all ${tr}`,
@@ -947,7 +963,7 @@ defineExpose({
               backgroundColor: tickColor(false),
               opacity: startDotHidden ? 0 : 1,
               ...(isVertical
-                ? { left: '50%', bottom: `${s.corner - DOT / 2}px`, transform: 'translateX(-50%)' }
+                ? fv({ left: '50%', bottom: `${s.corner - DOT / 2}px`, transform: 'translateX(-50%)' })
                 : { top: '50%', left: `${s.corner - DOT / 2}px`, transform: 'translateY(-50%)' }
               ),
               transition: 'opacity 150ms ease',
@@ -960,7 +976,7 @@ defineExpose({
               backgroundColor: tickColor(false),
               opacity: endDotHidden ? 0 : 1,
               ...(isVertical
-                ? { left: '50%', top: `${s.corner - DOT / 2}px`, transform: 'translateX(-50%)' }
+                ? fv({ left: '50%', top: `${s.corner - DOT / 2}px`, transform: 'translateX(-50%)' })
                 : { top: '50%', right: `${s.corner - DOT / 2}px`, transform: 'translateY(-50%)' }
               ),
               transition: 'opacity 150ms ease',
@@ -977,7 +993,7 @@ defineExpose({
               width: `${DOT}px`, height: `${DOT}px`,
               backgroundColor: tick.color,
               ...(isVertical
-                ? { left: '50%', bottom: tick.pos, transform: 'translateX(-50%) translateY(50%)' }
+                ? fv({ left: '50%', bottom: tick.pos, transform: 'translateX(-50%) translateY(50%)' })
                 : { top: '50%', left: tick.pos, transform: 'translateX(-50%) translateY(-50%)' }
               ),
             }"
@@ -1033,7 +1049,7 @@ defineExpose({
             class="pointer-events-none absolute z-10 flex items-center justify-center whitespace-nowrap rounded-full bg-inverse-surface px-2.5 py-3 text-label-large tabular-nums text-inverse-on-surface"
             :style="tooltipPos(tooltipPct)"
           >
-            <span class="inline-block" :class="!isVertical && 'm3-rtl:-scale-x-100'" :style="flipY ? { transform: 'scaleY(-1)' } : undefined">{{ tooltipValue }}</span>
+            <span class="inline-block" :class="!isVertical && 'm3-rtl:-scale-x-100'" >{{ tooltipValue }}</span>
           </div>
         </Transition>
       </div>

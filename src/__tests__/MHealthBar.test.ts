@@ -138,4 +138,15 @@ describe('MHealthBar', () => {
     expect(root.attributes('aria-valuetext')).toBe('30 de 100')
     expect(w.text()).toContain('/ 100')
   })
+
+  it('keeps one color and never pulses with thresholds off', async () => {
+    const w = mount(MHealthBar, { props: { value: 80, color: 'secondary', thresholds: false } })
+    await w.setProps({ value: 10 })
+    expect(w.get('[role="meter"]').attributes('data-state')).toBe('healthy')
+    expect(w.get('[data-health-fill]').attributes('style')).toContain('var(--color-secondary)')
+    expect(w.find('.m3-health-bar--pulse').exists()).toBe(false)
+    await w.setProps({ thresholds: true })
+    expect(w.get('[role="meter"]').attributes('data-state')).toBe('critical')
+    expect(w.find('.m3-health-bar--pulse').exists()).toBe(true)
+  })
 })

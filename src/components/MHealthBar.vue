@@ -1,5 +1,5 @@
 <script lang="ts">
-/** Which band the value is in: above `lowAt`, at or below it, or at or below `criticalAt` */
+/** Which band the value is in: above `lowAt`, at or below it, or at or below `criticalAt` (always healthy with `thresholds` false) */
 export type HealthBarState = 'healthy' | 'low' | 'critical'
 </script>
 
@@ -9,7 +9,8 @@ export type HealthBarState = 'healthy' | 'low' | 'critical'
  * lighter color, which drains away on a spring after a short pause, like a fighting game; healing shows the gained
  * chunk lit up and the bar springs up into it. An optional `shield` adds a segment after the health (pulled back over
  * it when the two don't fit), `segments` draws tick marks every N points, and the color follows the health
- * (healthy / low / critical, M3 primary / tertiary / error by default). A meter for assistive technology. Not an M3
+ * (healthy / low / critical, M3 primary / tertiary / error by default; `thresholds` false keeps one color for mana or
+ * stamina). A meter for assistive technology. Not an M3
  * spec component.
  *
  * @slot label The label above the bar; replaces `label`. Scope: `{ value, max, state }`
@@ -59,11 +60,13 @@ const props = withDefaults(
     orientation?: 'horizontal' | 'vertical'
     /** Pulse the bar while critical (never under reduced motion) */
     pulseCritical?: boolean
+    /** Recolor at `lowAt`/`criticalAt`; false keeps one `color` (mana, stamina), the state stays healthy and never pulses */
+    thresholds?: boolean
   }>(),
   {
     max: 100, shield: 0, segments: 0, lowAt: 0.5, criticalAt: 0.25,
     color: 'primary', lowColor: 'tertiary', criticalColor: 'error', shieldColor: 'secondary',
-    trailDelay: 450, showValue: false, size: 'md', orientation: 'horizontal', pulseCritical: true,
+    trailDelay: 450, showValue: false, size: 'md', orientation: 'horizontal', pulseCritical: true, thresholds: true,
   },
 )
 
@@ -76,6 +79,7 @@ const hpPct = computed(() => pct(hp.value))
 const shieldPct = computed(() => Math.min(100, pct(Math.max(0, props.shield || 0))))
 
 const state = computed<HealthBarState>(() => {
+  if (!props.thresholds) return 'healthy'
   const f = hp.value / max.value
   return f <= props.criticalAt ? 'critical' : f <= props.lowAt ? 'low' : 'healthy'
 })

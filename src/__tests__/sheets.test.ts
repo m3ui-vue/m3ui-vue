@@ -20,11 +20,11 @@ const panel = () => document.querySelector<HTMLElement>('[data-sheet-panel]')
 const scrim = () => document.querySelector<HTMLElement>('[data-sheet-scrim]')
 
 describe.each([
-  ['MBottomSheet', MBottomSheet, 'translateY', 400],
-  ['MSideSheet', MSideSheet, 'translateX', 320],
-] as const)('%s motion', (_, Comp, fn, size) => {
+  ['MBottomSheet', MBottomSheet, 'translateY', 400, { partial: false }],
+  ['MSideSheet', MSideSheet, 'translateX', 320, {}],
+] as const)('%s motion', (_, Comp, fn, size, extra) => {
   it('slides in from fully off-screen with the scrim fading in, then out on close', async () => {
-    const w = mount(Comp as any, { props: { modelValue: false }, attachTo: document.body, global: { stubs: { transition: false } } })
+    const w = mount(Comp as any, { props: { modelValue: false, ...extra }, attachTo: document.body, global: { stubs: { transition: false } } })
     await w.setProps({ modelValue: true })
     await nextTick()
     // Played as Web Animations over the open state written inline
@@ -50,7 +50,7 @@ describe.each([
   })
 
   it('a short drag springs back; a long one dismisses', async () => {
-    const w = mount(Comp as any, { props: { modelValue: true }, attachTo: document.body, global: { stubs: { transition: false } } })
+    const w = mount(Comp as any, { props: { modelValue: true, ...extra }, attachTo: document.body, global: { stubs: { transition: false } } })
     await nextTick()
     panel()!.getAnimations().forEach((a) => a.finish())
     scrim()!.getAnimations().forEach((a) => a.finish())
@@ -115,9 +115,12 @@ describe('MBottomSheet partial / maxHeight', () => {
 
   beforeEach(() => { vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(600) })
 
-  it('caps the height: 60vh by default, 92vh with fullHeight, or maxHeight', async () => {
+  it('caps the height: the screen below its top safe area by default (Compose has no cap), 92vh with fullHeight, or maxHeight', async () => {
     let w = open({})
-    expect(panel()!.style.maxHeight).toBe('60vh')
+    expect(panel()!.style.maxHeight).toBe('calc(100dvh - var(--m3-safe-top))')
+    w.unmount()
+    w = open({ partial: false })
+    expect(panel()!.style.maxHeight).toBe('calc(100dvh - var(--m3-safe-top))')
     w.unmount()
     w = open({ fullHeight: true })
     expect(panel()!.style.maxHeight).toBe('92vh')
@@ -129,7 +132,7 @@ describe('MBottomSheet partial / maxHeight', () => {
 
   it('opens partially expanded and the handle toggles it', async () => {
     // 400px panel on a 600px screen: half the screen shows, so the partial offset is 100/400
-    const w = open({ partial: true })
+    const w = open({ partial: true, partialAnchor: 'screen' })
     await settle()
     expect(panel()!.style.transform).toBe('translateY(25%)')
     expect(handle().getAttribute('role')).toBe('button')
@@ -144,7 +147,7 @@ describe('MBottomSheet partial / maxHeight', () => {
 
   it('opens fully expanded when the sheet is no taller than the partial share', async () => {
     vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(1000)
-    const w = open({ partial: true })
+    const w = open({ partial: true, partialAnchor: 'screen' })
     await settle()
     expect(panel()!.style.transform).toBe('translateY(0%)')
     // Still a button (Compose's handle is always clickable), whose tap dismisses
@@ -154,7 +157,7 @@ describe('MBottomSheet partial / maxHeight', () => {
   })
 
   it('drags between partial, expanded and dismissed', async () => {
-    const w = open({ partial: true })
+    const w = open({ partial: true, partialAnchor: 'screen' })
     await settle()
     drag(-150)
     expect(panel()!.style.transform).toBe('translateY(0%)')
@@ -168,7 +171,7 @@ describe('MBottomSheet partial / maxHeight', () => {
   })
 
   it('a flick goes to the next anchor that way', async () => {
-    const w = open({ partial: true, expanded: true })
+    const w = open({ partial: true, partialAnchor: 'screen', expanded: true })
     await settle()
     expect(panel()!.style.transform).toBe('translateY(0%)')
     drag(40, 16)
@@ -178,7 +181,7 @@ describe('MBottomSheet partial / maxHeight', () => {
   })
 
   it('the content drags a partially expanded sheet up, and only scrolls once expanded', async () => {
-    const w = open({ partial: true })
+    const w = open({ partial: true, partialAnchor: 'screen' })
     await settle()
     const body = panel()!.querySelector('.body')!
     touch(body, 'touchstart', 400)
@@ -214,7 +217,7 @@ describe('MBottomSheet partial / maxHeight', () => {
   })
 
   it('without partial, the content never drags the sheet', async () => {
-    const w = open({})
+    const w = open({ partial: false })
     await settle()
     const body = panel()!.querySelector('.body')!
     touch(body, 'touchstart', 400)
@@ -225,11 +228,11 @@ describe('MBottomSheet partial / maxHeight', () => {
 
   it('squares the corners only when asked and the expanded sheet fills the screen', async () => {
     vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(400)
-    let w = open({ partial: true, expanded: true })
+    let w = open({ partial: true, partialAnchor: 'screen', expanded: true })
     await settle()
     expect(panel()!.classList.contains('rounded-t-[28px]')).toBe(true)
     w.unmount()
-    w = open({ partial: true, expanded: true, squareCornersWhenFull: true })
+    w = open({ partial: true, partialAnchor: 'screen', expanded: true, squareCornersWhenFull: true })
     await settle()
     expect(panel()!.classList.contains('rounded-t-none')).toBe(true)
     handle().dispatchEvent(new MouseEvent('click', { clientY: 0 }))

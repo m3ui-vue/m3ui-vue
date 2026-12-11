@@ -53,7 +53,7 @@ function drag(el: HTMLElement, axis: 'x' | 'y', distance: number, lastStep: numb
 
 describe('MBottomSheet release thresholds (BottomSheetDefaults: 56dp positional, 125dp/s velocity)', () => {
   it('a slow drag 60px down dismisses: past the 56px positional threshold', async () => {
-    const w = open(MBottomSheet)
+    const w = open(MBottomSheet, { partial: false })
     await settle()
     drag(handle()!, 'y', 60, 1) // 62.5 px/s, under the velocity threshold
     expect(w.emitted('update:modelValue')?.[0]).toEqual([false])
@@ -61,7 +61,7 @@ describe('MBottomSheet release thresholds (BottomSheetDefaults: 56dp positional,
   })
 
   it('a slow drag 40px down springs back', async () => {
-    const w = open(MBottomSheet)
+    const w = open(MBottomSheet, { partial: false })
     await settle()
     drag(handle()!, 'y', 40, 1)
     expect(w.emitted('update:modelValue')).toBeUndefined()
@@ -70,7 +70,7 @@ describe('MBottomSheet release thresholds (BottomSheetDefaults: 56dp positional,
   })
 
   it('a flick over 125px/s dismisses even when short', async () => {
-    const w = open(MBottomSheet)
+    const w = open(MBottomSheet, { partial: false })
     await settle()
     drag(handle()!, 'y', 20, 4) // 250 px/s
     expect(w.emitted('update:modelValue')?.[0]).toEqual([false])
@@ -80,7 +80,7 @@ describe('MBottomSheet release thresholds (BottomSheetDefaults: 56dp positional,
 
 describe('MBottomSheet dismissal controls', () => {
   it('dismissOnScrim false: the scrim tap does nothing', async () => {
-    const w = open(MBottomSheet, { dismissOnScrim: false })
+    const w = open(MBottomSheet, { partial: false, dismissOnScrim: false })
     await settle()
     scrim()!.click()
     expect(w.emitted('update:modelValue')).toBeUndefined()
@@ -91,7 +91,7 @@ describe('MBottomSheet dismissal controls', () => {
   })
 
   it('dismissOnEscape false: Escape is taken but the sheet stays', async () => {
-    const w = open(MBottomSheet, { dismissOnEscape: false })
+    const w = open(MBottomSheet, { partial: false, dismissOnEscape: false })
     await settle()
     escape()
     expect(w.emitted('update:modelValue')).toBeUndefined()
@@ -99,7 +99,7 @@ describe('MBottomSheet dismissal controls', () => {
   })
 
   it('Escape on an expanded sheet with a partial state collapses it first (settleToDismiss), then closes', async () => {
-    const w = open(MBottomSheet, { partial: true, expanded: true })
+    const w = open(MBottomSheet, { partial: true, partialAnchor: 'screen', expanded: true })
     await settle()
     escape()
     expect(w.emitted('update:modelValue')).toBeUndefined()
@@ -112,7 +112,7 @@ describe('MBottomSheet dismissal controls', () => {
 
   it('confirmValueChange vetoes a close: drag, scrim, Escape and close button all keep it open', async () => {
     const asked: string[] = []
-    const w = open(MBottomSheet, { title: 'T', confirmValueChange: (v: string) => { asked.push(v); return v !== 'hidden' } })
+    const w = open(MBottomSheet, { partial: false, title: 'T', confirmValueChange: (v: string) => { asked.push(v); return v !== 'hidden' } })
     await settle()
     drag(handle()!, 'y', 200, 20)
     expect(panel()!.style.transform).toBe('translateY(0%)')
@@ -125,7 +125,7 @@ describe('MBottomSheet dismissal controls', () => {
   })
 
   it('swipeEnabled false: the handle no longer drags', async () => {
-    const w = open(MBottomSheet, { swipeEnabled: false })
+    const w = open(MBottomSheet, { partial: false, swipeEnabled: false })
     await settle()
     drag(handle()!, 'y', 200, 20)
     expect(panel()!.style.transform).toBe('translateY(0%)')
@@ -134,7 +134,7 @@ describe('MBottomSheet dismissal controls', () => {
   })
 
   it('handle false hides the drag handle', async () => {
-    const w = open(MBottomSheet, { handle: false })
+    const w = open(MBottomSheet, { partial: false, handle: false })
     await settle()
     expect(handle()).toBeNull()
     expect(panel()).not.toBeNull()
@@ -142,7 +142,7 @@ describe('MBottomSheet dismissal controls', () => {
   })
 
   it('the handle is always a button: without a partial state its tap dismisses', async () => {
-    const w = open(MBottomSheet)
+    const w = open(MBottomSheet, { partial: false })
     await settle()
     expect(handle()!.getAttribute('role')).toBe('button')
     expect(handle()!.getAttribute('tabindex')).toBe('0')
@@ -152,14 +152,14 @@ describe('MBottomSheet dismissal controls', () => {
   })
 
   it('without a title the dialog is still named', async () => {
-    const w = open(MBottomSheet)
+    const w = open(MBottomSheet, { partial: false })
     await settle()
     expect(dialog()!.getAttribute('aria-label')).toBe('Bottom sheet')
     w.unmount()
   })
 
   it('modal false: no scrim, no aria-modal, the page stays reachable', async () => {
-    const w = open(MBottomSheet, { modal: false })
+    const w = open(MBottomSheet, { partial: false, modal: false })
     await nextTick()
     panel()!.getAnimations().forEach((a) => a.finish())
     expect(scrim()).toBeNull()

@@ -49,10 +49,24 @@ describe('MBottomSheet as Compose\'s standalone BottomSheet', () => {
     short.unmount()
   })
 
-  it('a modal sheet keeps the legacy rule: half the screen, only for a sheet taller than that', async () => {
-    const w = await open({ partial: true })
+  it('a modal sheet opens at half its height too (ModalBottomSheet\'s default rememberBottomSheetState(Hidden))', async () => {
+    const w = await open()
+    expect(panel().style.transform).toBe('translateY(50%)')
+    w.unmount()
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200)
+    const short = await open()
+    expect(panel().style.transform).toBe('translateY(50%)')
+    short.unmount()
+  })
+
+  it('partialAnchor "screen" keeps the legacy rule: half the screen, only for a sheet taller than that', async () => {
+    const w = await open({ partial: true, partialAnchor: 'screen' })
     expect(panel().style.transform).toBe('translateY(25%)')
     w.unmount()
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200)
+    const short = await open({ partial: true, partialAnchor: 'screen' })
+    expect(panel().style.transform).toBe('translateY(0%)')
+    short.unmount()
   })
 
   it('inline renders in place and measures its anchors against the parent', async () => {
@@ -70,7 +84,7 @@ describe('MBottomSheet as Compose\'s standalone BottomSheet', () => {
   })
 
   it('no shadow by default (shadowElevation 0); shadowElevation and maxWidth are settable', async () => {
-    const plain = await open()
+    const plain = await open({ partial: false })
     expect(panel().className).not.toMatch(/shadow-elevation/)
     expect(panel().style.maxWidth).toBe('640px')
     plain.unmount()

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
  * A sheet that slides up from the bottom of the screen, capped at a 640px max width and rounded top corners.
- * Supports drag-to-dismiss via the handle bar, or tapping the scrim. With `partial`, it opens partially expanded
- * and is dragged (handle or content) up to its full height, after Compose's ModalBottomSheet. With `modal` false
- * it's Compose's standalone `BottomSheet`: no scrim, the page behind stays usable, and it opens at half its height
- * by default; `inline` renders it in place, at the bottom of its parent.
+ * Supports drag-to-dismiss via the handle bar, or tapping the scrim. As Compose's ModalBottomSheet, it opens
+ * partially expanded at half its height (`partial`) and is dragged (handle or content) up to its full height, which
+ * can reach the top of the screen. With `modal` false it's Compose's standalone `BottomSheet`: no scrim, the page
+ * behind stays usable; `inline` renders it in place, at the bottom of its parent.
  *
  * @slot default Sheet body content (scrollable)
  * @slot actions Footer action buttons, shown in a bordered strip below the content
@@ -32,23 +32,25 @@ const props = withDefaults(defineProps<{
   /** Sheet header title */
   title?: string
   /**
-   * Tallest the sheet gets, as a CSS length (`'480px'`, `'70dvh'`); past it the content scrolls. Default 60vh,
-   * or the whole screen with `partial`
+   * Tallest the sheet gets, as a CSS length (`'480px'`, `'70dvh'`); past it the content scrolls. Default the whole
+   * screen (the parent, inline) below the top safe area, as Compose's; before 2.0.0 it was 60vh
    */
   maxHeight?: string
   /** @deprecated Use `max-height="92vh"` */
   fullHeight?: boolean
   /**
    * A partially expanded state (`true` = half, or a ratio like 0.4): the sheet opens there and dragging the handle
-   * or the content up expands it fully. Where it rests is set by `partialAnchor`. Default: off for a modal sheet,
-   * half for a standalone one (`modal` false), as Compose's `BottomSheet` with its default `SheetState`
+   * or the content up expands it fully; the full sheet reaches up to the top of the screen. Where it rests is set by
+   * `partialAnchor`. Default half, as Compose's `ModalBottomSheet`/`BottomSheet` with their default `SheetState`
+   * (`rememberBottomSheetState`). `false` = no partial state (`skipPartiallyExpanded`); with `max-height="60vh"`
+   * that's the sheet before 2.0.0
    */
   partial?: boolean | number
   /**
    * How `partial` places the partially expanded state. `'screen'`: it shows that share of the screen, and exists
    * only for a sheet taller than that (Compose's legacy rule, `rememberModalBottomSheetState`). `'sheet'`: it shows
    * that share of the sheet, at most that share of the screen, and always exists (Compose's current rule,
-   * `rememberBottomSheetState`). Default `'screen'` for a modal sheet, `'sheet'` for a standalone one
+   * `rememberBottomSheetState`). Default `'sheet'`
    */
   partialAnchor?: 'screen' | 'sheet'
   /**
@@ -136,18 +138,19 @@ const layer = useModalLayer(() => props.modelValue)
 useScrollLock(() => props.modelValue && props.modal && !props.inline)
 const locale = useLocale()
 
-// A standalone sheet has Compose's BottomSheet defaults: a partially expanded state at half the sheet
-const partialValue = computed(() => props.partial ?? !props.modal)
+// Compose's default SheetState: a partially expanded state at half the sheet
+const partialValue = computed(() => props.partial ?? true)
 const ratio = computed(() => {
   const p = partialValue.value
   return p === true ? 0.5 : typeof p === 'number' ? Math.min(1, Math.max(0, p)) : 0
 })
-const anchorRule = computed(() => props.partialAnchor ?? (props.modal ? 'screen' : 'sheet'))
+const anchorRule = computed(() => props.partialAnchor ?? 'sheet')
 // Filling the screen (or the parent, inline), only the top safe area stays clear, like the status bar inset in Compose
+// Compose has no cap of its own: the sheet's anchors span the window (ModalBottomSheet) or the parent (BottomSheet)
 const cap = computed(() => props.maxHeight
   ?? (props.inline
-    ? (ratio.value ? '100%' : props.fullHeight ? '92%' : '60%')
-    : ratio.value ? (props.safeArea ? 'calc(100dvh - var(--m3-safe-top))' : '100dvh') : props.fullHeight ? '92vh' : '60vh'))
+    ? (props.fullHeight ? '92%' : '100%')
+    : props.fullHeight ? '92vh' : props.safeArea ? 'calc(100dvh - var(--m3-safe-top))' : '100dvh'))
 
 const rootEl = ref<HTMLElement>()
 // The height the sheet's anchors are measured in: the window, or its parent when inline (the draggableAnchors'

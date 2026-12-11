@@ -78,6 +78,21 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - Fields: `labelAlignment` / `labelExpandedAlignment` (Compose's label `minimizedAlignment`/`expandedAlignment`) on every field; picker fields (MDatePicker, MDateRangePicker, MTimePicker, MColorPicker) take `variant="filled"` and `labelPosition`; wrapper fields (MAddressField, MMentionField, MMathField, MCronField, MCreditCardInput, MCountrySelect, MTimezoneSelect) pass the field look props on to their inner field
 - `--m3-min-interactive-size` (default 48px; `0px` on a container turns the minimum interactive size off for its subtree, as Compose's LocalMinimumInteractiveComponentSize)
 - `v-carousel-parallax`: Compose's `carouselParallaxScrollEffect` on the items of any scrolling row or column (uncontained multi-aspect carousel): edge masks and parallax translation by aspect ratio, RTL-aware
+- MLabel: Compose's `Label` (a label shown while its content is pressed, dragged or hovered; `persistent`)
+- MBottomSheet as Compose's standalone BottomSheet: `inline`, `partialAnchor`, `maxWidth`, `shadowElevation`
+- `createM3UI({ colorScheme: 'expressive' })`: Compose's `expressiveLightColorScheme` (on-*-container at tone 30, light mode)
+- `createM3UI({ focusRing: 'inset' })`: Compose's inset two-stroke focus ring (secondary / on-secondary, grows on FastSpatial, shrinks on FastEffects), on every component; `v-focus-ring` `innerColor`
+- MButtonGroup item kinds from Compose's ButtonGroupScope: `clickable`, `toggleable`, `custom` (`#custom-item`, `#custom-menu-item`), `weight`, `animateWidth`, `expandedRatio`; `overflowItemState`
+- MTopAppBar / MBottomAppBar: drag the bar to collapse or expand it (Compose's appBarDragModifier, spline fling); `dragResize`
+- Scrollbar per-state colors (`colors` / MScrollable `scrollbarColors`), thumb interaction events and `thumbState`
+- MSnackbarHost + `useSnackbarHost()`: the M3 snackbar anywhere (Compose's SnackbarHost / SnackbarHostState); MScaffold `snackbarHostState`
+- MSplitButton `trailing-action`, `trailing-icon`, `trailing-label`, `trailing-click`, `#leading` / `#trailing` slots
+- `#leading` slot on every field (measured, as Compose's leadingIcon)
+- MAutocomplete `allow-custom` (editable: the typed text is the value)
+- MDialog `dismiss-on-scrim` / `dismiss-on-escape`
+- Picker fields: `dialogTitle`, `displayMode` / `showModeToggle` (date pickers), `fullscreen` / `confirmText` (date range)
+- MListDetail / MSupportingPane: drag-to-resize levitated pane (`levitate-resize`, min/max, `#levitate-handle`), per-pane levitate-when, Compose anchor kinds (`proportion`, `fromStart`, `fromEnd`), pane titles and handle announcements
+- MSlider `change` (on release), `topToBottom`, `#thumb` / `#track`; MMenu `offset`; MTabs `minTabWidth`; MBadge `text` / `#content`; MLoadingIndicator `shapes`; MCheckbox `outlineWidth`; MListItem `longpress` / `longPressLabel`
 
 ### Changed
 - **MCircleProgressBar draws `thickness` in real px** (4px by default, as M3's 4dp), with the ring spanning `size − thickness`: it used to come out at size/100 of the value (1.6px at 40px), so every circular indicator is now thicker. Fixes MPullToRefresh's arrow-variant spinner looking thinner and lighter than its arrow
@@ -143,6 +158,19 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **A field label slides between different expanded and minimized alignments (inside the box and cut into the outlined border, the notch follows it) instead of jumping**
 - **Select options keep 8dp between the check and the text (28px check slot), as menus**
 - **MScrollable / `v-scrollbar` thumb color switches instantly on hover/press**
+- **MBottomSheet: no shadow (Compose has none; `shadow-elevation` brings it back); every sheet has a partial state at half its height and can grow to the top of the screen, as ModalBottomSheet (`:partial="false" max-height="60vh"` restores the old one)**
+- **MButtonGroup: a quick tap or Enter/Space grows the pressed button before it shrinks back; overflow menu rows are plain (no ✓); clickable items are always filled**
+- **Icon toggle buttons morph only with `morph`; standard/outlined icon buttons take the content color their container provides (MToolbar, MBottomAppBar, MAppBar, MCard, MBottomSheet, rail/drawer, search bar, dialog actions), as Compose's LocalContentColor**
+- **MToolbar: with a FAB it scrolls instead of clipping; its shadow fades while collapsing; keyboard focus shows it expanded without changing `expanded`, Escape collapses; a moved hide-on-scroll toolbar can't take focus; floating body grows past 64px with taller content**
+- **App bars with a scroll behavior take the touch: a drag on them moves the bar, not the page**
+- **MDateRangePicker modal / MDateRangePickerModal: full screen by default, close + Save on top, months in a vertical list (no arrows, no year grid); MDateRangePickerInline is 568px tall; a pick doesn't jump the view; the headline wraps**
+- **Date pickers' month grid as Compose's Month: weeks start on the locale's first day, no neighbouring-month days, 48px rows, body-large labels, disabled days at 38%**
+- **Time picker dialog actions spacing as TimePickerDialog; date picker dialog Cancel/OK closer to the corner**
+- **MSplitButton: the trailing arrow is optically centered (1–6px toward the inner side)**
+- **MSlider vertical: minimum at the top, up arrow moves the thumb up (`:top-to-bottom="false"` for the old direction)**
+- **MNavigationDrawer inline: no border and no rounded end corners (RectangleShape)**
+- **MListDetail / MSupportingPane: panes are labelled regions; panes under a levitated pane's scrim are inert; the resize handle is "Pane expansion drag handle" with Compose's split announcements, and tap/Enter follows nextAnchor**
+- **Interactive scrollbar: a track press no longer shows the pressed thumb until it drags**
 
 ### Fixed
 - MFab: a large extended FAB that started collapsed kept its collapsed start padding after expanding, and in right-to-left the padding animated on the wrong side

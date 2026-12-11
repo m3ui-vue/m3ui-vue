@@ -356,14 +356,47 @@ function clampInput() {
   inputMinute.value = pad(m)
 }
 
-// A valid typed value takes effect as it's typed (TimeInputTransformation); blur or OK clamp the rest
-function onTypedHour() {
-  const h = Number(inputHour.value)
-  if (inputHour.value !== '' && Number.isInteger(h) && (props.use24h ? h >= 0 && h <= 23 : h >= 1 && h <= 12)) selectedHour.value = h
+// TimeInputTransformation: digits only, at most 2 (MaxValueForTextField 99); typing into a full field with the
+// caret in it keeps just the new digit. A valid typed value takes effect as it's typed; blur or OK clamp the rest
+function transformInput(e: Event, field: typeof inputHour): { text: string; inserted: boolean } | null {
+  const el = e.target as HTMLInputElement
+  const last = field.value
+  let text = el.value
+  const inserted = text.length > last.length
+  if (text !== '' && !/^\d+$/.test(text)) {
+    field.value = last
+    el.value = last
+    return null
+  }
+  if (last.length === 2 && text.length === 3) {
+    // The digit just typed, wherever the caret was (Compose's isReplacingTwoDigits)
+    const at = (el.selectionStart ?? 3) - 1
+    text = text[at] ?? text.slice(-1)
+  }
+  if (text.length > 2) {
+    field.value = last
+    el.value = last
+    return null
+  }
+  field.value = text
+  if (el.value !== text) el.value = text
+  return { text, inserted }
 }
-function onTypedMinute() {
-  const m = Number(inputMinute.value)
-  if (inputMinute.value !== '' && Number.isInteger(m) && m >= 0 && m <= 59) selectedMinute.value = m
+function onTypedHour(e: Event) {
+  const r = transformInput(e, inputHour)
+  if (!r || r.text === '') return
+  const h = Number(r.text)
+  const valid = props.use24h ? h >= 0 && h <= 23 : h >= 1 && h <= 12
+  if (!valid) return
+  selectedHour.value = h
+  // Two digits, or a 12-hour first digit that no second one could follow (2–9), move on to the minute
+  if (r.text.length === 2 || (r.inserted && !props.use24h && h >= 2 && h <= 9)) nextTick(() => inputMinuteEl.value?.focus())
+}
+function onTypedMinute(e: Event) {
+  const r = transformInput(e, inputMinute)
+  if (!r || r.text === '') return
+  const m = Number(r.text)
+  if (m >= 0 && m <= 59) selectedMinute.value = m
 }
 // ImeAction.Next on the hour field
 function hourEnter() {
@@ -528,10 +561,9 @@ function confirm() {
         <div class="flex flex-col" :style="{ width: `${inputW}px` }">
           <input
             ref="inputHourEl"
-            v-model="inputHour"
+            :value="inputHour"
             type="text"
             inputmode="numeric"
-            maxlength="2"
             :aria-labelledby="`${uid}-h`"
             class="w-full text-center outline-none transition-colors"
             :class="inputClass"
@@ -551,10 +583,9 @@ function confirm() {
         <div class="flex flex-col" :style="{ width: `${inputW}px` }">
           <input
             ref="inputMinuteEl"
-            v-model="inputMinute"
+            :value="inputMinute"
             type="text"
             inputmode="numeric"
-            maxlength="2"
             :aria-labelledby="`${uid}-m`"
             class="w-full text-center outline-none transition-colors"
             :class="inputClass"

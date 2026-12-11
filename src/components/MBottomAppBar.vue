@@ -11,6 +11,7 @@
  */
 import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { FAST_SPATIAL } from '../composables/_useSpring'
+import { useAppBarDrag } from '../composables/_useAppBarDrag'
 
 const props = withDefaults(defineProps<{
   /** M3 Expressive's FlexibleBottomAppBar: 64px instead of 80px, 16px side padding, no FAB slot */
@@ -32,8 +33,15 @@ const props = withDefaults(defineProps<{
    * page draws under them (viewport-fit=cover, Capacitor). Turn it off for a bar that doesn't sit at the bottom of the screen
    */
   safeArea?: boolean
+  /**
+   * With `exit-always`, dragging the bar itself down collapses it and up brings it back, then flings and snaps it as
+   * a scroll does: Compose's `appBarDragModifier`. The bar claims the gesture (a drag that starts on it doesn't
+   * scroll the page). Set false to turn it off
+   */
+  dragResize?: boolean
 }>(), {
   safeArea: true,
+  dragResize: true,
   flexible: false,
   color: 'surface',
   scrollBehavior: 'pinned',
@@ -119,10 +127,11 @@ function onTouchEnd() {
 }
 
 // settleAppBarBottom: a bar left half-way snaps to whichever end is closer, on the FastSpatial spring
-function settle() {
-  if (touching) return
+function settle(force = false) {
+  if (!force && (touching || drag.busy() || raf)) return
   const lim = limit()
   if (!lim || offset === 0 || offset === lim) return
+  stopSnap()
   snapTarget = offset / lim < 0.5 ? 0 : lim
   last = performance.now()
   raf = requestAnimationFrame(frame)
@@ -149,6 +158,30 @@ function frame(now: number) {
   write()
   raf = requestAnimationFrame(frame)
 }
+
+// appBarDragModifier: heightOffset -= the finger's delta (down collapses), then settleAppBarBottom. Compose hands
+// the drag's raw velocity to settleAppBarBottom, whose fling adds it to heightOffset: a fling down would reopen the
+// bar the drag was closing. Here the fling keeps the drag's direction
+const dragOn = computed(() => props.dragResize && props.scrollBehavior === 'exit-always')
+const drag = useAppBarDrag({
+  el: outerEl,
+  enabled: () => dragOn.value && !!target,
+  fraction: () => {
+    const lim = limit()
+    return !lim || offset === 0 ? 0 : offset / lim
+  },
+  drag: (delta) => {
+    const before = offset
+    offset = Math.min(0, Math.max(limit(), offset - delta))
+    write()
+    return before - offset
+  },
+  start: () => {
+    clearTimeout(settleTimer)
+    stopSnap()
+  },
+  snap: () => settle(true),
+})
 
 function resolveTarget(): HTMLElement | Window | null {
   if (typeof window === 'undefined') return null
@@ -178,6 +211,7 @@ function detach() {
   target = null
   clearTimeout(settleTimer)
   stopSnap()
+  drag.stop()
   offset = 0
   write()
 }
@@ -188,7 +222,7 @@ watch(() => [props.scrollBehavior, props.scrollTarget], attach)
 </script>
 
 <template>
-  <div ref="outerEl" class="w-full shrink-0 overflow-hidden" :class="colorClass">
+  <div ref="outerEl" class="w-full shrink-0 overflow-hidden" :class="[colorClass, dragOn ? 'touch-none' : '']">
     <!-- Bottom safe area (windowInsets) below the bar's own height, which stays fixed while it collapses -->
     <div ref="innerEl" :class="safeArea ? 'pb-(--m3-safe-bottom) ps-(--m3-safe-start) pe-(--m3-safe-end)' : ''">
       <!-- Standard: ContentPadding 4dp start/top/end (16dp minus the icon buttons' touch target).

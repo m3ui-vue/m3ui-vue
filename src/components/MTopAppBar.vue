@@ -18,6 +18,7 @@ import MIconButton from './MIconButton.vue'
 import { useLocale } from '../composables/useLocale'
 import { DEFAULT_EFFECTS } from '../composables/_useSpring'
 import { cubicBezier } from '../composables/motion'
+import { useAppBarDrag } from '../composables/_useAppBarDrag'
 
 const props = withDefaults(defineProps<{
   /** App bar title */
@@ -75,7 +76,13 @@ const props = withDefaults(defineProps<{
    * single-row bar's height. Default: the variant's (64, 112, 152; flexible 112/136, 120/152)
    */
   expandedHeight?: number
-}>(), { variant: 'small', flexible: false, titleAlignment: 'start', scrollTarget: null, safeArea: true })
+  /**
+   * With an `enter-always` or `exit-until-collapsed` scroll behavior, dragging the bar itself collapses or expands
+   * it (hides or shows a single-row bar), then flings and snaps it as a scroll does: Compose's `appBarDragModifier`.
+   * The bar claims the gesture (a drag that starts on it doesn't scroll the page). Set false to turn it off
+   */
+  dragResize?: boolean
+}>(), { variant: 'small', flexible: false, titleAlignment: 'start', scrollTarget: null, safeArea: true, dragResize: true })
 
 defineEmits<{ navigation: [] }>()
 
@@ -124,6 +131,7 @@ const titleBottomGap = computed(() => {
 // natively, so instead the bar is sticky over the content and, as it shrinks, its bottom margin grows by the
 // same amount: it keeps taking its expanded height in the layout, and its bottom edge stays on the content's
 // top edge, one-to-one with the finger.
+const dragOn = computed(() => props.dragResize && !!props.scrollBehavior && props.scrollBehavior !== 'pinned')
 const overlay = computed(() => props.scrollBehavior === 'enter-always' || props.scrollBehavior === 'exit-until-collapsed')
 const limit = () => -(twoRow.value ? expandedH.value - collapsedH.value : expandedH.value)
 
@@ -153,6 +161,8 @@ let reverse = false
 // Chrome's scroll anchoring answers the list growing into the bar's room by moving scrollTop, which moves the bar
 // again: off on a reversed list while it's followed (its content is anchored to its bottom anyway)
 let savedAnchor: string | null = null
+// The content's distance from its start at the last scroll event (exit-until-collapsed)
+let lastDistance = 0
 
 // TopTitleAlphaEasing = CubicBezierEasing(.8, 0, .8, .15); the container lerps on FastOutLinearInEasing
 const topTitleAlpha = cubicBezier(0.8, 0, 0.8, 0.15)
@@ -212,8 +222,13 @@ function onScroll() {
   // SingleRowTopAppBar: the scrolled color as soon as content sits under the bar (overlappedFraction)
   scrolled.value = y > 0
   if (props.scrollBehavior === 'exit-until-collapsed') {
-    // Collapses with the content and expands only as the content comes back to its top
-    offset = Math.max(limit(), -y)
+    // Collapses with the content (exitUntilCollapsed's pre-scroll) and expands only as the content comes back to its
+    // top (its post-scroll). A bar dragged open in the middle of the content stays open until the content scrolls on
+    const dd = y - lastDistance
+    lastDistance = y
+    const lim = limit()
+    if (dd > 0) offset = Math.max(lim, offset - dd)
+    offset = Math.max(offset, Math.max(lim, -y))
     write()
     // Our own snap scrolls the content too: that mustn't restart the settle
     if (!raf) scheduleSettle()
@@ -231,26 +246,40 @@ function setScroll(y: number) {
   const top = reverse ? -y : y
   if (target instanceof Window) target.scrollTo({ top, behavior: 'instant' })
   else if (target) target.scrollTop = top
-  onScroll()
+}
+
+// Moves the bar to an offset (a drag, a fling, a snap) and returns where it got. exit-until-collapsed keeps the
+// bar's bottom edge on the content's top: while the two move together near the top (or the bar would collapse past
+// the content's top and open a gap), the content scrolls with the bar, as Compose's content moves with the bar's
+// height. A bar dragged open further down the content just covers more of it, as enter-always's does
+function moveTo(v: number) {
+  v = Math.min(0, Math.max(limit(), v))
+  if (props.scrollBehavior === 'exit-until-collapsed') {
+    const y = Math.abs(clampedScroll())
+    if (v < -y || (y > 0 && Math.abs(offset + y) < 1)) {
+      setScroll(Math.abs(v))
+      lastScroll = clampedScroll()
+      lastDistance = Math.abs(lastScroll)
+      scrolled.value = lastDistance > 0
+      // Content too short to scroll that far: the bar stops at its top
+      v = Math.max(v, -lastDistance)
+    }
+  }
+  offset = v
+  write()
+  return v
 }
 
 // settleAppBar: a bar left half-way snaps to the closer end (TopAppBarDefaults.snapAnimationSpec, DefaultEffects).
 // exit-until-collapsed's bar follows the scroll position here, so the snap scrolls the content by what the bar
 // still has to move: the bar ends up fully open or collapsed with the content's top right under it, as in Compose
 // (where the content moves with the bar's height)
-function settle() {
-  if (touching) return
+function settle(force = false) {
+  if (!force && (touching || drag.busy() || raf)) return
   const lim = limit()
   if (offset === 0 || offset === lim) return
   const end = offset / lim < 0.5 ? 0 : lim
-  if (props.scrollBehavior === 'exit-until-collapsed') {
-    springTo(Math.abs(offset), Math.abs(end), setScroll)
-  } else {
-    springTo(offset, end, (v) => {
-      offset = v
-      write()
-    })
-  }
+  springTo(offset, end, moveTo)
 }
 
 function springTo(from: number, to: number, apply: (v: number) => void) {
@@ -292,6 +321,22 @@ function onTouchStart() {
   clearTimeout(settleTimer)
   stopSnap()
 }
+
+// appBarDragModifier: the bar's own drag moves heightOffset by the finger's delta, then settleAppBar
+const drag = useAppBarDrag({
+  el: barEl,
+  enabled: () => dragOn.value && !!target,
+  fraction: () => (offset === 0 ? 0 : offset / limit()),
+  drag: (delta) => {
+    const before = offset
+    return moveTo(offset + delta) - before
+  },
+  start: () => {
+    clearTimeout(settleTimer)
+    stopSnap()
+  },
+  snap: () => settle(true),
+})
 function onTouchEnd() {
   touching = false
   scheduleSettle()
@@ -317,6 +362,9 @@ function attach() {
     ;(target as HTMLElement).style.overflowAnchor = 'none'
   }
   lastScroll = clampedScroll()
+  lastDistance = Math.abs(lastScroll)
+  // Content already scrolled: the bar starts as collapsed as it would have scrolled there
+  if (props.scrollBehavior === 'exit-until-collapsed') offset = Math.max(limit(), -lastDistance)
   target.addEventListener('scroll', onScroll, { passive: true })
   if (props.scrollBehavior !== 'pinned') {
     target.addEventListener('touchstart', onTouchStart, { passive: true })
@@ -342,6 +390,7 @@ function detach() {
   target = null
   clearTimeout(settleTimer)
   stopSnap()
+  drag.stop()
   offset = 0
   scrolled.value = false
   write()
@@ -386,6 +435,8 @@ const titleInset = computed(() => (props.navigationIcon || slots.navigation ? ''
       // Clipped only while it can shrink, so nothing that overflows a static bar today gets cut
       scrollBehavior ? 'overflow-hidden' : '',
       overlay ? 'sticky top-0 z-10' : '',
+      // The bar's own drag is along the page's scroll axis: it takes the touch whole
+      dragOn ? 'touch-none' : '',
       safeArea ? 'pt-(--m3-safe-top) ps-(--m3-safe-start) pe-(--m3-safe-end)' : '',
     ]"
   >

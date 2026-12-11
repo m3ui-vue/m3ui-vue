@@ -13,7 +13,7 @@
  * @slot value Replaces the value text; receives `{ value, displayValue, formatted, fraction, color, range }`
  * @slot label Replaces the label under the value (or above a bar)
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useLocale } from '../composables/useLocale'
 import { schemeSpring, useSpring } from '../composables/_useSpring'
 import { isRtl, useDocumentRtl } from '../composables/_rtl'
@@ -79,8 +79,13 @@ const props = withDefaults(
     locale?: string
     /** What it measures: shown under the value (above a bar) and the meter's accessible name */
     label?: string
-    /** Circular: the diameter in px (default 200). linear: the bar's length (default 240). signal: the height (default 24) */
-    size?: number
+    /** Keep `label` as the accessible name only, without showing it */
+    hideLabel?: boolean
+    /**
+     * Circular: the diameter in px (default 200). linear: the bar's length (default 240). signal: the height
+     * (default 24). `'fill'` (circular, linear): as wide as its container (a vertical bar: as tall; give it a height)
+     */
+    size?: number | 'fill'
     /** Stroke width of the indicator and the track, px. Default 7% of the size (circular, at least 4) or 12 (linear); about half that when `wavy` */
     thickness?: number
     /** Space between the indicator, the track and range segments, px (TrackActiveSpace: 4dp) */
@@ -89,8 +94,10 @@ const props = withDefaults(
     stopSize?: number
     /** Draw the filled indicator as M3 Expressive's wave */
     wavy?: boolean
-    /** wavy: length of one wave, px. Default 4.5 times the thickness (at least 20); the wave's height is 0.6 of the thickness */
+    /** wavy: length of one wave, px. Default 4.5 times the thickness (at least 20) */
     wavelength?: number
+    /** wavy: how far the wave swings from the track's center line, px. Default 0.6 of the thickness (at least 2) */
+    amplitude?: number
     /** signal: how many bars */
     bars?: number
     /** Spring to new values; false (or the system's reduced motion) jumps */
@@ -123,9 +130,17 @@ const lang = computed(() => props.locale ?? t.lang)
 const isCircular = computed(() => props.variant === 'arc' || props.variant === 'semicircle' || props.variant === 'full')
 const isLinear = computed(() => props.variant === 'linear')
 const isSignal = computed(() => props.variant === 'signal')
+const labelShown = computed(() => !!props.label && !props.hideLabel)
 const vertical = computed(() => isLinear.value && props.orientation === 'vertical')
 
-const S = computed(() => props.size ?? (isCircular.value ? 200 : isSignal.value ? 24 : 240))
+// `size="fill"` (circular, linear): the diameter or the bar's length follows the root's own box, measured with a ResizeObserver
+const fill = computed(() => props.size === 'fill' && (isLinear.value || isCircular.value))
+const measured = ref(0)
+const S = computed(() => {
+  if (typeof props.size === 'number') return props.size
+  if (fill.value && measured.value > 0) return measured.value
+  return isCircular.value ? 200 : isSignal.value ? 24 : 240
+})
 // A wave reads as a wave on a thinner stroke (M3's is 4dp with a 3dp amplitude), so wavy defaults thinner
 const th = computed(() =>
   props.thickness ??
@@ -133,7 +148,7 @@ const th = computed(() =>
 )
 const hasFill = computed(() => props.indicator !== 'needle' || !isCircular.value)
 const hasNeedle = computed(() => isCircular.value && props.indicator !== 'fill')
-const amp = computed(() => (props.wavy && hasFill.value ? Math.max(2, Math.round(th.value * 0.6)) : 0))
+const amp = computed(() => (props.wavy && hasFill.value ? Math.max(0, props.amplitude ?? Math.max(2, Math.round(th.value * 0.6))) : 0))
 const wavelength = computed(() => props.wavelength ?? Math.max(20, Math.round(th.value * 4.5)))
 
 // ── Value and its spring ──────────────────────────────────────────────────
@@ -240,7 +255,7 @@ const box = computed(() => {
       add(p.x + hw, p.y + labelFont.value / 2 + 2)
     }
   }
-  const textH = valueVisible.value || props.label ? valueFont.value * 1.15 + (props.label ? 20 : 0) : 0
+  const textH = valueVisible.value || labelShown.value ? valueFont.value * 1.15 + (labelShown.value ? 20 : 0) : 0
   if (hasNeedle.value) { add(cx - hub, cy - hub); add(cx + hub, cy + hub + (textH ? 6 + textH : 0)) }
   else if (anchor.value === 'above') add(cx, cy + th.value / 2)
   const x0 = Math.floor(Math.min(...xs)) - 1, y0 = Math.floor(Math.min(...ys)) - 1
@@ -262,6 +277,19 @@ const docRtl = useDocumentRtl()
 const rootEl = ref<HTMLElement | null>(null)
 const mounted = ref(false)
 onMounted(() => { mounted.value = true })
+let observer: ResizeObserver | undefined
+watch([fill, rootEl], ([on, el]) => {
+  observer?.disconnect()
+  observer = undefined
+  if (!on || !el || typeof ResizeObserver === 'undefined') return
+  observer = new ResizeObserver(([entry]) => {
+    if (!entry) return
+    const box = entry.contentRect
+    measured.value = Math.round(vertical.value ? box.height : box.width)
+  })
+  observer.observe(el)
+}, { immediate: true })
+onBeforeUnmount(() => observer?.disconnect())
 const rtl = computed(() => {
   void docRtl.value
   return mounted.value ? isRtl(rootEl.value) : docRtl.value
@@ -401,7 +429,7 @@ const slotProps = computed(() => ({
   <div
     ref="rootEl"
     class="m3-gauge"
-    :class="[`m3-gauge-${variant}`, vertical && 'm3-gauge-vertical']"
+    :class="[`m3-gauge-${variant}`, vertical && 'm3-gauge-vertical', fill && 'm3-gauge-fill-size']"
     role="meter"
     :aria-valuenow="clampedValue"
     :aria-valuemin="min"
@@ -435,21 +463,21 @@ const slotProps = computed(() => ({
         </g>
       </svg>
       <div
-        v-if="valueVisible || label || $slots.value || $slots.label"
+        v-if="valueVisible || labelShown || $slots.value || $slots.label"
         class="pointer-events-none absolute flex flex-col items-center text-center whitespace-nowrap"
         :style="overlayStyle"
       >
         <span v-if="valueVisible || $slots.value" data-gauge-value class="leading-none font-medium text-on-surface tabular-nums" :style="{ fontSize: `${valueFont}px` }">
           <slot name="value" v-bind="slotProps">{{ formatted }}<span v-if="unitShown" class="ms-0.5 text-on-surface-variant" :style="{ fontSize: `${Math.max(12, Math.round(valueFont * 0.45))}px` }">{{ unitShown }}</span></slot>
         </span>
-        <span v-if="label || $slots.label" class="mt-1 text-label-large text-on-surface-variant"><slot name="label">{{ label }}</slot></span>
+        <span v-if="labelShown || $slots.label" class="mt-1 text-label-large text-on-surface-variant"><slot name="label">{{ label }}</slot></span>
       </div>
     </template>
 
     <!-- ── Linear: bar, thermometer ──────────────────────────────────────── -->
     <template v-else-if="isLinear">
-      <div v-if="!vertical && (label || $slots.label || valueVisible || $slots.value)" class="mb-1 flex items-baseline justify-between gap-4">
-        <span class="text-label-large text-on-surface-variant"><slot name="label">{{ label }}</slot></span>
+      <div v-if="!vertical && (labelShown || $slots.label || valueVisible || $slots.value)" class="mb-1 flex items-baseline justify-between gap-4">
+        <span class="text-label-large text-on-surface-variant"><slot name="label">{{ labelShown ? label : "" }}</slot></span>
         <span v-if="valueVisible || $slots.value" data-gauge-value class="text-title-medium font-medium text-on-surface tabular-nums">
           <slot name="value" v-bind="slotProps">{{ formatted }}<span v-if="unitShown" class="ms-0.5 text-body-medium text-on-surface-variant">{{ unitShown }}</span></slot>
         </span>
@@ -480,7 +508,7 @@ const slotProps = computed(() => ({
           class="fill-on-surface-variant tabular-nums" :style="{ fontSize: `${labelFont}px`, fontFamily: 'var(--font-sans, Roboto, sans-serif)' }"
         >{{ l.text }}</text>
       </svg>
-      <span v-if="vertical && (label || $slots.label)" class="mt-2 text-label-large text-on-surface-variant"><slot name="label">{{ label }}</slot></span>
+      <span v-if="vertical && (labelShown || $slots.label)" class="mt-2 text-label-large text-on-surface-variant"><slot name="label">{{ label }}</slot></span>
     </template>
 
     <!-- ── Signal bars ───────────────────────────────────────────────────── -->
@@ -495,7 +523,7 @@ const slotProps = computed(() => ({
       <span v-if="valueVisible || $slots.value" data-gauge-value class="text-label-large text-on-surface tabular-nums">
         <slot name="value" v-bind="slotProps">{{ formatted }}<span v-if="unitShown" class="ms-0.5 text-on-surface-variant">{{ unitShown }}</span></slot>
       </span>
-      <span v-if="label || $slots.label" class="text-label-large text-on-surface-variant"><slot name="label">{{ label }}</slot></span>
+      <span v-if="labelShown || $slots.label" class="text-label-large text-on-surface-variant"><slot name="label">{{ label }}</slot></span>
     </template>
   </div>
 </template>
@@ -510,6 +538,17 @@ const slotProps = computed(() => ({
   }
   .m3-gauge-vertical {
     align-items: center;
+  }
+  /* size="fill": the root spans its container (measured for the bar's length); min-width 0 lets it shrink in flex */
+  .m3-gauge-fill-size {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+  }
+  .m3-gauge-fill-size.m3-gauge-vertical {
+    width: auto;
+    height: 100%;
+    min-height: 0;
   }
   .m3-gauge-signal {
     flex-direction: row;

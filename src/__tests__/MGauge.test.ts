@@ -209,3 +209,61 @@ describe('MGauge', () => {
     expect(l.get('[data-gauge-piece="active"]').attributes('d')).toContain('Q')
   })
 })
+
+// A linear gauge had a fixed px length (240 or `size`), so it couldn't follow a card's width: size="fill" measures
+describe('MGauge size="fill"', () => {
+  it('draws a linear bar as long as its container is wide (and follows resizes)', async () => {
+    let report: ResizeObserverCallback = () => {}
+    vi.stubGlobal('ResizeObserver', class { constructor(cb: ResizeObserverCallback) { report = cb } observe() {} disconnect() {} })
+    const w = mount(MGauge, { props: { value: 40, variant: 'linear', size: 'fill' } })
+    await nextTick()
+    expect(w.classes()).toContain('m3-gauge-fill-size')
+    report([{ contentRect: { width: 150, height: 20 } } as ResizeObserverEntry], {} as ResizeObserver)
+    await nextTick()
+    expect(w.find('svg').attributes('width')).toBe('150')
+    report([{ contentRect: { width: 310, height: 20 } } as ResizeObserverEntry], {} as ResizeObserver)
+    await nextTick()
+    expect(w.find('svg').attributes('width')).toBe('310')
+    w.unmount()
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('MGauge size="fill" circular', () => {
+  it('takes its container\'s width as the diameter', async () => {
+    let report: ResizeObserverCallback = () => {}
+    vi.stubGlobal('ResizeObserver', class { constructor(cb: ResizeObserverCallback) { report = cb } observe() {} disconnect() {} })
+    const w = mount(MGauge, { props: { value: 40, variant: 'arc', size: 'fill' } })
+    await nextTick()
+    report([{ contentRect: { width: 132, height: 132 } } as ResizeObserverEntry], {} as ResizeObserver)
+    await nextTick()
+    expect(Number(w.find('svg').attributes('width'))).toBeLessThanOrEqual(132)
+    expect(w.find('svg').attributes('viewBox')).toBeTruthy()
+    const before = w.find('svg').attributes('width')
+    report([{ contentRect: { width: 180, height: 180 } } as ResizeObserverEntry], {} as ResizeObserver)
+    await nextTick()
+    expect(w.find('svg').attributes('width')).not.toBe(before)
+    w.unmount()
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('MGauge hideLabel', () => {
+  it('keeps the label as the accessible name without showing it', () => {
+    for (const variant of ['arc', 'linear'] as const) {
+      const w = mount(MGauge, { props: { value: 3, max: 11, variant, label: 'UV index', hideLabel: true } })
+      expect(w.attributes('aria-label')).toBe('UV index')
+      expect(w.text()).not.toContain('UV index')
+      w.unmount()
+    }
+  })
+})
+
+describe('MGauge amplitude', () => {
+  it('sets how far a wavy fill swings (concentric rings need a smaller one)', () => {
+    const paths = (amplitude?: number) => mount(MGauge, { props: { value: 60, variant: 'full', wavy: true, thickness: 10, size: 200, amplitude } })
+      .findAll('path.m3-gauge-stroke').map((p) => p.attributes('d')).join('|')
+    expect(paths(2)).not.toBe(paths())
+    expect(paths(6)).toBe(paths())
+  })
+})

@@ -61,7 +61,8 @@ const FLING_FRICTION = 4
 
 export function usePaneResize(o: {
   /** The resized pane */
-  pane: Ref<HTMLElement | undefined>
+  /** The resized pane (it may change: the first or the second of whichever two panes are shown) */
+  pane: Readonly<Ref<HTMLElement | undefined>>
   /** The handle (separator) */
   handle: Ref<HTMLElement | undefined>
   /** resizable && two panes */
@@ -151,6 +152,19 @@ export function usePaneResize(o: {
     settled()
   }
   watch([() => o.enabled(), o.width, () => o.initial(), () => JSON.stringify(anchor.value), () => JSON.stringify(anchors())], apply, { flush: 'post' })
+  // Another pane resized: the previous one gets its layout width back
+  watch(
+    () => o.pane.value,
+    (el, old) => {
+      if (old === el) return
+      if (old) {
+        if (owned) old.style.width = ''
+        owned = false
+      }
+      apply()
+    },
+    { flush: 'post' },
+  )
 
   onMounted(() => {
     const key = o.storageKey()

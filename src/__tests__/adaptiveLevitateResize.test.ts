@@ -201,19 +201,27 @@ describe("levitating with two panes (levitateWhen 'always')", () => {
     await settle()
     const list = paneOf(w, 'list')
     const detail = paneOf(w, 'detail')
-    // Not the current destination: hidden, the list takes the whole row, no pane resize handle
+    // Not the current destination: hidden. The extra pane takes its partition, and the expansion handle sits
+    // between the two panes shown (list and extra), the list at the room the extra pane leaves
     expect(detail.classList.contains('hidden')).toBe(true)
     expect(detail.hasAttribute('inert')).toBe(true)
-    expect(list.className).toContain('flex-1')
-    expect(list.style.width).toBe('')
-    expect(w.find('[role="separator"]').exists()).toBe(false)
+    const handle = w.find('[role="separator"]').element as HTMLElement
+    expect(handle.previousElementSibling).toBe(list)
+    expect(list.style.width).toBe('616px')
+    expect(paneOf(w, 'ex').className).toContain('flex-1')
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+    await settle()
+    expect(list.style.width).toBe('976px')
+    expect(paneOf(w, 'ex').hasAttribute('inert')).toBe(true)
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+    await settle()
+    expect(list.style.width).toBe('0px')
 
     await w.setProps({ showDetail: true })
     await settle()
     expect(w.find('.detail').text()).toBe('true')
     expect(detail.style.width).toBe('360px')
     expect(Number(detail.style.zIndex)).toBeGreaterThan(200)
-    expect(list.className).toContain('flex-1')
     expect(list.hasAttribute('inert')).toBe(true)
     // Narrowing keeps it levitated, as one pane
     await resize(700)

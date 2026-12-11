@@ -10,7 +10,7 @@
  *
  * @slot main The main content
  * @slot supporting Content that supports the main pane: related items, a summary, details, tools. `levitated` is true while it floats over the main pane
- * @slot extra An optional third pane, shown while `showExtra` is true: beside the other two from 1200px, in the supporting pane's place from 840px, alone below that (or floating over the others with `extra-adapt="levitate"`). close() hides it
+ * @slot extra An optional third pane, always beside the other two from 1200px (Compose expands it whenever a partition is free), and while `showExtra` is true: in the supporting pane's place from 840px, alone below that (or floating over the others with `extra-adapt="levitate"`). close() hides it
  * @slot levitate-handle The look of a resizable levitated pane's drag handle (default: a 32×4px pill), `state` is 'default', 'dragged', 'expanded' or 'collapsed'
  * @event update:open Emitted when the sheet or levitated pane is dismissed, or closed because both panes fit again
  * @event update:showExtra Emitted with false when the extra slot calls close(), or a levitated extra pane is dismissed (scrim, Escape)
@@ -45,13 +45,13 @@ const props = withDefaults(defineProps<{
   open?: boolean
   /** With `singlePane="sheet"`: the sheet's title. */
   sheetTitle?: string
-  /** Whether the extra pane (`#extra`) is open. It takes the supporting pane's place with two panes, and the whole space with one. */
+  /** Whether the extra pane (`#extra`) is open (the current destination). It takes the supporting pane's place with two panes, and the whole space with one. From 1200px it's always shown. */
   showExtra?: boolean
   /** Extra pane width when it sits beside the others. Defaults to M3's 360px (412px from the large width class). */
   extraWidth?: string
   /** Supporting pane width in the two-pane layout. Defaults to M3's 360px (412px from the large width class). */
   supportingWidth?: string
-  /** Two panes: a drag handle between them resizes the supporting pane, settling to the closest of `anchors`. */
+  /** With exactly two panes shown, a drag handle between them resizes the one at the end (the supporting pane, or the extra pane in its place), settling to the closest of `anchors`. No handle with three. */
   resizable?: boolean
   /** Supporting pane widths the resize settles to: px numbers or `'NN%'` of the space. 0 hides the supporting pane, `'100%'` the main one. Or Compose's anchor kinds, handle positions from the start edge (where the main pane ends): `{ proportion: 0.7 }` of the width, `{ fromStart: 600 }` / `{ fromEnd: 360 }` px (`PaneExpansionAnchor.Proportion`, `Offset.fromStart` / `fromEnd`). Defaults to `[0, 360, 412, '50%', '100%']`. */
   anchors?: PaneAnchor[]
@@ -116,34 +116,43 @@ const extraInLayer = computed(() => extraCan.value && props.extraAdapt === 'levi
 // others the supporting pane gives way (SupportingPaneScaffold's Hide adapt strategy); with one
 // pane it takes the whole space.
 const extraOpen = computed(() => props.showExtra && !!slots.extra)
-// A supporting pane that can only levitate leaves its partition to the extra pane (calculateThreePaneScaffoldValue
-// expands panes by priority while partitions remain); the main pane takes the room left
+// calculateThreePaneScaffoldValue expands panes by priority while partitions remain: with three partitions the
+// extra pane is always expanded beside main and supporting; with two, while it's the current destination (the
+// supporting pane gives way), or in the partition a supporting pane that can only levitate leaves. The main pane
+// takes the room left.
 const extraInRow = computed(() =>
-  !!slots.extra && partitions.value > 1 && !extraInLayer.value && (props.showExtra || inLayer.value),
+  !!slots.extra && partitions.value > 1 && !extraInLayer.value &&
+    (props.showExtra || inLayer.value || partitions.value === 3),
 )
 const supportingOut = computed(() => extraInRow.value && partitions.value === 2)
 const extraW = computed(() => props.extraWidth ?? preferred.value)
-const rowWidth = computed(() => {
-  if (!extraInRow.value) return rootWidth.value
-  const w = /^[\d.]+px$/.test(extraW.value) ? parseFloat(extraW.value) : 360
-  return Math.max(0, rootWidth.value - w - 24)
+// Pane expansion applies when exactly two panes are expanded (ThreePaneScaffold: `expandedPanes.size == 2`), the
+// handle between them: main and supporting, or main and extra (the supporting pane gave way or levitates). The
+// pane at the end is resized. Three panes: no handle.
+const supportingInRow = computed(() => twoPane.value && !inLayer.value && !supportingOut.value)
+const endPane = computed<'supporting' | 'extra' | null>(() => {
+  if (!twoPane.value) return null
+  if (supportingInRow.value && extraInRow.value) return null
+  return supportingInRow.value ? 'supporting' : extraInRow.value ? 'extra' : null
 })
-const resizing = computed(() => props.resizable && twoPane.value && !supportingOut.value && !inLayer.value)
+const resizing = computed(() => props.resizable && !!endPane.value)
 const supportingEl = ref<HTMLElement>()
+const extraRowEl = ref<HTMLElement>()
 const handleEl = ref<HTMLElement>()
 const t = useLocale()
 const resize = usePaneResize({
-  pane: supportingEl,
+  pane: computed(() => (endPane.value === 'extra' ? extraRowEl.value : supportingEl.value)),
   handle: handleEl,
   enabled: () => resizing.value,
   side: 'end',
-  width: rowWidth,
+  width: rootWidth,
   anchors: () => props.anchors,
-  initial: () => width.value,
+  initial: () => (endPane.value === 'extra' ? extraW.value : width.value),
   storageKey: () => props.resizeKey,
   onChange: (a) => emit('resize', a),
 })
-const supportingCollapsed = computed(() => resizing.value && resize.collapsed.value === 'pane')
+const supportingCollapsed = computed(() => resizing.value && endPane.value === 'supporting' && resize.collapsed.value === 'pane')
+const extraCollapsed = computed(() => resizing.value && endPane.value === 'extra' && resize.collapsed.value === 'pane')
 const mainCollapsed = computed(() => resizing.value && resize.collapsed.value === 'other')
 // The handle's touch target: 48dp centered on it, shifted inward when it sits at an edge of the layout
 // (ThreePaneScaffold's measureAndPlaceDragHandleIfNeeded keeps the whole 48dp inside)
@@ -189,7 +198,7 @@ const mainInert = computed(() => mainCollapsed.value || scrollLocked.value || (!
 const supInert = computed(() =>
   supportingCollapsed.value || supportingOut.value || scrollLocked.value || (!twoPane.value && extraReplaces.value),
 )
-const extraRowInert = computed(() => scrollLocked.value || !(twoPane.value ? extraInRow.value : extraOpen.value))
+const extraRowInert = computed(() => scrollLocked.value || extraCollapsed.value || !(twoPane.value ? extraInRow.value : extraOpen.value))
 
 // Drag to resize (DragToResizeState), one state per levitated pane like one per AdaptStrategy.Levitate
 const resizeOptions = (pane: typeof supFloatEl, active: () => boolean) => ({
@@ -278,17 +287,16 @@ watch(twoPane, (two) => {
       <slot name="supporting" :two-pane="false" :levitated="false" />
     </MBottomSheet>
     <template v-if="$slots.extra">
-      <!-- With resizing the root has no gap: the handle is the first spacer, this the second -->
-      <div v-if="extraInRow && resizing" class="w-6 shrink-0" aria-hidden="true" />
       <div
         v-if="!extraInLayer"
+        ref="extraRowEl"
         v-show="twoPane ? extraInRow : extraOpen"
-        :class="twoPane ? 'min-h-0 shrink-0 overflow-auto' : 'shrink-0'"
-        :style="extraInRow ? { width: extraW } : undefined"
+        :class="twoPane ? ['min-h-0 shrink-0 overflow-auto', extraCollapsed && 'invisible'] : 'shrink-0'"
+        :style="extraInRow && !(resizing && endPane === 'extra') ? { width: extraW } : undefined"
         :role="extraRowInert ? undefined : 'region'"
         :aria-label="extraRowInert ? undefined : t.paneTertiary"
-        :inert="scrollLocked || undefined"
-        :aria-hidden="scrollLocked || undefined"
+        :inert="extraCollapsed || scrollLocked || undefined"
+        :aria-hidden="extraCollapsed || scrollLocked || undefined"
       >
         <slot name="extra" :two-pane="twoPane" :close="closeExtra" :levitated="false" />
       </div>

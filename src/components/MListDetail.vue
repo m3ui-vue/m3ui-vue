@@ -12,7 +12,7 @@
  *
  * @slot list The list pane. Scrolls on its own and keeps its scroll position while the detail is open
  * @slot detail The detail pane. back() returns to the list; show a back button only when !twoPane. `levitated` is true while it floats over the list
- * @slot extra An optional third pane with supplementary content (a task list, a mini calendar…), shown while `showExtra` is true: beside the other two from 1200px, beside the detail from 840px, alone below that (or floating over the others with `extra-adapt="levitate"`). close() hides it
+ * @slot extra An optional third pane with supplementary content (a task list, a mini calendar…), always beside the other two from 1200px (Compose expands it whenever a partition is free), and while `showExtra` is true: beside the detail from 840px, alone below that (or floating over the others with `extra-adapt="levitate"`). close() hides it
  * @slot levitate-handle The look of a resizable levitated pane's drag handle (default: a 32×4px pill), `state` is 'default', 'dragged', 'expanded' or 'collapsed'
  * @event update:showDetail Emitted with false when the detail slot calls back(), or a levitated detail is dismissed (scrim, Escape)
  * @event update:showExtra Emitted with false when the extra slot calls close(), or a levitated extra pane is dismissed (scrim, Escape)
@@ -39,13 +39,13 @@ import { useLocale } from '../composables/useLocale'
 const props = withDefaults(defineProps<{
   /** Whether the detail is the current destination. One-pane layouts show it instead of the list. */
   showDetail?: boolean
-  /** Whether the extra pane (`#extra`) is open. It takes the list's place with two panes, and the whole space with one. */
+  /** Whether the extra pane (`#extra`) is open (the current destination). It takes the list's place with two panes, and the whole space with one. From 1200px it's always shown. */
   showExtra?: boolean
   /** Extra pane width when it sits beside the others. Defaults to M3's 360px (412px from the large width class). */
   extraWidth?: string
   /** List pane width in the two-pane layout. Defaults to M3's 360px (412px from the large width class). */
   listWidth?: string
-  /** Two panes: a drag handle between them resizes the list, settling to the closest of `anchors`. */
+  /** With exactly two panes shown, a drag handle between them resizes the first one (the list, or the detail when the list gave way), settling to the closest of `anchors`. No handle with three. */
   resizable?: boolean
   /** List widths the resize settles to: px numbers or `'NN%'` of the space. 0 hides the list, `'100%'` the detail. Or Compose's anchor kinds, handle positions from the start edge: `{ proportion: 0.3 }` of the width, `{ fromStart: 240 }` / `{ fromEnd: 240 }` px (`PaneExpansionAnchor.Proportion`, `Offset.fromStart` / `fromEnd`). Defaults to `[0, 360, 412, '50%', '100%']`. */
   anchors?: PaneAnchor[]
@@ -114,39 +114,62 @@ const extraLevitates = computed(() => extraCan.value && props.extraAdapt === 'le
 // others, the list gives way first (ListDetailPaneScaffold's Hide adapt strategy); with one pane,
 // it takes the whole space.
 const extraOpen = computed(() => props.showExtra && !!slots.extra)
-// Two panes, a detail that can only levitate: never in the row. The partition it leaves goes to the extra pane
-// (calculateThreePaneScaffoldValue expands panes by priority while partitions remain), and the list, the expanded
-// pane with the highest priority, takes the room left (measureAndPlacePartitionsInBounds)
+// calculateThreePaneScaffoldValue expands panes by priority while partitions remain: with three partitions the
+// extra pane is always expanded beside list and detail; with two, while it's the current destination (the list
+// gives way), or in the partition a detail that can only levitate leaves. Two panes, a detail that can only
+// levitate is never in the row.
 const detailInRow = computed(() => twoPane.value && !detailLevitates.value)
 const extraInRow = computed(() =>
-  !!slots.extra && partitions.value > 1 && !extraLevitates.value && (props.showExtra || !detailInRow.value),
+  !!slots.extra && partitions.value > 1 && !extraLevitates.value &&
+    (props.showExtra || !detailInRow.value || partitions.value === 3),
 )
 const listOut = computed(() => extraInRow.value && partitions.value === 2 && detailInRow.value)
-const listFills = computed(() => twoPane.value && !detailInRow.value)
 const extraW = computed(() => props.extraWidth ?? preferred.value)
-const rowWidth = computed(() => {
-  if (!extraInRow.value) return rootWidth.value
-  const w = /^[\d.]+px$/.test(extraW.value) ? parseFloat(extraW.value) : 360
-  return Math.max(0, rootWidth.value - w - 24)
-})
 
-const resizing = computed(() => props.resizable && twoPane.value && !listOut.value && detailInRow.value)
+// Pane expansion applies when exactly two panes are expanded (ThreePaneScaffold: `expandedPanes.size == 2`), the
+// handle between them, the first one resized: list and detail, list and extra (the detail levitates), or detail
+// and extra (the list gave way). Three panes: no handle.
+type PaneName = 'list' | 'detail' | 'extra'
+const pair = computed<[PaneName, PaneName] | null>(() => {
+  if (!twoPane.value) return null
+  const row = ([!listOut.value && 'list', detailInRow.value && 'detail', extraInRow.value && 'extra'] as const)
+    .filter(Boolean) as PaneName[]
+  return row.length === 2 ? [row[0]!, row[1]!] : null
+})
+const resizing = computed(() => props.resizable && !!pair.value)
+// The expanded pane with the highest priority (detail, then list) takes the room the others leave
+// (measureAndPlacePartitionsInBounds): with the extra pane, the first pane's width before any resize
+const listFills = computed(() => twoPane.value && !detailInRow.value && !(resizing.value && pair.value?.[0] === 'list'))
+const leftover = computed(() => {
+  const w = /^[\d.]+px$/.test(extraW.value) ? parseFloat(extraW.value) : 360
+  return `${Math.max(0, rootWidth.value - w - 24)}px`
+})
 const listEl = ref<HTMLElement>()
+const detailEl = ref<HTMLElement>()
+const extraEl = ref<HTMLElement>()
 const handleEl = ref<HTMLElement>()
+const firstEl = computed(() => (pair.value?.[0] === 'detail' ? detailEl.value : listEl.value))
 const t = useLocale()
 const resize = usePaneResize({
-  pane: listEl,
+  pane: firstEl,
   handle: handleEl,
   enabled: () => resizing.value,
   side: 'start',
-  width: rowWidth,
+  width: rootWidth,
   anchors: () => props.anchors,
-  initial: () => width.value,
+  initial: () => (pair.value?.[1] === 'extra' ? leftover.value : width.value),
   storageKey: () => props.resizeKey,
   onChange: (a) => emit('resize', a),
 })
-const listCollapsed = computed(() => resizing.value && resize.collapsed.value === 'pane')
-const detailCollapsed = computed(() => resizing.value && resize.collapsed.value === 'other')
+const collapsedPane = (name: PaneName) =>
+  resizing.value &&
+  ((pair.value![0] === name && resize.collapsed.value === 'pane') || (pair.value![1] === name && resize.collapsed.value === 'other'))
+const listCollapsed = computed(() => collapsedPane('list'))
+const detailCollapsed = computed(() => collapsedPane('detail'))
+const extraCollapsed = computed(() => collapsedPane('extra'))
+// The resized first pane keeps its written width; with the extra pane second, that one takes the rest
+const detailFirst = computed(() => resizing.value && pair.value![0] === 'detail')
+const extraSecond = computed(() => resizing.value && pair.value![1] === 'extra')
 // The handle's touch target: 48dp centered on it, shifted inward when it sits at an edge of the layout
 // (ThreePaneScaffold's measureAndPlaceDragHandleIfNeeded keeps the whole 48dp inside)
 const handleHit = computed(() =>
@@ -161,8 +184,6 @@ const extraFloats = computed(() => extraOpen.value && extraLevitates.value)
 // A pane that can only levitate stays hidden when it isn't the current destination
 const detailFloats = computed(() => !extraOpen.value && props.showDetail && detailLevitates.value)
 
-const detailEl = ref<HTMLElement>()
-const extraEl = ref<HTMLElement>()
 const detailScrimEl = ref<HTMLElement>()
 const extraScrimEl = ref<HTMLElement>()
 const detailLev = useLevitatedPane({
@@ -217,7 +238,7 @@ const extraHidden = computed(() => (twoPane.value ? !extraInRow.value && !extraF
 // Not interactable: hidden, or under a levitated pane's scrim
 const listInert = computed(() => listHidden.value || underScrim.value)
 const detailInert = computed(() => detailHidden.value || (underScrim.value && !detailFloats.value))
-const extraInert = computed(() => extraHidden.value || (underScrim.value && !extraFloats.value))
+const extraInert = computed(() => extraHidden.value || extraCollapsed.value || (underScrim.value && !extraFloats.value))
 </script>
 
 <template>
@@ -271,7 +292,7 @@ const extraInert = computed(() => extraHidden.value || (underScrim.value && !ext
     <div
       ref="detailEl"
       class="min-h-0 min-w-0 overflow-auto"
-      :class="detailLevitated ? levitateClass : ['flex-1', twoPane ? [detailCollapsed && 'invisible', !detailInRow && 'hidden'] : ['m3-ld-pane absolute inset-0', detailHidden && 'm3-ld-detail-hidden', detailLev.instant.value && 'm3-ld-instant']]"
+      :class="detailLevitated ? levitateClass : [detailFirst ? 'order-first shrink-0' : 'flex-1', twoPane ? [detailCollapsed && 'invisible', !detailInRow && 'hidden'] : ['m3-ld-pane absolute inset-0', detailHidden && 'm3-ld-detail-hidden', detailLev.instant.value && 'm3-ld-instant']]"
       :style="detailLevitated ? levitateStyle(detailLev.layer.value) : undefined"
       :role="detailInert ? undefined : 'region'"
       :aria-label="detailInert ? undefined : detailLevitated && levitateLabel ? levitateLabel : t.panePrimary"
@@ -292,8 +313,6 @@ const extraInert = computed(() => extraHidden.value || (underScrim.value && !ext
       <slot name="detail" :two-pane="twoPane" :back="back" :levitated="detailFloats" />
     </div>
     <template v-if="$slots.extra">
-      <!-- With resizing the root has no gap: the handle is the first spacer, this the second -->
-      <div v-if="extraInRow && resizing" class="w-6 shrink-0" aria-hidden="true" />
       <div
         v-if="extraLevitated && levitateScrim"
         ref="extraScrimEl"
@@ -306,8 +325,8 @@ const extraInert = computed(() => extraHidden.value || (underScrim.value && !ext
       <div
         ref="extraEl"
         class="min-h-0 overflow-auto"
-        :class="extraLevitated ? levitateClass : twoPane ? ['shrink-0', !extraInRow && 'hidden'] : ['m3-ld-pane absolute inset-0', extraHidden && 'm3-ld-detail-hidden', extraLev.instant.value && 'm3-ld-instant']"
-        :style="extraInRow ? { width: extraW } : extraLevitated ? levitateStyle(extraLev.layer.value) : undefined"
+        :class="extraLevitated ? levitateClass : twoPane ? [extraSecond ? 'min-w-0 flex-1' : 'shrink-0', !extraInRow && 'hidden', extraCollapsed && 'invisible'] : ['m3-ld-pane absolute inset-0', extraHidden && 'm3-ld-detail-hidden', extraLev.instant.value && 'm3-ld-instant']"
+        :style="extraInRow && !extraSecond ? { width: extraW } : extraLevitated ? levitateStyle(extraLev.layer.value) : undefined"
         :role="extraInert ? undefined : 'region'"
         :aria-label="extraInert ? undefined : extraLevitated && levitateLabel ? levitateLabel : t.paneTertiary"
         :inert="extraInert || undefined"

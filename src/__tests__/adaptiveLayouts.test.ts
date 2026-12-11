@@ -369,18 +369,64 @@ describe('extra pane', () => {
     w.unmount()
   })
 
-  it('MListDetail: resizing leaves room for the extra pane', async () => {
+  it('MListDetail: pane expansion only with two panes shown: none with three, between detail and extra at 840px', async () => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
     const w = listDetail({ resizable: true })
+    // Three expanded panes: ThreePaneScaffold has no expansion handle
     await resize(1300)
+    expect(w.find('[role=separator]').exists()).toBe(false)
+    // Two: the list gave way, the handle sits between detail and extra; the detail takes the room the extra leaves
+    await resize(1000)
     const handle = w.find('[role=separator]').element as HTMLElement
+    const detail = paneOf(w, 'detail')
+    expect(detail.className).toContain('order-first')
+    expect(detail.style.width).toBe('616px')
+    expect(paneOf(w, 'close').style.width).toBe('')
+    expect(paneOf(w, 'close').className).toContain('flex-1')
     handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
     await nextTick()
-    // 1300 − 412 (extra) − 24 − 24 (handle) = 840 for list + detail; End gives the list all of it
-    expect(paneOf(w, 'list').style.width).toBe('840px')
-    await resize(1000)
-    expect(w.find('[role=separator]').exists()).toBe(false)
+    // End gives the detail all of it: the extra pane is collapsed
+    expect(detail.style.width).toBe('976px')
+    expect(paneOf(w, 'close').hasAttribute('inert')).toBe(true)
     w.unmount()
+  })
+
+  it('three partitions: the extra pane is always expanded (calculateThreePaneScaffoldValue)', async () => {
+    const w = listDetail({ showExtra: false })
+    await resize(1300)
+    expect([shown(paneOf(w, 'list')), shown(paneOf(w, 'detail')), shown(paneOf(w, 'close'))]).toEqual([true, true, true])
+    await resize(1000)
+    expect(shown(paneOf(w, 'close'))).toBe(false)
+    w.unmount()
+    const s = mount(MSupportingPane, {
+      slots: { main: '<p class="main">main</p>', supporting: '<p class="sup">sup</p>', extra: '<p class="ex">extra</p>' },
+      attachTo: document.body,
+    })
+    await resize(1300)
+    expect(paneOf(s, 'ex').style.display).not.toBe('none')
+    expect(paneOf(s, 'sup').classList.contains('hidden')).toBe(false)
+    await resize(1000)
+    expect(paneOf(s, 'ex').style.display).toBe('none')
+    s.unmount()
+  })
+
+  it('MSupportingPane: with the supporting pane out, the handle resizes the extra pane against the main one', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
+    const s = mount(MSupportingPane, {
+      props: { resizable: true, showExtra: true },
+      slots: { main: '<p class="main">main</p>', supporting: '<p class="sup">sup</p>', extra: '<p class="ex">extra</p>' },
+      attachTo: document.body,
+    })
+    await resize(1000)
+    const handle = s.find('[role=separator]').element as HTMLElement
+    const extra = paneOf(s, 'ex')
+    expect(extra.style.width).toBe('360px')
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+    await nextTick()
+    // Home moves the handle to the start: the extra pane takes everything, the main pane collapses
+    expect(extra.style.width).toBe('976px')
+    expect(paneOf(s, 'main').hasAttribute('inert')).toBe(true)
+    s.unmount()
   })
 
   it('MSupportingPane: the supporting pane gives way with two panes', async () => {

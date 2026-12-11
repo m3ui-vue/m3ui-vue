@@ -23,6 +23,8 @@ export interface ScrollFieldItem<V extends string | number = string | number> {
  */
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useLocale } from '../composables/useLocale'
+import { splineFling } from '../composables/_useAppBarDrag'
+import type { SpringSpec } from '../composables/motion'
 
 const props = withDefaults(defineProps<{
   /** The selected item (v-model): its index with `count`, its value with `items`, the number with `min`/`max` */
@@ -71,7 +73,20 @@ const props = withDefaults(defineProps<{
    * default FastSpatial spring
    */
   overshoot?: boolean
+  /**
+   * How many items a fling can travel at most (Compose's `ScrollFieldDefaults.flingBehavior(maxFlingItems)`,
+   * `PagerSnapDistance.atMost`). The default 1 moves a flick on by one item; a bigger number lets a fast flick spin
+   * the wheel through several, as far as Android's spline decay would carry it
+   */
+  maxFlingItems?: number
+  /**
+   * The spring that settles the wheel on an item after a drag or fling (Compose's `snapAnimationSpec`). Default
+   * `{ stiffness: 400, dampingRatio: 1 }` (StiffnessMediumLow); `{ stiffness: 200 }` (StiffnessLow) is
+   * `FlingScrollFieldSample`'s slower settle
+   */
+  snapSpring?: Partial<SpringSpec>
 }>(), {
+  maxFlingItems: 1,
   count: 0,
   step: 1,
   wrap: true,
@@ -380,11 +395,17 @@ function onPointerUp(e: PointerEvent) {
   const dt = first && lastSample && e.timeStamp - lastSample.t <= 40 ? (lastSample.t - first.t) / 1000 : 0
   const vy = dt > 0 ? (lastSample!.y - first!.y) / dt : 0
   vel = -vy / item()
-  // PagerSnapDistance.atMost(1): a fling moves on to the next item in its direction, no further
+  // PagerSnapDistance.atMost(maxFlingItems): a fling goes as far as the spline decay would carry it, at least
+  // on to the next item in its direction and at most maxFlingItems from where the gesture started
   let page: number
-  if (Math.abs(vy) > FLING_VELOCITY) page = vy < 0 ? Math.floor(pos) + 1 : Math.ceil(pos) - 1
-  else page = Math.round(pos)
-  animateTo(page, SNAP)
+  if (Math.abs(vy) > FLING_VELOCITY) {
+    const next = vy < 0 ? Math.floor(pos) + 1 : Math.ceil(pos) - 1
+    const max = Math.max(1, Math.floor(props.maxFlingItems))
+    const start = Math.round(startPos)
+    const decayed = Math.round(pos + splineFling(-vy).distance / item())
+    page = vy < 0 ? Math.max(next, Math.min(decayed, start + max)) : Math.min(next, Math.max(decayed, start - max))
+  } else page = Math.round(pos)
+  animateTo(page, { ...SNAP, ...props.snapSpring })
 }
 
 // ── Wheel and keys ──────────────────────────────────────────────────────────────────────────────

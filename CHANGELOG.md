@@ -25,6 +25,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MFloorPlan, service: `v-model:highlight` (the other tables dim), `focusTable(id)` (zooms in on a table, pulses it and focuses it), `table-contextmenu` (right click or a held finger, for quick actions), `stats` (tables and seats per status, also on `useFloorPlan()`); outside editing the tables are one tab stop and the arrows go to the nearest table that way (Home / End: the first and the last)
 - MFloorPlanLegend: the plan's statuses with their colors, table counts and the seats taken; `interactive` highlights the tables of the status picked
 - MFloorPlan, editing: `align` / `distribute` (and MFloorPlanToolbar's Arrange menu, `arrange`), Ctrl+A, Ctrl+C / Ctrl+V (pasted at the pointer, also into another plan), R / Shift+R turning by 15°, Escape letting go; `locked` on tables, decor, zones and walls (picked but not moved, turned or deleted; MFloorPlanInspector's Locked); `guides`, alignment guides that snap a dragged table to the others' edges and middles
+- MFloorPlan `minScale`: on a narrow screen the plan stops shrinking at that scale (px per plan unit; 0.6 suits a phone) and pans instead, by a drag on the floor or on a table, a sideways swipe or the wheel, while an upright swipe still scrolls the page; the component is as tall as the plan at that scale, and `focusTable` and the arrows bring a table out of view into it
 
 ### Changed
 - **MSideSheet's close button is a standard 40dp MIconButton with a 24dp icon**
@@ -32,6 +33,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MWindow resizes through the library's shared resize gesture: Escape while dragging puts the window back, Shift keeps its proportions; it still stops at the parent's edges and stays physical in right-to-left pages
 - **MFlow: Ctrl / ⌘ + drag on the background draws a selection box that toggles what it covers** (it used to pan); Shift + drag still adds. Its selection box and zoom now run on the shared marquee / viewport math
 - **MFloorPlan: Ctrl / ⌘ + drag on empty floor toggles the tables the selection box covers** (it used to add them; Shift still adds). **Outside editing the tables are a single tab stop** (the arrows move between them). Its zoom, pinch and selection box now run on the shared viewport / marquee math
+- MFloorPlan: a drag that pans the plan no longer opens the table it started on (zoomed in, a mouse drag from a table in service used to emit `table-click` too). On touch screens every table, seat and editing handle takes a touch at least 48px wide (M3's minimum touch target), the nearest table winning where they overlap; so do MFloorPlanLegend's items, MFloorPlanInspector's color swatches and the zoom buttons. MFloorPlanToolbar keeps rounded corners when it wraps onto two rows
+- MDrawCanvas and MLightbox zoom and MDashboardGrid's corner resize run on the library's shared viewport / resize math (no change in behavior)
 
 ### Fixed
 - MFloorPlan: keys typed into a field inside the plan's overlay no longer delete or nudge what is selected

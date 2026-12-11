@@ -334,7 +334,8 @@ describe('MNavigationDrawer items (NavigationDrawerItem)', () => {
 
   it('pads rows 24dp at the end and colors the badge like the label (LabelLarge)', () => {
     mountInline({ selected: 'inbox' })
-    expect(row('Inbox').classes()).toContain('pe-6')
+    // 24dp end through the drawer's --nd-open (one transition for every row: .nd-pad = 12 + 12 × open)
+    expect(row('Inbox').classes()).toContain('nd-pad')
     const badge = row('Inbox').findAll('span').find((s) => s.text() === '4')!
     expect(badge.classes()).toContain('text-label-large')
     expect(badge.classes()).not.toContain('text-on-surface-variant')

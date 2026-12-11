@@ -716,6 +716,7 @@ function onPanelClickCapture(e: MouseEvent) {
       class="nd-inline flex h-full shrink-0 flex-col bg-surface [--m3-content-color:var(--color-on-surface)]"
       :class="[
         rail ? 'nd-rail' : '',
+        collapsedLabels ? 'nd-labels' : '',
         !modelValue
           ? 'nd-hidden w-0'
           : collapsed
@@ -803,7 +804,8 @@ function onPanelClickCapture(e: MouseEvent) {
                       // icon at the same x as expanded (8 + 16 = 12 + 12) so collapsing never moves it sideways
                       // Expanded: 24dp end padding (NavigationDrawerItem); the start stays 12 so the icon sits where
                       // the collapsed 72px drawer centers it
-                      rail ? 'px-4 pt-2 pb-6' : ['rounded-full py-4', collapsed ? 'px-3' : section.collapsible ? 'ps-8 pe-6' : 'ps-3 pe-6'],
+                      // (the padding follows --nd-open, one transition on the drawer instead of one per item)
+                      rail ? 'px-4 pt-2 pb-6' : ['rounded-full py-4', section.collapsible ? 'nd-pad-nested' : 'nd-pad'],
                       item.disabled
                         ? 'cursor-not-allowed opacity-[0.38]'
                         : item.value === selected
@@ -923,9 +925,65 @@ function onPanelClickCapture(e: MouseEvent) {
 }
 
 /* ── Inline sidebar width transition ───────────────────── */
+/* Collapsing animates the labels' opacity and the items' padding through inherited custom properties, each with one
+   transition on the drawer: a transition per item (155 labels + 226 paddings in the docs' sidebar) made every frame
+   take 25-70ms in Chrome. Outside an inline drawer they keep their initial values (expanded). */
+@property --nd-open {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+@property --nd-label {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+@property --nd-rail {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
 .nd-inline {
-  transition: width 300ms cubic-bezier(0.2, 0, 0, 1);
+  transition:
+    width 300ms cubic-bezier(0.2, 0, 0, 1),
+    --nd-open 300ms cubic-bezier(0.2, 0, 0, 1),
+    --nd-label 200ms 80ms cubic-bezier(0.2, 0, 0, 1),
+    --nd-rail 100ms cubic-bezier(0.2, 0, 0, 1);
   overflow: hidden;
+}
+/* Collapse-to-icons: fade out labels before width squishes them */
+.nd-inline.nd-collapsed {
+  --nd-open: 0;
+  --nd-label: 0;
+  transition:
+    width 300ms cubic-bezier(0.2, 0, 0, 1),
+    --nd-open 300ms cubic-bezier(0.2, 0, 0, 1),
+    --nd-label 100ms cubic-bezier(0.2, 0, 0, 1),
+    --nd-rail 100ms cubic-bezier(0.2, 0, 0, 1);
+}
+/* Labels under the icons (collapsedLabels): fade in once the width has mostly shrunk, out at once */
+.nd-inline.nd-rail {
+  --nd-rail: 1;
+  transition:
+    width 300ms cubic-bezier(0.2, 0, 0, 1),
+    --nd-open 300ms cubic-bezier(0.2, 0, 0, 1),
+    --nd-label 100ms cubic-bezier(0.2, 0, 0, 1),
+    --nd-rail 200ms 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+.nd-label,
+:deep(.nd-label) {
+  opacity: var(--nd-label);
+}
+.nd-rail-label,
+:deep(.nd-rail-label) {
+  opacity: var(--nd-rail);
+}
+/* Top-level items: 12dp start (32 in a collapsible section) and 24dp end expanded, 12 both collapsed */
+.nd-pad {
+  padding-inline: 12px calc(12px + 12px * var(--nd-open));
+}
+.nd-pad-nested {
+  padding-inline: calc(12px + 20px * var(--nd-open)) calc(12px + 12px * var(--nd-open));
 }
 
 /* Freeze layout so content clips like a curtain during open/close */
@@ -951,28 +1009,6 @@ function onPanelClickCapture(e: MouseEvent) {
   flex-shrink: 0;
 }
 
-/* Collapse-to-icons: fade out labels before width squishes them */
-.nd-label {
-  transition: opacity 200ms 80ms cubic-bezier(0.2, 0, 0, 1);
-}
-.nd-inline.nd-collapsed .nd-label,
-.nd-inline.nd-collapsed :deep(.nd-label) {
-  opacity: 0;
-  transition: opacity 100ms cubic-bezier(0.2, 0, 0, 1);
-}
-
-/* Labels under the icons (collapsedLabels): fade in once the width has mostly shrunk, out at once */
-.nd-rail-label,
-:deep(.nd-rail-label) {
-  opacity: 0;
-  transition: opacity 100ms cubic-bezier(0.2, 0, 0, 1);
-}
-.nd-inline.nd-rail .nd-rail-label,
-.nd-inline.nd-rail :deep(.nd-rail-label) {
-  opacity: 1;
-  transition: opacity 200ms 150ms cubic-bezier(0.2, 0, 0, 1);
-}
-
 /* Elements that should collapse to 0 height when sidebar is collapsed */
 .nd-inline .nd-collapse-h {
   max-height: 80px;
@@ -982,8 +1018,9 @@ function onPanelClickCapture(e: MouseEvent) {
   max-height: 0;
 }
 
-.nd-inline .nd-section-body > *,
-.nd-inline :deep(.nd-section-body) > * {
+.nd-inline.nd-labels .nd-section-body > *,
+.nd-inline.nd-labels :deep(.nd-section-body) > * {
+  /* Only a drawer that can become a rail animates each item's padding (the rail look changes it every side) */
   transition: padding 300ms cubic-bezier(0.2, 0, 0, 1);
 }
 

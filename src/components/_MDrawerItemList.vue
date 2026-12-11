@@ -36,18 +36,26 @@ export default defineComponent({
       this.selectItem(item)
     },
     itemStyle(item: DrawerItem): Record<string, string> {
-      const transition = 'padding 300ms cubic-bezier(0.2, 0, 0, 1)'
+      // Only a drawer that can become a rail transitions each item; otherwise the padding follows the drawer's
+      // --nd-open (one transition for all the items)
+      const transition = this.collapsedLabels ? 'padding 300ms cubic-bezier(0.2, 0, 0, 1)' : 'none'
       if (this.rail) {
         // Same 56px rail item as the top level: icon centered in the 56×32 pill, label below at 40px
         const side = `${(56 - this.iSize(item)) / 2}px`
         const top = (32 - this.iSize(item)) / 2 + 4
         return { paddingLeft: side, paddingRight: side, paddingTop: `${top}px`, paddingBottom: `${56 - top - this.iSize(item)}px`, transition }
       }
-      if (this.collapsed) {
-        const pad = `${(48 - this.iSize(item)) / 2}px`
-        return { paddingLeft: pad, paddingRight: pad, transition }
+      const pad = (48 - this.iSize(item)) / 2
+      if (this.collapsedLabels) {
+        if (this.collapsed) return { paddingLeft: `${pad}px`, paddingRight: `${pad}px`, transition }
+        return { paddingLeft: `${this.depth * 1.25 + 3}rem`, paddingRight: '0.75rem', transition }
       }
-      return { paddingLeft: `${this.depth * 1.25 + 3}rem`, paddingRight: '0.75rem', transition }
+      const start = (this.depth * 1.25 + 3) * 16
+      return {
+        paddingLeft: `calc(${pad}px + ${start - pad}px * var(--nd-open))`,
+        paddingRight: `calc(${pad}px + ${12 - pad}px * var(--nd-open))`,
+        transition,
+      }
     },
     iSize(item: DrawerItem): number {
       return item.iconSize ?? 20

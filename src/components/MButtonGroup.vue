@@ -8,6 +8,30 @@ export interface ButtonGroupOption<T = unknown> {
   /** Icon while selected (default: `icon`, filled) */
   checkedIcon?: string
   disabled?: boolean
+  /**
+   * What the item is, as ButtonGroupScope's builders. `'select'` (default): part of the group's selection
+   * (v-model). `'clickable'` (`clickableItem`): a plain action button, never selected; `onClick` / the `item-click`
+   * event. `'toggleable'` (`toggleableItem`): a toggle with its own `checked` state; `onCheckedChange` / the
+   * `item-checked-change` event. `'custom'` (`customItem`): drawn by the `#custom-item` slot, and in the overflow
+   * menu by `#custom-menu-item`. `value` still keys every kind
+   */
+  kind?: 'select' | 'clickable' | 'toggleable' | 'custom'
+  /** `clickable` items: the action (also emitted as `item-click`) */
+  onClick?: () => void
+  /** `toggleable` items: whether it is checked */
+  checked?: boolean
+  /** `toggleable` items: called with the new checked state (also emitted as `item-checked-change`) */
+  onCheckedChange?: (checked: boolean) => void
+  /**
+   * Compose's `weight`: once any item has one, the group fills its container's width and the weighted items share
+   * what the others leave, in proportion. Horizontal only
+   */
+  weight?: number
+  /**
+   * `custom` items: grow when pressed and let their neighbors compress them (Compose's `Modifier.animateWidth`; the
+   * slot's root should then fill the item, e.g. `class="w-full"`). Off by default, as a custom item without it
+   */
+  animateWidth?: boolean
 }
 </script>
 
@@ -16,7 +40,14 @@ export interface ButtonGroupOption<T = unknown> {
  * A set of buttons that share selection state — standard (separated) or connected (joined into one pill),
  * single or multi select, any value type.
  *
+ * Like Compose's ButtonGroupScope, an option can also be an action (`kind: 'clickable'`), a toggle with its own
+ * state (`'toggleable'`) or custom content (`'custom'`), so one group can mix actions and toggles.
+ *
  * @event update:modelValue Emitted on selection change — powers v-model
+ * @event item-click A `clickable` option was clicked: `(option)`
+ * @event item-checked-change A `toggleable` option asks for a new state: `(option, checked)`
+ * @slot custom-item A `custom` option's content in the group: `{ option, index, pressed }`
+ * @slot custom-menu-item A `custom` option's row in the overflow menu: `{ option, index, close }`
  */
 import { MIN_INTERACTIVE_BLOCK, TOUCH_TARGET, minInteractiveVars } from '../composables/_touchTarget'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -30,7 +61,7 @@ import { vTooltip } from '../directives/vTooltip'
 import MIconButton from './MIconButton.vue'
 import MMenu from './MMenu.vue'
 import MMenuItem from './MMenuItem.vue'
-import { toggleColorClasses, toggleDisabledClasses, type ButtonStyleVariant } from '../composables/_toggleColors'
+import { buttonColorClasses, toggleColorClasses, toggleDisabledClasses, type ButtonStyleVariant } from '../composables/_toggleColors'
 
 const props = withDefaults(defineProps<{
   /**
@@ -76,7 +107,14 @@ const props = withDefaults(defineProps<{
   overflow?: boolean
   /** Accessible name and tooltip of the ⋮ button — defaults to the locale's `moreOptions` */
   overflowLabel?: string
+  /**
+   * How much a pressed button grows, as a fraction of its width, taken from its neighbors (Compose's
+   * `expandedRatio`, `ButtonGroupDefaults.ExpandedRatio` = 0.15). `0` turns it off; each neighbor still gives at
+   * most its content padding. Standard horizontal groups only
+   */
+  expandedRatio?: number
 }>(), {
+  expandedRatio: 0.15,
   variant: 'standard',
   size: 'sm',
   multiSelect: false,
@@ -86,7 +124,42 @@ const props = withDefaults(defineProps<{
   orientation: 'horizontal',
 })
 
-const emit = defineEmits<{ 'update:modelValue': [M] }>()
+const emit = defineEmits<{
+  'update:modelValue': [M]
+  /** A `clickable` item was clicked (in the group or the overflow menu) */
+  'item-click': [ButtonGroupOption<T>]
+  /** A `toggleable` item asks for a new checked state */
+  'item-checked-change': [ButtonGroupOption<T>, boolean]
+}>()
+
+defineSlots<{
+  /** A `custom` item's content in the group (Compose's `buttonGroupContent`) */
+  'custom-item'?: (props: { option: ButtonGroupOption<T>; index: number; pressed: boolean }) => unknown
+  /** A `custom` item's row in the overflow menu (Compose's `menuContent`); `close()` closes the menu */
+  'custom-menu-item'?: (props: { option: ButtonGroupOption<T>; index: number; close: () => void }) => unknown
+}>()
+
+const kindOf = (o: ButtonGroupOption<T>) => o.kind ?? 'select'
+// The checked look of an item: its place in the selection, its own `checked`, never for action/custom items
+function checkedOf(o: ButtonGroupOption<T>) {
+  const k = kindOf(o)
+  return k === 'select' ? isSelected(o.value) : k === 'toggleable' ? !!o.checked : false
+}
+
+function activate(opt: ButtonGroupOption<T>) {
+  if (opt.disabled) return
+  const k = kindOf(opt)
+  if (k === 'clickable') {
+    opt.onClick?.()
+    emit('item-click', opt)
+  } else if (k === 'toggleable') {
+    const next = !opt.checked
+    opt.onCheckedChange?.(next)
+    emit('item-checked-change', opt, next)
+  } else if (k === 'select') {
+    toggle(opt)
+  }
+}
 
 function eq(a: unknown, b: unknown): boolean {
   if (a === b) return true
@@ -141,7 +214,10 @@ const FILLED_SELECTED = {
   secondary: 'bg-secondary text-on-secondary',
   tertiary: 'bg-tertiary text-on-tertiary',
 }
-function colorsFor(selected: boolean) {
+function colorsFor(opt: ButtonGroupOption<T>) {
+  // clickableItem is a Button, not a ToggleButton: MButton's colors
+  if (kindOf(opt) === 'clickable') return `${buttonColorClasses(props.buttonVariant)} ${toggleDisabledClasses(props.buttonVariant, false)}`
+  const selected = checkedOf(opt)
   const look = props.buttonVariant === 'filled' && selected
     ? FILLED_SELECTED[props.color] ?? FILLED_SELECTED.primary
     : toggleColorClasses(props.buttonVariant, selected)
@@ -193,13 +269,19 @@ watch(() => [props.options.length, props.options.map((o) => String(o.value)).joi
   observe()
   fit()
 })
-const rootStyle = computed(() => (overflowOn.value && fullSize.value != null ? { width: `${fullSize.value}px`, maxWidth: '100%' } : undefined))
+// Modifier.weight: with any weighted item the group takes its container's whole width (ButtonGroupMeasurePolicy
+// targets mainAxisMax) and the weighted items split what's left after the others, in proportion. A row only.
+const isWeighted = (o: ButtonGroupOption<T>) => !vertical.value && (o.weight ?? 0) > 0
+const weighted = computed(() => props.options.some(isWeighted))
+const weightVars = (o: ButtonGroupOption<T>) => (isWeighted(o) ? { '--m3-btn-group-weight': String(o.weight) } : undefined)
+const rootStyle = computed(() => (overflowOn.value && !weighted.value && fullSize.value != null ? { width: `${fullSize.value}px`, maxWidth: '100%' } : undefined))
 const isHidden = (i: number) => i >= shown.value
 
 // ── Single select is a radio group (Compose's samples give each ToggleButton Role.RadioButton): one tab stop, on
 // the selected button (else the first enabled one), and the arrows move to the next enabled button and select it,
 // as WAI-ARIA's radio group pattern. Multi select stays a row of toggle buttons (aria-pressed), each a tab stop.
-const radio = computed(() => !props.multiSelect)
+// So does a group that mixes in action / toggle / custom items: a radio group can only hold radios.
+const radio = computed(() => !props.multiSelect && props.options.every((o) => kindOf(o) === 'select'))
 const tabStop = computed(() => {
   const sel = props.options.findIndex((o, i) => !o.disabled && !isHidden(i) && isSelected(o.value))
   return sel >= 0 ? sel : props.options.findIndex((o, i) => !o.disabled && !isHidden(i))
@@ -249,7 +331,7 @@ const CONNECTED_PRESSED_INNER = 4
 function radiiFor(i: number): number[] {
   const full = s.value.height / 2
   const pressed = pressedIndex.value === i
-  const checked = isSelected(props.options[i]!.value)
+  const checked = checkedOf(props.options[i]!)
   if (props.variant === 'standard') {
     const r = pressed ? s.value.pressed : checked ? s.value.checked : full
     return [r, r, r, r]
@@ -273,7 +355,8 @@ useSpring(
   () => props.options.flatMap((_, i) => radiiFor(i)),
   (v) => {
     buttons.forEach((el, i) => {
-      if (el) el.style.borderRadius = `${v[i * 4]}px ${v[i * 4 + 1]}px ${v[i * 4 + 2]}px ${v[i * 4 + 3]}px`
+      // A custom item draws its own shape
+      if (el && props.options[i] && kindOf(props.options[i]!) !== 'custom') el.style.borderRadius = `${v[i * 4]}px ${v[i * 4 + 1]}px ${v[i * 4 + 2]}px ${v[i * 4 + 3]}px`
     })
   },
   FAST_SPATIAL,
@@ -284,7 +367,14 @@ useSpring(
 // (ButtonGroupDefaults.ExpandedRatio = 0.15) of its width, taken from its neighbors and capped by how much
 // each can be compressed (its content padding). A middle item splits the growth between both sides.
 // The connected samples don't use animateWidth, so the connected variant keeps its widths.
-const EXPANDED_RATIO = 0.15
+// The growth is capped by each neighbor's compressionLimit: a button's end content padding (the same with or
+// without an icon: ButtonTrailingSpace), 0 for a custom item without animateWidth (Compose's default
+// ButtonGroupParentData.compressionLimit = 0.dp), which neither grows nor gives way.
+const animates = (i: number) => {
+  const o = props.options[i]
+  return !!o && (kindOf(o) !== 'custom' || !!o.animateWidth)
+}
+const limit = (i: number) => (animates(i) ? s.value.pad : 0)
 let natural: number[] = []
 let widthsActive = false
 
@@ -295,25 +385,25 @@ function measureWidths() {
 
 function widthsFor(progress: readonly number[]): number[] {
   const w = [...natural]
-  const pad = s.value.pad
+  const ratio = Math.max(0, props.expandedRatio)
   const last = shown.value - 1
   for (let i = 0; i <= last; i++) {
     const p = progress[i] ?? 0
     if (p === 0) continue
     let growth: number
     if (i > 0 && i < last) {
-      const g = Math.round(p * Math.min((EXPANDED_RATIO * w[i]!) / 2, pad))
+      const g = Math.round(p * Math.min((ratio * w[i]!) / 2, limit(i - 1), limit(i + 1)))
       const left = Math.min(g, w[i - 1]!)
       const right = Math.min(g, w[i + 1]!)
       w[i - 1]! -= left
       w[i + 1]! -= right
       growth = left + right
     } else if (i === 0) {
-      const g = Math.round(p * Math.min(EXPANDED_RATIO * w[i]!, pad))
+      const g = Math.round(p * Math.min(ratio * w[i]!, limit(i + 1)))
       growth = Math.min(g, w[i + 1]!)
       w[i + 1]! -= growth
     } else {
-      const g = Math.round(p * Math.min(EXPANDED_RATIO * w[i]!, pad))
+      const g = Math.round(p * Math.min(ratio * w[i]!, limit(i - 1)))
       growth = Math.min(g, w[i - 1]!)
       w[i - 1]! -= growth
     }
@@ -323,12 +413,15 @@ function widthsFor(progress: readonly number[]): number[] {
 }
 
 useSpring(
-  () => props.options.map((_, i) => (props.variant === 'standard' && !vertical.value && shown.value > 1 && pressedIndex.value === i ? 1 : 0)),
+  () => props.options.map((_, i) => (props.variant === 'standard' && !vertical.value && shown.value > 1 && pressedIndex.value === i && animates(i) ? 1 : 0)),
   (progress) => {
     widthsActive = progress.some((p) => p !== 0)
     const w = widthsActive && natural.length === props.options.length ? widthsFor(progress) : null
     buttons.forEach((el, i) => {
-      if (el) el.style.width = w ? `${w[i]}px` : ''
+      if (!el) return
+      el.style.width = w ? `${w[i]}px` : ''
+      // A weighted item's flex basis would override the width while it animates
+      el.style.flex = w ? 'none' : ''
     })
   },
   FAST_SPATIAL,
@@ -338,51 +431,71 @@ useSpring(
 <template>
   <div
     ref="rootEl"
-    class="inline-flex"
+    :class="[
+      weighted ? 'flex w-full' : 'inline-flex',
+      variant === 'standard' ? 'gap-3' : 'gap-0.5', vertical ? 'flex-col' : '', overflowOn ? 'relative min-w-0 max-w-full' : '',
+    ]"
     :style="rootStyle"
-    :class="[variant === 'standard' ? 'gap-3' : 'gap-0.5', vertical ? 'flex-col' : '', overflowOn ? 'relative min-w-0 max-w-full' : '']"
     :role="radio ? 'radiogroup' : 'group'"
     @keydown="onKeydown"
   >
-    <button
-      v-for="(opt, i) in options"
-      :key="String(opt.value)"
-      type="button"
-      :ref="(el) => { buttons[i] = el as HTMLElement | null }"
-      class="btn-group-item relative inline-flex shrink-0 items-center justify-center gap-2 font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-200"
-      :class="[
-        // Compose's group items are Buttons / ToggleButtons (Surface(onClick)), with minimumInteractiveComponentSize:
-        // 48px of height in the layout for the xs / sm sizes
-        TOUCH_TARGET, MIN_INTERACTIVE_BLOCK, s.h, s.px, s.text,
-        opt.disabled ? '' : 'cursor-pointer',
-        isHidden(i) ? 'm3-btn-group-hidden' : '',
-        colorsFor(isSelected(opt.value)),
-      ]"
-      :style="minInteractiveVars(null, s.height)"
-      :disabled="opt.disabled"
-      :inert="isHidden(i) || undefined"
-      :aria-hidden="isHidden(i) || undefined"
-      :role="radio ? 'radio' : undefined"
-      :aria-checked="radio ? isSelected(opt.value) : undefined"
-      :aria-pressed="radio ? undefined : isSelected(opt.value)"
-      :tabindex="radio ? (i === tabStop ? 0 : -1) : undefined"
-      :aria-label="opt.label ? undefined : opt.ariaLabel"
-      v-ripple="{ disabled: opt.disabled, color: rippleColor }"
-      @pointerdown="onPointerDown($event, i)"
-      @pointerup="onPointerUp"
-      @pointerleave="onPointerUp"
-      @pointercancel="onPointerUp"
-      @click="toggle(opt)"
-    >
-      <MIcon v-if="checkmark && isSelected(opt.value)" name="check" :size="s.check" />
-      <MIcon
-        v-else-if="opt.icon || (opt.checkedIcon && isSelected(opt.value))"
-        :name="(isSelected(opt.value) && opt.checkedIcon) || opt.icon!"
-        :filled="isSelected(opt.value)"
-        :size="s.icon"
-      />
-      <span v-if="opt.label">{{ opt.label }}</span>
-    </button>
+    <template v-for="(opt, i) in options" :key="String(opt.value)">
+      <!-- customItem: the slot draws the item; we only lay it out, hide it when it overflows and watch its press -->
+      <div
+        v-if="kindOf(opt) === 'custom'"
+        :ref="(el) => { buttons[i] = el as HTMLElement | null }"
+        class="m3-btn-group-custom relative inline-flex shrink-0"
+        :class="[isHidden(i) ? 'm3-btn-group-hidden' : '', isWeighted(opt) ? 'm3-btn-group-weighted' : '']"
+        :style="weightVars(opt)"
+        :inert="isHidden(i) || undefined"
+        :aria-hidden="isHidden(i) || undefined"
+        @pointerdown="onPointerDown($event, i)"
+        @pointerup="onPointerUp"
+        @pointerleave="onPointerUp"
+        @pointercancel="onPointerUp"
+      >
+        <slot name="custom-item" :option="opt" :index="i" :pressed="pressedIndex === i" />
+      </div>
+      <button
+        v-else
+        type="button"
+        :ref="(el) => { buttons[i] = el as HTMLElement | null }"
+        class="btn-group-item relative inline-flex shrink-0 items-center justify-center gap-2 font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-200"
+        :class="[
+          // Compose's group items are Buttons / ToggleButtons (Surface(onClick)), with minimumInteractiveComponentSize:
+          // 48px of height in the layout for the xs / sm sizes
+          TOUCH_TARGET, MIN_INTERACTIVE_BLOCK, s.h, s.px, s.text,
+          opt.disabled ? '' : 'cursor-pointer',
+          isHidden(i) ? 'm3-btn-group-hidden' : '',
+          isWeighted(opt) ? 'm3-btn-group-weighted' : '',
+          colorsFor(opt),
+        ]"
+        :style="[minInteractiveVars(null, s.height), weightVars(opt)]"
+        :disabled="opt.disabled"
+        :inert="isHidden(i) || undefined"
+        :aria-hidden="isHidden(i) || undefined"
+        :role="radio ? 'radio' : undefined"
+        :aria-checked="radio ? checkedOf(opt) : undefined"
+        :aria-pressed="radio || kindOf(opt) === 'clickable' ? undefined : checkedOf(opt)"
+        :tabindex="radio ? (i === tabStop ? 0 : -1) : undefined"
+        :aria-label="opt.label ? undefined : opt.ariaLabel"
+        v-ripple="{ disabled: opt.disabled, color: rippleColor }"
+        @pointerdown="onPointerDown($event, i)"
+        @pointerup="onPointerUp"
+        @pointerleave="onPointerUp"
+        @pointercancel="onPointerUp"
+        @click="activate(opt)"
+      >
+        <MIcon v-if="checkmark && checkedOf(opt)" name="check" :size="s.check" />
+        <MIcon
+          v-else-if="opt.icon || (opt.checkedIcon && checkedOf(opt))"
+          :name="(checkedOf(opt) && opt.checkedIcon) || opt.icon!"
+          :filled="checkedOf(opt)"
+          :size="s.icon"
+        />
+        <span v-if="opt.label">{{ opt.label }}</span>
+      </button>
+    </template>
 
     <!-- ButtonGroupDefaults.OverflowIndicator: a filled icon button with a "More options" tooltip -->
     <div
@@ -397,28 +510,41 @@ useSpring(
         <template #trigger>
           <MIconButton v-tooltip="overflowLabel ?? t.moreOptions" variant="filled" :size="size" icon="more_vert" :label="overflowLabel ?? t.moreOptions" />
         </template>
-        <template v-for="{ opt, i } in hiddenOptions" :key="String(opt.value)">
-          <MMenuItem
-            v-if="multiSelect"
-            :icon="opt.icon"
-            :checked="isSelected(opt.value)"
-            :disabled="opt.disabled"
-            :keep-open="false"
-            :data-index="i"
-            @update:checked="toggle(opt)"
-          >
-            {{ opt.label ?? opt.ariaLabel }}
-          </MMenuItem>
-          <MMenuItem
-            v-else
-            :icon="opt.icon"
-            :selected="isSelected(opt.value)"
-            :disabled="opt.disabled"
-            :data-index="i"
-            @click="toggle(opt)"
-          >
-            {{ opt.label ?? opt.ariaLabel }}
-          </MMenuItem>
+        <template #default="{ close }">
+          <!-- Each item's MenuContent: a DropdownMenuItem with its label and icon that runs its action and dismisses -->
+          <template v-for="{ opt, i } in hiddenOptions" :key="String(opt.value)">
+            <slot v-if="kindOf(opt) === 'custom'" name="custom-menu-item" :option="opt" :index="i" :close="close" />
+            <MMenuItem
+              v-else-if="kindOf(opt) === 'clickable'"
+              :icon="opt.icon"
+              :disabled="opt.disabled"
+              :data-index="i"
+              @click="activate(opt)"
+            >
+              {{ opt.label ?? opt.ariaLabel }}
+            </MMenuItem>
+            <MMenuItem
+              v-else-if="multiSelect || kindOf(opt) === 'toggleable'"
+              :icon="opt.icon"
+              :checked="checkedOf(opt)"
+              :disabled="opt.disabled"
+              :keep-open="false"
+              :data-index="i"
+              @update:checked="activate(opt)"
+            >
+              {{ opt.label ?? opt.ariaLabel }}
+            </MMenuItem>
+            <MMenuItem
+              v-else
+              :icon="opt.icon"
+              :selected="checkedOf(opt)"
+              :disabled="opt.disabled"
+              :data-index="i"
+              @click="activate(opt)"
+            >
+              {{ opt.label ?? opt.ariaLabel }}
+            </MMenuItem>
+          </template>
         </template>
       </MMenu>
     </div>
@@ -433,6 +559,15 @@ useSpring(
   inset-inline-start: 0;
   visibility: hidden;
   pointer-events: none;
+}
+/* Modifier.weight: a share of the room the other items leave (unlayered, so it beats the items' shrink-0) */
+.m3-btn-group-weighted {
+  flex: var(--m3-btn-group-weight) 1 0px;
+  min-width: 0;
+}
+/* A custom item's slot fills the item, so it follows the item's width while it grows or gives way */
+.m3-btn-group-custom > * {
+  flex: 1 1 auto;
 }
 </style>
 

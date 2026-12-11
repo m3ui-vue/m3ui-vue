@@ -1143,6 +1143,14 @@ export interface M3Locale {
   matrixRemoveColumn: string
   /** MMatrix: a cell's accessible name ({row}, {col} from 1) */
   matrixCell: string
+  /** MResizable: the name of a handle on a side edge (a separator whose value is the width) */
+  resizeWidth: string
+  /** MResizable: the name of a handle on the top or bottom edge (a separator whose value is the height) */
+  resizeHeight: string
+  /** MResizable: the name of a corner handle (resizes both ways) */
+  resizeCorner: string
+  /** MResizable: the size announced after a keyboard resize from a corner, `{width}` and `{height}` in pixels */
+  resizeSize: string
   /** MZoomable: the view's accessible name when no `label` is given */
   zoomableLabel: string
   zoomIn: string
@@ -2084,6 +2092,10 @@ export const defaultLocale: M3Locale = {
   matrixAddColumn: 'Add column',
   matrixRemoveColumn: 'Remove column',
   matrixCell: 'Row {row}, column {col}',
+  resizeWidth: 'Resize width',
+  resizeHeight: 'Resize height',
+  resizeCorner: 'Resize',
+  resizeSize: '{width} by {height} pixels',
   zoomableLabel: 'Zoomable view',
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',

@@ -34,7 +34,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **MFlow: Ctrl / ⌘ + drag on the background draws a selection box that toggles what it covers** (it used to pan); Shift + drag still adds. Its selection box and zoom now run on the shared marquee / viewport math
 - **MFloorPlan: Ctrl / ⌘ + drag on empty floor toggles the tables the selection box covers** (it used to add them; Shift still adds). **Outside editing the tables are a single tab stop** (the arrows move between them). Its zoom, pinch and selection box now run on the shared viewport / marquee math
 - MFloorPlan: a drag that pans the plan no longer opens the table it started on (zoomed in, a mouse drag from a table in service used to emit `table-click` too). On touch screens every table, seat and editing handle takes a touch at least 48px wide (M3's minimum touch target), the nearest table winning where they overlap; so do MFloorPlanLegend's items, MFloorPlanInspector's color swatches and the zoom buttons. MFloorPlanToolbar keeps rounded corners when it wraps onto two rows
-- MDrawCanvas and MLightbox zoom and MDashboardGrid's corner resize run on the library's shared viewport / resize math (no change in behavior)
+- MDrawCanvas and MLightbox zoom and MDashboardGrid's corner resize run on the library's shared viewport / resize math, and MTreeSelect's checkboxes on the tri-state rules MCascader uses (no change in behavior)
 
 ### Fixed
 - MFloorPlan: keys typed into a field inside the plan's overlay no longer delete or nudge what is selected

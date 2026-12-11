@@ -96,11 +96,25 @@ export async function generateScheme(seed: string, options: SeedOptions = {}): P
 /** The base colors of the status extensions, before a seed harmonizes them */
 export const statusColors = { success: '#2e7d32', warning: '#ffb300', info: '#0288d1' } as const
 
+/** The roles Compose's `expressiveLightColorScheme()` changes (tone 30 of their palette instead of tone 10). */
+const EXPRESSIVE_ROLES = ['on-primary-container', 'on-secondary-container', 'on-tertiary-container', 'on-error-container']
+
 /** CSS for a scheme under `[data-palette='<id>']` (light) and `[data-palette='<id>'].dark`, like palettes.css. */
 export function schemeToCss(scheme: GeneratedScheme, id: string): string {
   const block = (tokens: Record<string, string>) =>
     Object.entries(tokens).map(([k, v]) => `  --color-${k}: ${v};`).join('\n')
-  return `[data-palette='${id}'] {\n${block(scheme.light)}\n}\n[data-palette='${id}'].dark {\n  color-scheme: dark;\n${block(scheme.dark)}\n}\n`
+  let css = `[data-palette='${id}'] {\n${block(scheme.light)}\n}\n[data-palette='${id}'].dark {\n  color-scheme: dark;\n${block(scheme.dark)}\n}\n`
+  // theme.css's expressive light scheme (`data-m3-color-scheme="expressive"`) moves the built-in palettes'
+  // on-*-container roles from tone 10 to tone 30. A generated scheme follows the newer color spec of
+  // material-color-utilities, already at tone 30 (or, in fidelity/content, a tone picked against its container):
+  // keep its own values there.
+  const keep: Record<string, string> = {}
+  for (const r of EXPRESSIVE_ROLES) if (scheme.light[r]) keep[r] = scheme.light[r]
+  if (Object.keys(keep).length) {
+    const on = `:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])`
+    css += `${on}[data-palette='${id}'],\n${on} [data-palette='${id}']:not(.dark) {\n${block(keep)}\n}\n`
+  }
+  return css
 }
 
 /**

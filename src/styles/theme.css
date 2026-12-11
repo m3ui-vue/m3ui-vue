@@ -367,7 +367,25 @@
 }
 
 /* ---------------------------------------------------------------------- */
-/* Base styles                                                             */
+/* Expressive light scheme (data-m3-color-scheme="expressive" on <html>)   */
+/* ---------------------------------------------------------------------- */
+/* Compose's expressiveLightColorScheme() (MaterialExpressiveTheme's default): lightColorScheme() with the four
+   on-*-container roles at tone 30 of their palette instead of tone 10. Light only (dark is darkColorScheme()
+   as is) and standard contrast only (medium/high already push those roles further apart). Tone 30 of primary,
+   secondary and tertiary is each palette's on-*-fixed-variant, so this follows every palette; error has no fixed
+   role and no palette overrides it, so it's PaletteTokens.Error30. Also on elements that carry a palette of their
+   own (MScheme with `palette`). Generated schemes (seed) already use tone 30 (material-color-utilities' newer
+   spec): schemeToCss() keeps their own values here. */
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]),
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette]:not(.dark) {
+  --color-on-primary-container: var(--color-on-primary-fixed-variant);
+  --color-on-secondary-container: var(--color-on-secondary-fixed-variant);
+  --color-on-tertiary-container: var(--color-on-tertiary-fixed-variant);
+  --color-on-error-container: #8c1d18;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Base styles                                                          */
 /* ---------------------------------------------------------------------- */
 @layer base {
   :root {

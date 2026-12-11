@@ -132,6 +132,16 @@ export interface M3UIOptions {
    */
   motionScheme?: 'standard' | 'expressive'
   /**
+   * The light color scheme: `'standard'` (default, Compose's `lightColorScheme()`) or `'expressive'`, Compose's
+   * `expressiveLightColorScheme()` (what `MaterialExpressiveTheme` uses): text and icons on primary, secondary,
+   * tertiary and error containers at tone 30 instead of 10, softer against the container. Applies to the built-in
+   * palettes (and custom ones that define the `on-*-fixed-variant` roles); `seed` schemes already have it, since
+   * material-color-utilities moved to tone 30. Dark mode and the medium/high contrast levels don't change. Not the seed variant `'expressive'`
+   * (`seedOptions.variant`), which picks other hues. Same as `data-m3-color-scheme="expressive"` on `<html>`, which a
+   * server-rendered page can set itself.
+   */
+  colorScheme?: 'standard' | 'expressive'
+  /**
    * `'always'` cuts animations down as if the user had turned on "reduce motion", whatever the device says (an
    * in-app setting, a kiosk). `'system'` (default) follows the device. Same as `data-m3-motion="reduce"` on `<html>`.
    */
@@ -183,6 +193,7 @@ export function createM3UI(options: M3UIOptions = {}) {
       if (typeof document !== 'undefined') {
         const root = document.documentElement.dataset
         if (options.motionScheme === 'expressive') root.m3MotionScheme = 'expressive'
+        if (options.colorScheme === 'expressive') root.m3ColorScheme = 'expressive'
         if (options.reducedMotion === 'always') root.m3Motion = 'reduce'
       }
       // First: the stored choices below (and those the modules read when they loaded) are this app's own

@@ -39,7 +39,7 @@ const count = computed(() => (range.value[1] - range.value[0] + 1) * 12)
 const monthAt = (i: number) => new Date(range.value[0] + Math.floor(i / 12), i % 12, 1)
 const indexOf = (d: Date) => Math.min(Math.max((d.getFullYear() - range.value[0]) * 12 + d.getMonth(), 0), count.value - 1)
 
-const { weekdays } = useCalendarMonth(view, { locale: () => props.locale, min: () => props.min, max: () => props.max })
+const { weekdays, weekdayNames } = useCalendarMonth(view, { locale: () => props.locale, min: () => props.min, max: () => props.max })
 
 const monthYear = computed(() => {
   try { return new Intl.DateTimeFormat(props.locale, { month: 'long', year: 'numeric' }) } catch { return new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }) }
@@ -88,9 +88,11 @@ onMounted(() => {
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
-    <!-- WeekDays: a 48dp row of body-large on-surface letters -->
-    <div class="grid h-12 shrink-0 grid-cols-7 items-center text-center" aria-hidden="true">
-      <span v-for="wd in weekdays" :key="wd" class="text-body-large text-on-surface">{{ wd }}</span>
+    <!-- WeekDays: a 48dp row of body-large on-surface narrow names, read as the full ones -->
+    <div class="grid h-12 shrink-0 grid-cols-7 items-center text-center">
+      <span v-for="(wd, i) in weekdays" :key="i" class="text-body-large text-on-surface">
+        <span aria-hidden="true">{{ wd }}</span><span class="sr-only">{{ weekdayNames[i] }}</span>
+      </span>
     </div>
     <div ref="scroller" data-month-list class="relative min-h-0 flex-1 overflow-y-auto" @scroll.passive="onScroll">
       <div class="relative" :style="{ height: `${count * MONTH_HEIGHT}px` }">
@@ -104,7 +106,6 @@ onMounted(() => {
           <div class="h-12 ps-6 pt-5 pb-2 text-title-small text-on-surface-variant">{{ monthYear.format(monthAt(i)) }}</div>
           <MCalendarDays
             v-model:hovered="hovered"
-            list
             range
             :month="monthAt(i)"
             :start="start"

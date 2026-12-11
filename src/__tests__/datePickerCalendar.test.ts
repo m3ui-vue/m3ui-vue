@@ -66,20 +66,24 @@ async function open(c: Case, value: unknown, extra: Record<string, unknown> = {}
 describe.each(cases)('$name month grid', (c) => {
   const value = c.range ? { start: '2026-03-10', end: '2026-03-13' } : '2026-03-10'
 
-  it('opens on the value\'s month, marking it, today and the other months\' days', async () => {
+  it('opens on the value\'s month, marking it and today, with empty cells for the other months\' days', async () => {
     await open(c, value)
     expect(title()).toMatch(/March 2026/)
-    expect(days().length).toBe(42)
+    // Compose's Month: six 48dp rows, only the month's days drawn (March 2026 starts on a Sunday, the US week too)
+    expect(days().length).toBe(31)
+    const grid = days()[0]!.parentElement!
+    expect(grid.children).toHaveLength(42)
+    expect(grid.children[0]!.tagName).toBe('BUTTON')
+    expect(grid.children[31]!.tagName).toBe('SPAN')
     expect(dot(10).className).toContain('bg-primary text-on-primary')
     expect(dot(15).className).toContain('border border-primary')
     expect(dot(20).className).toContain('text-on-surface group-hover:bg-on-surface/8')
-    expect(days()[0].querySelector('[data-day-indicator]')!.className).toContain('text-on-surface-variant/50')
     if (c.range) {
       expect(dot(13).className).toContain('bg-primary text-on-primary')
       expect(dot(11).className).toContain('text-on-secondary-container')
       expect(band(11)!.className).toContain('bg-secondary-container')
     }
-    for (const b of days()) expect(b.className).toContain('h-10 w-full')
+    for (const b of days()) expect(b.className).toContain('h-12 w-full text-body-large')
   })
 
   it('moves between months with the arrows', async () => {
@@ -101,13 +105,13 @@ describe.each(cases)('$name month grid', (c) => {
     year.click()
     await settle()
     expect(title()).toMatch(/March 2030/)
-    expect(days().length).toBe(42)
+    expect(days().length).toBe(31)
   })
 
   it('disables the days outside min and max', async () => {
     await open(c, c.range ? { start: null, end: null } : null, { min: '2026-03-05', max: '2026-03-25' })
     expect(day(4).disabled).toBe(true)
-    expect(dot(4).className).toContain('text-on-surface/25')
+    expect(dot(4).className).toContain('text-on-surface/38')
     expect(day(26).disabled).toBe(true)
     expect(day(5).disabled).toBe(false)
   })

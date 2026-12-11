@@ -28,8 +28,8 @@ function month(props: Record<string, unknown>) {
   return wrapper
 }
 const cells = () => [...document.body.querySelectorAll<HTMLButtonElement>('.grid-cols-7 > button')]
-// March 2026 starts on a Sunday: the grid opens on Monday 23 February, so the 1st is the 7th cell
-const cell = (n: number) => cells()[6 + n - 1]!
+// Only the month's days are buttons (Compose's Month leaves the cells of the months around it empty)
+const cell = (n: number) => cells()[n - 1]!
 const dot = (n: number) => cell(n).querySelector<HTMLElement>('[data-day-indicator]')!
 const edge = (n: number) => cell(n).querySelector<HTMLElement>('[data-range-band]')?.dataset.edge ?? null
 
@@ -40,11 +40,30 @@ describe('date picker days', () => {
     for (const n of [10, 15]) {
       expect(dot(n).className).toContain('size-10')
       expect(dot(n).className).toContain('rounded-full')
-      expect(cell(n).className).toContain('h-10 w-full')
+      expect(cell(n).className).toContain('h-12 w-full') // 48dp cells (RecommendedSizeForAccessibility), the circle 40
       expect(cell(n).className).not.toMatch(/rounded|bg-primary|border/)
     }
     expect(dot(10).className).toContain('bg-primary text-on-primary')
     expect(dot(15).className).toContain('border border-primary text-primary')
+  })
+
+  it('WeekDays: a 48dp row of body-large on-surface narrow names read as the full ones, from the locale\'s first day', () => {
+    month({ start: null, locale: 'de-DE' })
+    const grid = cell(1).parentElement!
+    const header = grid.previousElementSibling as HTMLElement
+    expect(header.className).toContain('h-12')
+    const first = header.children[0] as HTMLElement
+    expect(first.className).toContain('text-body-large text-on-surface')
+    expect(first.className).not.toContain('font-medium')
+    expect(first.querySelector('[aria-hidden]')!.textContent).toBe('M')
+    expect(first.querySelector('.sr-only')!.textContent).toBe('Montag')
+    // 1 March 2026 is a Sunday: the 7th cell of a week that starts on Monday
+    expect(grid.children[6]!.textContent!.trim()).toBe('1')
+  })
+
+  it('a disabled selected day keeps its circle at 38% (disabledSelectedDayContainerColor)', () => {
+    month({ start: '2026-03-10', max: '2026-03-05' })
+    expect(dot(10).className).toContain('bg-primary/38 text-on-primary/38')
   })
 
   it('a single date draws no range band', () => {
@@ -73,7 +92,7 @@ describe('range band (drawRangeBackground)', () => {
     expect(band(15).className).toContain('inset-x-0')
     for (const n of [12, 15, 18]) {
       expect(band(n).className).toContain('bg-secondary-container')
-      expect(band(n).className).toContain('inset-y-0') // as tall as the 40px row: RangeSelectionActiveIndicatorContainerHeight
+      expect(band(n).className).toContain('inset-y-1') // 40dp of the 48dp row: RangeSelectionActiveIndicatorContainerHeight
       expect(band(n).className).not.toMatch(/left|right/)
     }
     // Start and end are circles over the band
@@ -92,7 +111,7 @@ describe('range band (drawRangeBackground)', () => {
   it('a disabled day inside the range keeps the band under it', () => {
     month({ range: true, start: '2026-03-02', end: '2026-03-06', max: '2026-03-04' })
     expect(edge(5)).toBe('middle')
-    expect(dot(5).className).toContain('text-on-surface/25')
+    expect(dot(5).className).toContain('text-on-surface/38')
   })
 
   it('a range of one day draws no band', () => {
@@ -123,7 +142,7 @@ describe('range band (drawRangeBackground)', () => {
     })
     await wrapper.setProps({ show: true })
     await nextTick()
-    expect(document.body.querySelectorAll('[data-day-indicator]').length).toBe(42)
+    expect(document.body.querySelectorAll('[data-day-indicator]').length).toBe(31)
     expect(document.body.querySelectorAll('[data-range-band]')).toHaveLength(0)
   })
 })

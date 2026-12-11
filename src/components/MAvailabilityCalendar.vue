@@ -18,6 +18,7 @@ import MIconButton from './MIconButton.vue'
 import MButton from './MButton.vue'
 import { useLocale, formatMessage } from '../composables/useLocale'
 import { logicalKey } from '../composables/_rtl'
+import { firstDayOfWeek } from '../composables/_useCalendarMonth'
 
 const locale = useLocale()
 
@@ -88,12 +89,8 @@ const minDate = computed(() => props.min ?? key(new Date()))
 
 const firstDay = computed(() => {
   if (props.firstDayOfWeek !== undefined) return props.firstDayOfWeek
-  try {
-    const loc = new Intl.Locale(locale.lang) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } }
-    const info = loc.getWeekInfo?.() ?? loc.weekInfo
-    if (info) return info.firstDay % 7
-  } catch { /* old engines */ }
-  return 0
+  // The locale's (weekInfo, or CLDR's table where the engine has none, as the date pickers)
+  return firstDayOfWeek(locale.lang)
 })
 
 const start = computed(() => props.modelValue[0])

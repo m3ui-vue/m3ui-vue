@@ -47,7 +47,7 @@ watch(view, (v) => { if (v.getTime() !== viewDate.value.getTime()) viewDate.valu
 watch(viewDate, (v) => { view.value = v })
 
 const t = useLocale()
-const { weekdays, monthLabel, prevMonth, nextMonth, years, showYear } = useCalendarMonth(viewDate, {
+const { weekdays, weekdayNames, monthLabel, prevMonth, nextMonth, years, showYear } = useCalendarMonth(viewDate, {
   locale: () => props.locale,
   min: () => props.min,
   max: () => props.max,
@@ -83,8 +83,11 @@ function pickYear(year: number) {
   </div>
 
   <div class="relative">
-    <div class="mb-1 grid grid-cols-7 text-center">
-      <span v-for="wd in weekdays" :key="wd" class="py-1 text-body-large font-medium text-on-surface">{{ wd }}</span>
+    <!-- WeekDays: a 48dp row of body-large on-surface narrow names (the full ones read), from the locale's first day -->
+    <div class="grid h-12 grid-cols-7 items-center text-center">
+      <span v-for="(wd, i) in weekdays" :key="i" class="text-body-large text-on-surface">
+        <span aria-hidden="true">{{ wd }}</span><span class="sr-only">{{ weekdayNames[i] }}</span>
+      </span>
     </div>
 
     <MCalendarDays

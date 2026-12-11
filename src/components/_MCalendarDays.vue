@@ -2,9 +2,10 @@
 /*
  * Internal (not exported from index.ts): one month's days, Compose's Month: the day buttons with the selection, today's
  * outline and a range's band. The month grid (_MCalendarMonth, under its title and arrows) and the range picker's
- * vertical list of months (_MCalendarMonthList) both draw their days with it. `list` is the list's Month as Compose
- * draws it: 48dp rows (RecommendedSizeForAccessibility × MaxCalendarRows), body-large labels (DateLabelTextFont) and
- * empty cells for the days of the months around it, which the list shows in their own month.
+ * vertical list of months (_MCalendarMonthList) both draw their days with it, as Compose draws them: six 48dp rows
+ * (RecommendedSizeForAccessibility × MaxCalendarRows) of 48dp cells around each 40dp day (DateContainerWidth/Height,
+ * the rest its minimum interactive size), body-large labels (DateLabelTextFont), and empty cells for the days of the
+ * months around it.
  */
 import { computed, toRef } from 'vue'
 import { useCalendarMonth, type CalendarDay } from '../composables/_useCalendarMonth'
@@ -27,9 +28,7 @@ const props = withDefaults(defineProps<{
   locale: string
   /** A range picker's: its days say whether they're the start, the end or in between */
   range?: boolean
-  /** Compose's Month in the range picker's list: 48dp rows, body-large labels, no days of the months around it */
-  list?: boolean
-}>(), { end: null, range: false, list: false })
+}>(), { end: null, range: false })
 
 const emit = defineEmits<{ pick: [iso: string] }>()
 
@@ -76,16 +75,16 @@ const BAND = { first: 'start-1/2 end-0', last: 'start-0 end-1/2', middle: 'inset
 // The day's indicator, Compose's Day: a DateContainerWidth × DateContainerHeight (40 × 40dp) CornerFull circle centered
 // in the cell, which stays the hit area. Selected: primary / on-primary; today: 1dp primary outline (also in a range,
 // as Compose draws it whenever the day isn't selected); in a range: on-secondary-container text over the band
-// (SelectionDateInRangeRangeLabelTextColor); hover is the circle's state layer.
+// (SelectionDateInRangeRangeLabelTextColor); hover is the circle's state layer. Disabled: the same colors at
+// DisabledAlpha (38%), a selected one's container too.
 function dayClass(day: CalendarDay) {
   const selected = isSelected(day)
   const today = isToday(day.iso) && !selected ? 'border border-primary' : ''
-  if (day.disabled) return `${today} text-on-surface/25`
+  if (day.disabled) return selected ? 'bg-primary/38 text-on-primary/38' : `${today} text-on-surface/38`
   if (selected) return 'bg-primary text-on-primary'
   if (inRange(day.iso)) return `${today} text-on-secondary-container group-hover:bg-on-secondary-container/8`
   if (isToday(day.iso)) return `${today} text-primary group-hover:bg-primary/8`
-  if (day.current) return 'text-on-surface group-hover:bg-on-surface/8'
-  return 'text-on-surface-variant/50 group-hover:bg-on-surface/8'
+  return 'text-on-surface group-hover:bg-on-surface/8'
 }
 
 // Each day reads as Compose's Day: a button, pressed when selected, named by its full date after its state
@@ -112,15 +111,15 @@ function pick(day: CalendarDay) {
 
 <template>
   <!-- No column gap: the range band's pieces must meet -->
-  <div class="grid grid-cols-7" :class="list ? undefined : 'gap-y-0.5'">
+  <div class="grid grid-cols-7">
     <template v-for="(day, i) in days" :key="i">
-      <!-- Compose's empty cell: the list shows the days around the month in their own months -->
-      <span v-if="list && !day.current" aria-hidden="true" class="h-12" />
+      <!-- Compose's empty cell (a Spacer the size of a day): the days around the month aren't drawn -->
+      <span v-if="!day.current" aria-hidden="true" class="h-12" />
       <button
         v-else
         type="button"
         class="group relative flex items-center justify-center outline-none"
-        :class="[list ? 'h-12 w-full text-body-large' : 'h-10 w-full text-body-medium', day.disabled ? 'cursor-not-allowed' : 'cursor-pointer']"
+        :class="['h-12 w-full text-body-large', day.disabled ? 'cursor-not-allowed' : 'cursor-pointer']"
         :aria-label="dayLabel(day)"
         :aria-pressed="isSelected(day)"
         :aria-current="isToday(day.iso) ? 'date' : undefined"
@@ -134,7 +133,7 @@ function pick(day: CalendarDay) {
           :data-edge="bandEdge(day.iso)"
           aria-hidden="true"
           class="absolute bg-secondary-container"
-          :class="[BAND[bandEdge(day.iso)!], list ? 'inset-y-1' : 'inset-y-0']"
+          :class="[BAND[bandEdge(day.iso)!], 'inset-y-1']"
         />
         <span
           data-day-indicator

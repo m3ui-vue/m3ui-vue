@@ -2,7 +2,7 @@ import { computed, type Ref } from 'vue'
 
 /*
  * Internal (not exported from index.ts): the month grid MDatePicker, MDatePickerModal, MDateRangePicker and
- * MDateRangePickerModal each built by hand, line for line the same. Six weeks starting on Monday, the days of the
+ * MDateRangePickerModal each built by hand, line for line the same. Six weeks starting on the locale's first day, the days of the
  * months around it included, as ISO dates (YYYY-MM-DD) with whether min/max or the
  * selectableDates / selectableYears predicates leave them out.
  */
@@ -32,6 +32,29 @@ export function isSelectableIso(
   return !selectableDates || selectableDates(iso)
 }
 
+// CLDR weekData firstDay by region, for engines without Intl.Locale weekInfo (Firefox): the Sunday and Saturday
+// regions, Friday for MV, Monday everywhere else (CLDR's 001 default)
+const SUNDAY_FIRST = new Set('AG AS BD BR BS BT BW BZ CA CN CO DM DO ET GT GU HK HN ID IL IN JM JP KE KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW'.split(' '))
+const SATURDAY_FIRST = new Set('AE AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY'.split(' '))
+
+/**
+ * The locale's first day of the week, as Date.getDay() (0 = Sunday): Compose's CalendarModel.firstDayOfWeek
+ * (WeekFields.of(locale)). Intl.Locale's weekInfo / getWeekInfo() where the engine has it, else CLDR's table by the
+ * locale's (likely) region
+ */
+export function firstDayOfWeek(locale: string): number {
+  try {
+    const loc = new Intl.Locale(locale) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } }
+    const info = loc.getWeekInfo?.() ?? loc.weekInfo
+    if (info?.firstDay) return info.firstDay % 7
+    const region = loc.maximize().region
+    if (region === 'MV') return 5
+    if (region && SATURDAY_FIRST.has(region)) return 6
+    if (region && SUNDAY_FIRST.has(region)) return 0
+  } catch { /* not a locale */ }
+  return 1
+}
+
 export function useCalendarMonth(
   viewDate: Ref<Date>,
   opts: {
@@ -46,11 +69,15 @@ export function useCalendarMonth(
     selectableYears?: () => ((year: number) => boolean) | undefined
   },
 ) {
-  // Narrow weekday names, Monday first (1 Jan 2024 was a Monday)
-  const weekdays = computed(() => {
-    const f = new Intl.DateTimeFormat(opts.locale(), { weekday: 'narrow' })
-    return Array.from({ length: 7 }, (_, i) => f.format(new Date(2024, 0, i + 1)))
-  })
+  // The week starts on the locale's first day (Compose's CalendarModel.firstDayOfWeek)
+  const firstDay = computed(() => firstDayOfWeek(opts.locale()))
+  // Compose's WeekDays: the narrow name shown, the full one read (7 Jan 2024 was a Sunday)
+  const weekdayFormat = (style: 'narrow' | 'long') => {
+    const f = new Intl.DateTimeFormat(opts.locale(), { weekday: style })
+    return Array.from({ length: 7 }, (_, i) => f.format(new Date(2024, 0, 7 + ((i + firstDay.value) % 7))))
+  }
+  const weekdays = computed(() => weekdayFormat('narrow'))
+  const weekdayNames = computed(() => weekdayFormat('long'))
 
   const monthLabel = computed(() =>
     new Intl.DateTimeFormat(opts.locale(), { month: 'long', year: 'numeric' }).format(viewDate.value),
@@ -70,7 +97,7 @@ export function useCalendarMonth(
   const days = computed(() => {
     const y = viewDate.value.getFullYear()
     const m = viewDate.value.getMonth()
-    const startDay = (new Date(y, m, 1).getDay() + 6) % 7
+    const startDay = (new Date(y, m, 1).getDay() - firstDay.value + 7) % 7
     const daysInMonth = new Date(y, m + 1, 0).getDate()
     const out: CalendarDay[] = []
     const day = (yy: number, mm: number, d: number, current: boolean) => {
@@ -123,5 +150,5 @@ export function useCalendarMonth(
     viewDate.value = new Date(year, month, 1)
   }
 
-  return { weekdays, monthLabel, days, isOutOfRange, isUnselectable, isToday, prevMonth, nextMonth, years, showYear }
+  return { weekdays, weekdayNames, firstDay, monthLabel, days, isOutOfRange, isUnselectable, isToday, prevMonth, nextMonth, years, showYear }
 }

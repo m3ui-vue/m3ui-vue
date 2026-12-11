@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
-import { isoDate, useCalendarMonth } from '../composables/_useCalendarMonth'
+import { firstDayOfWeek, isoDate, useCalendarMonth } from '../composables/_useCalendarMonth'
 import MDatePickerModal from '../components/MDatePickerModal.vue'
 
 afterEach(() => {
@@ -13,16 +13,46 @@ describe('useCalendarMonth (the date pickers\' shared month grid)', () => {
   const month = (date: string, min?: string, max?: string) =>
     useCalendarMonth(ref(new Date(date + 'T00:00:00')), { locale: () => 'en-US', min: () => min, max: () => max })
 
-  it('lays out six weeks from Monday, with the neighbors\' days around the month', () => {
+  it('lays out six weeks from the locale\'s first day (Sunday in the US), the neighbors\' days marked not current', () => {
     // October 2026 starts on a Thursday
-    const { days, monthLabel, weekdays } = month('2026-10-20')
+    const { days, monthLabel, weekdays, weekdayNames } = month('2026-10-20')
     expect(days.value).toHaveLength(42)
-    expect(days.value[0]).toEqual({ date: 28, current: false, iso: '2026-09-28', disabled: false })
-    expect(days.value[3]).toEqual({ date: 1, current: true, iso: '2026-10-01', disabled: false })
+    expect(days.value[0]).toEqual({ date: 27, current: false, iso: '2026-09-27', disabled: false })
+    expect(days.value[4]).toEqual({ date: 1, current: true, iso: '2026-10-01', disabled: false })
     expect(days.value.filter((d) => d.current)).toHaveLength(31)
-    expect(days.value[41]!.iso).toBe('2026-11-08')
+    expect(days.value[41]!.iso).toBe('2026-11-07')
     expect(monthLabel.value).toBe('October 2026')
-    expect(weekdays.value).toEqual(['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+    expect(weekdays.value).toEqual(['S', 'M', 'T', 'W', 'T', 'F', 'S'])
+    expect(weekdayNames.value[0]).toBe('Sunday')
+  })
+
+  it('starts the week where the locale does (Compose\'s CalendarModel.firstDayOfWeek)', () => {
+    const first = (locale: string) =>
+      useCalendarMonth(ref(new Date('2026-10-20T00:00:00')), { locale: () => locale, min: () => undefined, max: () => undefined }).weekdayNames.value[0]
+    expect(first('de-DE')).toBe('Montag')
+    expect(first('es')).toBe('lunes')
+    expect(first('ar-EG')).toMatch(/السبت/)
+    expect(firstDayOfWeek('en-US')).toBe(0)
+    expect(firstDayOfWeek('fr')).toBe(1)
+  })
+
+  it('without Intl weekInfo (Firefox) it reads CLDR\'s table by the likely region', () => {
+    const proto = Intl.Locale.prototype as unknown as Record<string, unknown>
+    const saved = { getWeekInfo: Object.getOwnPropertyDescriptor(proto, 'getWeekInfo'), weekInfo: Object.getOwnPropertyDescriptor(proto, 'weekInfo') }
+    Object.defineProperty(proto, 'getWeekInfo', { value: undefined, configurable: true })
+    Object.defineProperty(proto, 'weekInfo', { get: () => undefined, configurable: true })
+    try {
+      expect(firstDayOfWeek('en')).toBe(0)
+      expect(firstDayOfWeek('pt')).toBe(0)
+      expect(firstDayOfWeek('de')).toBe(1)
+      expect(firstDayOfWeek('ar')).toBe(6)
+      expect(firstDayOfWeek('dv-MV')).toBe(5)
+    } finally {
+      for (const [k, d] of Object.entries(saved)) {
+        if (d) Object.defineProperty(proto, k, d)
+        else delete proto[k]
+      }
+    }
   })
 
   it('disables the days outside min and max', () => {

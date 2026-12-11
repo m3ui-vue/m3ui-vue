@@ -88,6 +88,19 @@ describe('SSR', () => {
     expect(typeof html).toBe('string')
   })
 
+  // Mounted open, the date dialogs load their value in setup, so the server renders the chosen month and date
+  // (onBeforeMount doesn't run on the server: it rendered today's month and the client its value, a hydration mismatch)
+  it.each([
+    ['MDatePickerModal', { modelValue: '2026-10-19' }, 'October 2026'],
+    ['MDateRangePickerModal', { modelValue: { start: '2026-10-19', end: '2026-10-22' } }, 'October 2026'],
+  ])('renders %s mounted open with its value', async (name, value, month) => {
+    const app = createSSRApp({ render: () => h((lib as Record<string, Component>)[name]!, { ...value, show: true, locale: 'en-US' }) })
+    const ctx: { teleports?: Record<string, string> } = {}
+    const html = (await renderToString(app, ctx)) + Object.values(ctx.teleports ?? {}).join('')
+    expect(html).toContain(month)
+    expect(html).toContain('Oct 19')
+  })
+
   // Components living in their own entry (heavy optional peers)
   it.each([
     ['chart', 'MChart', { type: 'bar', data: { labels: ['a'], datasets: [{ data: [1] }] } }],

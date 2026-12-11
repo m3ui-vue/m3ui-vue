@@ -16,7 +16,7 @@
  * @event update:show Emitted when the dialog opens or closes — powers v-model:show
  * @event update:displayMode The mode the toggle switched to — powers v-model:display-mode
  */
-import { computed, ref, watch, onBeforeMount } from 'vue'
+import { computed, ref, watch } from 'vue'
 import MButton from './MButton.vue'
 import MIconButton from './MIconButton.vue'
 import MDialog from './MDialog.vue'
@@ -102,7 +102,8 @@ function load() {
   end.value = props.modelValue?.end ?? null
 }
 watch(() => props.show, (open) => { if (open) load() })
-onBeforeMount(() => { if (props.show) load() })
+// In setup, not onBeforeMount: the server renders it too, so a dialog mounted open hydrates with its value
+if (props.show) load()
 
 function change(s: string | null, e: string | null) {
   start.value = s

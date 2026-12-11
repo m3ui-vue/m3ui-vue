@@ -403,6 +403,20 @@ export interface M3Locale {
   codeCopied: string
   /** Pane resize handle of MListDetail / MSupportingPane */
   paneResize: string
+  /** Resizable levitated pane of MListDetail / MSupportingPane: the handle's action toward its preferred size (with `expand`, `collapse`) */
+  panePartiallyExpand: string
+  /** Resizable levitated pane: its state at its largest size (DragToResizeState) */
+  paneExpanded: string
+  /** Resizable levitated pane: its state at its smallest size */
+  paneCollapsed: string
+  /** Resizable levitated pane: its state in between */
+  panePartiallyExpanded: string
+  /** Accessible name of a levitated pane by role (Compose's default pane titles): MListDetail's detail, MSupportingPane's main pane */
+  panePrimary: string
+  /** The list / supporting pane */
+  paneSecondary: string
+  /** The extra pane */
+  paneTertiary: string
   /** Composer placeholder of MCommentThread */
   commentPlaceholder: string
   /** Reply composer label of MCommentThread ({name}) */
@@ -1428,6 +1442,13 @@ export const defaultLocale: M3Locale = {
   codeCopy: 'Copy code',
   codeCopied: 'Copied',
   paneResize: 'Resize panes',
+  panePartiallyExpand: 'Partially expand',
+  paneExpanded: 'Expanded',
+  paneCollapsed: 'Collapsed',
+  panePartiallyExpanded: 'Partially expanded',
+  panePrimary: 'Primary pane',
+  paneSecondary: 'Secondary pane',
+  paneTertiary: 'Tertiary pane',
   commentPlaceholder: 'Add a comment…',
   commentReplyTo: 'Reply to {name}…',
   commentReply: 'Reply',

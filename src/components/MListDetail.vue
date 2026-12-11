@@ -7,20 +7,26 @@
  * has no default size: give it a height so each pane scrolls on its own. With `resizable`, a drag handle between
  * the panes resizes the list, settling to the closest anchor (M3's pane expansion). With `detail-adapt="levitate"` (or
  * `extra-adapt`), a one-pane layout floats that pane over the others instead of replacing them (M3's levitate
- * adapt strategy), over a scrim that dismisses it like Escape does.
+ * adapt strategy), over a scrim that dismisses it like Escape does; `levitate-when="always"` floats it with two
+ * panes too, and `levitate-resize` lets the user resize it by dragging, docked to an edge (M3's drag to resize).
  *
  * @slot list The list pane. Scrolls on its own and keeps its scroll position while the detail is open
  * @slot detail The detail pane. back() returns to the list; show a back button only when !twoPane. `levitated` is true while it floats over the list
  * @slot extra An optional third pane with supplementary content (a task list, a mini calendar…), shown while `showExtra` is true: beside the other two from 1200px, beside the detail from 840px, alone below that (or floating over the others with `extra-adapt="levitate"`). close() hides it
+ * @slot levitate-handle The look of a resizable levitated pane's drag handle (default: a 32×4px pill), `state` is 'default', 'dragged', 'expanded' or 'collapsed'
  * @event update:showDetail Emitted with false when the detail slot calls back(), or a levitated detail is dismissed (scrim, Escape)
  * @event update:showExtra Emitted with false when the extra slot calls close(), or a levitated extra pane is dismissed (scrim, Escape)
  * @event resize Emitted with the anchor a pane resize settled to
  */
 import { computed, ref, useSlots } from 'vue'
 import MDragHandle from './MDragHandle.vue'
+import MLevitateHandle from './_MLevitateHandle.vue'
 import { useWindowSizeClass } from '../composables/useWindowSizeClass'
 import { usePaneResize, type PaneAnchor } from '../composables/_usePaneResize'
-import { LEVITATE_HEIGHT, LEVITATE_WIDTH, levitateAlignClasses, useLevitatedPane, type LevitateAlign } from '../composables/_useLevitatedPane'
+import {
+  LEVITATE_HEIGHT, LEVITATE_WIDTH, levitateAlignClasses, levitatedPaneStyle, useDragToResize, useLevitatedPane,
+  type DockedEdge, type DragToResizeValue, type LevitateAlign,
+} from '../composables/_useLevitatedPane'
 import { useLocale } from '../composables/useLocale'
 
 /*
@@ -41,7 +47,7 @@ const props = withDefaults(defineProps<{
   listWidth?: string
   /** Two panes: a drag handle between them resizes the list, settling to the closest of `anchors`. */
   resizable?: boolean
-  /** List widths the resize settles to: px numbers or `'NN%'` of the space. 0 hides the list, `'100%'` the detail. Defaults to `[0, 360, 412, '50%', '100%']`. */
+  /** List widths the resize settles to: px numbers or `'NN%'` of the space. 0 hides the list, `'100%'` the detail. Or Compose's anchor kinds, handle positions from the start edge: `{ proportion: 0.3 }` of the width, `{ fromStart: 240 }` / `{ fromEnd: 240 }` px (`PaneExpansionAnchor.Proportion`, `Offset.fromStart` / `fromEnd`). Defaults to `[0, 360, 412, '50%', '100%']`. */
   anchors?: PaneAnchor[]
   /** Remembers the resized width in localStorage under this key. Without it, a resize lasts until the page reloads. */
   resizeKey?: string
@@ -57,7 +63,19 @@ const props = withDefaults(defineProps<{
   levitateWidth?: string
   /** Levitated pane height, capped to the layout. Defaults to M3's 420px. */
   levitateHeight?: string
-}>(), { showDetail: false, showExtra: false, resizable: false, detailAdapt: 'hide', extraAdapt: 'hide', levitateAlign: 'center', levitateScrim: true })
+  /** When a pane with a `'levitate'` adapt floats: only with one pane (`'single-pane'`, Compose's `.onlyIfSinglePane()`), or with two panes too (`'always'`, a bare `AdaptStrategy.Levitate`: it's hidden until it's the current destination, and the others fill the layout). */
+  levitateWhen?: 'single-pane' | 'always'
+  /** A levitated pane can be resized by dragging (Compose's `DragToResizeState`): the edge that stays put. `top`/`bottom` resize its height, `start`/`end` its width. */
+  levitateResize?: DockedEdge
+  /** Smallest size of a resized levitated pane, in px. Defaults to M3's 48px (`MinPaneWidth`/`MinPaneHeight`). */
+  levitateMinSize?: number
+  /** Largest size of a resized levitated pane, in px. Never more than the layout. */
+  levitateMaxSize?: number
+  /** With `levitateResize`: a drag handle row at the top of the pane (`#levitate-handle` replaces its look). Without it the whole pane drags (outside its controls) and a click on it resizes. */
+  levitateHandle?: boolean
+  /** Accessible name of the levitated pane. Defaults to Compose's pane titles: 'Primary pane' (detail), 'Tertiary pane' (extra). */
+  levitateLabel?: string
+}>(), { showDetail: false, showExtra: false, resizable: false, detailAdapt: 'hide', extraAdapt: 'hide', levitateAlign: 'center', levitateScrim: true, levitateWhen: 'single-pane', levitateHandle: true })
 
 const emit = defineEmits<{ 'update:showDetail': [boolean]; 'update:showExtra': [boolean]; resize: [PaneAnchor] }>()
 
@@ -67,11 +85,13 @@ defineSlots<{
   detail?: (props: { twoPane: boolean; back: () => void; levitated: boolean }) => unknown
   /** `close()` hides the extra pane (sets `showExtra` to false). */
   extra?: (props: { twoPane: boolean; close: () => void; levitated: boolean }) => unknown
+  /** The look of a resizable levitated pane's drag handle (the row around it still drags and clicks). `state`: 'default', 'dragged', 'expanded' or 'collapsed'. */
+  'levitate-handle'?: (props: { state: DragToResizeValue }) => unknown
 }>()
 const slots = useSlots()
 
 const root = ref<HTMLElement>()
-const { widthClass, width: rootWidth } = useWindowSizeClass(root)
+const { widthClass, width: rootWidth, height: rootHeight } = useWindowSizeClass(root)
 const twoPane = computed(() => widthClass.value !== 'compact' && widthClass.value !== 'medium')
 // PaneScaffoldDirective's maxHorizontalPartitions: 1 below expanded, 2 at expanded, 3 from large
 const partitions = computed(() => (!twoPane.value ? 1 : widthClass.value === 'expanded' ? 2 : 3))
@@ -80,12 +100,22 @@ const width = computed(() => props.listWidth ?? preferred.value)
 const back = () => emit('update:showDetail', false)
 const closeExtra = () => emit('update:showExtra', false)
 
+// Levitate strategies apply to one-pane layouts only (`.onlyIfSinglePane()`), or to any with levitateWhen 'always'
+// (a bare AdaptStrategy.Levitate: calculateThreePaneScaffoldValue levitates the current destination and skips a
+// pane that can only levitate when it isn't, whatever the partitions)
+const canLevitate = computed(() => !twoPane.value || props.levitateWhen === 'always')
+const detailLevitates = computed(() => canLevitate.value && props.detailAdapt === 'levitate')
+const extraLevitates = computed(() => canLevitate.value && props.extraAdapt === 'levitate')
+
 // The extra pane is shown while it's the current destination. Where it doesn't fit beside both
 // others, the list gives way first (ListDetailPaneScaffold's Hide adapt strategy); with one pane,
 // it takes the whole space.
 const extraOpen = computed(() => props.showExtra && !!slots.extra)
-const extraInRow = computed(() => extraOpen.value && partitions.value > 1)
-const listOut = computed(() => extraOpen.value && partitions.value === 2)
+const extraInRow = computed(() => extraOpen.value && partitions.value > 1 && !extraLevitates.value)
+// Two panes, a detail that can only levitate: never in the row, the list fills it
+const detailInRow = computed(() => twoPane.value && !detailLevitates.value)
+const listOut = computed(() => extraInRow.value && partitions.value === 2 && detailInRow.value)
+const listFills = computed(() => twoPane.value && !detailInRow.value)
 const extraW = computed(() => props.extraWidth ?? preferred.value)
 const rowWidth = computed(() => {
   if (!extraInRow.value) return rootWidth.value
@@ -93,7 +123,7 @@ const rowWidth = computed(() => {
   return Math.max(0, rootWidth.value - w - 24)
 })
 
-const resizing = computed(() => props.resizable && twoPane.value && !listOut.value)
+const resizing = computed(() => props.resizable && twoPane.value && !listOut.value && detailInRow.value)
 const listEl = ref<HTMLElement>()
 const handleEl = ref<HTMLElement>()
 const t = useLocale()
@@ -120,9 +150,9 @@ const handleHit = computed(() =>
 // unless its strategy is to levitate, then the one before it. A levitated pane floats on top.
 const extraBase = computed(() => extraOpen.value && props.extraAdapt !== 'levitate')
 const detailBase = computed(() => !extraBase.value && props.showDetail && props.detailAdapt !== 'levitate')
-const extraFloats = computed(() => !twoPane.value && extraOpen.value && props.extraAdapt === 'levitate')
+const extraFloats = computed(() => extraOpen.value && extraLevitates.value)
 // A pane that can only levitate stays hidden when it isn't the current destination
-const detailFloats = computed(() => !twoPane.value && !extraOpen.value && props.showDetail && props.detailAdapt === 'levitate')
+const detailFloats = computed(() => !extraOpen.value && props.showDetail && detailLevitates.value)
 
 const detailEl = ref<HTMLElement>()
 const extraEl = ref<HTMLElement>()
@@ -130,7 +160,7 @@ const detailScrimEl = ref<HTMLElement>()
 const extraScrimEl = ref<HTMLElement>()
 const detailLev = useLevitatedPane({
   active: () => detailFloats.value,
-  snap: () => twoPane.value,
+  snap: () => !canLevitate.value,
   pane: detailEl,
   scrim: detailScrimEl,
   modal: () => props.levitateScrim,
@@ -138,28 +168,49 @@ const detailLev = useLevitatedPane({
 })
 const extraLev = useLevitatedPane({
   active: () => extraFloats.value,
-  snap: () => twoPane.value,
+  snap: () => !canLevitate.value,
   pane: extraEl,
   scrim: extraScrimEl,
   modal: () => props.levitateScrim,
   dismiss: closeExtra,
 })
-const detailLevitated = computed(() => detailLev.shown.value && !twoPane.value)
-const extraLevitated = computed(() => extraLev.shown.value && !twoPane.value)
-const levitateClass = computed(() => [levitateAlignClasses(props.levitateAlign), 'rounded-lg bg-surface-container-highest shadow-elevation-5'])
-const levitateStyle = (layer: number) => ({
-  width: props.levitateWidth ?? LEVITATE_WIDTH,
-  height: props.levitateHeight ?? LEVITATE_HEIGHT,
-  maxWidth: '100%',
-  maxHeight: '100%',
-  zIndex: layer,
+const detailLevitated = computed(() => detailLev.shown.value && canLevitate.value)
+const extraLevitated = computed(() => extraLev.shown.value && canLevitate.value)
+// ThreePaneScaffoldValue.isInteractable: under a levitated pane with a scrim, the other panes take no focus and
+// leave the accessibility tree (clearAndSetSemantics)
+const underScrim = computed(() => props.levitateScrim && (detailFloats.value || extraFloats.value))
+
+// Drag to resize (DragToResizeState), one state per levitated pane like one per AdaptStrategy.Levitate
+const resizeOptions = (pane: typeof detailEl, active: () => boolean) => ({
+  edge: () => props.levitateResize,
+  active,
+  pane,
+  scaffold: () => ({ width: rootWidth.value, height: rootHeight.value }),
+  preferred: () => ({ width: props.levitateWidth ?? LEVITATE_WIDTH, height: props.levitateHeight ?? LEVITATE_HEIGHT }),
+  min: () => props.levitateMinSize,
+  max: () => props.levitateMaxSize,
 })
+const detailResize = useDragToResize(resizeOptions(detailEl, () => detailLevitated.value))
+const extraResize = useDragToResize(resizeOptions(extraEl, () => extraLevitated.value))
+const resizeHandle = computed(() => !!props.levitateResize && props.levitateHandle)
+// No handle: the whole pane drags (levitatedProperties)
+const paneDrag = (r: typeof detailResize, on: boolean) => (on && props.levitateResize && !props.levitateHandle ? r.paneHandlers : {})
+
+const levitateClass = computed(() => [levitateAlignClasses(props.levitateAlign), 'rounded-lg bg-surface-container-highest shadow-elevation-5'])
+const levitateStyle = (layer: number) =>
+  levitatedPaneStyle({ width: props.levitateWidth, height: props.levitateHeight, resize: props.levitateResize, handle: props.levitateHandle, layer })
 
 // One pane: all stay mounted (the list keeps its scroll position and the detail its state),
 // the hidden ones are moved aside, made invisible and `inert`.
 const listHidden = computed(() => (!twoPane.value && (extraBase.value || detailBase.value)) || listOut.value || listCollapsed.value)
-const detailHidden = computed(() => (!twoPane.value && !detailBase.value && !detailFloats.value) || detailCollapsed.value)
+const detailHidden = computed(() =>
+  (!twoPane.value && !detailBase.value && !detailFloats.value) || detailCollapsed.value || (twoPane.value && !detailInRow.value && !detailFloats.value),
+)
 const extraHidden = computed(() => (twoPane.value ? !extraOpen.value : !extraBase.value && !extraFloats.value))
+// Not interactable: hidden, or under a levitated pane's scrim
+const listInert = computed(() => listHidden.value || underScrim.value)
+const detailInert = computed(() => detailHidden.value || (underScrim.value && !detailFloats.value))
+const extraInert = computed(() => extraHidden.value || (underScrim.value && !extraFloats.value))
 </script>
 
 <template>
@@ -168,10 +219,10 @@ const extraHidden = computed(() => (twoPane.value ? !extraOpen.value : !extraBas
     <div
       ref="listEl"
       class="min-h-0 overflow-auto"
-      :class="twoPane ? ['shrink-0', listCollapsed && 'invisible', listOut && 'invisible absolute inset-y-0 start-0'] : ['m3-ld-pane absolute inset-0', listHidden && 'm3-ld-list-hidden']"
-      :style="twoPane && !resizing ? { width } : undefined"
-      :inert="listHidden || undefined"
-      :aria-hidden="listHidden || undefined"
+      :class="twoPane ? [listFills ? 'min-w-0 flex-1' : 'shrink-0', listCollapsed && 'invisible', listOut && 'invisible absolute inset-y-0 start-0'] : ['m3-ld-pane absolute inset-0', listHidden && 'm3-ld-list-hidden']"
+      :style="twoPane && !resizing && !listFills ? { width } : undefined"
+      :inert="listInert || undefined"
+      :aria-hidden="listInert || undefined"
     >
       <slot name="list" :two-pane="twoPane" />
     </div>
@@ -187,6 +238,7 @@ const extraHidden = computed(() => (twoPane.value ? !extraOpen.value : !extraBas
       aria-valuemax="100"
       class="group relative z-1 flex w-6 shrink-0 cursor-col-resize items-center justify-center outline-none"
       style="touch-action: none"
+      :inert="underScrim || undefined"
       v-on="resize.handlers"
     >
       <!-- The 48dp touch target (minimumInteractiveComponentSize) reaches 12dp into each pane, and stays 48dp at an edge -->
@@ -208,11 +260,24 @@ const extraHidden = computed(() => (twoPane.value ? !extraOpen.value : !extraBas
     <div
       ref="detailEl"
       class="min-h-0 min-w-0 overflow-auto"
-      :class="detailLevitated ? levitateClass : ['flex-1', twoPane ? detailCollapsed && 'invisible' : ['m3-ld-pane absolute inset-0', detailHidden && 'm3-ld-detail-hidden', detailLev.instant.value && 'm3-ld-instant']]"
+      :class="detailLevitated ? levitateClass : ['flex-1', twoPane ? [detailCollapsed && 'invisible', !detailInRow && 'hidden'] : ['m3-ld-pane absolute inset-0', detailHidden && 'm3-ld-detail-hidden', detailLev.instant.value && 'm3-ld-instant']]"
       :style="detailLevitated ? levitateStyle(detailLev.layer.value) : undefined"
-      :inert="detailHidden || undefined"
-      :aria-hidden="detailHidden || undefined"
+      :role="detailLevitated ? 'region' : undefined"
+      :aria-label="detailLevitated ? levitateLabel ?? t.panePrimary : undefined"
+      :inert="detailInert || undefined"
+      :aria-hidden="detailInert || undefined"
+      v-on="paneDrag(detailResize, detailLevitated)"
     >
+      <MLevitateHandle
+        v-if="detailLevitated && resizeHandle"
+        :state="detailResize.state.value"
+        :next="detailResize.nextState()"
+        :handlers="detailResize.handleHandlers"
+      >
+        <template v-if="$slots['levitate-handle']" #default>
+          <slot name="levitate-handle" :state="detailResize.state.value" />
+        </template>
+      </MLevitateHandle>
       <slot name="detail" :two-pane="twoPane" :back="back" :levitated="detailFloats" />
     </div>
     <template v-if="$slots.extra">
@@ -232,9 +297,22 @@ const extraHidden = computed(() => (twoPane.value ? !extraOpen.value : !extraBas
         class="min-h-0 overflow-auto"
         :class="extraLevitated ? levitateClass : twoPane ? ['shrink-0', !extraOpen && 'hidden'] : ['m3-ld-pane absolute inset-0', extraHidden && 'm3-ld-detail-hidden', extraLev.instant.value && 'm3-ld-instant']"
         :style="extraInRow ? { width: extraW } : extraLevitated ? levitateStyle(extraLev.layer.value) : undefined"
-        :inert="extraHidden || undefined"
-        :aria-hidden="extraHidden || undefined"
+        :role="extraLevitated ? 'region' : undefined"
+        :aria-label="extraLevitated ? levitateLabel ?? t.paneTertiary : undefined"
+        :inert="extraInert || undefined"
+        :aria-hidden="extraInert || undefined"
+        v-on="paneDrag(extraResize, extraLevitated)"
       >
+        <MLevitateHandle
+          v-if="extraLevitated && resizeHandle"
+          :state="extraResize.state.value"
+          :next="extraResize.nextState()"
+          :handlers="extraResize.handleHandlers"
+        >
+          <template v-if="$slots['levitate-handle']" #default>
+            <slot name="levitate-handle" :state="extraResize.state.value" />
+          </template>
+        </MLevitateHandle>
         <slot name="extra" :two-pane="twoPane" :close="closeExtra" :levitated="extraFloats" />
       </div>
     </template>

@@ -12,11 +12,21 @@ import { isRtl, logicalKey } from './_rtl'
  * Android's spline-based one, and it isn't played on its own: the spring starts at the release with its velocity.
  * A tap or Enter on the handle goes to the next wider anchor (the first one after the widest).
  *
- * Departure: Compose's anchors place the end of the *first* pane; here they're the width of the side pane
- * (the list, the supporting pane), so 360/412 mean the same in both layouts. 0 collapses that pane, '100%' the
- * other one. Widths are written to the DOM imperatively (no per-frame re-render of the slots).
+ * Anchors come in two kinds. Numbers and `'NN%'` are the width of the side pane (the list, the supporting pane), so
+ * 360/412 mean the same in both layouts: 0 collapses that pane, '100%' the other one (a departure, kept as the
+ * default). Objects are Compose's `PaneExpansionAnchor`s, positions of the handle (the middle of the 24dp spacer)
+ * measured from the layout's start, i.e. where the *first* pane ends: `{ proportion: 0.3 }` (`Proportion`, of the
+ * whole width), `{ fromStart: 240 }` / `{ fromEnd: 240 }` (`Offset.fromStart` / `Offset.fromEnd`, px). A position
+ * within half a spacer of an edge collapses the pane on that side (ThreePaneScaffold's measure). Start and end follow
+ * the text direction (`positionIn` mirrors them right to left). Widths are written to the DOM imperatively (no
+ * per-frame re-render of the slots).
  */
-export type PaneAnchor = number | `${number}%`
+export type PaneAnchor =
+  | number
+  | `${number}%`
+  | { proportion: number }
+  | { fromStart: number }
+  | { fromEnd: number }
 
 export const DEFAULT_PANE_ANCHORS: PaneAnchor[] = [0, 360, 412, '50%', '100%']
 export const PANE_SPACER = 24
@@ -60,13 +70,26 @@ export function usePaneResize(o: {
   }
   const avail = () => Math.max(0, o.width.value - PANE_SPACER)
   const clamp = (px: number) => Math.min(avail(), Math.max(0, px))
-  const resolve = (a: PaneAnchor) =>
-    clamp(typeof a === 'number' ? a : (parseFloat(a) / 100) * avail())
-  const same = (a: PaneAnchor, b: PaneAnchor) => String(a) === String(b)
+  /** A Compose anchor's position in the layout (PaneExpansionAnchor.positionIn), from the start edge */
+  const anchorPosition = (a: Exclude<PaneAnchor, number | string>) => {
+    const total = Math.max(0, o.width.value)
+    if ('proportion' in a) return Math.min(total, Math.max(0, Math.round(total * a.proportion)))
+    if ('fromStart' in a) return Math.max(0, a.fromStart)
+    return total - Math.max(0, a.fromEnd)
+  }
+  const resolve = (a: PaneAnchor) => {
+    if (typeof a === 'number') return clamp(a)
+    if (typeof a === 'string') return clamp((parseFloat(a) / 100) * avail())
+    // The handle sits in the middle of the spacer: the first pane ends half a spacer before it
+    const p = anchorPosition(a)
+    const half = PANE_SPACER / 2
+    return clamp(o.side === 'start' ? p - half : o.width.value - p - half)
+  }
+  const same = (a: PaneAnchor, b: PaneAnchor) => JSON.stringify(a) === JSON.stringify(b)
 
   let px = 0
   let owned = false // the width on the pane is ours
-let busy = false // dragging or settling: the watcher below leaves the width alone
+  let busy = false // dragging or settling: the watcher below leaves the width alone
   let raf = 0
 
   function write(value: number) {
@@ -104,7 +127,7 @@ let busy = false // dragging or settling: the watcher below leaves the width alo
     }
     settled()
   }
-  watch([() => o.enabled(), o.width, () => o.initial(), anchor, () => String(anchors())], apply, { flush: 'post' })
+  watch([() => o.enabled(), o.width, () => o.initial(), () => JSON.stringify(anchor.value), () => JSON.stringify(anchors())], apply, { flush: 'post' })
 
   onMounted(() => {
     const key = o.storageKey()

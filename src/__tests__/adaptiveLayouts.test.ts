@@ -427,9 +427,15 @@ describe('levitated panes', () => {
     await settle()
     const list = paneOf(w, 'list')
     const detail = paneOf(w, 'detail')
-    // The list stays the pane under it instead of hiding
-    expect(list.hasAttribute('inert')).toBe(false)
+    // The list stays the pane under it instead of hiding, but under the scrim it isn't interactable
+    // (ThreePaneScaffoldValue.isInteractable: no focus, out of the accessibility tree)
+    expect(list.classList.contains('m3-ld-list-hidden')).toBe(false)
+    expect(list.hasAttribute('inert')).toBe(true)
+    expect(list.getAttribute('aria-hidden')).toBe('true')
     expect(detail.hasAttribute('inert')).toBe(false)
+    // Compose's pane title for the primary pane
+    expect(detail.getAttribute('role')).toBe('region')
+    expect(detail.getAttribute('aria-label')).toBe('Primary pane')
     expect(w.find('.detail').text()).toBe('true')
     // Compose's default levitated size (360×420dp), centered, above the scrim
     expect(detail.style.width).toBe('360px')
@@ -474,6 +480,8 @@ describe('levitated panes', () => {
     expect(detail.className).toContain('ms-auto')
     expect(detail.style.height).toBe('50%')
     expect(w.find('.bg-scrim\\/32').exists()).toBe(false)
+    // Without a scrim the list stays interactable
+    expect(paneOf(w, 'list').hasAttribute('inert')).toBe(false)
     await resize(1000)
     await settle()
     expect(detail.style.width).toBe('')
@@ -486,8 +494,11 @@ describe('levitated panes', () => {
     const w = listDetail({ detailAdapt: 'hide', extraAdapt: 'levitate', showDetail: true, showExtra: true })
     await resize(700)
     await settle()
-    expect(paneOf(w, 'detail').hasAttribute('inert')).toBe(false)
+    // The detail is the pane under it, not interactable under the scrim
+    expect(paneOf(w, 'detail').classList.contains('m3-ld-detail-hidden')).toBe(false)
+    expect(paneOf(w, 'detail').hasAttribute('inert')).toBe(true)
     expect(paneOf(w, 'list').hasAttribute('inert')).toBe(true)
+    expect(paneOf(w, 'ex').getAttribute('aria-label')).toBe('Tertiary pane')
     const extra = paneOf(w, 'ex')
     expect(extra.hasAttribute('inert')).toBe(false)
     expect(extra.style.width).toBe('360px')

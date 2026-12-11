@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import MDateRangePickerInline from '../components/MDateRangePickerInline.vue'
@@ -8,7 +8,7 @@ import MDatePickerInline from '../components/MDatePickerInline.vue'
 // Compose's DateRangePicker picks on VerticalMonthsList: the weekdays fixed over every month of yearRange one under
 // another (each with its month and year, six 48dp weeks, empty cells for the days around it), no arrows or year grid;
 // a pick doesn't move the list. Its headline wraps a date that doesn't fit (Texts with no maxLines); the dialog is
-// full screen (DateRangePickerSample's fillMaxSize)
+// full screen on a phone (DateRangePickerSample's fillMaxSize), a dialog on a wider window (MDC-Android's rule)
 
 let wrapper: VueWrapper | null = null
 afterEach(() => {
@@ -95,17 +95,95 @@ describe('the headline in a narrow box', () => {
   })
 })
 
-describe('MDateRangePickerModal fills the screen by default', () => {
-  it('full screen unless :fullscreen="false", then a centered dialog with a bounded height', async () => {
-    wrapper = mount(MDateRangePickerModal, { props: { modelValue: { start: null, end: null }, show: true, locale: 'en-US' }, attachTo: document.body })
+// MDC-Android's MaterialDatePicker picks its range theme by size (RangeDateSelector.getDefaultThemeResId): full screen
+// while the shorter side is at most mtrl_calendar_maximum_default_fullscreen_minor_axis (480dp), a dialog otherwise.
+// fullscreen="auto" (the default) does that with the window, live; true/false force one
+function setWindow(width: number, height: number) {
+  vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(width)
+  vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(height)
+  window.dispatchEvent(new Event('resize'))
+}
+const isFs = () => !!document.body.querySelector('.dialog-fs')
+const rangeBox = () => document.body.querySelector<HTMLElement>('[data-date-range-actions]')!.parentElement!
+const saveButton = () => [...document.body.querySelectorAll<HTMLButtonElement>('[data-date-range-actions] button')].at(-1)!
+const mountModal = (props: Record<string, unknown> = {}) =>
+  mount(MDateRangePickerModal, {
+    props: { modelValue: { start: null, end: null }, show: true, locale: 'en-US', ...props },
+    attachTo: document.body,
+  })
+
+describe('MDateRangePickerModal: full screen on phones, a dialog on wider windows', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('a phone-sized window (shorter side <= 480) gets the full-screen picker', async () => {
+    setWindow(412, 915)
+    wrapper = mountModal()
     await settle()
-    expect(document.body.querySelector('.dialog-fs')).toBeTruthy()
+    expect(isFs()).toBe(true)
+  })
+
+  it('a phone in landscape (915x412) stays full screen: the shorter side decides, not the width', async () => {
+    setWindow(915, 412)
+    wrapper = mountModal()
+    await settle()
+    expect(isFs()).toBe(true)
+  })
+
+  it('a desktop window gets the centered dialog with a bounded height', async () => {
+    setWindow(1440, 900)
+    wrapper = mountModal()
+    await settle()
+    expect(isFs()).toBe(false)
+    expect(rangeBox().className).toContain('h-[min(616px,calc(100dvh-2rem))]')
+  })
+
+  it('switches live on resize while open, keeping the range picked so far', async () => {
+    setWindow(1440, 900)
+    wrapper = mountModal({ modelValue: { start: '2026-03-10', end: '2026-03-14' }, yearRange: [2026, 2026] })
+    await settle()
+    expect(isFs()).toBe(false)
+    dayIn(monthNamed(document.body, 'March 2026')!, 20).click()
+    await settle()
+    setWindow(400, 800)
+    await settle()
+    expect(isFs()).toBe(true)
+    // A new start at 20 and no end yet: Save stays disabled until the end is picked
+    expect(saveButton().disabled).toBe(true)
+    dayIn(monthNamed(document.body, 'March 2026')!, 25).click()
+    await settle()
+    setWindow(1200, 800)
+    await settle()
+    expect(isFs()).toBe(false)
+    saveButton().click()
+    await settle()
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([{ start: '2026-03-20', end: '2026-03-25' }])
+  })
+
+  it('keeps the typed-dates mode across a live switch', async () => {
+    setWindow(1440, 900)
+    wrapper = mountModal()
+    await settle()
+    expect(months(document.body).length).toBeGreaterThan(0)
+    document.body.querySelector<HTMLButtonElement>('[aria-label="Switch to text input"]')!.click()
+    await settle()
+    expect(months(document.body).length).toBe(0)
+    setWindow(400, 800)
+    await settle()
+    expect(isFs()).toBe(true)
+    expect(months(document.body).length).toBe(0)
+  })
+
+  it(':fullscreen true / false force one layout whatever the window', async () => {
+    setWindow(1440, 900)
+    wrapper = mountModal({ fullscreen: true })
+    await settle()
+    expect(isFs()).toBe(true)
     wrapper.unmount()
     document.body.innerHTML = ''
-    wrapper = mount(MDateRangePickerModal, { props: { modelValue: { start: null, end: null }, show: true, locale: 'en-US', fullscreen: false }, attachTo: document.body })
+    setWindow(400, 800)
+    wrapper = mountModal({ fullscreen: false })
     await settle()
-    expect(document.body.querySelector('.dialog-fs')).toBeNull()
-    const box = document.body.querySelector<HTMLElement>('[data-date-range-actions]')!.parentElement!
-    expect(box.className).toContain('h-[min(616px,calc(100dvh-2rem))]')
+    expect(isFs()).toBe(false)
+    expect(rangeBox().className).toContain('h-[min(616px,calc(100dvh-2rem))]')
   })
 })

@@ -5,8 +5,11 @@
  * A modal date range picker, Compose's `DateRangePicker` in a dialog as its DateRangePickerSample lays it out: a row
  * with close and Save over the picker (the header leaves its 60dp to that row), then the month grid with the range
  * highlighted or, with the header's toggle (or `displayMode="input"`), the two dates typed in the locale's order.
- * Full screen by default, as the sample's `fillMaxSize` (M3's full-screen range picker); `:fullscreen="false"` makes
- * it a centered dialog 360px wide and at most 568dp tall (DatePickerModalTokens.ContainerHeight) while picking. For a field that opens it, use MDateRangePicker; for the picker laid out in the page,
+ * Adaptive by default (`fullscreen="auto"`): full screen on a phone-sized window, as the sample's `fillMaxSize` (M3's
+ * full-screen range picker), and a centered dialog 360px wide and at most 568dp tall (DatePickerModalTokens.ContainerHeight)
+ * while picking on a wider one. The rule is MDC-Android's MaterialDatePicker (RangeDateSelector.getDefaultThemeResId):
+ * full screen while the window's shorter side is at most 480dp (`mtrl_calendar_maximum_default_fullscreen_minor_axis`),
+ * switching live as the window is resized. `:fullscreen="true"`/`"false"` force one. For a field that opens it, use MDateRangePicker; for the picker laid out in the page,
  * MDateRangePickerInline (the same insides).
  *
  * @event update:modelValue Emitted when the range is confirmed — powers v-model
@@ -19,6 +22,7 @@ import MIconButton from './MIconButton.vue'
 import MDialog from './MDialog.vue'
 import MDatePickerContent, { type DatePickerDisplayMode } from './_MDatePickerContent.vue'
 import { useLocale } from '../composables/useLocale'
+import { useWindowSizeClass } from '../composables/useWindowSizeClass'
 
 export interface DateRange {
   start: string | null
@@ -61,13 +65,17 @@ const props = withDefaults(defineProps<{
   displayMode?: DatePickerDisplayMode
   /** Show the header's toggle between picking and typing (Compose's showModeToggle) */
   showModeToggle?: boolean
-  /** Fill the screen (Compose's DateRangePickerSample, `fillMaxSize`); false: a centered 360px dialog */
-  fullscreen?: boolean
+  /**
+   * `true` fills the screen (Compose's DateRangePickerSample, `fillMaxSize`); `false`: a centered 360px dialog;
+   * `'auto'`: full screen while the window's shorter side is at most 480px (MDC-Android's MaterialDatePicker rule
+   * for range pickers), the dialog otherwise, switching live on resize
+   */
+  fullscreen?: boolean | 'auto'
   /** The confirm button's text — defaults to the current locale's "Save" */
   confirmText?: string
 }>(), {
   show: false,
-  fullscreen: true,
+  fullscreen: 'auto',
   displayMode: 'picker',
   showModeToggle: true,
 })
@@ -120,6 +128,16 @@ function onMode(m: DatePickerDisplayMode) {
   emit('update:displayMode', m)
 }
 
+// MDC-Android's range picker (RangeDateSelector.getDefaultThemeResId): the full-screen theme while the shorter side
+// is at most mtrl_calendar_maximum_default_fullscreen_minor_axis (480dp), the dialog theme otherwise. The window's
+// size here, tracked live, so a resize swaps the layout while it's open (the range and the mode live in this
+// component, so they survive the swap)
+const win = useWindowSizeClass()
+const MAX_FULLSCREEN_MINOR_AXIS = 480
+const isFullscreen = computed(() =>
+  props.fullscreen === 'auto' ? Math.min(win.width.value, win.height.value) <= MAX_FULLSCREEN_MINOR_AXIS : props.fullscreen,
+)
+
 // Escape or the scrim (MDialog) cancel, like the close button
 function onDialog(open: boolean) {
   if (!open) cancel()
@@ -131,7 +149,7 @@ function onDialog(open: boolean) {
   <MDialog
     :model-value="show"
     bare
-    :fullscreen="fullscreen"
+    :fullscreen="isFullscreen"
     max-width="360px"
     :title="title || locale.selectRange"
     @update:model-value="onDialog"
@@ -139,7 +157,7 @@ function onDialog(open: boolean) {
     <!-- The months list fills the height: the screen, or a centered dialog at most ContainerHeight (568dp) + the row -->
     <div
       class="flex flex-col bg-surface-container-high"
-      :class="fullscreen ? 'h-full pt-(--m3-safe-top) pb-(--m3-safe-bottom)' : mode === 'picker' ? 'h-[min(616px,calc(100dvh-2rem))]' : undefined"
+      :class="isFullscreen ? 'h-full pt-(--m3-safe-top) pb-(--m3-safe-bottom)' : mode === 'picker' ? 'h-[min(616px,calc(100dvh-2rem))]' : undefined"
     >
       <!-- DateRangePickerSample's row over the picker: 12dp at the sides, a close IconButton (in its 48dp box) and a
            Save TextButton enabled once the range has an end, space between them -->
@@ -152,7 +170,7 @@ function onDialog(open: boolean) {
         :start="start"
         :end="end"
         :title="title || undefined"
-        :display-mode="displayMode"
+        :display-mode="mode"
         :show-mode-toggle="showModeToggle"
         :min="min"
         :max="max"

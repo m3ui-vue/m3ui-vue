@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { nextTick, type Component } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import MDateRangePickerModal from '../components/MDateRangePickerModal.vue'
@@ -128,5 +128,22 @@ describe('the field pickers reach what the *Modal components offer', () => {
     await openField(MDateRangePicker, { modelValue: { start: null, end: null }, fullscreen: true, confirmText: 'Done' })
     expect(document.body.querySelector('.dialog-fs')).toBeTruthy()
     expect(buttonByText('Done')).toBeTruthy()
+  })
+
+  // MDC-Android's range picker rule (shorter side <= 480dp: full screen), on the window, as MDateRangePickerModal
+  it.each([
+    [412, 915, true],
+    [1440, 900, false],
+  ])('MDateRangePicker: by default its dialog is full screen only on a phone-sized window (%ix%i)', async (w, h, fs) => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(w)
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(h)
+    window.dispatchEvent(new Event('resize'))
+    try {
+      await openField(MDateRangePicker, { modelValue: { start: null, end: null } })
+      expect(!!document.body.querySelector('.dialog-fs')).toBe(fs)
+      expect(!!dialog()).toBe(true)
+    } finally {
+      vi.restoreAllMocks()
+    }
   })
 })

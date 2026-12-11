@@ -93,11 +93,15 @@ const props = withDefaults(defineProps<PickerFieldProps & {
   displayMode?: 'picker' | 'input'
   /** Show the dialog's header toggle between picking and typing (`mode="modal"`, Compose's showModeToggle) */
   showModeToggle?: boolean
-  /** The dialog (`mode="modal"`) fills the screen, as Compose's DateRangePickerSample; false: a centered 360px dialog */
-  fullscreen?: boolean
+  /**
+   * The dialog (`mode="modal"`): `true` fills the screen, as Compose's DateRangePickerSample; `false`: a centered 360px
+   * dialog; `'auto'`: full screen while the window's shorter side is at most 480px (MDC-Android's range picker rule),
+   * the dialog otherwise, switching live on resize
+   */
+  fullscreen?: boolean | 'auto'
   /** The dialog's confirm button text (`mode="modal"`) — defaults to the current locale's "Save" */
   confirmText?: string
-}>(), { displayMode: 'picker', showModeToggle: true, fullscreen: true })
+}>(), { displayMode: 'picker', showModeToggle: true, fullscreen: 'auto' })
 
 const localeStrings = useLocale()
 

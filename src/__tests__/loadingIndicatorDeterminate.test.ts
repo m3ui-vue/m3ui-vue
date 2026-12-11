@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import MLoadingIndicator from '../components/MLoadingIndicator.vue'
@@ -34,4 +34,37 @@ describe('MLoadingIndicator determinate', () => {
     expect(svg.style.transform).toBe('rotate(-180.00deg)')
     w.unmount()
   }, 15000)
+})
+
+// LoadingIndicator.kt: LoadingIndicator(progress, polygons) / LoadingIndicator(polygons) morph through any shapes
+describe('MLoadingIndicator shapes', () => {
+  const pathD = (w: ReturnType<typeof mount>) => w.find('path').attributes('d')
+  const mountDet = (props: Record<string, unknown>) =>
+    mount(MLoadingIndicator, { props: { animateProgress: false, ...props }, attachTo: document.body })
+
+  it('draws its own shape sequence for a progress, first shape at 0 and last at 1', async () => {
+    const plain = mountDet({ progress: 0 })
+    await nextTick()
+    const circle = pathD(plain)
+    plain.unmount()
+    const w = mountDet({ progress: 0, shapes: ['Square', 'Heart'] })
+    await vi.waitFor(() => expect(pathD(w)).not.toBe(circle))
+    const square = pathD(w)
+    await w.setProps({ progress: 1 })
+    expect(pathD(w)).not.toBe(square)
+    w.unmount()
+  })
+
+  it('loops through its own shapes without a progress', async () => {
+    // The default seven are drawn as 120 sampled points (one curve each); the real polygons are their own cubics
+    const curves = (w: ReturnType<typeof mount>) => (pathD(w) ?? '').split('C').length - 1
+    const plain = mount(MLoadingIndicator, { attachTo: document.body })
+    await nextTick()
+    expect(curves(plain)).toBe(120)
+    plain.unmount()
+    const w = mount(MLoadingIndicator, { props: { shapes: ['Triangle', 'Diamond', 'Flower'] }, attachTo: document.body })
+    await vi.waitFor(() => expect(curves(w)).toBeGreaterThan(0))
+    await vi.waitFor(() => expect(curves(w)).not.toBe(120))
+    w.unmount()
+  })
 })

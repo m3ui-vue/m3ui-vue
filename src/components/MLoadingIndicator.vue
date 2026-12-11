@@ -5,7 +5,8 @@
  * contained (circle-backed) variant. With `progress` it's determinate (Compose's `LoadingIndicator(progress)`): a circle
  * that grows into the soft burst as the value goes from 0 to 1, turning half a turn counterclockwise.
  */
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
+import type { Cubic, Morph, RoundedPolygon, ShapeName } from 'shape-morph';
 import { useSpring } from '../composables/_useSpring';
 import { shouldReduceMotion } from '../composables/motion';
 import { useLocale } from '../composables/useLocale';
@@ -39,6 +40,13 @@ const props = withDefaults(
      * (MPullToRefresh does)
      */
     animateProgress?: boolean;
+    /**
+     * Your own sequence of M3 shapes (MaterialShapes names, as `MShape` takes, at least two) to morph through
+     * instead of the default seven, like Compose's `LoadingIndicator(polygons)`: in a loop (the last back to the
+     * first), or for a `progress`, from the first to the last across the range. Drawn from the real shapes
+     * (loaded on first use)
+     */
+    shapes?: ShapeName[];
   }>(),
   { size: 48, contained: false, color: "primary", progress: null, animateProgress: true },
 );
@@ -158,6 +166,68 @@ function buildPath(from: number[], to: number[], f: number): string {
   return d + "Z";
 }
 
+// ── Custom shapes (Compose's `polygons`) ───────────────────────────────────
+// The real MaterialShapes polygons, morphed by shape-morph's Morph (a port of androidx.graphics.shapes) like
+// Compose's buildMorphSequence: each to the next, plus the last back to the first for the loop. Scaled by
+// calculateScaleFactor (so a shape never clips as it turns) and re-centered on every frame, like processPath.
+interface CustomSequence { loop: Morph[]; steps: Morph[]; scale: number }
+const custom = shallowRef<CustomSequence | null>(null);
+function scaleFactor(polygons: RoundedPolygon[]) {
+  let k = 1;
+  for (const p of polygons) {
+    const [l, t, r, b] = p.calculateBounds();
+    const [ml, mt, mr, mb] = p.calculateMaxBounds();
+    k = Math.min(k, Math.max((r - l) / (mr - ml), (b - t) / (mb - mt)));
+  }
+  return k;
+}
+function cubicsPath(cubics: Cubic[], k: number): string {
+  const s = 100 * k;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const c of cubics) {
+    for (let j = 0; j < 8; j += 2) {
+      const x = c.points[j]!, y = c.points[j + 1]!;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  const ox = 50 - ((minX + maxX) / 2) * s;
+  const oy = 50 - ((minY + maxY) / 2) * s;
+  const f = (v: number, o: number) => (v * s + o).toFixed(2);
+  const first = cubics[0];
+  if (!first) return "";
+  let d = `M${f(first.points[0]!, ox)},${f(first.points[1]!, oy)}`;
+  for (const c of cubics) {
+    const q = c.points;
+    d += `C${f(q[2]!, ox)},${f(q[3]!, oy)},${f(q[4]!, ox)},${f(q[5]!, oy)},${f(q[6]!, ox)},${f(q[7]!, oy)}`;
+  }
+  return d + "Z";
+}
+const shapesKey = computed(() => (props.shapes && props.shapes.length >= 2 ? props.shapes.join(",") : ""));
+watch(shapesKey, async (key) => {
+  if (!key) {
+    custom.value = null;
+    return;
+  }
+  const names = [...props.shapes!];
+  // Loaded only when asked for: the default indicator doesn't pull the shape library in
+  const sm = await import("shape-morph");
+  if (shapesKey.value !== key) return;
+  const polygons = names.map((n) => sm.getShape(n).normalized());
+  custom.value = {
+    loop: polygons.map((p, i) => new sm.Morph(p, polygons[(i + 1) % polygons.length]!)),
+    steps: polygons.slice(0, -1).map((p, i) => new sm.Morph(p, polygons[i + 1]!)),
+    scale: scaleFactor(polygons),
+  };
+  // Not mounted yet (onMounted draws it) or gone already
+  if (!svgEl.value) return;
+  if (determinate.value) progressSpring.snap();
+  else startLoop();
+}, { immediate: true });
+const shapeCount = () => custom.value?.loop.length ?? SHAPE_COUNT;
+
 const pathEl = ref<SVGPathElement | null>(null);
 const svgEl = ref<SVGSVGElement | null>(null);
 const prefersReducedMotion = ref(false);
@@ -176,16 +246,21 @@ function tick(now: number) {
   const interval = reduced ? MORPH_INTERVAL_MS * 1.8 : MORPH_INTERVAL_MS;
   let elapsed = now - segStart;
   if (elapsed >= interval) {
-    shapeIndex = (shapeIndex + 1) % SHAPE_COUNT;
+    shapeIndex = (shapeIndex + 1) % shapeCount();
     morphRotationTarget = (morphRotationTarget + 90) % 360;
     segStart = now;
     elapsed = 0;
   }
 
   const p = reduced ? easeInOut(elapsed / interval) : springProgress(elapsed / 1000);
-  const from = shapes[shapeIndex]!;
-  const to = shapes[(shapeIndex + 1) % SHAPE_COUNT]!;
-  pathEl.value?.setAttribute("d", buildPath(from, to, p));
+  const seq = custom.value;
+  if (seq) {
+    pathEl.value?.setAttribute("d", cubicsPath(seq.loop[shapeIndex % seq.loop.length]!.asCubics(p), seq.scale));
+  } else {
+    const from = shapes[shapeIndex]!;
+    const to = shapes[(shapeIndex + 1) % SHAPE_COUNT]!;
+    pathEl.value?.setAttribute("d", buildPath(from, to, p));
+  }
 
   if (!reduced && svgEl.value) {
     const globalDeg = (((now - mountTime) / GLOBAL_ROTATION_MS) * 360) % 360;
@@ -205,7 +280,16 @@ const coerced = computed(() => {
 // recommends for animating a progress (its sample does so). Sprung in percent so the settle threshold is fine
 const PROGRESS_SPRING = { dampingRatio: 1, stiffness: 50 };
 function drawDeterminate(p: number) {
-  pathEl.value?.setAttribute("d", buildPath(CIRCLE, shapes[0]!, p));
+  const seq = custom.value;
+  if (seq) {
+    // Compose: the morph for this part of the range, at the progress within it (1 at the very end)
+    const n = seq.steps.length;
+    const i = Math.min(Math.floor(n * p), n - 1);
+    const local = p === 1 && i === n - 1 ? 1 : (p * n) % 1;
+    pathEl.value?.setAttribute("d", cubicsPath(seq.steps[i]!.asCubics(local), seq.scale));
+  } else {
+    pathEl.value?.setAttribute("d", buildPath(CIRCLE, shapes[0]!, p));
+  }
   // Counterclockwise, -progress × 180°
   if (svgEl.value) svgEl.value.style.transform = `rotate(${(-p * 180).toFixed(2)}deg)`;
 }
@@ -221,7 +305,8 @@ function startLoop() {
   segStart = -1;
   shapeIndex = 0;
   morphRotationTarget = 90;
-  pathEl.value?.setAttribute("d", buildPath(shapes[0]!, shapes[0]!, 0));
+  const seq = custom.value;
+  pathEl.value?.setAttribute("d", seq ? cubicsPath(seq.loop[0]!.asCubics(0), seq.scale) : buildPath(shapes[0]!, shapes[0]!, 0));
   rafId = requestAnimationFrame(tick);
 }
 

@@ -7,7 +7,7 @@ export type FloorTablePreset = Partial<FloorTable> & { name?: string }
 <script setup lang="ts">
 /**
  * A toolbar for editing an MFloorPlan: move / draw a wall / drag out a zone / draw a zone of any shape, add a table (your presets) or decor (any
- * kind, yours too), duplicate, delete, undo and redo. Inside the plan's `#overlay` slot it finds the plan by itself;
+ * kind, yours too), align and distribute the selected tables, duplicate, delete, undo and redo. Inside the plan's `#overlay` slot it finds the plan by itself;
  * anywhere else, pass the plan's template ref as `plan`. Not an M3 spec component.
  *
  * @slot default More controls at the start
@@ -34,6 +34,8 @@ const props = withDefaults(defineProps<{
   tools?: boolean
   /** Undo and redo */
   history?: boolean
+  /** Align and distribute the selected tables */
+  arrange?: boolean
 }>(), {
   plan: null,
   tables: () => [
@@ -44,6 +46,7 @@ const props = withDefaults(defineProps<{
   ],
   tools: true,
   history: true,
+  arrange: true,
 })
 
 const injected = inject(FLOOR_PLAN_KEY, null)
@@ -66,6 +69,16 @@ const presetName = (p: FloorTablePreset) => p.name ?? `${shapeName(p.shape)} · 
 const presetIcon = (p: FloorTablePreset) => (p.shape === 'round' ? 'circle' : p.shape === 'rect' ? 'rectangle' : 'square')
 const canDelete = computed(() => !!ctx.value && (!!ctx.value.picked.value || ctx.value.selection.value.length > 0))
 const canDuplicate = computed(() => !!ctx.value && (ctx.value.selection.value.length > 0 || (!!ctx.value.picked.value && ctx.value.picked.value.kind !== 'wall')))
+const canAlign = computed(() => !!ctx.value && !ctx.value.picked.value && ctx.value.selection.value.length > 1)
+const canDistribute = computed(() => !!ctx.value && !ctx.value.picked.value && ctx.value.selection.value.length > 2)
+const alignments = computed(() => [
+  { edge: 'left' as const, icon: 'align_horizontal_left', label: locale.floorAlignLeft },
+  { edge: 'center' as const, icon: 'align_horizontal_center', label: locale.floorAlignCenter },
+  { edge: 'right' as const, icon: 'align_horizontal_right', label: locale.floorAlignRight },
+  { edge: 'top' as const, icon: 'align_vertical_top', label: locale.floorAlignTop },
+  { edge: 'middle' as const, icon: 'align_vertical_center', label: locale.floorAlignMiddle },
+  { edge: 'bottom' as const, icon: 'align_vertical_bottom', label: locale.floorAlignBottom },
+])
 function add(p: FloorTablePreset) {
   const { name: _n, ...t } = p
   ctx.value?.addTable(t)
@@ -105,6 +118,14 @@ function add(p: FloorTablePreset) {
         <template #icon><MIcon :name="d.icon" /></template>
         {{ d.name }}
       </MMenuItem>
+    </MMenu>
+    <MMenu v-if="arrange">
+      <template #trigger>
+        <MTooltip :text="locale.floorArrange" placement="top"><MIconButton icon="align_horizontal_left" :label="locale.floorArrange" :disabled="!canAlign" /></MTooltip>
+      </template>
+      <MMenuItem v-for="a in alignments" :key="a.edge" :icon="a.icon" @click="ctx.align(a.edge)">{{ a.label }}</MMenuItem>
+      <MMenuItem icon="horizontal_distribute" :disabled="!canDistribute" @click="ctx.distribute('x')">{{ locale.floorDistributeH }}</MMenuItem>
+      <MMenuItem icon="vertical_distribute" :disabled="!canDistribute" @click="ctx.distribute('y')">{{ locale.floorDistributeV }}</MMenuItem>
     </MMenu>
     <span class="mx-1 h-6 w-px shrink-0 bg-outline-variant" />
     <MTooltip :text="locale.floorDuplicate" placement="top"><MIconButton icon="content_copy" :label="locale.floorDuplicate" :disabled="!canDuplicate" @click="ctx.duplicate()" /></MTooltip>

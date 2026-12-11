@@ -18,6 +18,8 @@ export interface FloorTable {
   badge?: string | number
   /** Seats taken (numbered from 1, clockwise from the top-left), drawn in the status color */
   activeSeats?: number[]
+  /** While editing it can't be moved, resized, turned or deleted (a fixed bar, the kitchen); it can still be picked */
+  locked?: boolean
   data?: Record<string, unknown>
 }
 /** Tables joined together (drawn as one group) */
@@ -41,12 +43,16 @@ export interface FloorArea {
    * to date. Double-click a rectangular zone's edge to give it corners
    */
   points?: [number, number][]
+  /** While editing it can't be moved, resized, turned or deleted (a fixed bar, the kitchen); it can still be picked */
+  locked?: boolean
 }
 /** A wall: a line through its points */
 export interface FloorWall {
   id: string | number
   points: [number, number][]
   thickness?: number
+  /** While editing it can't be moved, resized, turned or deleted (a fixed bar, the kitchen); it can still be picked */
+  locked?: boolean
 }
 /** Something on the plan that isn't a table: a door, a window, a plant, a column, the register, a text label… */
 export interface FloorDecor {
@@ -62,6 +68,8 @@ export interface FloorDecor {
   flip?: boolean
   /** The text of a label (or a caption under the others) */
   label?: string
+  /** While editing it can't be moved, resized, turned or deleted (a fixed bar, the kitchen); it can still be picked */
+  locked?: boolean
 }
 export type FloorDecorBuiltin = 'door' | 'window' | 'plant' | 'column' | 'restroom' | 'kitchen' | 'register' | 'stairs' | 'label'
 /** How a decor kind looks: its default size, an icon, a shape and fill; yours or a built-in one restyled */
@@ -94,6 +102,8 @@ export interface FloorStatus {
   color: string
   icon?: string
 }
+/** What Ctrl+C took, in plan units (shared by every plan on the page, so it pastes from one plan into another) */
+let floorClipboard: { tables: FloorTable[]; decor: FloorDecor[]; areas: FloorArea[] } | null = null
 </script>
 
 <script setup lang="ts">
@@ -114,10 +124,12 @@ export interface FloorStatus {
  * @event move Tables moved by a drag or the arrows, with their new positions (`{ id, x, y }[]`), to save them
  */
 import { haptic } from '../composables/haptics'
-import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useLocale, formatMessage } from '../composables/useLocale'
-import { FLOOR_PLAN_KEY, type FloorItemKind, type FloorPlanContext } from '../composables/useFloorPlan'
+import { FLOOR_PLAN_KEY, type FloorAlign, type FloorItemKind, type FloorPlanContext, type FloorPlanStats } from '../composables/useFloorPlan'
 import MIcon from './MIcon.vue'
+import { clampViewport, zoomAround } from '../composables/_useZoomPan'
+import { edgeSpeed, marqueeHits, marqueeOp, rectFromPoints, resolveSelection } from '../composables/_useMarquee'
 
 const props = withDefaults(defineProps<{
   /** The plan's size in plan units */
@@ -205,6 +217,11 @@ const props = withDefaults(defineProps<{
   canTransfer?: (from: FloorTable, to: FloorTable) => boolean | string
   /** Whether these tables may be merged: `true`, or `false` / a reason to refuse (shown by `merge-refused`) */
   canMerge?: (ids: (string | number)[]) => boolean | string
+  /**
+   * While a table is dragged, guide lines show where its edges or middle line up with another table's, and it snaps
+   * to them (not with `cellSize`)
+   */
+  guides?: boolean
   /** Accessible name */
   label?: string
 }>(), {
@@ -227,6 +244,7 @@ const props = withDefaults(defineProps<{
   maxZoom: 4,
   zoomControls: true,
   backgroundOpacity: 0.5,
+  guides: false,
 })
 /** The tables as you keep them: plan units, or cells (`cellSize`), by their middle or corner (`tableOrigin`) */
 const outerTables = defineModel<FloorTable[]>('tables', { default: () => [] })
@@ -279,6 +297,11 @@ const decor = defineModel<FloorDecor[]>('decor', { default: () => [] })
 const tool = defineModel<'select' | 'wall' | 'area' | 'polygon'>('tool', { default: 'select' })
 /** While editing: the zone, wall (and corner) or decor item picked, for an inspector of your own */
 const picked = defineModel<FloorPick>('picked', { default: null })
+/**
+ * Tables to emphasize (a search, a waiter's section, a status picked in MFloorPlanLegend): the rest are dimmed. Null
+ * or empty: none
+ */
+const highlight = defineModel<(string | number)[] | null>('highlight', { default: null })
 // ── History: every edit the plan makes is a step Ctrl+Z takes back ──
 type Snap = { tables: FloorTable[]; areas: FloorArea[]; walls: FloorWall[]; decor: FloorDecor[]; merges: FloorMerge[] }
 const past = shallowRef<Snap[]>([])
@@ -326,6 +349,11 @@ const emit = defineEmits<{
   'seat-click': [table: FloorTable, seat: number, event: MouseEvent]
   'transfer-refused': [from: FloorTable, to: FloorTable, reason: string]
   'table-click': [table: FloorTable, event: MouseEvent | KeyboardEvent]
+  /**
+   * A right click on a table, or (outside editing, without `transferable`) a finger held on it: for a menu of quick
+   * actions. The browser's own menu stays closed while you listen
+   */
+  'table-contextmenu': [table: FloorTable, event: MouseEvent]
   move: [moved: { id: string | number; x: number; y: number }[]]
 }>()
 const locale = useLocale()
@@ -386,7 +414,8 @@ const viewSize = () => ({ w: props.width * base.value, h: props.height * base.va
 /** The pan kept so the zoomed plan always covers the view */
 function clampPan(p: { x: number; y: number }, z = zoomed.value) {
   const { w, h } = viewSize()
-  return { x: Math.min(0, Math.max(w - w * z, p.x)), y: Math.min(0, Math.max(h - h * z, p.y)) }
+  const v = clampViewport({ ...p, zoom: z }, { width: w, height: h }, { x: 0, y: 0, width: w, height: h }, 'contain')
+  return { x: v.x, y: v.y }
 }
 // The zoom the pan was last worked out for (a v-model change from outside zooms about the middle)
 let panZoom = 1
@@ -398,9 +427,7 @@ function zoomTo(z: number, px?: number, py?: number) {
   // (a pointer without coordinates, as some synthetic events come, zooms about the middle)
   const ax = Number.isFinite(px) ? px! : w / 2
   const ay = Number.isFinite(py) ? py! : h / 2
-  const ux = (ax - pan.value.x) / (base.value * panZoom)
-  const uy = (ay - pan.value.y) / (base.value * panZoom)
-  pan.value = clampPan({ x: ax - ux * base.value * next, y: ay - uy * base.value * next }, next)
+  pan.value = clampPan(zoomAround({ ...pan.value, zoom: panZoom }, next, ax, ay), next)
   panZoom = next
   zoom.value = next
 }
@@ -446,7 +473,7 @@ function startPan(e: PointerEvent) {
 }
 // Two fingers pinch and pan, whatever they land on; a drag they interrupt is dropped
 const fingers = new Map<number, { x: number; y: number }>()
-let gesture: { d: number; z: number; mid: { x: number; y: number }; u: { x: number; y: number } } | null = null
+let gesture: { d: number; z: number; mid: { x: number; y: number }; pan: { x: number; y: number } } | null = null
 /** Bumped when two fingers take over, so a drag that started with one of them lets go without committing */
 let gestureRun = 0
 function onFingerDown(e: PointerEvent) {
@@ -463,7 +490,7 @@ function startGesture() {
   const [a, b] = [...fingers.values()]
   const r = root.value!.getBoundingClientRect()
   const mid = { x: (a!.x + b!.x) / 2 - r.left, y: (a!.y + b!.y) / 2 - r.top }
-  gesture = { d: Math.hypot(a!.x - b!.x, a!.y - b!.y) || 1, z: zoomed.value, mid, u: { x: (mid.x - pan.value.x) / scale.value, y: (mid.y - pan.value.y) / scale.value } }
+  gesture = { d: Math.hypot(a!.x - b!.x, a!.y - b!.y) || 1, z: zoomed.value, mid, pan: { ...pan.value } }
   gestureRun++
   // Whatever one finger was dragging goes back
   draft.value = null
@@ -473,6 +500,7 @@ function startGesture() {
   sizeDraft.value = null
   marquee.value = null
   transferDrag.value = null
+  guideLines.value = []
 }
 function onFingerMove(e: PointerEvent) {
   if (!fingers.has(e.pointerId)) return
@@ -482,8 +510,9 @@ function onFingerMove(e: PointerEvent) {
   const r = root.value!.getBoundingClientRect()
   const mid = { x: (a!.x + b!.x) / 2 - r.left, y: (a!.y + b!.y) / 2 - r.top }
   const z = Math.min(Math.max(gesture.z * (Math.hypot(a!.x - b!.x, a!.y - b!.y) / gesture.d), 1), props.maxZoom)
-  // The plan point first under the fingers' middle stays under it
-  pan.value = clampPan({ x: mid.x - gesture.u.x * base.value * z, y: mid.y - gesture.u.y * base.value * z }, z)
+  // The plan point first under the fingers' middle stays under it: zoomed about where they started, moved with them
+  const at = zoomAround({ ...gesture.pan, zoom: gesture.z }, z, gesture.mid.x, gesture.mid.y)
+  pan.value = clampPan({ x: at.x + mid.x - gesture.mid.x, y: at.y + mid.y - gesture.mid.y }, z)
   panZoom = z
   zoom.value = z
 }
@@ -519,8 +548,8 @@ function edgePan(onPan: () => void) {
   let armed = false
   let last = 0
   let raf = 0
-  const speed = (p: number, lo: number, hi: number) =>
-    p < lo + EDGE_ZONE ? Math.min(1, 1 - (p - lo) / EDGE_ZONE) : p > hi - EDGE_ZONE ? -Math.min(1, 1 - (hi - p) / EDGE_ZONE) : 0
+  // Toward the edge the pointer is near: the pan moves the other way
+  const speed = (p: number, lo: number, hi: number) => -edgeSpeed(p, lo, hi, EDGE_ZONE, 1)
   const tick = () => {
     raf = requestAnimationFrame(tick)
     const t = performance.now()
@@ -703,6 +732,7 @@ const LONG_PRESS = 450
 let longPress = 0
 let longPressed = false
 function onDown(e: PointerEvent, t: FloorTable) {
+  lastTablePointer = e.pointerType
   if (!props.editable && props.transferable && e.button === 0) return startTransfer(e, t)
   if (!props.editable || e.button !== 0 || tool.value !== 'select') return
   e.stopPropagation()
@@ -721,7 +751,8 @@ function onDown(e: PointerEvent, t: FloorTable) {
   // A touch picks the table once it moves (or on release), so a long press can add to what's picked. With
   // `selectable="multiple"` the selection is the click's to change, and a drag moves only the table pressed (not the
   // rest of the selection nor its merge): to bring the tables being merged together one by one
-  const ids = toggling.value ? [t.id] : withMerged(selection.value.includes(t.id) ? selection.value : [t.id])
+  // Locked tables are picked, never carried
+  const ids = (toggling.value ? [t.id] : withMerged(selection.value.includes(t.id) ? selection.value : [t.id])).filter((id) => !tables.value.find((x) => x.id === id)?.locked)
   drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, start: new Map(tables.value.filter((x) => ids.includes(x.id)).map((x) => [x.id, { x: x.x, y: x.y }])), moved: false, pick: touch && !toggling.value && !selection.value.includes(t.id) ? t.id : undefined, run: gestureRun, pan0: { ...pan.value }, last: e, edge: edgePan(() => drag?.moved && drag.run === gestureRun && dragTables()) }
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
@@ -746,6 +777,7 @@ function dragTables() {
   const dy = (drag.last.clientY - drag.sy - (pan.value.y - drag.pan0.y)) / scale.value
   const next = new Map<string | number, { x: number; y: number }>()
   for (const [id, p] of drag.start) next.set(id, clamp(tables.value.find((x) => x.id === id)!, p.x + dx, p.y + dy))
+  applyGuides(next)
   draft.value = next
 }
 function onUp(e: PointerEvent) {
@@ -763,13 +795,18 @@ function onUp(e: PointerEvent) {
   const moved = drag.moved && d && e.type !== 'pointercancel' && drag.run === gestureRun
   drag = null
   draft.value = null
+  const lined = guided
+  guided = { x: false, y: false }
+  guideLines.value = []
   if (!moved) return
   suppressClick = true
   setTimeout(() => (suppressClick = false))
+  if (!d!.size) return
+  // An axis a guide lined up keeps the guide's position; the other one snaps to the grid
   commitMoves(new Map([...d!].map(([id, p]) => {
     const t = tables.value.find((x) => x.id === id)!
     const at = snapTableAt(t, p.x, p.y)
-    return [id, clamp(t, at.x, at.y)]
+    return [id, clamp(t, lined.x ? p.x : at.x, lined.y ? p.y : at.y)]
   })))
 }
 /** Two boxes overlap (touching edges don't) */
@@ -945,10 +982,19 @@ function onKey(e: KeyboardEvent, t: FloorTable) {
     return
   }
   const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
-  if (!dir || !props.editable) return
+  // Outside editing the arrows go from table to table, Home and End to the first and the last (reading order)
+  if (!props.editable) {
+    const to = dir ? nearestTable(t.id, dir[0]!, dir[1]!) : e.key === 'Home' ? readingOrder.value[0] : e.key === 'End' ? readingOrder.value[readingOrder.value.length - 1] : null
+    if (to === null || to === undefined) return
+    e.preventDefault()
+    focusOn(to)
+    return
+  }
+  if (!dir) return
   e.preventDefault()
   const step = (tableStep.value || 1) * (e.shiftKey ? 5 : 1)
-  const ids = withMerged(selection.value.includes(t.id) ? selection.value : [t.id])
+  const ids = withMerged(selection.value.includes(t.id) ? selection.value : [t.id]).filter((id) => !tables.value.find((x) => x.id === id)?.locked)
+  if (!ids.length) return
   commitMoves(new Map(tables.value.filter((x) => ids.includes(x.id)).map((x) => [x.id, clamp(x, x.x + dir[0]! * step, x.y + dir[1]! * step)])))
 }
 onBeforeUnmount(() => {
@@ -1118,7 +1164,7 @@ function nearestSegment(pts: [number, number][], p: { x: number; y: number }, cl
 }
 /** Double-click on a zone: a new corner on its nearest edge (a rectangle becomes a zone of any shape) */
 function onAreaDblclick(e: MouseEvent, a: FloorArea) {
-  if (!props.editable || tool.value !== 'select') return
+  if (!props.editable || tool.value !== 'select' || a.locked) return
   e.stopPropagation()
   const p = toPlan(e)
   const pts = a.points ?? rectCorners(a)
@@ -1132,6 +1178,7 @@ function onAreaVertexDown(e: PointerEvent, a: FloorArea, vertex: number) {
   if (!props.editable || tool.value !== 'select' || e.button !== 0 || !a.points) return
   e.stopPropagation()
   picked.value = { kind: 'area', id: a.id, vertex }
+  if (a.locked) return
   const p0 = a.points[vertex]!
   follow(e, (dx, dy) => {
     const at = snapPoint(p0[0] + dx, p0[1] + dy, { kind: 'area', id: a.id, vertex })
@@ -1148,6 +1195,7 @@ function onAreaDown(e: PointerEvent, a: FloorArea, corner: Corner | null) {
   e.stopPropagation()
   picked.value = { kind: 'area', id: a.id }
   selection.value = []
+  if (a.locked) return
   if (a.points) {
     const box = pointsBox(a.points)
     follow(e, (mx, my) => {
@@ -1193,6 +1241,7 @@ function onDecorDown(e: PointerEvent, d: FloorDecor, resize = false) {
   e.stopPropagation()
   picked.value = { kind: 'decor', id: d.id }
   selection.value = []
+  if (d.locked) return
   const s0 = decorSize(d)
   // Its turned box, so it stops at the plan's edges
   const rad = ((d.rotation ?? 0) * Math.PI) / 180
@@ -1232,6 +1281,7 @@ const resizeCursor = (deg = 0) => RESIZE_CURSORS[Math.round((((45 + deg) % 180) 
 /** Arrows move the picked zone, decor or wall (or the wall's picked corner) by a snapping step; Shift by five */
 function nudgePicked(dx: number, dy: number) {
   const pk = picked.value!
+  if (lockedPick()) return
   if (pk.kind === 'area') {
     const a = areas.value.find((x) => x.id === pk.id)
     if (a?.points) update('area', a.id, { ...shaped(a, a.points.map(([x, y], i) => (pk.vertex === undefined || i === pk.vertex ? [x + dx, y + dy] : [x, y]))) })
@@ -1252,6 +1302,7 @@ function onWallDown(e: PointerEvent, w: FloorWall, vertex = -1) {
   e.stopPropagation()
   picked.value = { kind: 'wall', id: w.id, ...(vertex >= 0 && { vertex }) }
   selection.value = []
+  if (w.locked) return
   const box = pointsBox(w.points)
   follow(e, (mx, my) => {
     // A wall stops at the plan's edges; a corner lands on another wall's corner nearby (they join), on the plan's
@@ -1311,15 +1362,17 @@ function onPlanPointer(e: PointerEvent) {
     // A mouse or a pen drags out a rectangle (a finger scrolls, or holds a table down to add it)
     if (e.pointerType === 'touch' || e.button !== 0) return
     const p0 = toPlan(e)
-    const before = adding ? selection.value : []
+    // Shift adds to the selection, Ctrl / ⌘ toggles what the box covers (MSelectionBox's and MFlow's rules)
+    const before = selection.value
+    const op = marqueeOp(e)
     follow(e, (dx, dy) => {
-      const m = { x: Math.min(p0.x, p0.x + dx), y: Math.min(p0.y, p0.y + dy), w: Math.abs(dx), h: Math.abs(dy) }
-      marquee.value = m
+      const box = rectFromPoints(p0, { x: p0.x + dx, y: p0.y + dy })
+      marquee.value = { x: box.x, y: box.y, w: box.width, h: box.height }
       const hit = placed.value.filter((p) => {
         const b = boxOf(p)
-        return b.x1 < m.x + m.w && b.x2 > m.x && b.y1 < m.y + m.h && b.y2 > m.y
+        return marqueeHits({ x: b.x1, y: b.y1, width: b.x2 - b.x1, height: b.y2 - b.y1 }, box)
       }).map((p) => p.t.id)
-      const next = [...new Set([...before, ...hit])]
+      const next = resolveSelection(before, hit, op)
       if (next.length !== selection.value.length || next.some((id, i) => id !== selection.value[i])) selection.value = next
     }, () => {
       marquee.value = null
@@ -1395,6 +1448,7 @@ function drawByFinger(e: PointerEvent, p: { x: number; y: number }, at: [number,
   })
 }
 function onPlanMove(e: PointerEvent) {
+  if (e.pointerType !== 'touch') pointerPlan = toPlan(e)
   // A finger's preview is its drag's
   if (drawing.value && e.pointerType !== 'touch') {
     const p = toPlan(e)
@@ -1433,8 +1487,35 @@ function onPlanKey(e: KeyboardEvent) {
     return
   }
   if (!props.editable) return
+  // Keys typed into a field of yours (a slot, an overlay) are its own
+  if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return
   const mod = e.ctrlKey || e.metaKey
   const key = e.key.toLowerCase()
+  if (e.key === 'Escape' && (selection.value.length || picked.value)) {
+    e.preventDefault()
+    e.stopPropagation()
+    selection.value = []
+    picked.value = null
+    return
+  }
+  if (mod && key === 'a' && tool.value === 'select') {
+    e.preventDefault()
+    selectAll()
+    return
+  }
+  if (mod && key === 'c') {
+    if (copy()) e.preventDefault()
+    return
+  }
+  if (mod && key === 'v' && floorClipboard) {
+    e.preventDefault()
+    paste()
+    return
+  }
+  if (!mod && !e.altKey && key === 'r' && tool.value === 'select') {
+    if (rotateSelected(e.shiftKey ? -15 : 15)) e.preventDefault()
+    return
+  }
   if (mod && key === 'z') {
     e.preventDefault()
     if (e.shiftKey) redo()
@@ -1463,12 +1544,21 @@ function onPlanKey(e: KeyboardEvent) {
   e.preventDefault()
   removeSelected()
 }
+/** The picked zone, wall or decor is locked */
+function lockedPick() {
+  const pk = picked.value
+  if (!pk) return false
+  const list: { id: string | number; locked?: boolean }[] = pk.kind === 'area' ? areas.value : pk.kind === 'wall' ? walls.value : decor.value
+  return !!list.find((x) => x.id === pk.id)?.locked
+}
 function removeSelected() {
   if (!picked.value) {
-    if (selection.value.length) removeTables(selection.value)
+    const ids = selection.value.filter((id) => !tables.value.find((t) => t.id === id)?.locked)
+    if (ids.length) removeTables(ids)
     return
   }
   const { kind, id, vertex } = picked.value
+  if (lockedPick()) return
   record()
   if (kind === 'area') {
     const a = areas.value.find((x) => x.id === id)
@@ -1637,6 +1727,271 @@ function addDecor(kind: string, d: Partial<FloorDecor> = {}): FloorDecor {
   selection.value = []
   return item
 }
+// ── Service: emphasizing tables, finding one, the keyboard between them, a menu on one ──
+/** Dimmed: there's a highlight and this table isn't in it */
+const dimmed = (id: string | number) => !!highlight.value?.length && !highlight.value.includes(id)
+const tableEl = (id: string | number) =>
+  [...(root.value?.querySelectorAll<HTMLElement>('[data-floor-table]') ?? [])].find((el) => el.dataset.floorTable === String(id))
+/** The table a short pulse points out (focusTable) */
+const pulse = ref<string | number | null>(null)
+let pulseTimer = 0
+onBeforeUnmount(() => clearTimeout(pulseTimer))
+/**
+ * Points a table out: zoomed in on it (with `zoomable`; to `zoom`, or at least 2×), a pulse around it, and the focus.
+ * Gives it back as you keep it, or null when there's no such table
+ */
+async function focusTable(id: string | number, opts: { zoom?: number } = {}): Promise<FloorTable | null> {
+  const t = tables.value.find((x) => x.id === id)
+  if (!t) return null
+  if (props.zoomable) centerOn(t.x, t.y, opts.zoom ?? Math.max(zoomed.value, Math.min(2, props.maxZoom)))
+  // Off and on again, so a second call replays it
+  pulse.value = null
+  await nextTick()
+  pulse.value = id
+  clearTimeout(pulseTimer)
+  pulseTimer = window.setTimeout(() => (pulse.value = null), 1700)
+  activeId.value = id
+  tableEl(id)?.focus({ preventScroll: true })
+  return outerOf(t)
+}
+/** Outside editing the tables are one stop in the tab order (the last one focused); arrows go from table to table */
+const activeId = ref<string | number | null>(null)
+const readingOrder = computed(() => [...placed.value].sort((a, b) => a.y - b.y || a.x - b.x).map((p) => p.t.id))
+const tabStop = computed(() => {
+  const ids = readingOrder.value
+  if (activeId.value !== null && ids.includes(activeId.value)) return activeId.value
+  return selection.value.find((id) => ids.includes(id)) ?? ids[0] ?? null
+})
+/** The nearest table the way an arrow points: ahead of this one, the straightest ahead winning */
+function nearestTable(from: string | number, dx: number, dy: number) {
+  const a = placed.value.find((p) => p.t.id === from)
+  if (!a) return null
+  let best: string | number | null = null
+  let score = Infinity
+  for (const p of placed.value) {
+    if (p.t.id === from) continue
+    const vx = p.x - a.x
+    const vy = p.y - a.y
+    const ahead = vx * dx + vy * dy
+    if (ahead <= 1) continue
+    const aside = Math.abs(vx * dy - vy * dx)
+    const sc = ahead + aside * 2
+    if (sc < score) {
+      score = sc
+      best = p.t.id
+    }
+  }
+  return best
+}
+function focusOn(id: string | number) {
+  activeId.value = id
+  const p = placed.value.find((x) => x.t.id === id)
+  // Zoomed in, a table off screen comes into view
+  if (p && props.zoomable && zoomed.value > 1 && root.value) {
+    const sx = p.x * scale.value + pan.value.x
+    const sy = p.y * scale.value + pan.value.y
+    if (sx < 0 || sy < 0 || sx > root.value.clientWidth || sy > root.value.clientHeight) centerOn(p.x, p.y)
+  }
+  tableEl(id)?.focus({ preventScroll: true })
+}
+const instance = getCurrentInstance()
+let lastTablePointer = ''
+function onTableContextMenu(e: MouseEvent, t: FloorTable) {
+  // A finger held on a table carries it (transferable) or adds it to the selection (editing): no menu then
+  const touch = lastTablePointer === 'touch' || (e as PointerEvent).pointerType === 'touch'
+  if (props.transferable && !props.editable) e.preventDefault()
+  if (touch && (props.editable || props.transferable)) return
+  if (!instance?.vnode.props?.onTableContextmenu) return
+  e.preventDefault()
+  emit('table-contextmenu', outerOf(t), e)
+}
+/** Tables and seats per status, seats taken */
+const stats = computed<FloorPlanStats>(() => {
+  const byStatus: FloorPlanStats['byStatus'] = Object.fromEntries(Object.keys(statuses.value).map((k) => [k, { tables: 0, seats: 0, ids: [] }]))
+  // A table without a status is drawn as a plain one: it counts as the status that looks plain (color 'surface')
+  const plain = Object.keys(statuses.value).find((k) => statuses.value[k]!.color === 'surface')
+  let seats = 0
+  let taken = 0
+  for (const t of outerTables.value) {
+    const n = t.seats ?? 0
+    seats += n
+    taken += t.activeSeats?.length ?? 0
+    const key = t.status ?? plain
+    if (key) {
+      const b = (byStatus[key] ??= { tables: 0, seats: 0, ids: [] })
+      b.tables++
+      b.seats += n
+      b.ids.push(t.id)
+    }
+  }
+  return { tables: outerTables.value.length, seats, taken, byStatus }
+})
+
+// ── Editing: lining tables up, copy and paste, turning by keys ──
+const boxesOf = (ids: (string | number)[]) => placed.value.filter((p) => ids.includes(p.t.id)).map((p) => ({ p, b: boxOf(p) }))
+/** Lines tables up by an edge or their centers (their turned boxes); locked ones stay, and count as where to line up */
+function align(edge: FloorAlign, ids: (string | number)[] = selection.value) {
+  const list = boxesOf(ids)
+  if (list.length < 2) return
+  const x1 = Math.min(...list.map((i) => i.b.x1))
+  const x2 = Math.max(...list.map((i) => i.b.x2))
+  const y1 = Math.min(...list.map((i) => i.b.y1))
+  const y2 = Math.max(...list.map((i) => i.b.y2))
+  const next = new Map<string | number, { x: number; y: number }>()
+  for (const { p, b } of list) {
+    if (p.t.locked) continue
+    const dx = edge === 'left' ? x1 - b.x1 : edge === 'right' ? x2 - b.x2 : edge === 'center' ? (x1 + x2) / 2 - (b.x1 + b.x2) / 2 : 0
+    const dy = edge === 'top' ? y1 - b.y1 : edge === 'bottom' ? y2 - b.y2 : edge === 'middle' ? (y1 + y2) / 2 - (b.y1 + b.y2) / 2 : 0
+    if (Math.abs(dx) > 1e-6 || Math.abs(dy) > 1e-6) next.set(p.t.id, clamp(p.t, p.t.x + dx, p.t.y + dy))
+  }
+  if (next.size) commitMoves(next)
+}
+/** Spaces three or more tables evenly along an axis (equal gaps between their boxes); the outermost two stay */
+function distribute(axis: 'x' | 'y', ids: (string | number)[] = selection.value) {
+  const list = boxesOf(ids)
+  if (list.length < 3) return
+  const lo = (b: { x1: number; y1: number }) => (axis === 'x' ? b.x1 : b.y1)
+  const hi = (b: { x2: number; y2: number }) => (axis === 'x' ? b.x2 : b.y2)
+  list.sort((a, b) => lo(a.b) + hi(a.b) - (lo(b.b) + hi(b.b)))
+  const start = lo(list[0]!.b)
+  const total = list.reduce((sum, i) => sum + hi(i.b) - lo(i.b), 0)
+  const gap = (hi(list[list.length - 1]!.b) - start - total) / (list.length - 1)
+  const next = new Map<string | number, { x: number; y: number }>()
+  let at = start
+  for (const { p, b } of list) {
+    const d = at - lo(b)
+    if (Math.abs(d) > 1e-6 && !p.t.locked) next.set(p.t.id, clamp(p.t, axis === 'x' ? p.t.x + d : p.t.x, axis === 'y' ? p.t.y + d : p.t.y))
+    at += hi(b) - lo(b) + gap
+  }
+  if (next.size) commitMoves(next)
+}
+/** Where the pointer is on the plan (plan units), for Ctrl+V; null once it leaves */
+let pointerPlan: { x: number; y: number } | null = null
+const forgetPointer = () => {
+  pointerPlan = null
+}
+/** Copies the selected tables, or the picked zone or decor (also Ctrl+C); false when nothing is picked */
+function copy(): boolean {
+  if (selection.value.length) {
+    floorClipboard = { tables: tables.value.filter((t) => selection.value.includes(t.id)), decor: [], areas: [] }
+    return true
+  }
+  const pk = picked.value
+  const d = pk?.kind === 'decor' ? decor.value.find((x) => x.id === pk.id) : undefined
+  const a = pk?.kind === 'area' ? areas.value.find((x) => x.id === pk.id) : undefined
+  if (!d && !a) return false
+  floorClipboard = { tables: [], decor: d ? [d] : [], areas: a ? [a] : [] }
+  return true
+}
+/**
+ * Pastes what was copied (also Ctrl+V), centered on `at` (plan units; default where the pointer is, else a little past
+ * the originals) and snapped; picks it. Pasted tables have no status, badge or taken seats
+ */
+function paste(at?: { x: number; y: number }) {
+  const c = floorClipboard
+  if (!c || !(c.tables.length || c.decor.length || c.areas.length)) return
+  const boxes = [
+    ...c.tables.map((t) => boxOf({ t, x: t.x, y: t.y, size: sizeOf(t) })),
+    ...c.decor.map((d) => ({ x1: d.x - decorSize(d).w / 2, y1: d.y - decorSize(d).h / 2, x2: d.x + decorSize(d).w / 2, y2: d.y + decorSize(d).h / 2 })),
+    ...c.areas.map((a) => ({ x1: a.x, y1: a.y, x2: a.x + a.width, y2: a.y + a.height })),
+  ]
+  const cx = (Math.min(...boxes.map((b) => b.x1)) + Math.max(...boxes.map((b) => b.x2))) / 2
+  const cy = (Math.min(...boxes.map((b) => b.y1)) + Math.max(...boxes.map((b) => b.y2))) / 2
+  const off = props.cellSize || Math.max(20, (props.grid || 10) * 2)
+  const to = at ?? pointerPlan ?? { x: cx + off, y: cy + off }
+  const dx = to.x - cx
+  const dy = to.y - cy
+  const inPlanX = (v: number, half: number) => Math.min(props.width - half, Math.max(half, v))
+  const inPlanY = (v: number, half: number) => Math.min(props.height - half, Math.max(half, v))
+  const newTables = c.tables.map((t) => {
+    const p = snapTableAt(t, t.x + dx, t.y + dy)
+    return { ...t, id: newId('table'), ...clamp(t, p.x, p.y), status: undefined, badge: undefined, activeSeats: undefined }
+  })
+  const newDecor = c.decor.map((d) => ({ ...d, id: newId('decor'), x: inPlanX(snap(d.x + dx), decorSize(d).w / 2), y: inPlanY(snap(d.y + dy), decorSize(d).h / 2) }))
+  const newAreas = c.areas.map((a) => {
+    const ox = Math.min(props.width - a.width - a.x, Math.max(-a.x, snap(dx)))
+    const oy = Math.min(props.height - a.height - a.y, Math.max(-a.y, snap(dy)))
+    return a.points ? shaped({ ...a, id: newId('area') }, a.points.map(([x, y]) => [x + ox, y + oy])) : { ...a, id: newId('area'), x: a.x + ox, y: a.y + oy }
+  })
+  record()
+  if (newTables.length) tables.value = [...tables.value, ...newTables]
+  if (newDecor.length) decor.value = [...decor.value, ...newDecor]
+  if (newAreas.length) areas.value = [...areas.value, ...newAreas]
+  if (newTables.length) {
+    selection.value = newTables.map((t) => t.id)
+    picked.value = null
+  } else {
+    selection.value = []
+    picked.value = newDecor[0] ? { kind: 'decor', id: newDecor[0].id } : { kind: 'area', id: newAreas[0]!.id }
+  }
+}
+/** Selects every table (also Ctrl+A while editing) */
+function selectAll() {
+  picked.value = null
+  selection.value = tables.value.map((t) => t.id)
+}
+/** Turns the selected tables, or the picked decor, by `deg` (also R, Shift+R: 15° either way); locked ones stay */
+function rotateSelected(deg: number): boolean {
+  const turned = (r = 0) => (((r + deg) % 360) + 360) % 360
+  if (selection.value.length) {
+    if (!canRotate('table')) return false
+    const ids = selection.value.filter((id) => !tables.value.find((t) => t.id === id)?.locked)
+    if (!ids.length) return false
+    record()
+    tables.value = tables.value.map((t) => (ids.includes(t.id) ? { ...t, rotation: turned(t.rotation) } : t))
+    return true
+  }
+  const pk = picked.value
+  const d = pk?.kind === 'decor' ? decor.value.find((x) => x.id === pk.id) : undefined
+  if (!d || d.locked || !canRotate('decor')) return false
+  record()
+  decor.value = decor.value.map((x) => (x.id === d.id ? { ...x, rotation: turned(x.rotation) } : x))
+  return true
+}
+
+// ── Guides: a dragged table lines up with the others ──
+/** The guide lines shown while dragging, in plan units */
+const guideLines = shallowRef<{ x1: number; y1: number; x2: number; y2: number }[]>([])
+/** The axes a guide took over from the grid, for the drop */
+let guided = { x: false, y: false }
+/** Moves the dragged tables (`next`, plan units) onto the nearest line up within a few pixels, and draws the guides */
+function applyGuides(next: Map<string | number, { x: number; y: number }>) {
+  guided = { x: false, y: false }
+  if (!props.guides || props.cellSize || !next.size) {
+    if (guideLines.value.length) guideLines.value = []
+    return
+  }
+  const byId = new Map(tables.value.map((t) => [t.id, t]))
+  const boxNow = () => {
+    const bs = [...next].map(([id, p]) => boxOf({ t: byId.get(id)!, x: p.x, y: p.y, size: sizeOf(byId.get(id)!) }))
+    return { x1: Math.min(...bs.map((b) => b.x1)), y1: Math.min(...bs.map((b) => b.y1)), x2: Math.max(...bs.map((b) => b.x2)), y2: Math.max(...bs.map((b) => b.y2)) }
+  }
+  const others = placed.value.filter((p) => !next.has(p.t.id)).map((p) => boxOf(p))
+  const thr = 6 / scale.value
+  const xs = (b: { x1: number; x2: number }) => [b.x1, (b.x1 + b.x2) / 2, b.x2]
+  const ys = (b: { y1: number; y2: number }) => [b.y1, (b.y1 + b.y2) / 2, b.y2]
+  const nearest = (mine: number[], theirs: number[][]) => {
+    let best = Infinity
+    for (const m of mine) for (const o of theirs.flat()) if (Math.abs(o - m) <= thr && Math.abs(o - m) < Math.abs(best)) best = o - m
+    return best
+  }
+  const g0 = boxNow()
+  const sx = nearest(xs(g0), others.map(xs))
+  const sy = nearest(ys(g0), others.map(ys))
+  for (const [id, p] of next) {
+    const t = byId.get(id)!
+    next.set(id, clamp(t, Number.isFinite(sx) ? p.x + sx : p.x, Number.isFinite(sy) ? p.y + sy : p.y))
+  }
+  guided = { x: Number.isFinite(sx), y: Number.isFinite(sy) }
+  const g = boxNow()
+  const lines: { x1: number; y1: number; x2: number; y2: number }[] = []
+  for (const o of others) {
+    if (guided.x) for (const v of xs(o)) if (xs(g).some((m) => Math.abs(m - v) < 0.01)) lines.push({ x1: v, x2: v, y1: Math.min(g.y1, o.y1), y2: Math.max(g.y2, o.y2) })
+    if (guided.y) for (const v of ys(o)) if (ys(g).some((m) => Math.abs(m - v) < 0.01)) lines.push({ y1: v, y2: v, x1: Math.min(g.x1, o.x1), x2: Math.max(g.x2, o.x2) })
+  }
+  guideLines.value = lines
+}
+
 const context: FloorPlanContext = {
   // In your units, as you keep them
   tables: outerTables,
@@ -1671,6 +2026,10 @@ const context: FloorPlanContext = {
   duplicate,
   merge,
   split,
+  align,
+  distribute,
+  highlight,
+  stats,
 }
 provide(FLOOR_PLAN_KEY, context)
 
@@ -1699,10 +2058,24 @@ defineExpose({
   /** The plan as a standalone SVG string, or a PNG Blob (`pixelRatio` px per plan unit) */
   toSVG,
   toPNG,
+  /** Points a table out: zoomed in on it (with `zoomable`), a pulse around it, the focus */
+  focusTable,
+  /** Line the selected tables up by an edge or their centers / space three or more evenly (locked ones stay) */
+  align,
+  distribute,
+  /** Copy what's selected or picked / paste it at a plan point (default: the pointer); also Ctrl+C / Ctrl+V */
+  copy,
+  paste,
+  /** Select every table (also Ctrl+A) */
+  selectAll,
+  /** Turn the selected tables or the picked decor (also R / Shift+R, 15°) */
+  rotateSelected,
+  /** Tables and seats per status, seats taken */
+  stats,
 })
 /** Double-click on a wall: a new corner there, on the nearest segment */
 function onWallDblclick(e: MouseEvent, w: FloorWall) {
-  if (!props.editable || tool.value !== 'select') return
+  if (!props.editable || tool.value !== 'select' || w.locked) return
   e.stopPropagation()
   const p = toPlan(e)
   const best = nearestSegment(w.points, p, false)
@@ -1878,6 +2251,7 @@ const gridStyle = computed(() => {
     @pointermove="onPlanMove"
     @dblclick="drawing && finishWall()"
     @keydown="onPlanKey"
+    @pointerleave="forgetPointer"
   >
     <!-- Everything on the plan, as big as the zoom makes it, moved by the pan -->
     <div
@@ -1913,7 +2287,7 @@ const gridStyle = computed(() => {
       <slot name="area" :area="a" :picked="isPicked('area', a.id)" :scale="scale">
         <span v-if="a.label" class="absolute top-1 left-2 text-label-medium text-on-surface-variant">{{ a.label }}</span>
       </slot>
-      <template v-if="editable && isPicked('area', a.id)">
+      <template v-if="editable && isPicked('area', a.id) && !a.locked">
         <span
           v-for="c in (['nw', 'ne', 'sw', 'se'] as const)"
           :key="c"
@@ -1938,7 +2312,7 @@ const gridStyle = computed(() => {
           @pointerdown="onAreaDown($event, a, null)"
           @dblclick="onAreaDblclick($event, a)"
         />
-        <template v-if="editable && isPicked('area', a.id)">
+        <template v-if="editable && isPicked('area', a.id) && !a.locked">
           <circle
             v-for="(pt, i) in a.points"
             :key="i"
@@ -1997,7 +2371,7 @@ const gridStyle = computed(() => {
           @pointerdown="onWallDown($event, w)"
           @dblclick="onWallDblclick($event, w)"
         />
-        <template v-if="editable && isPicked('wall', w.id)">
+        <template v-if="editable && isPicked('wall', w.id) && !w.locked">
           <circle
             v-for="(pt, i) in w.points"
             :key="i"
@@ -2064,15 +2438,16 @@ const gridStyle = computed(() => {
         <MIcon v-else-if="kindOf(d).icon && kindOf(d).shape !== 'bar'" :name="kindOf(d).icon!" :size="Math.max(12, Math.min(decorSize(d).w, decorSize(d).h) * 0.6 * scale)" />
         <span v-if="kindOf(d).shape === 'text'" class="truncate text-title-small text-on-surface-variant" :style="{ fontSize: `${Math.max(10, 16 * scale)}px` }">{{ d.label }}</span>
       </slot>
+      <span v-if="editable && d.locked && isPicked('decor', d.id)" class="m3-floor-lock absolute -top-2.5 -left-2.5" role="img" :aria-label="locale.floorLocked"><MIcon name="lock" :size="14" /></span>
       <span
-        v-if="editable && isPicked('decor', d.id)"
+        v-if="editable && isPicked('decor', d.id) && !d.locked"
         class="m3-floor-handle absolute -right-1.5 -bottom-1.5 size-3 rounded-xs border-2 border-primary bg-surface"
         :style="{ cursor: resizeCursor(rotationOf('decor', d.id, d.rotation)) }"
         data-resize
         @pointerdown="onDecorDown($event, d, true)"
       />
       <span
-        v-if="editable && canRotate('decor') && isPicked('decor', d.id)"
+        v-if="editable && canRotate('decor') && isPicked('decor', d.id) && !d.locked"
         class="m3-floor-handle absolute -top-6 left-1/2 size-3.5 -translate-x-1/2 cursor-grab rounded-full border-2 border-primary bg-surface"
         :aria-label="locale.floorRotate"
         data-rotate
@@ -2114,12 +2489,12 @@ const gridStyle = computed(() => {
       v-for="p in placed"
       :key="p.t.id"
       class="absolute"
-      :class="!draft?.has(p.t.id) && !rescaling && 'transition-[left,top] duration-200 ease-out'"
+      :class="[!draft?.has(p.t.id) && !rescaling ? 'transition-[left,top,opacity] duration-200 ease-out' : 'transition-opacity duration-200', dimmed(p.t.id) && 'm3-floor-dimmed']"
       :style="{ left: `${p.x * scale}px`, top: `${p.y * scale}px`, transform: `rotate(${rotationOf('table', p.t.id, p.t.rotation)}deg)` }"
     >
       <!-- Rotation handle of the one table picked while editing -->
       <span
-        v-if="editable && canRotate('table') && selection.length === 1 && selection[0] === p.t.id && tool === 'select'"
+        v-if="editable && canRotate('table') && selection.length === 1 && selection[0] === p.t.id && tool === 'select' && !p.t.locked"
         class="m3-floor-handle absolute z-10 size-3.5 -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full border-2 border-primary bg-surface"
         :style="{ left: '0px', top: `${-(p.size.h / 2 + CHAIR + 18) * scale}px` }"
         :aria-label="locale.floorRotate"
@@ -2128,7 +2503,7 @@ const gridStyle = computed(() => {
       />
       <!-- Size handle of the one table picked while editing (at its corner, turning with it) -->
       <span
-        v-if="editable && resizable && selection.length === 1 && selection[0] === p.t.id && tool === 'select'"
+        v-if="editable && resizable && selection.length === 1 && selection[0] === p.t.id && tool === 'select' && !p.t.locked"
         class="m3-floor-handle absolute z-10 size-3 -translate-x-1/2 -translate-y-1/2 rounded-xs border-2 border-primary bg-surface"
         :style="{ left: `${(p.size.w / 2) * scale}px`, top: `${(p.size.h / 2) * scale}px`, cursor: resizeCursor(rotationOf('table', p.t.id, p.t.rotation)) }"
         data-table-resize
@@ -2159,12 +2534,13 @@ const gridStyle = computed(() => {
       </span>
       <div
         role="button"
-        tabindex="0"
-        data-floor-table
+        :tabindex="editable || p.t.id === tabStop ? 0 : -1"
+        :data-floor-table="p.t.id"
         class="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-0.5 text-center shadow-elevation-1 outline-none transition-[box-shadow] duration-150 focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:outline-offset-2"
         :class="[
           (p.t.shape ?? 'square') === 'round' ? 'rounded-full' : 'rounded-lg',
-          editable ? 'cursor-grab touch-none active:cursor-grabbing' : 'cursor-pointer hover:shadow-elevation-2',
+          editable ? (p.t.locked ? 'cursor-default' : 'cursor-grab touch-none active:cursor-grabbing') : 'cursor-pointer hover:shadow-elevation-2',
+          pulse === p.t.id && 'm3-floor-pulse',
           selection.includes(p.t.id) && 'ring-2 ring-primary',
           draft?.has(p.t.id) && 'shadow-elevation-3',
           transferDrag?.id === p.t.id && 'opacity-50',
@@ -2175,10 +2551,12 @@ const gridStyle = computed(() => {
         :aria-label="ariaOf(p)"
         :aria-pressed="editable ? selection.includes(p.t.id) : undefined"
         @pointerdown="onDown($event, p.t)"
-        @contextmenu="transferable && !editable && $event.preventDefault()"
+        @contextmenu="onTableContextMenu($event, p.t)"
         @click="onClick($event, p.t)"
         @keydown="onKey($event, p.t)"
+        @focus="activeId = p.t.id"
       >
+        <span v-if="editable && p.t.locked" class="m3-floor-lock absolute -top-2.5 -left-2.5" role="img" :aria-label="locale.floorLocked" :style="{ rotate: `${-rotationOf('table', p.t.id, p.t.rotation)}deg` }"><MIcon name="lock" :size="14" /></span>
         <!-- The inside stays upright however the table turns -->
         <span class="flex flex-col items-center justify-center gap-0.5" :style="{ transform: `rotate(${-rotationOf('table', p.t.id, p.t.rotation)}deg)` }">
           <slot name="table" :table="outerOf(p.t)" :status="p.status" :selected="selection.includes(p.t.id)">
@@ -2206,6 +2584,19 @@ const gridStyle = computed(() => {
       class="m3-floor-measure pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 rounded-full px-1.5 py-px text-label-small whitespace-nowrap"
       :style="{ left: `${m.x * scale}px`, top: `${m.y * scale}px` }"
     >{{ m.text }}</span>
+    <!-- Where a dragged table lines up with the others (guides) -->
+    <svg v-if="guideLines.length" class="pointer-events-none absolute inset-0 z-20 size-full overflow-visible" aria-hidden="true">
+      <line
+        v-for="(g, i) in guideLines"
+        :key="i"
+        class="m3-floor-guide"
+        :x1="g.x1 * scale"
+        :y1="g.y1 * scale"
+        :x2="g.x2 * scale"
+        :y2="g.y2 * scale"
+        stroke-width="1"
+      />
+    </svg>
     <!-- The rectangle a mouse drags out to select tables -->
     <div
       v-if="marquee"
@@ -2259,6 +2650,35 @@ const gridStyle = computed(() => {
   }
   .m3-floor-wall {
     stroke: var(--m3-floor-wall);
+  }
+  .m3-floor-guide {
+    stroke: var(--m3-floor-guide, var(--color-primary));
+  }
+  .m3-floor-dimmed {
+    opacity: 0.38;
+  }
+  /* A 20dp circle with the 14dp lock in its middle */
+  .m3-floor-lock {
+    display: flex;
+    width: 20px;
+    height: 20px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    line-height: 1;
+    background-color: var(--color-surface-container-highest);
+    color: var(--color-on-surface-variant);
+    box-shadow: var(--shadow-elevation-1);
+  }
+  /* focusTable: two rings rippling out of the table (a steady one with reduced motion) */
+  .m3-floor-pulse {
+    animation: m3-floor-pulse 800ms cubic-bezier(0.2, 0, 0, 1) 2;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .m3-floor-pulse {
+      animation: none;
+      box-shadow: 0 0 0 4px var(--color-primary);
+    }
   }
   .m3-floor-wall-picked {
     stroke: var(--m3-floor-wall-picked);
@@ -2347,6 +2767,14 @@ const gridStyle = computed(() => {
   .m3-floor-merge-label {
     background: var(--m3-floor-merge);
     color: var(--m3-floor-merge-label);
+  }
+}
+@keyframes m3-floor-pulse {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 60%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 18px transparent;
   }
 }
 </style>

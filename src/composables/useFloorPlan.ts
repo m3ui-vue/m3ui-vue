@@ -53,6 +53,31 @@ export interface FloorPlanContext {
   duplicate(): void
   merge(ids?: (string | number)[], label?: string): FloorMerge | null
   split(idOrTable: string | number): void
+  /** Lines the selected tables up by an edge or their centers (locked ones stay put); `ids` defaults to the selection */
+  align(edge: FloorAlign, ids?: (string | number)[]): void
+  /** Spaces three or more selected tables evenly along an axis, the outermost ones staying put */
+  distribute(axis: 'x' | 'y', ids?: (string | number)[]): void
+  /** Tables emphasized, the rest dimmed (`v-model:highlight`); null or empty: none */
+  highlight: Ref<(string | number)[] | null>
+  /** Counts for a legend or a summary: tables and seats per status, seats taken (`activeSeats`) */
+  stats: ComputedRef<FloorPlanStats>
+}
+
+/** An edge or center line `align` lines tables up by: left / center / right edges, or top / middle / bottom */
+export type FloorAlign = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'
+
+/** What a plan holds, for a legend or a summary */
+export interface FloorPlanStats {
+  tables: number
+  /** Seats of every table */
+  seats: number
+  /** Seats marked taken (`activeSeats`) */
+  taken: number
+  /**
+   * Per status key: how many tables, their seats and ids (every status, 0 when none has it). A table without a
+   * status counts as the status that looks plain (color `surface`, like the default `free`)
+   */
+  byStatus: Record<string, { tables: number; seats: number; ids: (string | number)[] }>
 }
 
 export const FLOOR_PLAN_KEY: InjectionKey<FloorPlanContext> = Symbol('m3-floor-plan')

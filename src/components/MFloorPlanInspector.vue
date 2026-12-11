@@ -98,6 +98,7 @@ const sizeMin = (v: number) => (unit.value ? v / unit.value.per : v)
       <MSlider :model-value="table.rotation ?? 0" :min="0" :max="345" :step="15" :label="locale.floorAngle" @update:model-value="upTable({ rotation: $event as number })" show-value />
       <slot name="table" :table="table" :update="upTable" />
       <div class="flex flex-wrap gap-2">
+        <MButton variant="tonal" :icon="table.locked ? 'lock' : 'lock_open'" :aria-pressed="!!table.locked" @click="upTable({ locked: !table.locked || undefined })">{{ locale.floorLocked }}</MButton>
         <MButton v-if="merging && mergeOf" variant="tonal" icon="call_split" @click="ctx.split(mergeOf.id)">{{ locale.floorSplit }} · {{ mergeOf.label }}</MButton>
         <MButton variant="text" icon="content_copy" @click="ctx.duplicate()">{{ locale.floorDuplicate }}</MButton>
         <MButton variant="text" color="error" icon="delete" @click="ctx.removeSelected()">{{ locale.floorDelete }}</MButton>
@@ -143,6 +144,7 @@ const sizeMin = (v: number) => (unit.value ? v / unit.value.per : v)
       <p v-else class="text-body-small text-on-surface-variant">{{ locale.floorShapeHint }}</p>
       <slot name="area" :area="area" :update="upArea" />
       <div class="flex flex-wrap gap-2">
+        <MButton variant="tonal" :icon="area.locked ? 'lock' : 'lock_open'" :aria-pressed="!!area.locked" @click="upArea({ locked: !area.locked || undefined })">{{ locale.floorLocked }}</MButton>
         <MButton v-if="area.points && vertex !== undefined && area.points.length > 3" variant="tonal" icon="remove" @click="deleteCorner">{{ locale.floorDeleteCorner }}</MButton>
         <MButton variant="text" icon="content_copy" @click="ctx.duplicate()">{{ locale.floorDuplicate }}</MButton>
         <MButton variant="text" color="error" icon="delete" @click="ctx.removeSelected()">{{ locale.floorDelete }}</MButton>
@@ -155,6 +157,7 @@ const sizeMin = (v: number) => (unit.value ? v / unit.value.per : v)
       <MSlider :model-value="wall.thickness ?? 8" :min="2" :max="30" :step="1" :label="locale.floorThickness" @update:model-value="upWall({ thickness: $event as number })" show-value />
       <slot name="wall" :wall="wall" :update="upWall" />
       <div class="flex flex-wrap gap-2">
+        <MButton variant="tonal" :icon="wall.locked ? 'lock' : 'lock_open'" :aria-pressed="!!wall.locked" @click="upWall({ locked: !wall.locked || undefined })">{{ locale.floorLocked }}</MButton>
         <MButton v-if="vertex !== undefined && wall.points.length > 2" variant="tonal" icon="remove" @click="deleteCorner">{{ locale.floorDeleteCorner }}</MButton>
         <MButton variant="text" color="error" icon="delete" @click="ctx.picked.value = { kind: 'wall', id: wall.id }; ctx.removeSelected()">{{ locale.floorDelete }}</MButton>
       </div>
@@ -171,6 +174,7 @@ const sizeMin = (v: number) => (unit.value ? v / unit.value.per : v)
       <MSlider :model-value="item.rotation ?? 0" :min="0" :max="345" :step="15" :label="locale.floorAngle" @update:model-value="upDecor({ rotation: $event as number })" show-value />
       <slot name="decor" :item="item" :kind="kind" :update="upDecor" />
       <div class="flex flex-wrap gap-2">
+        <MButton variant="tonal" :icon="item.locked ? 'lock' : 'lock_open'" :aria-pressed="!!item.locked" @click="upDecor({ locked: !item.locked || undefined })">{{ locale.floorLocked }}</MButton>
         <MButton v-if="kind?.shape === 'door'" variant="tonal" icon="flip" :aria-pressed="!!item.flip" @click="upDecor({ flip: !item.flip || undefined })">{{ locale.floorFlip }}</MButton>
         <MButton variant="text" icon="content_copy" @click="ctx.duplicate()">{{ locale.floorDuplicate }}</MButton>
         <MButton variant="text" color="error" icon="delete" @click="ctx.removeSelected()">{{ locale.floorDelete }}</MButton>

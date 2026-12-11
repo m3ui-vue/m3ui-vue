@@ -715,13 +715,13 @@ describe('MFloorPlan zoom and tables', () => {
     vi.useFakeTimers()
     const w: any = mount(MFloorPlan, { props: { tables: base(), zoomable: true, zoom: 1, 'onUpdate:zoom': (v: number) => w.setProps({ zoom: v }) }, attachTo: document.body })
     const wrap = () => table(w, 'T1').element.parentElement!
-    expect(wrap().className).toContain('transition-[left,top]')
+    expect(wrap().className).toContain('transition-[left,top,opacity]')
     await w.setProps({ zoom: 2 })
     expect(wrap().style.left).toBe('200px')
-    expect(wrap().className).not.toContain('transition-[left,top]')
+    expect(wrap().className).not.toContain('transition-[left,top,opacity]')
     vi.advanceTimersByTime(200)
     await nextTick()
-    expect(wrap().className).toContain('transition-[left,top]')
+    expect(wrap().className).toContain('transition-[left,top,opacity]')
     vi.useRealTimers()
   })
 })
@@ -786,5 +786,163 @@ describe('MFloorPlan resizeSnap', () => {
     drag(w.find('[data-resize]').element, 27, 2)
     await nextTick()
     expect((w.props('decor') as any[])[0]).toMatchObject({ width: 80, height: 14 })
+  })
+})
+
+describe('MFloorPlan service: highlight, focus, keyboard, context menu, stats', () => {
+  it('highlight dims the other tables; focusTable pulses the table and focuses it', async () => {
+    const w: any = setup({ highlight: [2] })
+    expect(table(w, 'T1').element.parentElement!.className).toContain('m3-floor-dimmed')
+    expect(table(w, 'T2').element.parentElement!.className).not.toContain('m3-floor-dimmed')
+    const got = await w.vm.focusTable(1)
+    await nextTick()
+    expect(got).toMatchObject({ id: 1 })
+    expect(table(w, 'T1').classes()).toContain('m3-floor-pulse')
+    expect(document.activeElement).toBe(table(w, 'T1').element)
+    expect(await w.vm.focusTable('nope')).toBeNull()
+    w.unmount()
+  })
+
+  it('outside editing the tables are one tab stop and the arrows go to the nearest table that way', async () => {
+    const w = setup({ tables: [...base(), { id: 3, label: 'T3', x: 100, y: 300 }] })
+    const stops = () => w.findAll('[data-floor-table]').filter((t) => t.attributes('tabindex') === '0')
+    expect(stops().length).toBe(1)
+    ;(table(w, 'T1').element as HTMLElement).focus()
+    await table(w, 'T1').trigger('keydown', { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(table(w, 'T2').element)
+    await table(w, 'T2').trigger('keydown', { key: 'End' })
+    expect(document.activeElement).toBe(table(w, 'T3').element)
+    await nextTick()
+    expect(stops().map((t) => t.attributes('data-floor-table'))).toEqual(['3'])
+    // While editing every table is a stop, and the arrows move them
+    await w.setProps({ editable: true })
+    expect(stops().length).toBe(3)
+    w.unmount()
+  })
+
+  it('table-contextmenu: a right click, the browser menu kept closed; not for a finger while editing', async () => {
+    const onMenu = vi.fn()
+    const w = setup({ onTableContextmenu: onMenu })
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+    table(w, 'T2').element.dispatchEvent(e)
+    expect(onMenu.mock.calls[0]![0]).toMatchObject({ id: 2 })
+    expect(e.defaultPrevented).toBe(true)
+    await w.setProps({ editable: true })
+    table(w, 'T2').element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'touch', pointerId: 9 }))
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', pointerId: 9 }))
+    table(w, 'T2').element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    expect(onMenu).toHaveBeenCalledTimes(1)
+    w.unmount()
+  })
+
+  it('stats count tables and seats per status; MFloorPlanLegend highlights a status', async () => {
+    const { default: MFloorPlanLegend } = await import('../components/MFloorPlanLegend.vue')
+    const w: any = mount(MFloorPlan, {
+      props: { tables: [...base(), { id: 3, label: 'T3', x: 100, y: 300, seats: 2, status: 'occupied', activeSeats: [1] }], highlight: null, 'onUpdate:highlight': (v: unknown) => w.setProps({ highlight: v }) },
+      attachTo: document.body,
+    })
+    expect(w.vm.stats).toMatchObject({ tables: 3, seats: 12, taken: 1 })
+    expect(w.vm.stats.byStatus.occupied).toEqual({ tables: 2, seats: 6, ids: [1, 3] })
+    // T2 has no status: it counts as the plain-looking one (free)
+    expect(w.vm.stats.byStatus.free).toEqual({ tables: 1, seats: 6, ids: [2] })
+    expect(w.vm.stats.byStatus.bill).toEqual({ tables: 0, seats: 0, ids: [] })
+    const legend = mount(MFloorPlanLegend, { props: { plan: w.vm, interactive: true, seats: true }, attachTo: document.body })
+    expect(legend.text()).toContain('Occupied2')
+    expect(legend.text()).toContain('1 of 12 seats taken')
+    const occupied = legend.findAll('button').find((b) => b.text().includes('Occupied'))!
+    await occupied.trigger('click')
+    expect(w.props('highlight')).toEqual([1, 3])
+    expect(occupied.attributes('aria-pressed')).toBe('true')
+    await occupied.trigger('click')
+    expect(w.props('highlight')).toBeNull()
+    legend.unmount()
+    w.unmount()
+  })
+})
+
+describe('MFloorPlan editing: arrange, shortcuts, locks, guides', () => {
+  const three = (): FloorTable[] => [
+    { id: 1, label: 'A', x: 100, y: 100, width: 40, height: 40 },
+    { id: 2, label: 'B', x: 230, y: 160, width: 40, height: 40 },
+    { id: 3, label: 'C', x: 400, y: 220, width: 40, height: 40 },
+  ]
+  const edit = (props: Record<string, unknown> = {}) => {
+    const w: any = mount(MFloorPlan, {
+      props: { editable: true, grid: 0, tables: three(), selection: [], 'onUpdate:tables': (v: FloorTable[]) => w.setProps({ tables: v }), 'onUpdate:selection': (v: unknown) => w.setProps({ selection: v }), ...props },
+      attachTo: document.body,
+    })
+    return w
+  }
+  const xy = (w: any) => (w.props('tables') as FloorTable[]).map((t) => [t.x, t.y])
+
+  it('align lines the selected tables up; distribute spaces them evenly; a locked one stays', async () => {
+    const w = edit({ selection: [1, 2, 3] })
+    w.vm.align('top')
+    await nextTick()
+    expect(xy(w)).toEqual([[100, 100], [230, 100], [400, 100]])
+    w.vm.distribute('x')
+    await nextTick()
+    expect(xy(w).map((p: number[]) => p[0])).toEqual([100, 250, 400])
+    await w.setProps({ tables: (w.props('tables') as FloorTable[]).map((t) => (t.id === 3 ? { ...t, locked: true } : t)) })
+    w.vm.align('right')
+    await nextTick()
+    expect(xy(w).map((p: number[]) => p[0])).toEqual([400, 400, 400])
+    w.unmount()
+  })
+
+  it('Ctrl+A selects all, Escape clears, Ctrl+C / Ctrl+V pastes copies at the pointer, R turns', async () => {
+    const w = edit()
+    const key = (k: string, extra: Record<string, unknown> = {}) => w.trigger('keydown', { key: k, ...extra })
+    await key('a', { ctrlKey: true })
+    expect(w.props('selection')).toEqual([1, 2, 3])
+    await key('Escape')
+    expect(w.props('selection')).toEqual([])
+    await w.setProps({ selection: [1] })
+    await key('c', { ctrlKey: true })
+    w.element.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 500, clientY: 400 }))
+    await key('v', { ctrlKey: true })
+    const tables = w.props('tables') as FloorTable[]
+    expect(tables.length).toBe(4)
+    expect(tables[3]).toMatchObject({ label: 'A', x: 500, y: 400 })
+    expect(w.props('selection')).toEqual([tables[3]!.id])
+    await key('r')
+    expect((w.props('tables') as FloorTable[])[3]!.rotation).toBe(15)
+    await key('R', { shiftKey: true })
+    expect((w.props('tables') as FloorTable[])[3]!.rotation).toBe(0)
+    w.unmount()
+  })
+
+  it('a locked table is picked but not dragged, nudged or deleted, and shows a lock', async () => {
+    const w = edit({ tables: three().map((t) => (t.id === 1 ? { ...t, locked: true } : t)) })
+    expect(table(w, 'A').find('.m3-floor-lock').exists()).toBe(true)
+    table(w, 'A').element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: 0, clientY: 0, pointerId: 1 }))
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 60, clientY: 0, pointerId: 1 }))
+    window.dispatchEvent(new PointerEvent('pointerup', { clientX: 60, clientY: 0, pointerId: 1 }))
+    await nextTick()
+    expect(w.props('selection')).toEqual([1])
+    expect(w.emitted('move')).toBeUndefined()
+    await table(w, 'A').trigger('keydown', { key: 'ArrowRight' })
+    await w.trigger('keydown', { key: 'Delete' })
+    expect(xy(w)[0]).toEqual([100, 100])
+    expect((w.props('tables') as FloorTable[]).length).toBe(3)
+    w.unmount()
+  })
+
+  it('guides: a dragged table snaps to another one\'s line and the guide shows while dragging', async () => {
+    const run = async (guides: boolean) => {
+      const w = edit({ guides, tables: [{ id: 1, label: 'A', x: 100, y: 100, width: 40, height: 40 }, { id: 2, label: 'B', x: 205, y: 300, width: 40, height: 40 }] })
+      table(w, 'B').element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: 0, clientY: 0, pointerId: 1 }))
+      window.dispatchEvent(new PointerEvent('pointermove', { clientX: -100, clientY: 0, pointerId: 1 }))
+      await nextTick()
+      const lines = w.findAll('.m3-floor-guide').length
+      window.dispatchEvent(new PointerEvent('pointerup', { clientX: -100, clientY: 0, pointerId: 1 }))
+      await nextTick()
+      const x = (w.props('tables') as FloorTable[])[1]!.x
+      w.unmount()
+      return { lines, x }
+    }
+    expect(await run(true)).toMatchObject({ x: 100 })
+    expect((await run(true)).lines).toBeGreaterThan(0)
+    expect(await run(false)).toEqual({ lines: 0, x: 105 })
   })
 })

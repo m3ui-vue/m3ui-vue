@@ -820,6 +820,18 @@ export interface M3Locale {
   floorMerge: string
   floorSplit: string
   floorNothingPicked: string
+  floorLocked: string
+  floorArrange: string
+  floorAlignLeft: string
+  floorAlignCenter: string
+  floorAlignRight: string
+  floorAlignTop: string
+  floorAlignMiddle: string
+  floorAlignBottom: string
+  floorDistributeH: string
+  floorDistributeV: string
+  floorLegend: string
+  floorSeatsTaken: string
   floorTablesPicked: string
   floorTableN: string
   floorZone: string
@@ -1830,6 +1842,18 @@ export const defaultLocale: M3Locale = {
   floorMerge: 'Merge tables',
   floorSplit: 'Split',
   floorNothingPicked: 'Pick a table, a zone, a wall or decor to change it',
+  floorLocked: 'Locked',
+  floorArrange: 'Arrange',
+  floorAlignLeft: 'Align left edges',
+  floorAlignCenter: 'Align centers (horizontal)',
+  floorAlignRight: 'Align right edges',
+  floorAlignTop: 'Align top edges',
+  floorAlignMiddle: 'Align centers (vertical)',
+  floorAlignBottom: 'Align bottom edges',
+  floorDistributeH: 'Distribute horizontally',
+  floorDistributeV: 'Distribute vertically',
+  floorLegend: 'Table statuses',
+  floorSeatsTaken: '{taken} of {total} seats taken',
   floorTablesPicked: '{n} tables picked',
   floorTableN: 'Table {label}',
   floorZone: 'Zone',

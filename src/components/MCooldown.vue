@@ -4,7 +4,9 @@
  * clockwise off the icon while the seconds left count down in the middle, and the button flashes when it's ready
  * again. With `maxCharges` it holds several uses that recharge one at a time (the count sits in a corner). While
  * it can't be used it stays focusable, with `aria-disabled`. The sweep plays as a Web Animation of transforms, so the
- * compositor runs it; with reduced motion it steps once per second instead.
+ * compositor runs it; with reduced motion it steps once per second instead. `listenHotkey` makes the `hotkey` press it
+ * from anywhere on the page (not while typing in a field), and `beforeTrigger` can refuse a press (no mana, out of
+ * range): the button shakes and announces it, and stays in the tab order, unlike `disabled`.
  *
  * @slot default The ability's icon or image (replaces `icon`)
  * @slot hotkey The key hint in the top corner (replaces `hotkey`), e.g. a key cap of your own
@@ -12,12 +14,14 @@
  * @event ready Emitted when a charge comes back, with the charges it now has
  * @event update:charges Emitted when the charges change (v-model:charges)
  * @event update:cooling Emitted when a recharge starts or the last one ends (v-model:cooling)
+ * @event refuse Emitted when `beforeTrigger` refuses a press, with the charges it has
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import MIcon from './MIcon.vue'
 import { formatMessage, useLocale } from '../composables/useLocale'
 import { shouldReduceMotion } from '../composables/motion'
 import { resolveColor } from '../composables/_gameMotion'
+import { comboHasModifier, isTypingTarget, matchesCombo, parseCombo } from '../composables/_hotkeys'
 
 const props = withDefaults(
   defineProps<{
@@ -45,10 +49,14 @@ const props = withDefaults(
     showTime?: boolean
     /** Turns the button off entirely (not focusable), unlike a cooldown */
     disabled?: boolean
+    /** Presses the button when `hotkey` (e.g. "Q", "Shift+Q") is pressed anywhere on the page, except while typing in a field */
+    listenHotkey?: boolean
+    /** Asked before each use that has a charge, with the charges it has; false refuses it (a shake and an announcement) */
+    beforeTrigger?: (charges: number) => boolean
   }>(),
   {
     duration: 5000, maxCharges: 1, charges: undefined, cooling: undefined, size: 56, color: 'secondary-container',
-    shape: 'rounded', showTime: true, disabled: false,
+    shape: 'rounded', showTime: true, disabled: false, listenHotkey: false, beforeTrigger: undefined,
   },
 )
 
@@ -57,6 +65,7 @@ const emit = defineEmits<{
   ready: [charges: number]
   'update:charges': [charges: number]
   'update:cooling': [cooling: boolean]
+  refuse: [charges: number]
 }>()
 
 const locale = useLocale()
@@ -186,9 +195,30 @@ function flash() {
   }
 }
 
-/** Uses the ability: takes a charge, starts recharging and emits `trigger`. False when it has no charge */
+let shakeAnim: Animation | undefined
+/** `beforeTrigger` said no: a short shake (a flash under reduced motion) and an announcement */
+function refuse() {
+  emit('refuse', count.value)
+  announcement.value = formatMessage(locale.cooldownRefused, { label: props.label }, locale.lang)
+  const root = rootEl.value
+  if (!root?.animate) return
+  shakeAnim?.cancel()
+  shakeAnim = shouldReduceMotion()
+    ? flashEl.value?.animate?.([{ opacity: 0 }, { opacity: 0.3, offset: 0.3 }, { opacity: 0 }], { duration: 300, easing: 'ease-out' })
+    : root.animate(
+      [0, -4, 4, -3, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+      { duration: 320, easing: 'ease-out' },
+    )
+  shakeAnim?.finished.catch(() => {})
+}
+
+/** Uses the ability: takes a charge, starts recharging and emits `trigger`. False when it has no charge or `beforeTrigger` refuses */
 function trigger(): boolean {
   if (props.disabled || count.value === 0) return false
+  if (props.beforeTrigger && !props.beforeTrigger(count.value)) {
+    refuse()
+    return false
+  }
   setCount(count.value - 1)
   announcement.value = ''
   if (!recharging.value) beginRecharge()
@@ -237,7 +267,26 @@ onBeforeUnmount(() => {
   clearTimeout(doneTimer)
   clearTimeout(tickTimer)
   stopSweep()
+  shakeAnim?.cancel()
 })
+
+// ── listenHotkey ─────────────────────────────────────────────────────────
+const hotkeyCombo = computed(() => (props.listenHotkey && props.hotkey?.trim() ? parseCombo(props.hotkey) : null))
+function onWindowKeydown(e: KeyboardEvent) {
+  const combo = hotkeyCombo.value
+  if (!combo || e.defaultPrevented || props.disabled) return
+  if (isTypingTarget(e.target) && !comboHasModifier(combo, true)) return
+  if (!matchesCombo(combo, e)) return
+  e.preventDefault()
+  // Holding the key down doesn't fire it again (nor shake again)
+  if (e.repeat) return
+  trigger()
+}
+watch(hotkeyCombo, (combo, _, onCleanup) => {
+  if (!combo || typeof window === 'undefined') return
+  window.addEventListener('keydown', onWindowKeydown)
+  onCleanup(() => window.removeEventListener('keydown', onWindowKeydown))
+}, { immediate: true })
 
 function onClick() {
   trigger()

@@ -1104,6 +1104,7 @@ export interface M3Locale {
   cooldownMinutes: string
   cooldownCharges: string
   cooldownReadyAnnounce: string
+  cooldownRefused: string
   inventoryLabel: string
   inventoryEmpty: string
   inventorySlot: string
@@ -2163,6 +2164,7 @@ export const defaultLocale: M3Locale = {
   cooldownMinutes: '{minutes}m',
   cooldownCharges: '{count} of {max} charges',
   cooldownReadyAnnounce: '{label} ready',
+  cooldownRefused: "{label} can't be used right now",
   inventoryLabel: 'Inventory',
   inventoryEmpty: 'Empty',
   inventorySlot: 'Row {row}, column {col}: {content}',

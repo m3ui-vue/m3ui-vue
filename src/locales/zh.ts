@@ -923,6 +923,7 @@ export const zhLocale: M3Locale = {
   cooldownMinutes: '{minutes} 分钟',
   cooldownCharges: '充能 {count}/{max}',
   cooldownReadyAnnounce: '{label}已就绪',
+  cooldownRefused: '现在无法使用{label}',
   inventoryLabel: '背包',
   inventoryEmpty: '空',
   inventorySlot: '第 {row} 行，第 {col} 列：{content}',

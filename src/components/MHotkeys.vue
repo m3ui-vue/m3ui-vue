@@ -5,6 +5,7 @@
  * (`g n`: g, then n within a second, as on GitHub or Gmail).
  */
 import { onMounted, onBeforeUnmount } from 'vue'
+import { comboHasModifier, isMac, isTypingTarget, matchesCombo as matchesEvent, MODIFIER_KEYS, parseCombo } from '../composables/_hotkeys'
 
 export interface HotkeyBinding {
   /** A combination (`mod+k`) or a sequence separated by spaces (`g n`, `mod+k mod+s`) */
@@ -27,8 +28,6 @@ const props = withDefaults(
   { showOverlay: false },
 )
 
-const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
-
 function formatKey(raw: string): string {
   return raw
     .replace(/mod/gi, isMac ? '⌘' : 'Ctrl')
@@ -50,32 +49,8 @@ function formatKey(raw: string): string {
 function parseSteps(keys: string): string[] {
   return keys.trim().replace(/\s*\+\s*/g, '+').split(/\s+/)
 }
-const MODIFIERS = ['ctrl', 'alt', 'shift', 'meta', 'mod']
-const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock']
 // The next step of a sequence has to come within this long
 const SEQUENCE_TIMEOUT = 1000
-
-function parseCombo(keys: string) {
-  return keys.split('+').map(k => k.trim().toLowerCase())
-}
-
-function matchesEvent(combo: string[], e: KeyboardEvent): boolean {
-  // `mod` is resolved to the platform's physical key first: comparing it as a fifth modifier
-  // made Ctrl count as both `ctrl` and `mod`, so neither `mod+z` nor `ctrl+z` ever matched.
-  const wanted = { ctrl: false, alt: false, shift: false, meta: false }
-  let key = ''
-  for (const part of combo) {
-    if (part === 'mod') wanted[isMac ? 'meta' : 'ctrl'] = true
-    else if (part in wanted) wanted[part as keyof typeof wanted] = true
-    else key = part
-  }
-
-  return e.ctrlKey === wanted.ctrl
-    && e.altKey === wanted.alt
-    && e.shiftKey === wanted.shift
-    && e.metaKey === wanted.meta
-    && e.key.toLowerCase() === key
-}
 
 // How many steps of each sequence binding have been typed, and when the last key came
 let progress = new Map<HotkeyBinding, number>()
@@ -84,8 +59,7 @@ let lastKeyAt = 0
 function onKeydown(e: KeyboardEvent) {
   // Pressing Shift on its way to `shift+/` isn't a step, nor does it break a sequence
   if (MODIFIER_KEYS.includes(e.key)) return
-  const tag = (e.target as HTMLElement).tagName
-  const editable = tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement).isContentEditable
+  const editable = isTypingTarget(e.target)
   const now = Date.now()
   if (now - lastKeyAt > SEQUENCE_TIMEOUT) progress = new Map()
   lastKeyAt = now
@@ -98,7 +72,7 @@ function onKeydown(e: KeyboardEvent) {
     if (binding.disabled) continue
     const steps = parseSteps(binding.keys).map(parseCombo)
     // A key without a modifier is text in a field: the shortcut doesn't fire there
-    if (editable && steps.some(c => !c.some(k => MODIFIERS.includes(k)))) continue
+    if (editable && steps.some(c => !comboHasModifier(c))) continue
     if (steps.length === 1) {
       if (matchesEvent(steps[0]!, e)) singles.push(binding)
       continue

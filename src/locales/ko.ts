@@ -923,6 +923,7 @@ export const koLocale: M3Locale = {
   cooldownMinutes: '{minutes}분',
   cooldownCharges: '충전 {count}/{max}',
   cooldownReadyAnnounce: '{label} 준비됨',
+  cooldownRefused: '지금은 {label}을(를) 사용할 수 없습니다',
   inventoryLabel: '인벤토리',
   inventoryEmpty: '비어 있음',
   inventorySlot: '{row}행 {col}열: {content}',

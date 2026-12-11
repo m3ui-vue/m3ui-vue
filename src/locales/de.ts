@@ -923,6 +923,7 @@ export const deLocale: M3Locale = {
   cooldownMinutes: '{minutes} Min.',
   cooldownCharges: '{count} von {max} Ladungen',
   cooldownReadyAnnounce: '{label} bereit',
+  cooldownRefused: '{label} kann gerade nicht eingesetzt werden',
   inventoryLabel: 'Inventar',
   inventoryEmpty: 'Leer',
   inventorySlot: 'Zeile {row}, Spalte {col}: {content}',

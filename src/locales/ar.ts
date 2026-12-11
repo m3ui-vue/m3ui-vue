@@ -928,6 +928,7 @@ export const arLocale: M3Locale = {
   cooldownMinutes: '{minutes} د',
   cooldownCharges: '{count} من {max} شحنات',
   cooldownReadyAnnounce: '{label} جاهز',
+  cooldownRefused: 'لا يمكن استخدام {label} الآن',
   inventoryLabel: 'المخزون',
   inventoryEmpty: 'فارغ',
   inventorySlot: 'الصف {row}، العمود {col}: {content}',

@@ -923,6 +923,7 @@ export const frLocale: M3Locale = {
   cooldownMinutes: '{minutes} min',
   cooldownCharges: '{count} charges sur {max}',
   cooldownReadyAnnounce: '{label} prêt',
+  cooldownRefused: '{label} est indisponible pour le moment',
   inventoryLabel: 'Inventaire',
   inventoryEmpty: 'Vide',
   inventorySlot: 'Ligne {row}, colonne {col} : {content}',

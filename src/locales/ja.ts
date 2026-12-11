@@ -923,6 +923,7 @@ export const jaLocale: M3Locale = {
   cooldownMinutes: '{minutes}分',
   cooldownCharges: 'チャージ {count}/{max}',
   cooldownReadyAnnounce: '{label}の準備完了',
+  cooldownRefused: '{label}は今は使えません',
   inventoryLabel: 'インベントリ',
   inventoryEmpty: '空',
   inventorySlot: '{row}行{col}列: {content}',

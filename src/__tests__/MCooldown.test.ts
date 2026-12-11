@@ -118,4 +118,65 @@ describe('MCooldown', () => {
     await w.get('button').trigger('click')
     expect(w.emitted('trigger')).toBeUndefined()
   })
+
+  it('listenHotkey presses it from the window, with modifiers, but not while typing', async () => {
+    const w = mount(MCooldown, { props: { label: 'Dash', hotkey: 'Shift+Q', listenHotkey: true, maxCharges: 3 }, attachTo: document.body })
+    const press = (init: KeyboardEventInit, target: EventTarget = window) => {
+      const e = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+      target.dispatchEvent(e)
+      return e
+    }
+    press({ key: 'q' })
+    expect(w.emitted('trigger')).toBeUndefined()
+    const e = press({ key: 'Q', shiftKey: true })
+    expect(e.defaultPrevented).toBe(true)
+    expect(w.emitted('trigger')).toEqual([[2]])
+    press({ key: 'Q', shiftKey: true, repeat: true })
+    expect(w.emitted('trigger')).toHaveLength(1)
+    // A field keeps a key with only Shift as text
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    press({ key: 'Q', shiftKey: true }, input)
+    expect(w.emitted('trigger')).toHaveLength(1)
+    input.remove()
+    // Off: the window doesn't press it
+    await w.setProps({ listenHotkey: false })
+    press({ key: 'Q', shiftKey: true })
+    expect(w.emitted('trigger')).toHaveLength(1)
+    await w.setProps({ listenHotkey: true })
+    press({ key: 'Q', shiftKey: true })
+    const triggers = w.emitted('trigger')!
+    expect(triggers).toHaveLength(2)
+    w.unmount()
+    press({ key: 'Q', shiftKey: true })
+    expect(triggers).toHaveLength(2)
+  })
+
+  it('a hotkey without listenHotkey is only a hint', () => {
+    const w = mount(MCooldown, { props: { label: 'Dash', hotkey: 'Q' }, attachTo: document.body })
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'q' }))
+    expect(w.emitted('trigger')).toBeUndefined()
+    w.unmount()
+  })
+
+  it('beforeTrigger refuses a press: no charge spent, a shake, an announcement, still focusable', async () => {
+    let mana = 0
+    const w = mount(MCooldown, { props: { label: 'Fireball', beforeTrigger: () => mana >= 10 }, attachTo: document.body })
+    const btn = w.get('button')
+    const shake = vi.fn(() => ({ finished: Promise.resolve(), cancel() {} }))
+    ;(btn.element as HTMLElement).animate = shake as unknown as HTMLElement['animate']
+    await btn.trigger('click')
+    expect(w.emitted('trigger')).toBeUndefined()
+    expect(w.emitted('update:charges')).toBeUndefined()
+    expect(w.emitted('refuse')).toEqual([[1]])
+    expect(shake).toHaveBeenCalledTimes(1)
+    expect(w.text()).toContain("Fireball can't be used right now")
+    expect(btn.attributes('aria-disabled')).toBeUndefined()
+    expect(btn.attributes('disabled')).toBeUndefined()
+    expect((w.vm as unknown as { trigger: () => boolean }).trigger()).toBe(false)
+    mana = 20
+    await btn.trigger('click')
+    expect(w.emitted('trigger')).toEqual([[0]])
+    w.unmount()
+  })
 })

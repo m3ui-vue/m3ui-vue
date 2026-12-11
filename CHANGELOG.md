@@ -77,6 +77,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MListDetail / MSupportingPane: Compose's Levitate adapt strategy (`detailAdapt`/`extraAdapt`/`singlePane="levitate"`, `levitateAlign`, `levitateScrim`, `levitateWidth`/`levitateHeight`): in one-pane mode the pane floats over the other with a scrim, Escape or a scrim click dismisses it
 - Fields: `labelAlignment` / `labelExpandedAlignment` (Compose's label `minimizedAlignment`/`expandedAlignment`) on every field; picker fields (MDatePicker, MDateRangePicker, MTimePicker, MColorPicker) take `variant="filled"` and `labelPosition`; wrapper fields (MAddressField, MMentionField, MMathField, MCronField, MCreditCardInput, MCountrySelect, MTimezoneSelect) pass the field look props on to their inner field
 - `--m3-min-interactive-size` (default 48px; `0px` on a container turns the minimum interactive size off for its subtree, as Compose's LocalMinimumInteractiveComponentSize)
+- `v-carousel-parallax`: Compose's `carouselParallaxScrollEffect` on the items of any scrolling row or column (uncontained multi-aspect carousel): edge masks and parallax translation by aspect ratio, RTL-aware
 
 ### Changed
 - **MCircleProgressBar draws `thickness` in real px** (4px by default, as M3's 4dp), with the ring spanning `size − thickness`: it used to come out at size/100 of the value (1.6px at 40px), so every circular indicator is now thicker. Fixes MPullToRefresh's arrow-variant spinner looking thinner and lighter than its arrow

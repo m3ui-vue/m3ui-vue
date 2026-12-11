@@ -7,6 +7,43 @@ import { isRtl } from './_rtl'
 
 export type ScrollbarMode = 'indicator' | 'interactive'
 export type ScrollbarDirection = 'vertical' | 'horizontal' | 'both' | 'auto'
+export type ScrollbarAxis = 'vertical' | 'horizontal'
+
+/**
+ * Compose's `InteractiveScrollbarColors`: the thumb's color in each state and the track's, any CSS color, used as
+ * given (no opacity on top). Any left out falls back to the default: `thumbColor` (the option, or outline) at M3's
+ * 70% idle, 80% hovered, 95% pressed and dragged; a transparent track. The indicator only uses `thumbColor` and
+ * `trackColor`.
+ */
+export interface ScrollbarColors {
+  thumbColor?: string
+  hoveredThumbColor?: string
+  pressedThumbColor?: string
+  draggedThumbColor?: string
+  trackColor?: string
+}
+
+/** The interactive thumb's interaction state, as Compose's InteractionSource collects it (hover, press, drag) */
+export interface ScrollbarThumbState {
+  hovered: boolean
+  pressed: boolean
+  dragged: boolean
+}
+
+/** Each thumb's state, by axis (Compose: one `thumbInteractionSource` per scrollbar) */
+export type ScrollbarThumbStates = Partial<Record<ScrollbarAxis, Partial<ScrollbarThumbState>>>
+
+/**
+ * One of the interactions Compose emits into `thumbInteractionSource`: HoverInteraction Enter/Exit,
+ * PressInteraction Press/Release/Cancel, DragInteraction Start/Stop/Cancel. Thumb only: a press on the track isn't
+ * one (it becomes a drag once the jump puts the thumb under the pointer and it moves)
+ */
+export interface ScrollbarThumbInteraction {
+  axis: ScrollbarAxis
+  type: 'hover-enter' | 'hover-exit' | 'press' | 'release' | 'press-cancel' | 'drag-start' | 'drag-stop' | 'drag-cancel'
+  /** The thumb's state after it */
+  state: ScrollbarThumbState
+}
 
 export interface ScrollbarOptions {
   /** `indicator`: thin and visual only. `interactive`: drag the thumb, or press the track to jump. */
@@ -33,6 +70,19 @@ export interface ScrollbarOptions {
   thumbColor?: string
   /** Track color, any CSS color (default transparent) */
   trackColor?: string
+  /**
+   * Per-state thumb colors and the track color (Compose's `InteractiveScrollbarColors`); win over the two above. A
+   * string is the shorthand: the same as `thumbColor`, one color with M3's opacities per state
+   */
+  colors?: ScrollbarColors | string
+  /**
+   * Drives each thumb's look from outside, as a hoisted `thumbInteractionSource` does in Compose: an axis given here
+   * is drawn in this state instead of its own (to preview the states, or to mirror `onThumbInteraction` back). Only
+   * the look: it doesn't wake the scrollbar from its fade (turn `fade` off to preview)
+   */
+  thumbState?: ScrollbarThumbStates
+  /** Called on each thumb interaction of the interactive scrollbar (Compose's `thumbInteractionSource` emissions) */
+  onThumbInteraction?: (interaction: ScrollbarThumbInteraction) => void
 }
 
 // NonInteractiveScrollbarDefaults / InteractiveScrollbarDefaults
@@ -75,7 +125,8 @@ export interface ScrollbarController {
 }
 
 export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {}): ScrollbarController {
-  let o: Required<Omit<ScrollbarOptions, 'thumbColor' | 'trackColor'>> & Pick<ScrollbarOptions, 'thumbColor' | 'trackColor'>
+  type Loose = 'thumbColor' | 'trackColor' | 'colors' | 'thumbState' | 'onThumbInteraction'
+  let o: Required<Omit<ScrollbarOptions, Loose>> & Pick<ScrollbarOptions, Exclude<Loose, 'colors'>> & { colors?: ScrollbarColors }
   const parts: Partial<Record<Axis, Part>> = {}
   let alpha = 1
   let fadeTimer = 0
@@ -84,6 +135,9 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
   let hovered: Axis | null = null
   let thumbHover: Axis | null = null
   let pressed: Axis | null = null
+  // A press that landed on the thumb (PressInteraction), and a thumb being dragged (DragInteraction)
+  let thumbPress: Axis | null = null
+  let thumbDrag: Axis | null = null
   let grab = 0
   let pressAt = 0
   let dragging = false
@@ -105,8 +159,11 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
       fadeDuration: options.fadeDuration ?? SCROLLBAR_DEFAULTS.fadeDuration,
       mainAxisInset: options.mainAxisInset ?? SCROLLBAR_DEFAULTS.mainAxisInset,
       crossAxisInset: options.crossAxisInset ?? d.crossAxisInset,
-      thumbColor: options.thumbColor,
+      thumbColor: typeof options.colors === 'string' ? options.colors : options.thumbColor,
       trackColor: options.trackColor,
+      colors: typeof options.colors === 'string' ? undefined : options.colors,
+      thumbState: options.thumbState,
+      onThumbInteraction: options.onThumbInteraction,
     }
   }
 
@@ -154,7 +211,7 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
       if (p.track.parentNode !== el) el.appendChild(p.track)
       p.track.classList.toggle('m3-scrollable-track-interactive', interactive())
       p.track.style.setProperty('--m3-scrollbar-thumb', o.thumbColor ?? '')
-      p.track.style.background = o.trackColor ?? ''
+      p.track.style.background = o.colors?.trackColor ?? o.trackColor ?? ''
     }
   }
 
@@ -164,8 +221,30 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
     return interactive() && (alpha > 0 || hovered !== null || pressed !== null)
   }
 
-  function thumbAlpha(axis: Axis) {
-    return pressed === axis ? THUMB_ALPHA.pressed : thumbHover === axis ? THUMB_ALPHA.hovered : THUMB_ALPHA.idle
+  const AXIS_NAME = { v: 'vertical', h: 'horizontal' } as const
+  function ownState(axis: Axis): ScrollbarThumbState {
+    return { hovered: thumbHover === axis, pressed: thumbPress === axis, dragged: thumbDrag === axis }
+  }
+  // InteractiveScrollbarNode.draw(): a hoisted source's state replaces the node's own
+  function thumbState(axis: Axis): ScrollbarThumbState {
+    if (!interactive()) return { hovered: false, pressed: false, dragged: false }
+    const given = o.thumbState?.[AXIS_NAME[axis]]
+    return given ? { hovered: !!given.hovered, pressed: !!given.pressed, dragged: !!given.dragged } : ownState(axis)
+  }
+  function emit(axis: Axis, type: ScrollbarThumbInteraction['type']) {
+    if (interactive()) o.onThumbInteraction?.({ axis: AXIS_NAME[axis], type, state: ownState(axis) })
+  }
+  // InteractiveScrollbarColors.thumbColor(): dragged, then pressed, then hovered
+  function paintThumb(axis: Axis, thumb: HTMLSpanElement) {
+    const st = thumbState(axis)
+    const key = st.dragged ? 'draggedThumbColor' : st.pressed ? 'pressedThumbColor' : st.hovered ? 'hoveredThumbColor' : 'thumbColor'
+    const color = o.colors?.[key]
+    thumb.style.background = color ?? ''
+    if (!interactive()) thumb.style.removeProperty('--m3-thumb-alpha')
+    else {
+      const a = st.dragged || st.pressed ? THUMB_ALPHA.pressed : st.hovered ? THUMB_ALPHA.hovered : THUMB_ALPHA.idle
+      thumb.style.setProperty('--m3-thumb-alpha', `${a}%`)
+    }
   }
 
   function geometry(axis: Axis) {
@@ -213,8 +292,7 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
         p.thumb.style.height = ''
         p.thumb.style.transform = `translateX(${start}px)`
       }
-      if (interactive()) p.thumb.style.setProperty('--m3-thumb-alpha', `${thumbAlpha(axis)}%`)
-      else p.thumb.style.removeProperty('--m3-thumb-alpha')
+      paintThumb(axis, p.thumb)
     }
   }
 
@@ -282,7 +360,7 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
       if (axis) show()
       else scheduleFade()
     }
-    thumbHover = axis && inThumb(axis, axisPos(axis, x, y)) ? axis : null
+    setThumbHover(axis && inThumb(axis, axisPos(axis, x, y)) ? axis : null)
     draw()
   }
   function onContainerMove(e: PointerEvent) {
@@ -290,10 +368,17 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
     if (!interactive() || e.pointerType === 'touch' || e.buttons !== 0 || pressed) return
     hoverAt(e.clientX, e.clientY)
   }
+  function setThumbHover(axis: Axis | null) {
+    if (axis === thumbHover) return
+    const prev = thumbHover
+    thumbHover = axis
+    if (prev) emit(prev, 'hover-exit')
+    if (axis) emit(axis, 'hover-enter')
+  }
   function onContainerLeave() {
     if (!hovered && !thumbHover) return
     hovered = null
-    thumbHover = null
+    setThumbHover(null)
     lastHover = null
     scheduleFade()
     draw()
@@ -315,6 +400,8 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
     if (inThumb(axis, pos)) {
       grab = Math.min(Math.max(pos - t.offset, 0), t.length)
       dragging = true
+      thumbPress = axis
+      emit(axis, 'press')
     } else {
       // Jump so the thumb centers on the press
       pressAt = pos
@@ -334,17 +421,33 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
       grab = Math.min(Math.max(pressAt - t.offset, 0), t.length)
       dragging = true
     }
+    if (thumbDrag !== axis) {
+      thumbDrag = axis
+      emit(axis, 'drag-start')
+      draw()
+    }
     const span = t.track - t.length
     const start = Math.min(Math.max(axisPos(axis, e.clientX, e.clientY) - grab, 0), span)
     scrollToFraction(axis, span > 0 ? start / span : 0)
   }
   function onUp(e: PointerEvent) {
     if (!pressed) return
+    const axis = pressed
+    const cancelled = e.type === 'pointercancel'
     pressed = null
     dragging = false
-    if (e.type === 'pointercancel' || e.pointerType === 'touch') {
+    // releaseDragAndPress: the drag ends first, then the press
+    if (thumbDrag) {
+      thumbDrag = null
+      emit(axis, cancelled ? 'drag-cancel' : 'drag-stop')
+    }
+    if (thumbPress) {
+      thumbPress = null
+      emit(axis, cancelled ? 'press-cancel' : 'release')
+    }
+    if (cancelled || e.pointerType === 'touch') {
       hovered = null
-      thumbHover = null
+      setThumbHover(null)
     }
     scheduleFade()
     draw()

@@ -6,9 +6,19 @@
  * appear while scrolling and fade out after; hovering the interactive one keeps it visible.
  *
  * @slot default The scrolling content.
+ * @event thumbInteraction Each interaction with the interactive scrollbar's thumb, as Compose emits them into its
+ *   `thumbInteractionSource`: `{ axis, type, state }`, type one of `hover-enter`, `hover-exit`, `press`, `release`,
+ *   `press-cancel`, `drag-start`, `drag-stop`, `drag-cancel`
+ * @event update:thumbState The thumbs' states after each interaction (`v-model:thumb-state`)
  */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { createScrollbar, type ScrollbarController } from '../composables/_scrollbar'
+import {
+  createScrollbar,
+  type ScrollbarColors,
+  type ScrollbarController,
+  type ScrollbarThumbInteraction,
+  type ScrollbarThumbStates,
+} from '../composables/_scrollbar'
 
 const props = withDefaults(
   defineProps<{
@@ -26,9 +36,27 @@ const props = withDefaults(
     scrollbar?: 'native' | 'indicator' | 'interactive' | 'none'
     /** With `scrollbar="indicator"` or `"interactive"`: show it only while scrolling, fading out after (false keeps it visible) */
     scrollbarFade?: boolean
+    /**
+     * M3 scrollbar colors. A CSS color is the shorthand: the thumb in that color at M3's 70% (80% hovered, 95%
+     * pressed or dragged). An object is Compose's `InteractiveScrollbarColors`, each color used as given:
+     * `{ thumbColor, hoveredThumbColor, pressedThumbColor, draggedThumbColor, trackColor }`; any left out keeps
+     * its default (outline at those opacities, a transparent track). The indicator uses `thumbColor` and `trackColor`
+     */
+    scrollbarColors?: string | ScrollbarColors
+    /**
+     * The interactive thumb's state per axis, `{ vertical?: { hovered, pressed, dragged }, horizontal?: ... }`
+     * (`v-model:thumb-state`, Compose's hoisted `thumbInteractionSource`). Bound, it also drives the thumb's look, so
+     * a state set from outside previews it (look only: turn `scrollbarFade` off to see it)
+     */
+    thumbState?: ScrollbarThumbStates
   }>(),
   { direction: 'vertical', scrollbar: 'native', scrollbarFade: true },
 )
+
+const emit = defineEmits<{
+  thumbInteraction: [interaction: ScrollbarThumbInteraction]
+  'update:thumbState': [state: ScrollbarThumbStates]
+}>()
 
 const overflowClasses: Record<string, string> = {
   vertical: 'overflow-y-auto overflow-x-hidden',
@@ -49,10 +77,20 @@ const style = computed(() => ({
 // M3 scrollbars: the shared engine also behind v-scrollbar (NonInteractiveScrollbarDefaults / InteractiveScrollbarDefaults)
 const rootEl = ref<HTMLElement>()
 let bar: ScrollbarController | undefined
+// The states reported so far, so each update carries both axes
+let states: ScrollbarThumbStates = {}
+function onThumbInteraction(interaction: ScrollbarThumbInteraction) {
+  states = { ...states, [interaction.axis]: interaction.state }
+  emit('thumbInteraction', interaction)
+  emit('update:thumbState', states)
+}
 const options = () => ({
   mode: props.scrollbar as 'indicator' | 'interactive',
   direction: props.direction,
   fade: props.scrollbarFade,
+  colors: props.scrollbarColors,
+  thumbState: props.thumbState,
+  onThumbInteraction,
 })
 function attach() {
   const own = props.scrollbar === 'indicator' || props.scrollbar === 'interactive'
@@ -64,7 +102,10 @@ function attach() {
 }
 onMounted(attach)
 onUnmounted(() => bar?.destroy())
-watch(() => [props.scrollbar, props.scrollbarFade, props.direction], attach, { flush: 'post' })
+watch(() => [props.scrollbar, props.scrollbarFade, props.direction, props.scrollbarColors, props.thumbState], attach, {
+  flush: 'post',
+  deep: true,
+})
 </script>
 
 <template>

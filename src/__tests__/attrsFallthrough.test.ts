@@ -4,6 +4,7 @@ import { nextTick, type Component } from 'vue'
 import MMenu from '../components/MMenu.vue'
 import MContextMenu from '../components/MContextMenu.vue'
 import MTooltip from '../components/MTooltip.vue'
+import MLabel from '../components/MLabel.vue'
 import MFab from '../components/MFab.vue'
 import MSplitButton from '../components/MSplitButton.vue'
 import MLightbox from '../components/MLightbox.vue'
@@ -37,6 +38,7 @@ const cases: [name: string, component: Component, props: Record<string, unknown>
   ['MMentionField', MMentionField, { modelValue: '', label: 'L', sources: [] }, 'DIV'],
   ['MContextMenu', MContextMenu, {}, 'DIV'],
   ['MTooltip', MTooltip, { text: 'Tip' }, 'SPAN'],
+  ['MLabel', MLabel, { text: 'Tip', persistent: true }, 'SPAN'],
   ['MFab', MFab, { icon: 'add' }, 'DIV'],
   ['MSplitButton', MSplitButton, { label: 'Save' }, 'DIV'],
   ['MLightbox', MLightbox, { modelValue: false, items: [] }, 'DIV'],

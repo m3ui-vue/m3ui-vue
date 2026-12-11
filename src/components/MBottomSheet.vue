@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
  * A sheet that slides up from the bottom of the screen, capped at a 640px max width and rounded top corners.
- * Supports drag-to-dismiss via the handle bar, or tapping the scrim. With `partial`, a sheet taller than that
- * share of the screen opens partially expanded and is dragged (handle or content) up to its full height,
- * after Compose's ModalBottomSheet. With `modal` false it's Compose's standalone `BottomSheet`: no scrim, and the
- * page behind stays usable.
+ * Supports drag-to-dismiss via the handle bar, or tapping the scrim. With `partial`, it opens partially expanded
+ * and is dragged (handle or content) up to its full height, after Compose's ModalBottomSheet. With `modal` false
+ * it's Compose's standalone `BottomSheet`: no scrim, the page behind stays usable, and it opens at half its height
+ * by default; `inline` renders it in place, at the bottom of its parent.
  *
  * @slot default Sheet body content (scrollable)
  * @slot actions Footer action buttons, shown in a bordered strip below the content
@@ -39,10 +39,31 @@ const props = withDefaults(defineProps<{
   /** @deprecated Use `max-height="92vh"` */
   fullHeight?: boolean
   /**
-   * Opens a sheet taller than this share of the screen partially expanded (`true` = half, or a ratio
-   * like 0.4); dragging the handle or the content up expands it fully
+   * A partially expanded state (`true` = half, or a ratio like 0.4): the sheet opens there and dragging the handle
+   * or the content up expands it fully. Where it rests is set by `partialAnchor`. Default: off for a modal sheet,
+   * half for a standalone one (`modal` false), as Compose's `BottomSheet` with its default `SheetState`
    */
   partial?: boolean | number
+  /**
+   * How `partial` places the partially expanded state. `'screen'`: it shows that share of the screen, and exists
+   * only for a sheet taller than that (Compose's legacy rule, `rememberModalBottomSheetState`). `'sheet'`: it shows
+   * that share of the sheet, at most that share of the screen, and always exists (Compose's current rule,
+   * `rememberBottomSheetState`). Default `'screen'` for a modal sheet, `'sheet'` for a standalone one
+   */
+  partialAnchor?: 'screen' | 'sheet'
+  /**
+   * Renders the sheet in place, at the bottom of its parent (which must be positioned and have a height) instead of
+   * over the window, as Compose's standalone `BottomSheet` sits in the layout: its heights (partial state, full
+   * height) are its parent's, and it slides out of the parent's bottom edge. Meant with `modal` false
+   */
+  inline?: boolean
+  /** The sheet's maximum width, as a CSS length (`sheetMaxWidth`, `BottomSheetDefaults.SheetMaxWidth` 640dp); `'none'` spans the whole width */
+  maxWidth?: string
+  /**
+   * Shadow elevation level, 0–5 (Compose's `shadowElevation`, 0 for both `BottomSheet` and `ModalBottomSheet`: their
+   * Level 1 is a tonal elevation, which doesn't tint the surface-container-low color)
+   */
+  shadowElevation?: 0 | 1 | 2 | 3 | 4 | 5
   /** Fully (true) or partially (false) expanded, with `partial` (v-model:expanded) */
   expanded?: boolean
   /** Squares the top corners while the expanded sheet fills the screen, as Android's views sheet does */
@@ -76,7 +97,11 @@ const props = withDefaults(defineProps<{
   confirmValueChange?: (value: BottomSheetValue) => boolean
 }>(), {
   fullHeight: false,
-  partial: false,
+  partial: undefined,
+  partialAnchor: undefined,
+  inline: false,
+  maxWidth: '640px',
+  shadowElevation: 0,
   expanded: false,
   squareCornersWhenFull: false,
   safeArea: true,
@@ -108,24 +133,38 @@ function onEscape() {
 useEscapeStack(() => props.modelValue, onEscape)
 const layer = useModalLayer(() => props.modelValue)
 // A modal sheet blocks the page under it, as MDialog does: the wheel over the scrim no longer scrolls it
-useScrollLock(() => props.modelValue && props.modal)
+useScrollLock(() => props.modelValue && props.modal && !props.inline)
 const locale = useLocale()
 
-const ratio = computed(() =>
-  props.partial === true ? 0.5 : typeof props.partial === 'number' ? Math.min(1, Math.max(0, props.partial)) : 0,
-)
-// Filling the screen, only the top safe area stays clear, like the status bar inset in Compose
+// A standalone sheet has Compose's BottomSheet defaults: a partially expanded state at half the sheet
+const partialValue = computed(() => props.partial ?? !props.modal)
+const ratio = computed(() => {
+  const p = partialValue.value
+  return p === true ? 0.5 : typeof p === 'number' ? Math.min(1, Math.max(0, p)) : 0
+})
+const anchorRule = computed(() => props.partialAnchor ?? (props.modal ? 'screen' : 'sheet'))
+// Filling the screen (or the parent, inline), only the top safe area stays clear, like the status bar inset in Compose
 const cap = computed(() => props.maxHeight
-  ?? (ratio.value ? (props.safeArea ? 'calc(100dvh - var(--m3-safe-top))' : '100dvh') : props.fullHeight ? '92vh' : '60vh'))
+  ?? (props.inline
+    ? (ratio.value ? '100%' : props.fullHeight ? '92%' : '60%')
+    : ratio.value ? (props.safeArea ? 'calc(100dvh - var(--m3-safe-top))' : '100dvh') : props.fullHeight ? '92vh' : '60vh'))
 
-// The partially expanded offset, as a fraction of the panel's height: it shows `ratio` of the screen, and
-// exists only when the sheet is taller than that (calculatePartiallyExpandedOffset / isPartiallyExpandedAnchorAvailable)
+const rootEl = ref<HTMLElement>()
+// The height the sheet's anchors are measured in: the window, or its parent when inline (the draggableAnchors'
+// constraints.maxHeight)
+const fullHeight = () => (props.inline ? rootEl.value?.clientHeight ?? 0 : window.innerHeight)
+
+// The partially expanded offset, as a fraction of the panel's height (calculatePartiallyExpandedOffset /
+// isPartiallyExpandedAnchorAvailable). 'screen': it shows `ratio` of the screen and exists only when the sheet is
+// taller than that; 'sheet': it shows `ratio` of the sheet, at most `ratio` of the screen, whenever the sheet has a height
 function partialAnchor(panel: HTMLElement): number | null {
   if (!ratio.value) return null
   const h = panel.offsetHeight
-  const visible = window.innerHeight * ratio.value
-  return h > visible ? (h - visible) / h : null
+  const full = fullHeight()
+  const visible = anchorRule.value === 'sheet' ? Math.min(full, h) * ratio.value : full * ratio.value
+  return h > 0 && h > visible ? (h - visible) / h : null
 }
+const fills = (panel: HTMLElement) => panel.offsetHeight >= fullHeight() - 2
 
 const isExpanded = ref(true)
 // The sheet is tall enough for a partially expanded state (the handle then toggles it)
@@ -155,7 +194,7 @@ const motion = useSheetMotion('y', close, {
   openAt: (panel) => (props.expanded ? 0 : partialAnchor(panel) ?? 0),
   onAnchor: (anchor, panel) => {
     hasPartial.value = !!panel && partialAnchor(panel) !== null
-    fillsScreen.value = !!panel && panel.offsetHeight >= window.innerHeight - 2
+    fillsScreen.value = !!panel && fills(panel)
     setExpanded(anchor === 0)
   },
   onDrag: (active) => { dragging.value = active },
@@ -187,7 +226,7 @@ function reanchor() {
   if (!panel || !props.modelValue || dragging.value) return
   const p = partialAnchor(panel)
   hasPartial.value = p !== null
-  fillsScreen.value = panel.offsetHeight >= window.innerHeight - 2
+  fillsScreen.value = fills(panel)
   if (!isExpanded.value) motion.snapTo(p ?? 0)
 }
 let observer: ResizeObserver | null = null
@@ -197,6 +236,8 @@ watch(panelEl, (panel) => {
   if (!panel || typeof ResizeObserver === 'undefined') return
   observer = new ResizeObserver(reanchor)
   observer.observe(panel)
+  // Inline, the parent's height is the full height
+  if (props.inline && rootEl.value) observer.observe(rootEl.value)
 })
 onMounted(() => window.addEventListener('resize', reanchor))
 onBeforeUnmount(() => {
@@ -308,16 +349,19 @@ function onRootWheel(e: WheelEvent) {
   if (props.modal) containWheel(e)
 }
 
+const SHADOWS = ['', 'shadow-elevation-1', 'shadow-elevation-2', 'shadow-elevation-3', 'shadow-elevation-4', 'shadow-elevation-5']
+
 const squareCorners = computed(() => props.squareCornersWhenFull && isExpanded.value && fillsScreen.value && !dragging.value)
 </script>
 
 <template>
-  <MPortal>
+  <MPortal :disabled="inline">
     <Transition :css="false" @enter="motion.onEnter" @leave="motion.onLeave" appear>
       <div
         v-if="modelValue"
-        class="fixed inset-0 flex flex-col justify-end"
-        :class="modal ? '' : 'pointer-events-none'"
+        ref="rootEl"
+        class="inset-0 flex flex-col justify-end"
+        :class="[inline ? 'absolute overflow-hidden' : 'fixed', modal ? '' : 'pointer-events-none']"
         :style="{ zIndex: layer }"
         @wheel="onRootWheel"
       >
@@ -332,13 +376,14 @@ const squareCorners = computed(() => props.squareCornersWhenFull && isExpanded.v
           :aria-modal="modal ? 'true' : undefined"
           :aria-labelledby="title ? titleId : undefined"
           :aria-label="title ? undefined : locale.bottomSheet"
-          class="pointer-events-auto relative mx-auto flex w-full max-w-[640px] flex-col bg-surface-container-low shadow-elevation-1 transition-[border-radius] duration-200 after:absolute after:inset-x-0 after:top-full after:h-24 after:bg-surface-container-low"
+          class="pointer-events-auto relative mx-auto flex w-full flex-col bg-surface-container-low transition-[border-radius] duration-200 after:absolute after:inset-x-0 after:top-full after:h-24 after:bg-surface-container-low"
           :class="[
             squareCorners ? 'rounded-t-none' : 'rounded-t-[28px]',
+            SHADOWS[shadowElevation] ?? '',
             ratio && swipeEnabled ? 'touch-none' : '',
             safeArea ? 'pb-(--m3-safe-bottom) pl-(--m3-safe-left) pr-(--m3-safe-right)' : '',
           ]"
-          :style="{ maxHeight: cap }"
+          :style="{ maxHeight: cap, maxWidth }"
           @touchstart.passive="onTouchStart"
           @touchmove="onTouchMove"
           @touchend="onTouchEnd"

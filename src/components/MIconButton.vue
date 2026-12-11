@@ -3,6 +3,10 @@
  * A button that shows only an icon — four visual styles, the same 5-tier expressive sizing as MButton. Give it
  * `checked` (v-model:checked) and it becomes M3's icon toggle button.
  *
+ * Standard and outlined buttons take their icon color from the container, as Compose's take LocalContentColor:
+ * toolbars and app bars set `--m3-content-color` (put `--m3-content-color: currentColor` on any element to make the
+ * ones inside follow its text color); without one they use on-surface-variant.
+ *
  * @event update:checked Emitted on click when `checked` is set — powers v-model:checked
  */
 import { computed, ref } from 'vue'
@@ -47,9 +51,11 @@ const props = withDefaults(
     /** Icon size in px. Default the size tier's (or 55% of a custom pixel `size`) */
     iconSize?: number
     /**
-     * The spec's "vibrant" colors (Compose's `outlinedIconButtonVibrantBorder`/`*VibrantColors`): an outlined button's
-     * border becomes outline-variant (OutlinedIconButtonTokens.OutlineColor) instead of following the icon color. The
-     * icon colors are already the spec's either way
+     * The spec's "vibrant" colors (Compose's `*VibrantColors`/`outlinedIconButtonVibrantBorder`): a standard or outlined
+     * button's icon is on-surface-variant whatever container it sits in (Compose's default follows the container's
+     * content color, `--m3-content-color` here), and an outlined button's border is outline-variant
+     * (OutlinedIconButtonTokens.OutlineColor) instead of following the icon color. A toggle with `morph` gets them by
+     * default, like Compose's `shapes` overloads
      */
     vibrant?: boolean
     /** Disables interaction */
@@ -59,14 +65,15 @@ const props = withDefaults(
     /** Any CSS color for the press ripple; defaults to the button's content color */
     rippleColor?: string
     /**
-     * Makes it a toggle button (v-model:checked): selected colors, a filled icon, and a shape that morphs when
-     * pressed and when checked. Leave it unset for a plain icon button
+     * Makes it a toggle button (v-model:checked): selected colors and a filled icon (the shape morphs only with
+     * `morph`). Leave it unset for a plain icon button
      */
     checked?: boolean
     /**
-     * M3 Expressive's press morph on a plain (non-toggle) icon button (Compose's `shapes = IconButtonDefaults.shapes()`
-     * overload): the corners close to the tier's PressedContainerShape while pressed (8px xs/sm, 12px md, 16px lg/xl),
-     * on the DefaultEffects spring. Toggles always morph
+     * M3 Expressive's shape morph (Compose's `shapes` overloads; the default `shape` ones keep a static shape): the
+     * corners close to the tier's PressedContainerShape while pressed (8px xs/sm, 12px md, 16px lg/xl), and a toggle
+     * also squares off when checked (a squared one turns round), on the DefaultEffects spring. A standard or outlined
+     * toggle with it takes the vibrant colors, as Compose's `shapes` overloads default to. Default `false`
      */
     morph?: boolean
     /** Icon shown while checked, when it differs from `icon` (e.g. 'pause' for 'play_arrow') */
@@ -152,10 +159,11 @@ const resolved = computed(() => {
   return sizeMap[props.size] ?? sizeMap.sm
 })
 
-// Icon toggle shape morph (IconButton.kt's shapeByInteraction: pressed, else checked, else the resting
-// shape), on the DefaultEffects spring the source picks so it doesn't bounce. Plain icon buttons keep
-// a static shape, like Compose's non-`shapes` overloads, unless `morph` asks for the `shapes` one.
-const morphs = computed(() => isToggle.value || props.morph)
+// Shape morph (IconButton.kt's shapeForInteraction: pressed, else checked, else the resting shape), on the
+// DefaultEffects spring the source picks so it doesn't bounce. Only with `morph`, Compose's `shapes` overloads:
+// IconButton / IconToggleButton & co. default to the `shape` ones, whose shape is static (round, or the tier's
+// square), checked or not.
+const morphs = computed(() => !!props.morph)
 const rootEl = ref<unknown>(null)
 const pressed = ref(false)
 
@@ -205,7 +213,7 @@ function onClick() {
 const base =
   'relative inline-flex shrink-0 items-center justify-center transition-colors duration-150 cursor-pointer ' +
   "pointer-coarse:after:content-[''] pointer-coarse:after:absolute pointer-coarse:after:left-1/2 pointer-coarse:after:top-1/2 pointer-coarse:after:-translate-x-1/2 pointer-coarse:after:-translate-y-1/2 pointer-coarse:after:size-full pointer-coarse:after:min-h-12 pointer-coarse:after:min-w-12 " +
-  'disabled:cursor-not-allowed disabled:text-on-surface/38 ' +
+  'disabled:cursor-not-allowed ' +
   "before:content-[''] before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] " +
   'before:bg-current before:opacity-0 before:transition-opacity before:duration-150 ' +
   'enabled:hover:before:opacity-[0.08] enabled:focus-visible:before:opacity-[0.1] enabled:active:before:opacity-[0.1]'
@@ -228,11 +236,26 @@ const disabledContainerClasses = computed(() => {
 
 const shapeClass = computed(() => props.shape === 'squared' ? resolved.value.squareRadius : 'rounded-full')
 
+// Content colors. Compose's default standard/outlined colors (iconButtonColors(), iconToggleButtonColors(),
+// outlined*Colors()) are `LocalContentColor.current`, disabled at 38% of it; the vibrant ones (and filled/tonal)
+// fixed roles, disabled on-surface at 38%. The web's LocalContentColor is `--m3-content-color`, which toolbars and
+// app bars set (to `currentColor`, their text color, or a role) as Compose's providers do; unset, it falls back to
+// on-surface-variant, the vibrant color, which is what these buttons always used.
+const LOCAL_DISABLED = 'disabled:text-[color:color-mix(in_srgb,var(--m3-content-color,var(--color-on-surface))_38%,transparent)]'
+const LOCAL_CONTENT = `text-[color:var(--m3-content-color,var(--color-on-surface-variant))] ${LOCAL_DISABLED}`
+const FIXED_DISABLED = 'disabled:text-on-surface/38'
+// The vibrant colors: asked for, or a morphing standard/outlined toggle (Compose's `shapes` toggle overloads default
+// to iconToggleButtonVibrantColors / outlinedIconToggleButtonVibrantColors and the vibrant border)
+const vibrantColors = computed(() => props.vibrant || (isToggle.value && props.morph))
+const contentClasses = computed(() =>
+  vibrantColors.value ? `text-on-surface-variant ${FIXED_DISABLED}` : LOCAL_CONTENT,
+)
+
 
 // Outlined border: Compose's default border follows the content color; the vibrant one is OutlineVariant, at the
 // same 38% when disabled (outlinedIconButtonVibrantBorder)
 const outlineColor = computed(() =>
-  props.vibrant ? 'border-outline-variant disabled:border-outline-variant/38' : 'border-current',
+  vibrantColors.value ? 'border-outline-variant disabled:border-outline-variant/38' : 'border-current',
 )
 
 // Toggle colors: the Selected*/Unselected* tokens of each variant's *IconButtonTokens. Unchecked
@@ -241,14 +264,17 @@ const toggleClasses = computed(() => {
   const on = props.checked
   switch (props.variant) {
     case 'filled':
-      return on ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface-variant'
+      return `${on ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface-variant'} ${FIXED_DISABLED}`
     case 'tonal':
-      return on ? 'bg-secondary text-on-secondary' : 'bg-secondary-container text-on-secondary-container'
+      return `${on ? 'bg-secondary text-on-secondary' : 'bg-secondary-container text-on-secondary-container'} ${FIXED_DISABLED}`
     case 'outlined':
-      // outlinedIconToggleButtonBorder: no border once checked
-      return on ? 'bg-inverse-surface text-inverse-on-surface' : `border ${outlineColor.value} text-on-surface-variant`
+      // outlinedIconToggleButtonBorder: no border once checked. Checked: InverseSurface with contentColorFor it
+      if (on) return `bg-inverse-surface text-inverse-on-surface ${vibrantColors.value ? FIXED_DISABLED : LOCAL_DISABLED}`
+      return `border ${outlineColor.value} ${contentClasses.value}`
     default:
-      return on ? 'text-primary' : 'text-on-surface-variant'
+      // Checked: StandardIconButtonTokens.SelectedColor (Primary) in both color sets
+      if (on) return `text-primary ${vibrantColors.value ? FIXED_DISABLED : LOCAL_DISABLED}`
+      return contentClasses.value
   }
 })
 
@@ -257,15 +283,14 @@ const variantClasses = computed(() => {
   switch (props.variant) {
     case 'filled':
       // Real IconButton.kt has no elevation tokens at all for any variant — flat, unlike Button
-      return 'bg-primary text-on-primary'
+      return `bg-primary text-on-primary ${FIXED_DISABLED}`
     case 'tonal':
-      return 'bg-secondary-container text-on-secondary-container'
+      return `bg-secondary-container text-on-secondary-container ${FIXED_DISABLED}`
     case 'outlined':
-      // OutlinedIconButtonTokens' default (non-"vibrant") border tracks LocalContentColor,
-      // i.e. the same on-surface-variant used for the icon itself — not a fixed outline token
-      return `border ${outlineColor.value} text-on-surface-variant`
+      // The default (non-vibrant) border is LocalContentColor, i.e. the icon's own color
+      return `border ${outlineColor.value} ${contentClasses.value}`
     default:
-      return 'text-on-surface-variant'
+      return contentClasses.value
   }
 })
 </script>

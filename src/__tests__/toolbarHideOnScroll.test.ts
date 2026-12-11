@@ -4,8 +4,9 @@ import { h, nextTick } from 'vue'
 import MToolbar from '../components/MToolbar.vue'
 
 // hideOnScroll (Compose's exitAlwaysScrollBehavior): the toolbar follows the scroll off the bottom edge, clamped
-// to its distance from that edge plus its size; when the scroll stops it settles to the nearer end; keyboard
-// focus inside brings it back
+// to its distance from that edge plus its size; when the scroll stops it settles to the nearer end; while it's
+// off its place it can't take focus (FloatingToolbar.kt: canFocus = false unless the offset is 0); keyboard focus
+// inside keeps it there
 afterEach(() => { vi.useRealTimers(); document.body.innerHTML = '' })
 
 function setup() {
@@ -52,19 +53,31 @@ describe('MToolbar hideOnScroll', () => {
     w.unmount()
   })
 
-  it('keyboard focus inside brings it back and keeps it there', async () => {
+  it('cannot take focus while off its place', async () => {
     vi.useFakeTimers()
     const { w, el, shift, scrollTo } = setup()
+    expect(el.hasAttribute('inert')).toBe(false)
+    await scrollTo(30)
+    expect(el.hasAttribute('inert')).toBe(true)
     await scrollTo(200)
     expect(shift()).toBe(68)
+    expect(el.hasAttribute('inert')).toBe(true)
+    await scrollTo(0)
+    expect(el.hasAttribute('inert')).toBe(false)
+    w.unmount()
+  })
+
+  it('keyboard focus inside keeps it there', async () => {
+    vi.useFakeTimers()
+    const { w, el, shift, scrollTo } = setup()
     const b = el.querySelector<HTMLElement>('.b')!
     vi.spyOn(b, 'matches').mockImplementation((sel: string) => sel === ':focus-visible')
     b.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
     await nextTick()
+    await scrollTo(400)
     vi.advanceTimersByTime(2000)
     expect(shift()).toBeCloseTo(0, 0)
-    await scrollTo(400)
-    expect(shift()).toBeCloseTo(0, 0)
+    expect(el.hasAttribute('inert')).toBe(false)
     w.unmount()
   })
 })

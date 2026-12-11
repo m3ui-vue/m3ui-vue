@@ -4,7 +4,8 @@
  * horizontal or vertical, with an optional paired FAB. A floating toolbar collapses (`v-model:expanded`): with a
  * FAB, into the FAB, which grows to 80px; without one, to its center (the default slot), closing `#leading` and
  * `#trailing`. `collapseOnScroll` does it as the content scrolls; `hideOnScroll` slides the whole toolbar off an edge
- * instead (Compose's exitAlwaysScrollBehavior).
+ * instead (Compose's exitAlwaysScrollBehavior). Icon buttons inside take the toolbar's content color, as Compose's
+ * LocalContentColor provider gives them.
  *
  * @slot fab A FAB rendered alongside the toolbar body, positioned by fabPosition. The toolbar sizes an MFab in it
  * @slot default Toolbar items — typically MIconButton/MButton, separated with MDivider. With #leading or #trailing,
@@ -122,7 +123,13 @@ const collapsible = computed(() => floating.value && (hasFab.value || sections.v
 // The standard floating toolbar's FAB is PrimaryContainer, the vibrant one's TertiaryContainer
 const fabColor = computed(() => (props.color === 'surface' ? 'primary' : 'tertiary'))
 // What a collapsed toolbar hides is out of reach for keyboard and assistive technology
-const hidden = computed(() => collapsible.value && !expanded.value)
+// Keyboard focus inside (focus-visible) stands in for Compose's touch exploration check: while it's there the toolbar
+// shows expanded whatever `expanded` says, without changing it, and scrolling leaves it alone. Escape is our stand-in
+// for its custom "Collapse" accessibility action (forceCollapse), until focus leaves.
+const focusInside = ref(false)
+const forceCollapse = ref(false)
+const open = computed(() => !forceCollapse.value && (focusInside.value || expanded.value))
+const hidden = computed(() => collapsible.value && !open.value)
 
 // ── Collapse: one spring (FloatingToolbarDefaults.animationSpec = Expressive FastSpatial) for the progress, in a
 // rAF loop that writes sizes (layout, so not a Web Animation). Like Compose: with a FAB, the toolbar keeps its
@@ -138,8 +145,9 @@ const leadClip = ref<HTMLElement>()
 const leadInner = ref<HTMLElement>()
 const trailClip = ref<HTMLElement>()
 const trailInner = ref<HTMLElement>()
+const shadow = ref<HTMLElement>()
 
-let progress = expanded.value ? 1 : 0
+let progress = open.value ? 1 : 0
 let velocity = 0
 let raf = 0
 let last = 0
@@ -154,18 +162,24 @@ function write() {
   const settled = !raf
   const p = Math.max(0, progress)
   const axis = size()
-  const open = settled && progress === 1
+  const done = settled && progress === 1
   if (fabMode.value) {
-    if (region.value) region.value.style[axis] = open ? '' : `${full}px`
-    if (body.value) body.value.style[axis] = open ? '' : `${full * p}px`
+    if (region.value) region.value.style[axis] = done ? '' : `${full}px`
+    if (body.value) body.value.style[axis] = done ? '' : `${full * p}px`
+    // The pill's elevation, Level1 expanded to Level0 collapsed, follows the progress (Compose lerps the shadow
+    // elevation by expandedProgress): a shadow layer behind the pill, sized with it, fading
+    if (shadow.value) {
+      shadow.value.style[axis] = done ? '' : `${full * p}px`
+      shadow.value.style.opacity = done ? '' : `${Math.min(1, p)}`
+    }
     const fab = Math.max(0, FAB_MIN + (FAB_MAX - FAB_MIN) * (1 - progress))
     if (fabBox.value) {
       fabBox.value.style.width = `${fab}px`
       fabBox.value.style.height = `${fab}px`
     }
   } else if (floating.value) {
-    if (leadClip.value) leadClip.value.style[axis] = open ? '' : `${lead * p}px`
-    if (trailClip.value) trailClip.value.style[axis] = open ? '' : `${trail * p}px`
+    if (leadClip.value) leadClip.value.style[axis] = done ? '' : `${lead * p}px`
+    if (trailClip.value) trailClip.value.style[axis] = done ? '' : `${trail * p}px`
   }
 }
 
@@ -174,7 +188,7 @@ function frame(now: number) {
   last = now
   const { stiffness: k, dampingRatio } = motionSprings.expressive.fastSpatial
   const c = 2 * dampingRatio * Math.sqrt(k)
-  const target = expanded.value ? 1 : 0
+  const target = open.value ? 1 : 0
   while (dt > 0) {
     const h = Math.min(dt, 0.004)
     dt -= h
@@ -197,7 +211,7 @@ function animate() {
   if (!collapsible.value || reduceMotion()) {
     cancelAnimationFrame(raf)
     raf = 0
-    progress = expanded.value ? 1 : 0
+    progress = open.value ? 1 : 0
     velocity = 0
     write()
     return
@@ -208,13 +222,54 @@ function animate() {
   }
 }
 
-watch(expanded, animate)
+watch(open, animate)
 onMounted(() => {
   full = measure(inner.value)
   lead = measure(leadInner.value)
   trail = measure(trailInner.value)
   write()
 })
+
+// ── Balanced padding (Compose's minimumInteractiveBalancedPadding, on the center of a toolbar without a FAB): while
+// neither #leading nor #trailing shows, the center gets extra room so the gap from the pill's edge to the first
+// item's visible box matches the gap above it. Items take 48px through their minimum interactive margin, so a wide
+// icon button (52x40) sits 4px below the top but 0px from the side. Read off the elements that carry that margin
+// (Compose's MinimumInteractiveTop/LeftAlignmentLine, merged with min), sprung in and out on DefaultEffects.
+const center = ref<HTMLElement>()
+let balance = 0
+const balanceTarget = () => (floating.value && !fabMode.value && !(open.value && sections.value) ? 100 : 0)
+useSpring(() => [balanceTarget()], ([v]) => { balance = v! / 100; writeBalance() }, DEFAULT_EFFECTS)
+
+function writeBalance() {
+  const el = sections.value ? center.value : body.value
+  if (!el || fabMode.value || !floating.value) return
+  // The body's own 8px padding (p-2) stays under the extra
+  const base = sections.value ? 0 : 8
+  let dx = 0
+  let dy = 0
+  if (balance > 0) {
+    const r = el.getBoundingClientRect()
+    const cs = getComputedStyle(el)
+    const left = r.left + (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.paddingLeft) || 0)
+    const right = r.right - (parseFloat(cs.borderRightWidth) || 0) - (parseFloat(cs.paddingRight) || 0)
+    const top = r.top + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.paddingTop) || 0)
+    const rtl = isRtl(el)
+    let h = Infinity
+    let v = Infinity
+    for (const item of el.querySelectorAll<HTMLElement>('.m3-min-interactive, .m3-min-interactive-block')) {
+      const b = item.getBoundingClientRect()
+      h = Math.min(h, Math.max(0, rtl ? right - b.right : b.left - left))
+      v = Math.min(v, Math.max(0, b.top - top))
+    }
+    if (h !== Infinity) {
+      dx = Math.max(0, (v - h) * 2) * balance
+      dy = Math.max(0, (h - v) * 2) * balance
+    }
+  }
+  el.style.padding = dx || dy ? `${base + dy / 2}px ${base + dx / 2}px` : ''
+}
+onMounted(writeBalance)
+onUpdated(writeBalance)
 // A re-render (new items) may change the natural sizes: a collapsed toolbar keeps the new ones
 onUpdated(() => {
   if (raf || progress === 1) return
@@ -237,8 +292,8 @@ function onScroll() {
   const top = scrollTop()
   const delta = lastTop - top
   lastTop = top
-  // Keyboard focus inside keeps it in view and open (Compose does it under TalkBack)
-  if (focusInside) return
+  // Keyboard focus inside keeps it in view and open (Compose drops the scroll behavior under TalkBack)
+  if (focusInside.value) return
   if (props.hideOnScroll) followScroll(delta)
   if (!props.collapseOnScroll) return
   const offset = -top
@@ -298,6 +353,10 @@ function writeExit(v: number) {
       : `translateX(calc(var(--m3-dir, 1) * ${d === 'start' ? v : -v}px))`
 }
 
+// Compose: "Make sure that an offscreen toolbar is not keyboard focusable" (focusProperties canFocus = false unless
+// the offset is 0)
+const offscreen = computed(() => exit.value !== 0)
+
 // The box it slides out of: the nearest ancestor that clips along that axis, else the window
 function clipRect(el: HTMLElement) {
   const x = props.hideDirection === 'start' || props.hideDirection === 'end'
@@ -338,37 +397,53 @@ function settleExit() {
   if (exit.value < 0 && exit.value > -exitLimit) exit.value = -exit.value / exitLimit < 0.5 ? 0 : -exitLimit
 }
 
-// Keyboard focus coming in brings it back and opens it; while it stays inside, scrolling leaves it alone
-let focusInside = false
+// Keyboard focus coming in shows it expanded; while it stays inside, scrolling leaves it alone
 function onFocusIn(e: FocusEvent) {
   let visible = true
   try { visible = (e.target as HTMLElement).matches(':focus-visible') } catch { /* no :focus-visible support */ }
   if (!visible) return
-  focusInside = true
+  focusInside.value = true
   clearTimeout(settleTimer)
-  if (exit.value) exit.value = 0
-  if (props.collapseOnScroll && collapsible.value && !expanded.value) expanded.value = true
 }
 function onFocusOut(e: FocusEvent) {
-  if (!root.value?.contains(e.relatedTarget as Node | null)) focusInside = false
+  if (root.value?.contains(e.relatedTarget as Node | null)) return
+  focusInside.value = false
+  forceCollapse.value = false
+}
+// Escape: the "Collapse" action. Focus on something that closes moves to what stays (the FAB, or the center)
+function onKeydown(e: KeyboardEvent) {
+  if (e.key !== 'Escape' || !focusInside.value || !collapsible.value || !open.value) return
+  e.preventDefault()
+  e.stopPropagation()
+  const active = document.activeElement as HTMLElement | null
+  forceCollapse.value = true
+  const keep = fabMode.value ? fabBox.value : center.value
+  if (active && keep && !keep.contains(active)) {
+    keep.querySelector<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')?.focus()
+  }
 }
 
 // Starting sizes for the server render and the first paint, set once (the loop writes them from then on)
 const startCollapsed = !expanded.value
-const fabStart = { width: `${startCollapsed ? FAB_MAX : FAB_MIN}px`, height: `${startCollapsed ? FAB_MAX : FAB_MIN}px` }
-const clipStart = startCollapsed ? { [props.orientation === 'vertical' ? 'height' : 'width']: '0px' } : {}
+// Strings, which compare equal from one render to the next, so a re-render never patches them back over what the
+// loop wrote (an object literal would be a new one each time)
+const fabStart = `width: ${startCollapsed ? FAB_MAX : FAB_MIN}px; height: ${startCollapsed ? FAB_MAX : FAB_MIN}px`
+const clipStart = startCollapsed ? `${props.orientation === 'vertical' ? 'height' : 'width'}: 0px` : undefined
+const shadowStart = startCollapsed ? `${clipStart}; opacity: 0` : undefined
 </script>
 
 <template>
   <div
     ref="root"
-    class="flex items-center gap-2"
+    class="flex items-center gap-2 [--m3-content-color:currentColor]"
     :class="[
       isVertical ? 'flex-col' : 'flex-row',
-      fabMode ? (isVertical ? 'min-w-20' : 'min-h-20') : '',
+      fabMode ? (isVertical ? 'min-w-20 max-h-full' : 'min-h-20 max-w-full') : '',
     ]"
+    :inert="offscreen || undefined"
     @focusin="onFocusIn"
     @focusout="onFocusOut"
+    @keydown="onKeydown"
   >
     <!-- FAB start -->
     <div v-if="hasFab && fabPosition === 'start'" class="relative size-14 shrink-0">
@@ -377,17 +452,28 @@ const clipStart = startCollapsed ? { [props.orientation === 'vertical' ? 'height
       </div>
     </div>
 
-    <!-- Floating with a FAB: the pill clips toward the FAB inside a region that keeps the toolbar's footprint -->
+    <!-- Floating with a FAB: the pill clips toward the FAB inside a region that keeps the toolbar's footprint.
+         Too long for the room left, the region shrinks and the pill scrolls (Compose's horizontalScroll /
+         verticalScroll on the toolbar's Row / Column) -->
     <div
       v-if="fabMode"
       ref="region"
-      class="flex shrink-0"
-      :class="[isVertical ? 'flex-col' : 'flex-row', fabPosition === 'end' ? 'justify-end' : 'justify-start']"
+      class="relative flex"
+      :class="[isVertical ? 'min-h-0 flex-col' : 'min-w-0 flex-row', fabPosition === 'end' ? 'justify-end' : 'justify-start']"
     >
+      <!-- The pill's shadow, a layer of its own so it can fade with the collapse -->
+      <div
+        ref="shadow"
+        aria-hidden="true"
+        data-toolbar-shadow
+        class="pointer-events-none absolute rounded-full shadow-elevation-1"
+        :class="isVertical ? ['inset-x-0', fabPosition === 'end' ? 'bottom-0' : 'top-0', 'h-full max-h-full'] : ['inset-y-0', fabPosition === 'end' ? 'end-0' : 'start-0', 'w-full max-w-full']"
+        :style="shadowStart"
+      />
       <div
         ref="body"
-        class="overflow-hidden rounded-full shadow-elevation-1"
-        :class="[isVertical ? 'w-16' : 'h-16', colorClasses]"
+        class="relative scrollbar-none rounded-full"
+        :class="[isVertical ? 'max-h-full w-16 overflow-y-auto overflow-x-hidden' : 'h-16 max-w-full overflow-x-auto overflow-y-hidden', colorClasses]"
         :style="clipStart"
         :inert="hidden || undefined"
       >
@@ -406,12 +492,13 @@ const clipStart = startCollapsed ? { [props.orientation === 'vertical' ? 'height
     <!-- Toolbar body -->
     <div
       v-else
+      ref="body"
       class="flex items-center"
       :class="[
         sections ? '' : gapClass,
-        isVertical ? 'flex-col w-16' : 'flex-row',
-        isVertical ? (floating ? 'py-2' : 'py-4')
-          : floating ? 'px-2 h-16'
+        isVertical ? 'flex-col' : 'flex-row',
+        isVertical ? (floating ? 'p-2 min-w-16' : 'py-4 w-16')
+          : floating ? 'p-2 min-h-16'
             : safeArea ? 'h-[calc(4rem+var(--m3-safe-bottom))] pb-(--m3-safe-bottom) ps-[calc(1rem+var(--m3-safe-start))] pe-[calc(1rem+var(--m3-safe-end))]'
               : 'px-4 h-16',
         alignClass,
@@ -436,7 +523,7 @@ const clipStart = startCollapsed ? { [props.orientation === 'vertical' ? 'height
             <slot name="leading" />
           </div>
         </div>
-        <div data-toolbar-center class="flex items-center" :class="[gapClass, isVertical ? 'flex-col' : 'flex-row']">
+        <div ref="center" data-toolbar-center class="flex items-center" :class="[gapClass, isVertical ? 'flex-col' : 'flex-row']">
           <slot />
         </div>
         <div

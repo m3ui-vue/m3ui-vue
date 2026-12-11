@@ -125,7 +125,7 @@ describe('MToolbar default arrangement', () => {
     expect(wrapper.find('.h-16').classes()).toContain('justify-between')
     wrapper.unmount()
     wrapper = mount(MToolbar, { props: { variant: 'floating' }, slots: { default: () => h('button', 'a') } })
-    expect(wrapper.find('.h-16').classes()).toContain('justify-center')
+    expect(wrapper.find('.min-h-16').classes()).toContain('justify-center')
   })
 })
 

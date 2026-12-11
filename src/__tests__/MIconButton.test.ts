@@ -33,7 +33,7 @@ describe('MIconButton', () => {
 
   it('uses the selected colors of each variant', () => {
     const cases: [string, string, string][] = [
-      ['standard', 'text-on-surface-variant', 'text-primary'],
+      ['standard', 'text-[color:var(--m3-content-color,var(--color-on-surface-variant))]', 'text-primary'],
       ['filled', 'bg-surface-container', 'bg-primary'],
       ['tonal', 'bg-secondary-container', 'bg-secondary'],
       ['outlined', 'border-current', 'bg-inverse-surface'],
@@ -49,13 +49,61 @@ describe('MIconButton', () => {
     expect(w.element.tagName).toBe('BUTTON')
   })
 
-  it('sets the toggle shape on mount: round squares off when checked', () => {
-    const off = mount(MIconButton, { props: { icon: 'x', checked: false } })
+  it('sets the toggle shape on mount with morph: round squares off when checked', () => {
+    const off = mount(MIconButton, { props: { icon: 'x', checked: false, morph: true } })
     expect((off.element as HTMLElement).style.borderRadius).toBe('20px')
-    const on = mount(MIconButton, { props: { icon: 'x', checked: true } })
+    const on = mount(MIconButton, { props: { icon: 'x', checked: true, morph: true } })
     expect((on.element as HTMLElement).style.borderRadius).toBe('12px')
-    const square = mount(MIconButton, { props: { icon: 'x', checked: true, shape: 'squared' } })
+    const square = mount(MIconButton, { props: { icon: 'x', checked: true, shape: 'squared', morph: true } })
     expect((square.element as HTMLElement).style.borderRadius).toBe('20px')
+  })
+
+  // IconToggleButton's default overload takes a static `shape`; only the `shapes` one morphs
+  it('keeps a toggle static without morph, checked or pressed', async () => {
+    const on = mount(MIconButton, { props: { icon: 'x', checked: true } })
+    expect((on.element as HTMLElement).style.borderRadius).toBe('')
+    expect(on.classes()).toContain('rounded-full')
+    await on.trigger('pointerdown')
+    await new Promise((r) => setTimeout(r, 50))
+    expect((on.element as HTMLElement).style.borderRadius).toBe('')
+  })
+
+  // iconButtonColors() / iconToggleButtonColors() / outlined*Colors(): contentColor = LocalContentColor.current,
+  // disabled at 38% of it; the vibrant ones (and a morphing toggle's defaults) are fixed roles
+  describe('content color', () => {
+    const LOCAL = 'text-[color:var(--m3-content-color,var(--color-on-surface-variant))]'
+    const LOCAL_DISABLED = 'disabled:text-[color:color-mix(in_srgb,var(--m3-content-color,var(--color-on-surface))_38%,transparent)]'
+    const classes = (props: Record<string, unknown>) => mount(MIconButton, { props: { icon: 'x', ...props } }).classes()
+
+    it('follows the container for standard and outlined buttons and unchecked standard/outlined toggles', () => {
+      for (const props of [{}, { variant: 'outlined' }, { checked: false }, { variant: 'outlined', checked: false }]) {
+        const c = classes(props)
+        expect(c).toContain(LOCAL)
+        expect(c).toContain(LOCAL_DISABLED)
+        expect(c).not.toContain('text-on-surface-variant')
+      }
+      expect(classes({ variant: 'outlined' })).toContain('border-current')
+      // Checked keeps its selected color, disabled at 38% of the container's
+      expect(classes({ checked: true })).toEqual(expect.arrayContaining(['text-primary', LOCAL_DISABLED]))
+    })
+
+    it('keeps the fixed vibrant colors with vibrant, and on a morphing toggle', () => {
+      for (const props of [{ vibrant: true }, { checked: false, morph: true }, { variant: 'outlined', checked: false, morph: true }]) {
+        const c = classes(props)
+        expect(c).toContain('text-on-surface-variant')
+        expect(c).toContain('disabled:text-on-surface/38')
+        expect(c).not.toContain(LOCAL)
+      }
+      expect(classes({ variant: 'outlined', checked: false, morph: true })).toContain('border-outline-variant')
+      // A plain button's `shapes` overload keeps iconButtonColors()
+      expect(classes({ morph: true })).toContain(LOCAL)
+    })
+
+    it('leaves filled and tonal buttons on their roles', () => {
+      expect(classes({ variant: 'filled' })).toEqual(expect.arrayContaining(['text-on-primary', 'disabled:text-on-surface/38']))
+      expect(classes({ variant: 'tonal', checked: false })).toEqual(expect.arrayContaining(['text-on-secondary-container', 'disabled:text-on-surface/38']))
+      expect(classes({ variant: 'filled' })).not.toContain(LOCAL)
+    })
   })
 
   describe('color', () => {

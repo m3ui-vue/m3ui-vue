@@ -12,6 +12,7 @@
 // pointer delta convert to physical pixels.
 import { ref, onBeforeUpdate, onUpdated, onMounted, onBeforeUnmount, type Ref } from 'vue'
 import { isRtl } from './_rtl'
+import { useDragPress } from './_useDragPress'
 
 export type ReorderId = string | number
 type Spring = { pos: number; vel: number; target: number }
@@ -57,14 +58,12 @@ interface DragState {
   id: ReorderId
   from: number
   to: number
-  pointerId: number
   startX: number
   startY: number
   lastX: number
   lastY: number
   startScroll: number
   active: boolean
-  longPress?: ReturnType<typeof setTimeout>
   /** Logical start of each item along the axis, and its size */
   starts: number[]
   sizes: number[]
@@ -85,7 +84,18 @@ export function useReorder<T>(o: ReorderOptions<T>) {
 
   let drag: DragState | null = null
   let suppressClick = false
-  let prevUserSelect = ''
+
+  // Press → activate (thresholds, long press, scroll and selection blocking) is the shared _useDragPress
+  const press = useDragPress<DragState>(o.root, {
+    activate: (p) => activate(p.data),
+    move: (p) => {
+      p.data.lastX = p.x
+      p.data.lastY = p.y
+      update()
+    },
+    end: (p, commit) => finishDrag(commit ? p.data.to : p.data.from),
+    release: () => { drag = null },
+  })
 
   function setEl(id: ReorderId, el: unknown) {
     if (el) els.set(id, el as HTMLElement)
@@ -185,7 +195,6 @@ export function useReorder<T>(o: ReorderOptions<T>) {
       id,
       from: index,
       to: index,
-      pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
       lastX: e.clientX,
@@ -196,49 +205,25 @@ export function useReorder<T>(o: ReorderOptions<T>) {
       sizes: [],
       gap: 0,
     }
-    if (e.pointerType === 'touch' && !fromHandle) drag.longPress = setTimeout(activate, 350)
-    window.addEventListener('pointermove', onPointerMove)
-    window.addEventListener('pointerup', onPointerUp)
-    window.addEventListener('pointercancel', onPointerCancel)
+    press.start(e, drag, { instant: fromHandle })
   }
 
-  function activate() {
-    if (!drag || drag.active) return
-    clearTimeout(drag.longPress)
-    drag.longPress = undefined
+  // The press became a drag: measure the items. False aborts it (an item isn't rendered)
+  function activate(d: DragState): boolean {
+    if (drag !== d || d.active) return false
     refreshSign()
     const list = o.items().map((it) => els.get(o.keyOf(it)))
-    if (list.some((el) => !el)) return cancelPress()
-    drag.starts = list.map((el) => logicalStart(el!))
-    drag.sizes = list.map((el) => size(el!))
-    drag.gap = list.length > 1 ? drag.starts[1]! - drag.starts[0]! - drag.sizes[0]! : 0
+    if (list.some((el) => !el)) return false
+    d.starts = list.map((el) => logicalStart(el!))
+    d.sizes = list.map((el) => size(el!))
+    d.gap = list.length > 1 ? d.starts[1]! - d.starts[0]! - d.sizes[0]! : 0
     const sc = o.scrollEl?.()
-    drag.startScroll = sc ? scrollPos(sc) : 0
-    drag.active = true
-    draggingId.value = drag.id
-    springOf(drag.id).vel = 0
-    prevUserSelect = document.body.style.userSelect
-    document.body.style.userSelect = 'none'
-    window.getSelection()?.removeAllRanges()
+    d.startScroll = sc ? scrollPos(sc) : 0
+    d.active = true
+    draggingId.value = d.id
+    springOf(d.id).vel = 0
     kick()
-  }
-
-  function onPointerMove(e: PointerEvent) {
-    if (!drag || e.pointerId !== drag.pointerId) return
-    drag.lastX = e.clientX
-    drag.lastY = e.clientY
-    if (!drag.active) {
-      const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY)
-      if (drag.longPress !== undefined) {
-        // Moved before the long press fired: it's a scroll, not a drag.
-        if (dist > 8) cancelPress()
-        return
-      }
-      if (dist < 4) return
-      activate()
-      if (!drag?.active) return
-    }
-    update()
+    return true
   }
 
   /** Logical distance the item has travelled: pointer delta plus whatever the container auto-scrolled */
@@ -295,38 +280,12 @@ export function useReorder<T>(o: ReorderOptions<T>) {
     if ((o.axis === 'x' ? sc.scrollLeft : sc.scrollTop) !== before) update()
   }
 
-  function removeListeners() {
-    window.removeEventListener('pointermove', onPointerMove)
-    window.removeEventListener('pointerup', onPointerUp)
-    window.removeEventListener('pointercancel', onPointerCancel)
-  }
-
-  function cancelPress() {
-    if (drag) clearTimeout(drag.longPress)
-    drag = null
-    removeListeners()
-  }
-
-  function onPointerUp(e: PointerEvent) {
-    if (!drag || e.pointerId !== drag.pointerId) return
-    if (!drag.active) return cancelPress()
-    finishDrag(drag.to)
-  }
-
-  function onPointerCancel(e: PointerEvent) {
-    if (!drag || e.pointerId !== drag.pointerId) return
-    if (!drag.active) return cancelPress()
-    finishDrag(drag.from)
-  }
-
   function finishDrag(to: number) {
     if (!drag) return
     const { id, from } = drag
     drag = null
-    removeListeners()
     draggingId.value = null
     settlingId.value = id
-    document.body.style.userSelect = prevUserSelect
     // The click that follows a drag's pointerup isn't a click on the item
     suppressClick = true
     setTimeout(() => (suppressClick = false), 0)
@@ -337,14 +296,9 @@ export function useReorder<T>(o: ReorderOptions<T>) {
     kick()
   }
 
-  // While an item is actually being dragged, stop the page from scrolling under the finger.
-  // Must be a non-passive touchmove: touch-action can't be changed mid-gesture.
-  function onTouchMove(e: TouchEvent) {
-    if (drag?.active && e.cancelable) e.preventDefault()
-  }
-  /** Bind as @contextmenu on the root: long-pressing an item on touch would open the browser's menu */
+  /** Kept for templates that bind it as @contextmenu (useDragPress already blocks the long-press menu on the root) */
   function onContextMenu(e: Event) {
-    if (drag) e.preventDefault()
+    if (press.current()) e.preventDefault()
   }
   function onClickCapture(e: Event) {
     if (!suppressClick) return
@@ -441,20 +395,13 @@ export function useReorder<T>(o: ReorderOptions<T>) {
   }
 
   onMounted(() => {
-    o.root.value?.addEventListener('touchmove', onTouchMove, { passive: false })
     o.root.value?.addEventListener('click', onClickCapture, true)
   })
   onBeforeUnmount(() => {
-    o.root.value?.removeEventListener('touchmove', onTouchMove)
     o.root.value?.removeEventListener('click', onClickCapture, true)
     cancelAnimationFrame(raf)
     raf = 0
-    if (drag) {
-      clearTimeout(drag.longPress)
-      if (drag.active) document.body.style.userSelect = prevUserSelect
-    }
     drag = null
-    removeListeners()
   })
 
   return {

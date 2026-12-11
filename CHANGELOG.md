@@ -208,6 +208,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MCodeEditor unmounted before CodeMirror loaded no longer leaks an editor
 - MFlowMinimap re-fits the flow after the first drag
 - **Math expressions read a bare `gamma` (MMathField's γ key) as the letter**
+- MNavigationDrawer inline: collapsing and expanding was slow in Chrome (a transition per label and per row, 382 at once in a long drawer); the labels and rows now follow one transition on the drawer
+- MSlider top-to-bottom vertical: Chrome left stray pixels beside the track while dragging (it was drawn mirrored with scaleY(-1); it is laid out from the top now)
+- MListDetail / MSupportingPane resizable levitated pane: a tap on the handle could land in the wrong state (collapsed → default stayed collapsed), so the next tap went the wrong way
 
 ## [1.19.0] - 2026-12-07
 

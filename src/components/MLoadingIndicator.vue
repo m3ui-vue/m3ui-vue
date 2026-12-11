@@ -42,7 +42,13 @@ function morphSequence(sm: ShapeMorph, shapes: ShapeName[] | typeof DETERMINATE_
     const cos = Math.cos(a), sin = Math.sin(a);
     polygons = [sm.getShape('Circle').transformed((x, y) => ({ x: x * cos - y * sin, y: x * sin + y * cos })), sm.getShape('SoftBurst')];
   } else {
-    polygons = shapes.map((n) => sm.getShape(n));
+    // An unknown name morphs through a Circle instead of throwing (shape-morph is loaded lazily here, so this checks
+    // its own list rather than importing _shapeName, which would pull it into the main bundle)
+    polygons = shapes.map((n) => {
+      if (sm.shapeNames.includes(n)) return sm.getShape(n);
+      console.warn(`[m3ui] MLoadingIndicator: unknown shape "${String(n)}", drawing a Circle`);
+      return sm.getShape('Circle');
+    });
   }
   const scale = scaleFactor(polygons);
   const normalized = polygons.map((p) => p.normalized());

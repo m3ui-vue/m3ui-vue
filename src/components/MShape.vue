@@ -11,6 +11,7 @@ export { shapeNames } from 'shape-morph'
  */
 import { onUnmounted, ref, useId, watch } from 'vue'
 import { AnimatedMorph, getShape, toSvgPath, type ShapeName } from 'shape-morph'
+import { validShape as valid } from '../composables/_shapeName'
 
 export type { ShapeName }
 
@@ -50,10 +51,11 @@ const clipId = `m3-shape-${useId()}`
 // by the clipPath's transform: shape-morph writes 2 decimals, which at size 1 snapped every point
 // to 1% of the shape (4px steps on a 400px shape, a visibly wobbly outline).
 const SIZE = 100
-const pathD = ref(toSvgPath(getShape(props.shape), SIZE))
+// An unknown name draws a circle (and warns) instead of throwing in setup and taking the view down with it
+const pathD = ref(toSvgPath(getShape(valid(props.shape)), SIZE))
 
 let morph: AnimatedMorph | null = null
-let settledShape = props.shape
+let settledShape = valid(props.shape)
 
 // MaterialShapes is itself an Expressive-only M3 feature (MaterialShapes.kt requires
 // @ExperimentalMaterial3ExpressiveApi), so this spring is ExpressiveMotionTokens.DefaultSpatial
@@ -69,8 +71,9 @@ function springFor(speed: number) {
   return { stiffness: BASE_STIFFNESS * speed ** 2, damping: BASE_DAMPING * speed }
 }
 
-watch(() => props.shape, (next, prev) => {
-  if (!prev || next === prev) return
+watch(() => props.shape, (name, prev) => {
+  if (!prev || name === prev) return
+  const next = valid(name)
   morph?.dispose()
   if (!props.animate) {
     pathD.value = toSvgPath(getShape(next), SIZE)

@@ -3,6 +3,7 @@
 // piece has fallen. Simple physics (gravity, air drag, spin and a flip that flattens each piece as it turns). Nothing
 // happens under reduced motion.
 import { getShape, toSvgPath, type ShapeName } from 'shape-morph'
+import { validShape } from './_shapeName'
 import { __resetEffectCanvas, originPoint, reducedMotion, runLayer, themeColors, type EffectLayer, type EffectOrigin } from './_effectCanvas'
 
 export interface ConfettiOptions {
@@ -61,7 +62,7 @@ const paths = new Map<string, Path2D>()
 function pathFor(shape: ShapeName) {
   let path = paths.get(shape)
   if (!path) {
-    path = new Path2D(toSvgPath(getShape(shape), SIZE))
+    path = new Path2D(toSvgPath(getShape(validShape(shape, 'useConfetti')), SIZE))
     paths.set(shape, path)
   }
   return path

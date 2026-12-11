@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import MShape from '../components/MShape.vue'
 
@@ -53,4 +53,19 @@ describe('MShape', () => {
     const coords = (path.attributes('d')!.match(/-?\d+(\.\d+)?/g) ?? []).map((n) => Number(n) * scale * 100)
     expect(coords.some((c) => Math.abs(c - Math.round(c)) > 1e-6)).toBe(true)
   })
+
+  // An unknown name (a typo, a name from a newer release, data from storage) threw inside setup and took the whole
+  // view down with it; it falls back to a circle and warns instead
+  it('draws a circle for an unknown shape name, also when changed to one', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const circle = mount(MShape, { props: { shape: 'Circle' } }).find('path').attributes('d')
+    const w = mount(MShape, { props: { shape: 'Nope' as never, animate: false } })
+    expect(w.find('path').attributes('d')).toBe(circle)
+    await w.setProps({ shape: 'Square' })
+    await w.setProps({ shape: 'AlsoNope' as never })
+    expect(w.find('path').attributes('d')).toBe(circle)
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
 })
+

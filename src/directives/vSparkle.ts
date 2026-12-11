@@ -1,6 +1,7 @@
 import type { Directive } from 'vue'
 import { shouldReduceMotion } from '../composables/motion'
 import { getShape, toSvgPath, type ShapeName } from 'shape-morph'
+import { validShape } from '../composables/_shapeName'
 
 /** Options for `v-sparkle`. */
 export interface SparkleOptions {
@@ -35,7 +36,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg'
 const paths = new Map<string, string>()
 function pathFor(shape: ShapeName) {
   let d = paths.get(shape)
-  if (!d) paths.set(shape, (d = toSvgPath(getShape(shape), 100)))
+  if (!d) paths.set(shape, (d = toSvgPath(getShape(validShape(shape, 'v-sparkle')), 100)))
   return d
 }
 

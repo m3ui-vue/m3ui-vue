@@ -4,6 +4,7 @@
 // shapes (MShape's: a ring, a heart, a flower…): kinematic, so the shape stays readable while it opens and sags. Drawn
 // on the effects' shared canvas (_effectCanvas) with useConfetti. Nothing happens under reduced motion.
 import { getShape, type ShapeName } from 'shape-morph'
+import { validShape } from './_shapeName'
 import { __resetEffectCanvas, reducedMotion, runLayer, themeColors, type EffectLayer } from './_effectCanvas'
 
 export interface FireworksOptions {
@@ -92,7 +93,7 @@ export function shapeOutline(shape: ShapeName, n = SPARKS): Float32Array {
   if (out) return out
   // The outline as a polyline (each cubic sampled), then n points at equal distances along it
   const pts: number[] = []
-  for (const cubic of getShape(shape).cubics) {
+  for (const cubic of getShape(validShape(shape, 'useFireworks')).cubics) {
     const p = cubic.points
     for (let i = 0; i < 16; i++) {
       const t = i / 16

@@ -498,19 +498,25 @@ useFocusTrap(() => modalEl.value, () => !!(props.modal && props.expanded))
         </div>
       </div>
 
-      <!-- Items: top, center (taking the free space) and bottom groups -->
-      <div class="m3-rail-gap flex flex-1 flex-col" :class="!wide && 'py-3'">
-        <div v-for="g in groups" :key="g.key" class="m3-rail-gap flex flex-col" :class="g.cls" :data-rail-section="g.key">
-          <MRailItem
-            v-for="item in g.items"
-            :key="item.value"
-            :item="item"
-            :selected="item.value === modelValue"
-            :label-width="labelWidths[String(item.value)] ?? 0"
-            :label-max="labelMax"
-            :fill-selected="fillSelected"
-            @select="emit('update:modelValue', item.value)"
-          />
+      <!-- Items: top, center (taking the free space) and bottom groups. They scroll under the header when they're
+           taller than the rail, as the modal panel's do: a plus, Compose's WideNavigationRail/NavigationRail lay
+           their items out in a plain column that clips. No scrollbar and no change while they fit. -my-2 py-2: room
+           for the focus ring (3px at 2px offset) of an indicator touching the top or bottom, which the scroller
+           would clip otherwise -->
+      <div data-rail-scroll class="scrollbar-none -my-2 min-h-0 flex-1 overflow-y-auto py-2">
+        <div class="m3-rail-gap flex min-h-full flex-col" :class="!wide && 'py-3'">
+          <div v-for="g in groups" :key="g.key" class="m3-rail-gap flex flex-col" :class="g.cls" :data-rail-section="g.key">
+            <MRailItem
+              v-for="item in g.items"
+              :key="item.value"
+              :item="item"
+              :selected="item.value === modelValue"
+              :label-width="labelWidths[String(item.value)] ?? 0"
+              :label-max="labelMax"
+              :fill-selected="fillSelected"
+              @select="emit('update:modelValue', item.value)"
+            />
+          </div>
         </div>
       </div>
     </div>

@@ -83,6 +83,17 @@ describe('MScaffold snackbar placement (Scaffold.kt)', () => {
     expect(off.host.style.bottom).toBe('0px')
   })
 
+  it('pads the content by the safe areas the bars do not handle (contentWindowInsets)', async () => {
+    await setup({}, { bar: true, fab: false })
+    const content = document.querySelector<HTMLElement>('.m3-scaffold .overflow-y-auto')!
+    expect(content.style.paddingTop).toBe('var(--m3-safe-top)')
+    expect(content.style.paddingBottom).toBe('')
+    expect(content.style.paddingInlineStart).toBe('var(--m3-safe-start)')
+    wrapper!.unmount()
+    await setup({ safeArea: false }, { bar: false, fab: false })
+    expect(document.querySelector<HTMLElement>('.m3-scaffold .overflow-y-auto')!.style.paddingTop).toBe('')
+  })
+
   it('snackbar-placement="above-bar" keeps the Gmail way: just above the bar, the FAB moves up', async () => {
     const { host, fab } = await setup({ snackbarPlacement: 'above-bar' })
     expect(host.style.bottom).toBe('80px')

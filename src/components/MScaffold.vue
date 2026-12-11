@@ -47,8 +47,9 @@ const props = withDefaults(defineProps<{
    */
   snackbarPlacement?: 'above-fab' | 'above-bar'
   /**
-   * Keeps the FAB and the snackbar clear of the device's safe areas (`--m3-safe-*`: gesture bar, rounded corners)
-   * where no bottom bar does it for them, as Compose's `contentWindowInsets` does
+   * Keeps the content, the FAB and the snackbar clear of the device's safe areas (`--m3-safe-*`: notch, gesture
+   * bar, rounded corners), as Compose's `contentWindowInsets` does: the content is padded on both sides, and at the
+   * top / bottom only where no top / bottom bar handles the inset itself
    */
   safeArea?: boolean
   /**
@@ -154,7 +155,17 @@ defineExpose({ showSnackbar, dismissSnackbar })
   <div class="m3-scaffold">
     <slot name="topBar" :scroll-target="scrollEl" />
     <div class="relative min-h-0 flex-1">
-      <div ref="scrollEl" class="absolute inset-0 overflow-y-auto overscroll-contain">
+      <!-- Compose's contentWindowInsets: the sides always, the top / bottom only where no bar handles them -->
+      <div
+        ref="scrollEl"
+        class="absolute inset-0 overflow-y-auto overscroll-contain"
+        :style="safeArea ? {
+          paddingInlineStart: 'var(--m3-safe-start)',
+          paddingInlineEnd: 'var(--m3-safe-end)',
+          paddingTop: $slots.topBar ? undefined : 'var(--m3-safe-top)',
+          paddingBottom: $slots.bottomBar ? undefined : 'var(--m3-safe-bottom)',
+        } : undefined"
+      >
         <slot :scroll-target="scrollEl" />
       </div>
     </div>
@@ -169,7 +180,7 @@ defineExpose({ showSnackbar, dismissSnackbar })
       class="m3-scaffold-fab absolute z-4"
       :class="fabPosition === 'start'
         ? (safeArea ? 'start-[calc(1rem+var(--m3-safe-start))]' : 'start-4')
-        : fabPosition === 'center' ? 'left-1/2 -translate-x-1/2'
+        : fabPosition === 'center' ? (safeArea ? 'left-[calc(50%+(var(--m3-safe-left)-var(--m3-safe-right))/2)] -translate-x-1/2' : 'left-1/2 -translate-x-1/2')
         : (safeArea ? 'end-[calc(1rem+var(--m3-safe-end))]' : 'end-4')"
       :style="{ bottom: fabBottom, transform: `translateY(${-fabLift}px)` }"
     >

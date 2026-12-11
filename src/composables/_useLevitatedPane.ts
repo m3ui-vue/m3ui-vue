@@ -226,7 +226,11 @@ export function useDragToResize(o: {
     () => [goal.value],
     ([v]) => {
       if (!enabled() || !Number.isFinite(v)) return
-      setSize(v!)
+      // The animation only moves the size (Compose's animateTo sets the state first and animates the size): going
+      // through setSize, its first frame at an end of the range flipped the state back (collapsed → default started
+      // at the minimum and was marked collapsed again, so the next tap went the wrong way)
+      const [lo, hi] = range
+      size = lo > hi ? v! : Math.min(Math.max(v!, lo), hi)
       write()
     },
     RESIZE_SPRING,

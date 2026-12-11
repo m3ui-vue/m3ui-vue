@@ -114,6 +114,44 @@ describe('drag to resize a levitated pane (DragToResizeState)', () => {
     w.unmount()
   })
 
+  it('an animated click keeps its target state while the size moves (no flip back at an end of the range)', async () => {
+    reduced = false
+    // As in a browser, a frame gets the time it was scheduled at: the animation's first frame has no time to move,
+    // so it applies the size it starts from
+    let clock = 1000
+    vi.spyOn(performance, 'now').mockImplementation(() => clock)
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) =>
+      setTimeout(() => {
+        cb(clock)
+        clock += 16
+      }, 16) as unknown as number)
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id))
+    const w = listDetail({ showDetail: true, levitateResize: 'bottom', levitateMinSize: 100 })
+    await resize(700)
+    await settle()
+    const detail = paneOf(w, 'detail')
+    const handle = detail.querySelector('[data-levitate-handle]') as HTMLElement
+    await drag(handle, 0, -50) // 462
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+    await tap(handle) // → expanded
+    await wait(700)
+    expect(detail.style.height).toBe('800px')
+    await tap(handle) // → collapsed: its first frame is still at the maximum
+    await wait(20)
+    expect(handle.getAttribute('aria-description')).toBe('Collapsed')
+    await wait(700)
+    expect(detail.style.height).toBe('100px')
+    await tap(handle) // → default (the dragged size): its first frame is still at the minimum
+    await wait(20)
+    expect(handle.getAttribute('aria-description')).toBe('Partially expanded')
+    await wait(700)
+    expect(detail.style.height).toBe('462px')
+    await tap(handle) // → expanded again
+    await wait(700)
+    expect(detail.style.height).toBe('800px')
+    w.unmount()
+  })
+
   it('from the untouched default state a click changes the size at once; later ones animate', async () => {
     reduced = false
     const w = listDetail({ showDetail: true, levitateResize: 'bottom' })

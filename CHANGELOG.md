@@ -175,6 +175,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **MBadge: counts are at least 16px wide with 4px side padding (Badge.kt), so two digits grow wider**
 - **MLoadingIndicator: the default shapes are the real MaterialShapes polygons (loaded on first use), as LoadingIndicatorDefaults**
 - **MSlider: Page Up/Down move by a tenth of the steps (1–10), as Compose's slideOnKeyEvents**
+- **MListDetail / MSupportingPane: from 1200px the `#extra` pane is always shown (calculateThreePaneScaffoldValue); the resize handle sits between whichever two panes are shown, and there is none with three**
 
 ### Fixed
 - MFab: a large extended FAB that started collapsed kept its collapsed start padding after expanding, and in right-to-left the padding animated on the wrong side

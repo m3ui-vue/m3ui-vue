@@ -26,7 +26,7 @@ import { fitPopup, POPUP_MARGIN, safeX, safeY } from '../composables/_popupPosit
 import { useFollowAnchor } from '../composables/_useFollowAnchor'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { playSamples, prefersReducedMotion, springTrack } from '../composables/_springAnimation'
-import { DEFAULT_EFFECTS, DEFAULT_SPATIAL } from '../composables/_useSpring'
+import { FAST_EFFECTS, FAST_SPATIAL } from '../composables/_useSpring'
 import { caretRect } from '../composables/_caretPosition'
 import { onToolbarKey, toolbarControls } from '../composables/_toolbarKeys'
 
@@ -266,8 +266,8 @@ watch(panel, (el) => {
 // ── Enter / exit: scale + fade out of the target's side, springs played as Web Animations ─────────────────────
 
 const SCALE_FROM = 0.8
-const scale = springTrack(0, () => DEFAULT_SPATIAL, 0.001)
-const alpha = springTrack(0, () => DEFAULT_EFFECTS, 0.001)
+const scale = springTrack(0, () => FAST_SPATIAL, 0.001)
+const alpha = springTrack(0, () => FAST_EFFECTS, 0.001)
 const scaleFrame = (v: number): Keyframe => ({ transform: `scale(${SCALE_FROM + (1 - SCALE_FROM) * v})` })
 const alphaFrame = (v: number): Keyframe => ({ opacity: String(Math.min(1, Math.max(0, v))) })
 
@@ -361,6 +361,8 @@ function onFocusOut(e: FocusEvent) {
 }
 
 function onKeydown(e: KeyboardEvent) {
+  // The MToolbar inside already moves between its own controls; this covers the rest of the panel
+  if (e.defaultPrevented) return
   onToolbarKey(e, panel.value)
 }
 

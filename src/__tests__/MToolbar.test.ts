@@ -296,3 +296,26 @@ describe('MToolbar', () => {
     expect(wrapper.classes()).toContain('[--m3-content-color:currentColor]')
   })
 })
+
+describe('MToolbar keyboard', () => {
+  it('is a toolbar whose arrows move between its controls (wrapping, Home/End), leaving a slider its own', async () => {
+    const w = mount(MToolbar, {
+      attachTo: document.body,
+      slots: { default: '<button id="a">A</button><button id="b">B</button><div role="slider" tabindex="0" id="s"></div><button id="c">C</button>' },
+    })
+    expect(w.attributes('role')).toBe('toolbar')
+    expect(w.attributes('aria-orientation')).toBe('horizontal')
+    const el = (id: string) => document.getElementById(id) as HTMLElement
+    el('a').focus()
+    el('a').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    expect(document.activeElement).toBe(el('b'))
+    el('b').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+    expect(document.activeElement).toBe(el('c'))
+    el('c').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    expect(document.activeElement).toBe(el('a'))
+    el('s').focus()
+    el('s').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    expect(document.activeElement).toBe(el('s'))
+    w.unmount()
+  })
+})

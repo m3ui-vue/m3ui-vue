@@ -292,6 +292,9 @@ describe('MContextualToolbar', () => {
     const p = panel()!
     const running = () => p.getAnimations().filter((a) => a.playState === 'running')
     expect(running().length).toBe(2)
+    // Fast springs (FastSpatial / FastEffects): the pop-in is short, like a menu's
+    const longest = Math.max(...running().map((a) => Number(a.effect?.getComputedTiming().duration ?? 0)))
+    expect(longest).toBeLessThan(300)
     p.getAnimations().forEach((a) => a.finish())
     await wrapper.setProps({ open: false })
     await flush()

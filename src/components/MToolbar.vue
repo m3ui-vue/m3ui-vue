@@ -18,6 +18,7 @@ import { computed, onMounted, onUnmounted, onUpdated, ref, useSlots, watch } fro
 import { motionSprings, shouldReduceMotion } from '../composables/motion'
 import { DEFAULT_EFFECTS, useSpring } from '../composables/_useSpring'
 import { isRtl } from '../composables/_rtl'
+import { onToolbarKey } from '../composables/_toolbarKeys'
 import MToolbarFab from './_MToolbarFab.vue'
 
 const props = withDefaults(defineProps<{
@@ -413,8 +414,15 @@ function onFocusOut(e: FocusEvent) {
   forceCollapse.value = false
 }
 // Escape: the "Collapse" action. Focus on something that closes moves to what stays (the FAB, or the center)
+// WAI-ARIA toolbar keys (shared with MContextualToolbar): arrows along the bar move between its controls, Home/End
+// to the ends; a control that uses arrows itself (a slider, a spin button, a text field) keeps them
+const OWN_ARROWS = '[role="slider"], [role="spinbutton"], [role="combobox"], [role="listbox"], [role="tablist"], [role="radiogroup"], [role="menu"]'
 function onKeydown(e: KeyboardEvent) {
-  if (e.key !== 'Escape' || !focusInside.value || !collapsible.value || !open.value) return
+  if (e.key !== 'Escape') {
+    if (!(e.target as Element | null)?.closest?.(OWN_ARROWS) && onToolbarKey(e, root.value, isVertical.value)) e.preventDefault()
+    return
+  }
+  if (!focusInside.value || !collapsible.value || !open.value) return
   e.preventDefault()
   e.stopPropagation()
   const active = document.activeElement as HTMLElement | null
@@ -437,6 +445,8 @@ const shadowStart = startCollapsed ? `${clipStart}; opacity: 0` : undefined
 <template>
   <div
     ref="root"
+    role="toolbar"
+    :aria-orientation="isVertical ? 'vertical' : 'horizontal'"
     class="flex items-center gap-2 [--m3-content-color:currentColor]"
     :class="[
       isVertical ? 'flex-col' : 'flex-row',

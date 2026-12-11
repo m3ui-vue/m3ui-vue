@@ -1,6 +1,6 @@
 /*
  * Internal (not exported from index.ts): the tri-state checking of a tree of options, as plain functions over node
- * keys so any hierarchical select can use it (MCascader; MTreeSelect keeps the same rules in its own script for now).
+ * keys so any hierarchical select can use it (MCascader, MTreeSelect).
  *
  * The checked state lives in the set of checked *leaves*: a branch is on when all its leaves are, mixed when some
  * are. A node whose children aren't known yet (still to load) counts as its own leaf. Checking a branch checks its

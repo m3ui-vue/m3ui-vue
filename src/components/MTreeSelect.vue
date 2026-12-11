@@ -30,6 +30,7 @@ import MIcon from './MIcon.vue'
 import MFieldShell from './_MFieldShell.vue'
 import MCollapse from './MCollapse.vue'
 import { computed, h, nextTick, ref, useSlots, watch, watchEffect, type FunctionalComponent, type Ref, type VNode } from 'vue'
+import { checkedKeys, checkStateOf, toggleChecked, type TreeCheckNode } from '../composables/_treeCheck'
 import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD } from '../composables/_selectMenuStyle'
 import { useSelectField, type SelectFieldBaseProps } from '../composables/_useSelectField'
 import { useListboxNav } from '../composables/_useListboxNav'
@@ -356,44 +357,32 @@ const checkedLeaves = computed(() => {
 // Values the tree doesn't know (yet: under a node not loaded): kept as they are
 const unknownValues = computed(() => values.value.filter((v) => !tree.value.map.has(v)))
 
+// The tri-state rules shared with MCascader (_treeCheck.ts), over this tree's nodes
+const checkNode = (info: NodeInfo): TreeCheckNode<TreeSelectValue> => ({
+  kids: info.kids?.map((c) => c.value),
+  leaves: info.leaves,
+  disabled: info.disabled,
+})
+const nodeOf = (v: TreeSelectValue) => {
+  const info = tree.value.map.get(v)
+  return info && checkNode(info)
+}
+
 function checkState(info: NodeInfo): 'on' | 'off' | 'mixed' {
-  let n = 0
-  for (const l of info.leaves) if (checkedLeaves.value.has(l)) n++
-  return n === 0 ? 'off' : n === info.leaves.length ? 'on' : 'mixed'
+  return checkStateOf(checkNode(info), checkedLeaves.value)
 }
 
 /** The model for a set of checked leaves, by `checkStrategy` (in tree order, unknown values last) */
 function modelFor(leaves: Set<TreeSelectValue>): TreeSelectValue[] {
-  const { map, order } = tree.value
-  const full = (info: NodeInfo) => info.leaves.every((l) => leaves.has(l))
-  let out: TreeSelectValue[]
-  if (props.checkStrategy === 'all') {
-    out = order.filter((v) => full(map.get(v)!))
-  } else if (props.checkStrategy === 'parent') {
-    out = []
-    const walk = (items: TreeSelectItem[]) => {
-      for (const item of items) {
-        const info = map.get(item.value)!
-        if (full(info)) out.push(item.value)
-        else if (info.kids?.length) walk(info.kids)
-      }
-    }
-    walk(props.items)
-  } else {
-    out = order.filter((v) => !map.get(v)!.kids?.length && leaves.has(v))
-  }
-  return [...out, ...unknownValues.value]
+  const { order } = tree.value
+  const roots = props.items.map((item) => item.value)
+  return [...checkedKeys(roots, order, nodeOf, leaves, props.checkStrategy), ...unknownValues.value]
 }
 
 /** Checks or unchecks a node with everything under it (its enabled leaves; disabled ones keep their state) */
 function toggleCheck(info: NodeInfo, on?: boolean) {
-  if (info.disabled) return
-  const enabled = info.leaves.filter((l) => !tree.value.map.get(l)!.disabled)
-  if (!enabled.length) return
-  const next = new Set(checkedLeaves.value)
-  const check = on ?? !enabled.every((l) => next.has(l))
-  for (const l of enabled) { if (check) next.add(l); else next.delete(l) }
-  emit('update:modelValue', modelFor(next))
+  const next = toggleChecked(checkNode(info), checkedLeaves.value, nodeOf, on)
+  if (next) emit('update:modelValue', modelFor(next))
 }
 
 function selectSingle(info: NodeInfo) {

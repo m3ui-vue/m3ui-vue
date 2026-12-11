@@ -119,6 +119,8 @@ watch(() => props.modelValue, (v) => {
 const { horizontal: layoutHorizontal, viewportHeight } = useTimePickerLayout(() => props.layout)
 // TimePickerLayoutType only applies to the dial (TimeInput and TimeScroll have no landscape form)
 const horizontal = computed(() => layoutHorizontal.value && view.value === 'dial')
+// The space between the content and the actions row (TimePickerCustomLayout / VibrantTimePickerCustomLayout)
+const actionsGap = computed(() => (props.vibrant ? (horizontal.value ? 'mt-6' : 'mt-3') : horizontal.value ? 'mt-1' : undefined))
 // A vibrant landscape dial keeps 256dp; the standard one shrinks with the height (ClockFaceSizeModifier)
 const SIZE = computed(() => (horizontal.value && !props.vibrant ? landscapeDialSize(viewportHeight.value) : 256))
 const CX = computed(() => SIZE.value / 2)
@@ -403,8 +405,10 @@ function confirm() {
 </script>
 
 <template>
-  <!-- VibrantTimePickerCustomLayout: 12dp around, 24dp beside a landscape dial -->
-  <div :class="inline ? undefined : vibrant ? (horizontal ? 'px-6 py-3' : 'p-3') : 'px-6 pt-6 pb-4'">
+  <!-- TimePickerCustomLayout: 24dp at the sides and over the title; the actions right under the content, 24dp under
+       them (landscape: 4dp after the content, 8dp under). VibrantTimePickerCustomLayout: 12dp around, the actions 12dp
+       after the content (landscape: 24dp beside, 24dp after the content) -->
+  <div :class="inline ? undefined : vibrant ? (horizontal ? 'px-6 py-3' : 'p-3') : horizontal ? 'px-6 pt-6 pb-2' : 'p-6'">
     <!-- Title (a vibrant picker has none: VibrantTimePickerCustomLayout) -->
     <p v-if="!vibrant && !inline" class="mb-5 text-label-medium text-on-surface-variant">
       {{ headline }}
@@ -579,7 +583,7 @@ function confirm() {
     </div>
 
     <!-- Footer (inline: only the toggle under the dial, when asked for) -->
-    <div v-if="!inline" class="mt-2 flex items-center justify-between">
+    <div v-if="!inline" data-time-actions class="flex items-center justify-between gap-2" :class="actionsGap">
       <MIconButton
         :icon="toggleIcon"
         :label="toggleLabel"

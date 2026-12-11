@@ -5,8 +5,10 @@
  *
  * @slot toolbar Extra content in the toolbar next to the search input (filters, buttons, etc.)
  * @slot empty Custom empty-state content, replaces the default icon + text
- * @slot row-actions Per-row action buttons — rendering this slot adds a trailing actions column
- * @slot row-expand Expanded-row detail content, shown when expandable is true and the row is toggled open
+ * @slot row-actions Per-row action buttons — rendering this slot adds a trailing actions column (in a compact
+ *   `mobileLayout` they move into the row's details)
+ * @slot row-expand Expanded-row detail content, shown when expandable is true and the row is toggled open (in a
+ *   compact `mobileLayout`, below the row's other fields)
  * @event update:modelValue Emitted when the selection changes — powers v-model
  * @event update:page Emitted when the page changes — powers v-model:page
  * @event rowClick Emitted with the row's data when you click a row (unless `selectOnRowClick` makes the click
@@ -22,6 +24,9 @@ import MIcon from './MIcon.vue'
 import MIconButton from './MIconButton.vue'
 import MPagination from './MPagination.vue'
 import MChip from './MChip.vue'
+import MTableDetails from './_MTableDetails.vue'
+import MTableList from './_MTableList.vue'
+import { priorityColumns, useListens, useTableLayout, type TableMobileLayout } from '../composables/_tableCompact'
 import { useLocale } from '../composables/useLocale'
 import { countLabel } from '../composables/_countLabel'
 
@@ -44,6 +49,12 @@ export interface DataTableColumn {
    * `(v) => h(MChip, { label: v })`. A `cell-<key>` slot still wins over it.
    */
   render?: (value: any, row: Record<string, any>, column: DataTableColumn) => VNodeChild
+  /**
+   * Where the column ranks in a compact `mobileLayout`, lowest first: `priority` keeps the top `mobileColumns` (2) in the
+   * table (the rest go in each row's details), `list` takes the first three as headline, supporting and trailing
+   * text. With none ranked, the first two columns
+   */
+  priority?: number
 }
 
 /** The table's sort: a column key and its direction, or `null` for the rows' own order */
@@ -156,6 +167,19 @@ const props = withDefaults(defineProps<{
   // vacío). El estado vacío siempre reserva un mínimo propio independientemente de este prop, ver
   // `emptyStateMinHeight`.
   minHeight?: string
+  /**
+   * How the table lays out once it's narrower than `mobileBreakpoint` (its own width, not the window's):
+   * `'table'` (default) stays a table that scrolls sideways; `'priority'` keeps only the columns with a
+   * `priority` and opens each row in place to show the rest, with its actions and `#row-expand` (a tap on the row,
+   * or its chevron; v-model:expanded holds the open ones); `'list'` turns the rows into an M3 list whose tap shows
+   * every field in a bottom sheet. A tap still emits `rowClick` when you listen to it, and then only the chevron
+   * opens a row. Not an M3 pattern (its tables have no mobile layout): a plus, built from M3 lists and sheets
+   */
+  mobileLayout?: TableMobileLayout
+  /** The table width (px) below which `mobileLayout` applies; default 600, M3's compact width class */
+  mobileBreakpoint?: number
+  /** How many of the ranked columns `mobileLayout="priority"` keeps in the table (the list always uses three) */
+  mobileColumns?: number
 }>(), {
   loading: false,
   rowKey: 'id',
@@ -166,6 +190,9 @@ const props = withDefaults(defineProps<{
   perPage: 10,
   searchable: true,
   expandable: false,
+  mobileLayout: 'table',
+  mobileBreakpoint: 600,
+  mobileColumns: 2,
   striped: false,
   dense: false,
   stickyHeader: false,
@@ -351,10 +378,36 @@ function toggleExpand(row: Record<string, any>) {
 }
 function isExpanded(row: Record<string, any>) { return expanded.value.has(rowId(row)) }
 
+// ── Compact layouts (mobileLayout) ──
+const rootEl = ref<HTMLElement | null>(null)
+const layout = useTableLayout(rootEl, () => props.mobileLayout, () => props.mobileBreakpoint)
+const listens = useListens()
+const shownColumns = computed(() => (layout.value === 'priority' ? priorityColumns(visibleColumns.value, props.mobileColumns) : visibleColumns.value))
+const detailColumns = computed(() => {
+  if (layout.value !== 'priority') return []
+  const shown = new Set(shownColumns.value.map((c) => c.key))
+  return visibleColumns.value.filter((c) => !shown.has(c.key))
+})
+function onRowClick(row: Record<string, any>) {
+  if (props.selectable && props.selectOnRowClick) toggleRow(row)
+  else if (layout.value === 'priority' && !listens('rowClick')) toggleExpand(row)
+  else emit('rowClick', row)
+}
+// A cell as the table draws it: its `cell-<key>` slot, else the column's render, else the value
+function renderCell(row: Record<string, any>, col: DataTableColumn): VNodeChild {
+  const slot = slots[`cell-${col.key}`]
+  if (slot) return slot({ row, value: row[col.key], col })
+  if (col.render) return col.render(row[col.key], row, col)
+  return row[col.key] ?? '—'
+}
+// The table's own leading expand column and trailing actions column, outside the priority layout
+function tableExpand() { return hasExpand() && layout.value === 'table' }
+function tableActions() { return hasActions() && layout.value === 'table' }
+
 // Función plana por la misma razón que `hasActions`/`hasExpand` arriba: si
 // fuera `computed`, quedaría cacheada con el primer valor de esas dos.
 function extraCols() {
-  return (props.selectable ? 1 : 0) + (hasActions() ? 1 : 0) + (hasExpand() ? 1 : 0)
+  return (props.selectable ? 1 : 0) + (tableActions() ? 1 : 0) + (tableExpand() ? 1 : 0) + (layout.value === 'priority' ? 1 : 0)
 }
 function alignClass(a?: string) { return a === 'center' ? 'text-center' : a === 'right' ? 'text-end' : 'text-start' }
 function skelWidth(ri: number, ci: number) { return `${SKEL[(ri * 3 + ci) % SKEL.length]}%` }
@@ -466,7 +519,7 @@ function colStyle(col: DataTableColumn) {
 </script>
 
 <template>
-  <div class="flex flex-col overflow-hidden rounded-sm border border-outline-variant">
+  <div ref="rootEl" class="flex flex-col overflow-hidden rounded-sm border border-outline-variant">
 
     <!-- Toolbar -->
     <div
@@ -506,18 +559,48 @@ function colStyle(col: DataTableColumn) {
       <MIconButton v-if="exportable" icon="download" :label="exportLabel ?? locale.exportCsv" :size="36" @click="exportCSV" />
     </div>
 
+    <!-- List (compact mobileLayout="list") -->
+    <MTableList
+      v-if="layout === 'list'"
+      :style="{ minHeight }"
+      :rows="visibleRows"
+      :columns="visibleColumns"
+      :row-id="rowId"
+      :render-cell="renderCell"
+      :selectable="selectable"
+      :is-selected="isSelected"
+      :select-on-row-click="selectOnRowClick"
+      :loading="loading"
+      :skeleton-count="skeletonRowCount"
+      :detail="!listens('rowClick')"
+      :has-actions="hasActions()"
+      @toggle="toggleRow"
+      @row-click="emit('rowClick', $event)"
+    >
+      <template #empty>
+        <div class="flex flex-col items-center justify-center px-4 py-6 text-center" :style="{ minHeight: emptyStateMinHeight }">
+          <slot name="empty">
+            <MIcon name="search_off" :size="36" class="mb-2 text-on-surface-variant opacity-30" />
+            <p class="text-body-medium text-on-surface-variant">{{ emptyText ?? locale.noResults }}</p>
+          </slot>
+        </div>
+      </template>
+      <template v-if="hasActions()" #actions="{ row }"><slot name="row-actions" :row="row" /></template>
+      <template v-if="hasExpand()" #expand="{ row }"><slot name="row-expand" :row="row" /></template>
+    </MTableList>
+
     <!-- Table -->
-    <div class="overflow-x-auto" :style="{ minHeight }">
+    <div v-else class="overflow-x-auto" :style="{ minHeight }">
       <table class="w-full border-collapse">
         <caption v-if="caption" class="sr-only">{{ caption }}</caption>
         <thead :class="stickyHeader ? 'sticky top-0 z-1' : ''">
           <tr class="group/row bg-surface-container-high">
-            <th v-if="hasExpand()" class="w-10 px-2" :class="dense ? 'py-2' : 'py-3'" />
+            <th v-if="tableExpand()" class="w-10 px-2" :class="dense ? 'py-2' : 'py-3'" />
             <th v-if="selectable" class="w-12 px-4" :class="[dense ? 'py-2' : 'py-3', revealOnHover && hiddenCheck]">
               <MCheckbox class="flex!" :model-value="allOnPageSelected" :indeterminate="someOnPageSelected" @update:model-value="toggleAll" />
             </th>
             <th
-              v-for="col in visibleColumns"
+              v-for="col in shownColumns"
               :key="col.key"
               :style="colStyle(col)"
               :class="[
@@ -543,7 +626,8 @@ function colStyle(col: DataTableColumn) {
                 @pointerdown="onResizeDown($event, col)"
               />
             </th>
-            <th v-if="hasActions()" class="w-1 px-4" :class="dense ? 'py-2' : 'py-3'" />
+            <th v-if="tableActions()" class="w-1 px-4" :class="dense ? 'py-2' : 'py-3'" />
+            <th v-if="layout === 'priority'" class="w-14 px-2" :class="dense ? 'py-2' : 'py-3'" />
           </tr>
         </thead>
 
@@ -551,23 +635,24 @@ function colStyle(col: DataTableColumn) {
           <!-- Loading -->
           <template v-if="loading">
             <tr v-for="ri in skeletonRowCount" :key="`sk-${ri}`" class="border-t border-outline-variant">
-              <td v-if="hasExpand()" :class="dense ? 'px-2 py-2' : 'px-2 py-3'" />
+              <td v-if="tableExpand()" :class="dense ? 'px-2 py-2' : 'px-2 py-3'" />
               <td v-if="selectable" :class="dense ? 'px-4 py-2' : 'px-4 py-3.5'">
                 <div class="h-4 w-4 animate-pulse rounded bg-on-surface/10" />
               </td>
-              <td v-for="(col, ci) in visibleColumns" :key="col.key" :class="dense ? 'px-3 py-2' : 'px-4 py-3.5'">
+              <td v-for="(col, ci) in shownColumns" :key="col.key" :class="dense ? 'px-3 py-2' : 'px-4 py-3.5'">
                 <div class="h-4 animate-pulse rounded-full bg-on-surface/10" :style="{ width: skelWidth(ri, ci) }" />
               </td>
-              <td v-if="hasActions()" :class="dense ? 'px-4 py-2' : 'px-4 py-3.5'">
+              <td v-if="tableActions()" :class="dense ? 'px-4 py-2' : 'px-4 py-3.5'">
                 <div class="ms-auto h-4 w-16 animate-pulse rounded-full bg-on-surface/10" />
               </td>
+              <td v-if="layout === 'priority'" />
             </tr>
           </template>
 
           <!-- Empty -->
           <template v-else-if="visibleRows.length === 0">
             <tr>
-              <td :colspan="visibleColumns.length + extraCols()" class="border-t border-outline-variant px-4 text-center">
+              <td :colspan="shownColumns.length + extraCols()" class="border-t border-outline-variant px-4 text-center">
                 <div
                   class="flex flex-col items-center justify-center py-6"
                   :style="{ minHeight: emptyStateMinHeight }"
@@ -591,12 +676,12 @@ function colStyle(col: DataTableColumn) {
                   'hover:bg-on-surface/8',
                   selectable && isSelected(row) ? 'bg-primary/6' : '',
                   striped ? 'even:bg-surface-container-lowest' : '',
-                  selectable && selectOnRowClick ? 'cursor-pointer' : '',
+                  (selectable && selectOnRowClick) || layout === 'priority' ? 'cursor-pointer' : '',
                 ]"
-                @click="selectable && selectOnRowClick ? toggleRow(row) : emit('rowClick', row)"
+                @click="onRowClick(row)"
               >
                 <!-- No 48px minimum interactive room for the 28px expand button: the rows keep their (dense) height -->
-                <td v-if="hasExpand()" class="px-2 [--m3-min-interactive-size:0px]" :class="dense ? 'py-1' : 'py-2'" @click.stop>
+                <td v-if="tableExpand()" class="px-2 [--m3-min-interactive-size:0px]" :class="dense ? 'py-1' : 'py-2'" @click.stop>
                   <MIconButton
                     icon="expand_more"
                     :label="expandLabel ?? locale.expand"
@@ -610,7 +695,7 @@ function colStyle(col: DataTableColumn) {
                   <MCheckbox class="flex!" :model-value="isSelected(row)" @update:model-value="toggleRow(row)" />
                 </td>
                 <td
-                  v-for="col in visibleColumns"
+                  v-for="col in shownColumns"
                   :key="col.key"
                   :class="['text-body-medium text-on-surface', alignClass(col.align), dense ? 'px-3 py-1.5' : 'px-4 py-3']"
                 >
@@ -619,13 +704,34 @@ function colStyle(col: DataTableColumn) {
                     <template v-else>{{ row[col.key] ?? '—' }}</template>
                   </slot>
                 </td>
-                <td v-if="hasActions()" class="text-end" :class="dense ? 'px-4 py-1' : 'px-4 py-3'" @click.stop>
+                <td v-if="tableActions()" class="text-end" :class="dense ? 'px-4 py-1' : 'px-4 py-3'" @click.stop>
                   <slot name="row-actions" :row="row" />
+                </td>
+                <td v-if="layout === 'priority'" class="px-2 py-1 text-end" @click.stop>
+                  <MIconButton
+                    icon="expand_more"
+                    :label="expandLabel ?? locale.expand"
+                    :aria-expanded="isExpanded(row)"
+                    class="transition-transform duration-300"
+                    :class="isExpanded(row) ? 'rotate-180' : ''"
+                    @click="toggleExpand(row)"
+                  />
+                </td>
+              </tr>
+              <!-- The rest of the row, opened in place (mobileLayout="priority") -->
+              <tr v-if="layout === 'priority'">
+                <td :colspan="shownColumns.length + extraCols()" class="p-0">
+                  <MTableDetails :row="row" :columns="detailColumns" :render-cell="renderCell" collapsible :open="isExpanded(row)">
+                    <slot v-if="hasExpand()" name="row-expand" :row="row" />
+                    <div v-if="hasActions()" class="flex flex-wrap items-center justify-end gap-2" @click.stop>
+                      <slot name="row-actions" :row="row" />
+                    </div>
+                  </MTableDetails>
                 </td>
               </tr>
               <!-- Expanded content -->
-              <tr v-if="hasExpand()">
-                <td :colspan="visibleColumns.length + extraCols()" class="border-t border-outline-variant/50 bg-surface-container-lowest p-0">
+              <tr v-if="tableExpand()">
+                <td :colspan="shownColumns.length + extraCols()" class="border-t border-outline-variant/50 bg-surface-container-lowest p-0">
                   <div class="dt-expand-grid" :class="isExpanded(row) ? 'dt-expand-open' : ''">
                     <div class="dt-expand-body">
                       <div class="px-6 py-4">

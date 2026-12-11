@@ -5,17 +5,22 @@
  *
  * @slot toolbar Extra content in the toolbar next to the search input (filters, buttons, etc.)
  * @slot empty Custom empty-state content, replaces the default icon + text
- * @slot row-actions Per-row action buttons — rendering this slot adds a trailing actions column
+ * @slot row-actions Per-row action buttons — rendering this slot adds a trailing actions column (in a compact
+ *   `mobileLayout` they move into the row's details)
  * @event update:modelValue Emitted when the selection changes — powers v-model
  * @event update:page Emitted when the page changes — powers v-model:page
  * @event rowClick Emitted with the row's data when you click a row (unless `selectOnRowClick` makes the click
  *   select it).
  * @event fetch Emitted instead of filtering locally when serverSide is true
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch, type VNodeChild } from 'vue'
 import MCheckbox from './MCheckbox.vue'
 import MIcon from './MIcon.vue'
 import MPagination from './MPagination.vue'
+import MIconButton from './MIconButton.vue'
+import MTableDetails from './_MTableDetails.vue'
+import MTableList from './_MTableList.vue'
+import { priorityColumns, useListens, useTableLayout, type TableMobileLayout } from '../composables/_tableCompact'
 import { useLocale } from '../composables/useLocale'
 import { countLabel } from '../composables/_countLabel'
 
@@ -27,6 +32,12 @@ export interface TableColumn {
   sortable?: boolean
   width?: string
   align?: 'left' | 'center' | 'right'
+  /**
+   * Where the column ranks in a compact `mobileLayout`, lowest first: `priority` keeps the top `mobileColumns` (2) in the
+   * table (the rest go in each row's details), `list` takes the first three as headline, supporting and trailing
+   * text. With none ranked, the first two columns
+   */
+  priority?: number
 }
 
 export interface TableFetchParams {
@@ -84,6 +95,19 @@ const props = withDefaults(
     searchPlaceholder?: string
     /** Text for the selected count badge: a template with `{count}` (plural blocks allowed, see `formatMessage`), or a bare word shown after the number (defaults to the locale string) */
     selectedText?: string
+    /**
+     * How the table lays out once it's narrower than `mobileBreakpoint` (its own width, not the window's):
+     * `'table'` (default) stays a table that scrolls sideways; `'priority'` keeps only the columns with a
+     * `priority` and opens each row in place to show the rest (a tap on the row, or its chevron); `'list'` turns
+     * the rows into an M3 list whose tap shows every field in a bottom sheet. A tap still emits `rowClick` when you
+     * listen to it, and then only the chevron opens a row. Not an M3 pattern (its tables have no mobile layout): a
+     * plus, built from M3 lists and sheets
+     */
+    mobileLayout?: TableMobileLayout
+    /** The table width (px) below which `mobileLayout` applies; default 600, M3's compact width class */
+    mobileBreakpoint?: number
+    /** How many of the ranked columns `mobileLayout="priority"` keeps in the table (the list always uses three) */
+    mobileColumns?: number
   }>(),
   {
     loading: false,
@@ -97,6 +121,9 @@ const props = withDefaults(
     serverSide: false,
     total: 0,
     page: 1,
+    mobileLayout: 'table',
+    mobileBreakpoint: 600,
+    mobileColumns: 2,
   },
 )
 
@@ -249,10 +276,39 @@ const revealOnHover = computed(() => props.selectable && props.checkboxes === 'h
 // Hidden until the row (or the header row) is hovered or holds the focus; always there without hover
 const hiddenCheck = 'opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100'
 
+// ── Compact layouts (mobileLayout) ─────────────────────────────────────────
+const rootEl = ref<HTMLElement | null>(null)
+const layout = useTableLayout(rootEl, () => props.mobileLayout, () => props.mobileBreakpoint)
+const listens = useListens()
+const shownColumns = computed(() => (layout.value === 'priority' ? priorityColumns(props.columns, props.mobileColumns) : props.columns))
+const detailColumns = computed(() => {
+  if (layout.value !== 'priority') return []
+  const shown = new Set(shownColumns.value.map((c) => c.key))
+  return props.columns.filter((c) => !shown.has(c.key))
+})
+const openRows = ref(new Set<string | number>())
+function toggleOpen(row: Record<string, any>) {
+  const next = new Set(openRows.value)
+  const id = rowId(row)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  openRows.value = next
+}
+function onRowClick(row: Record<string, any>) {
+  if (props.selectable && props.selectOnRowClick) toggleRow(row)
+  else if (layout.value === 'priority' && !listens('rowClick')) toggleOpen(row)
+  else emit('rowClick', row)
+}
+// A cell as the table draws it: its `cell-<key>` slot, else the value
+function renderCell(row: Record<string, any>, col: TableColumn): VNodeChild {
+  return slots[`cell-${col.key}`]?.({ row, value: row[col.key], col }) ?? (row[col.key] ?? '—')
+}
+
 // ── Helpers ────────────────────────────────────────────────────────────────
-const extraCols = computed(
-  () => (props.selectable ? 1 : 0) + (useSlots()['row-actions'] ? 1 : 0),
-)
+// Plain function, not computed: `slots` isn't reactive
+function extraCols() {
+  return (props.selectable ? 1 : 0) + (hasActions() && layout.value === 'table' ? 1 : 0) + (layout.value === 'priority' ? 1 : 0)
+}
 
 function alignClass(align?: string) {
   return align === 'center' ? 'text-center' : align === 'right' ? 'text-end' : 'text-start'
@@ -263,11 +319,11 @@ function skelWidth(ri: number, ci: number) {
 
 import { useSlots } from 'vue'
 const slots = useSlots()
-const hasActions = computed(() => !!slots['row-actions'])
+function hasActions() { return !!slots['row-actions'] }
 </script>
 
 <template>
-  <div class="flex flex-col overflow-hidden rounded-sm border border-outline-variant">
+  <div ref="rootEl" class="flex flex-col overflow-hidden rounded-sm border border-outline-variant">
 
     <!-- ── Toolbar ───────────────────────────────────────────────────────── -->
     <div
@@ -312,8 +368,36 @@ const hasActions = computed(() => !!slots['row-actions'])
       </Transition>
     </div>
 
+    <!-- ── List (compact mobileLayout="list") ────────────────────────────── -->
+    <MTableList
+      v-if="layout === 'list'"
+      :rows="visibleRows"
+      :columns="columns"
+      :row-id="rowId"
+      :render-cell="renderCell"
+      :selectable="selectable"
+      :is-selected="isSelected"
+      :select-on-row-click="selectOnRowClick"
+      :loading="loading"
+      :skeleton-count="perPage"
+      :detail="!listens('rowClick')"
+      :has-actions="hasActions()"
+      @toggle="toggleRow"
+      @row-click="emit('rowClick', $event)"
+    >
+      <template #empty>
+        <div class="px-4 py-14 text-center">
+          <slot name="empty">
+            <MIcon name="search_off" :size="36" class="mb-2 text-on-surface-variant opacity-30" />
+            <p class="text-body-medium text-on-surface-variant">{{ emptyText ?? locale.noResults }}</p>
+          </slot>
+        </div>
+      </template>
+      <template v-if="hasActions()" #actions="{ row }"><slot name="row-actions" :row="row" /></template>
+    </MTableList>
+
     <!-- ── Table ─────────────────────────────────────────────────────────── -->
-    <div class="overflow-x-auto">
+    <div v-else class="overflow-x-auto">
       <table class="w-full border-collapse">
 
         <!-- Header -->
@@ -328,7 +412,7 @@ const hasActions = computed(() => !!slots['row-actions'])
               />
             </th>
             <th
-              v-for="col in columns"
+              v-for="col in shownColumns"
               :key="col.key"
               :style="col.width ? { width: col.width } : undefined"
               :class="[
@@ -359,7 +443,8 @@ const hasActions = computed(() => !!slots['row-actions'])
                 </span>
               </span>
             </th>
-            <th v-if="hasActions" class="w-1 px-4 py-3" />
+            <th v-if="hasActions() && layout === 'table'" class="w-1 px-4 py-3" />
+            <th v-if="layout === 'priority'" class="w-14 px-2 py-3" />
           </tr>
         </thead>
 
@@ -376,7 +461,7 @@ const hasActions = computed(() => !!slots['row-actions'])
                 <div class="h-4 w-4 animate-pulse rounded bg-on-surface/10" />
               </td>
               <td
-                v-for="(col, ci) in columns"
+                v-for="(col, ci) in shownColumns"
                 :key="col.key"
                 class="px-4 py-3.5"
               >
@@ -385,9 +470,10 @@ const hasActions = computed(() => !!slots['row-actions'])
                   :style="{ width: skelWidth(ri, ci) }"
                 />
               </td>
-              <td v-if="hasActions" class="px-4 py-3.5">
+              <td v-if="hasActions() && layout === 'table'" class="px-4 py-3.5">
                 <div class="ms-auto h-4 w-16 animate-pulse rounded-full bg-on-surface/10" />
               </td>
+              <td v-if="layout === 'priority'" />
             </tr>
           </template>
 
@@ -395,7 +481,7 @@ const hasActions = computed(() => !!slots['row-actions'])
           <template v-else-if="visibleRows.length === 0">
             <tr>
               <td
-                :colspan="columns.length + extraCols"
+                :colspan="shownColumns.length + extraCols()"
                 class="border-t border-outline-variant px-4 py-14 text-center"
               >
                 <slot name="empty">
@@ -408,16 +494,15 @@ const hasActions = computed(() => !!slots['row-actions'])
 
           <!-- Data rows -->
           <template v-else>
+            <template v-for="row in visibleRows" :key="rowId(row)">
             <tr
-              v-for="row in visibleRows"
-              :key="rowId(row)"
               :class="[
                 'group/row border-t border-outline-variant transition-colors duration-100',
                 'hover:bg-on-surface/8',
                 selectable && isSelected(row) ? 'bg-primary/6' : '',
-                selectable && selectOnRowClick ? 'cursor-pointer' : '',
+                (selectable && selectOnRowClick) || layout === 'priority' ? 'cursor-pointer' : '',
               ]"
-              @click="selectable && selectOnRowClick ? toggleRow(row) : emit('rowClick', row)"
+              @click="onRowClick(row)"
             >
               <td v-if="selectable" class="px-4 py-3" :class="revealOnHover && hiddenCheck" @click.stop>
                 <MCheckbox
@@ -427,7 +512,7 @@ const hasActions = computed(() => !!slots['row-actions'])
                 />
               </td>
               <td
-                v-for="col in columns"
+                v-for="col in shownColumns"
                 :key="col.key"
                 :class="['px-4 py-3 text-body-medium text-on-surface', alignClass(col.align)]"
               >
@@ -435,10 +520,31 @@ const hasActions = computed(() => !!slots['row-actions'])
                   {{ row[col.key] ?? '—' }}
                 </slot>
               </td>
-              <td v-if="hasActions" class="px-4 py-3 text-end" @click.stop>
+              <td v-if="hasActions() && layout === 'table'" class="px-4 py-3 text-end" @click.stop>
                 <slot name="row-actions" :row="row" />
               </td>
+              <td v-if="layout === 'priority'" class="px-2 py-1 text-end" @click.stop>
+                <MIconButton
+                  icon="expand_more"
+                  :label="locale.expand"
+                  :aria-expanded="openRows.has(rowId(row))"
+                  class="transition-transform duration-300"
+                  :class="openRows.has(rowId(row)) ? 'rotate-180' : ''"
+                  @click="toggleOpen(row)"
+                />
+              </td>
             </tr>
+            <!-- The rest of the row, opened in place (mobileLayout="priority") -->
+            <tr v-if="layout === 'priority'">
+              <td :colspan="shownColumns.length + extraCols()" class="p-0">
+                <MTableDetails :row="row" :columns="detailColumns" :render-cell="renderCell" collapsible :open="openRows.has(rowId(row))">
+                  <div v-if="hasActions()" class="flex flex-wrap items-center justify-end gap-2" @click.stop>
+                    <slot name="row-actions" :row="row" />
+                  </div>
+                </MTableDetails>
+              </td>
+            </tr>
+            </template>
           </template>
         </tbody>
 

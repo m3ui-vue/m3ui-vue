@@ -14,12 +14,13 @@
  *   button) — powers v-model
  */
 import MPortal from './_MPortal.vue'
-import MIcon from './MIcon.vue'
+import MSideSheetBody from './_MSideSheetBody.vue'
 import { useSheetMotion } from '../composables/_useSheetMotion'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useLocale } from '../composables/useLocale'
 import { focusableIn, useFocusTrap } from '../composables/_useFocusTrap'
-import { computed, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
+import { useSpring } from '../composables/_useSpring'
 import { useModalLayer } from '../composables/_useModalLayer'
 import { containWheel, useScrollLock } from '../composables/_useScrollLock'
 
@@ -31,6 +32,16 @@ const props = withDefaults(defineProps<{
   title?: string
   /** Tailwind width class for the panel (capped at max-w-[90vw]) */
   width?: string
+  /**
+   * `true` (default): the modal side sheet, over the page with a scrim (Widget.Material3.SideSheet.Modal).
+   * `false`: the standard side sheet (Widget.Material3.SideSheet): in the page's layout beside the content, which
+   * gives it room as it opens (its width springs open on DefaultSpatial), in `surface` with no elevation, corners or
+   * scrim, and the page stays usable. Place it in a row next to the content; it doesn't trap focus, lock scrolling,
+   * take Escape or drag
+   */
+  modal?: boolean
+  /** Shows the header's close button (a standard side sheet that's always open may not want one) */
+  closable?: boolean
   /**
    * Pads the panel by the end, top and bottom safe areas (notch, status and gesture bars), as Compose's
    * `windowInsets` does, when the page draws under them (viewport-fit=cover, Capacitor)
@@ -54,7 +65,7 @@ const props = withDefaults(defineProps<{
    * stays open. Same signature as MBottomSheet's
    */
   confirmValueChange?: (value: 'hidden' | 'expanded') => boolean
-}>(), { width: 'w-80', safeArea: true, detached: false, dismissOnScrim: true, dismissOnEscape: true, swipeEnabled: true })
+}>(), { width: 'w-80', modal: true, closable: true, safeArea: true, detached: false, dismissOnScrim: true, dismissOnEscape: true, swipeEnabled: true })
 
 const emit = defineEmits<{ 'update:modelValue': [boolean] }>()
 const confirm = (value: 'hidden' | 'expanded') => !props.confirmValueChange || props.confirmValueChange(value) !== false
@@ -64,10 +75,10 @@ function requestClose() {
 }
 // Modal: Escape closes it, through the library's stack (a dialog or menu over it takes it first); with
 // dismissOnEscape false the sheet still takes it and stays, as a persistent dialog does
-useEscapeStack(() => props.modelValue, () => { if (props.dismissOnEscape) requestClose() })
-const layer = useModalLayer(() => props.modelValue)
+useEscapeStack(() => props.modal && props.modelValue, () => { if (props.dismissOnEscape) requestClose() })
+const layer = useModalLayer(() => props.modal && props.modelValue)
 // A modal sheet blocks the page under it, as MDialog does: the wheel over the scrim no longer scrolls it
-useScrollLock(() => props.modelValue)
+useScrollLock(() => props.modal && props.modelValue)
 
 // Slide in/out and drag-to-dismiss, as springs (see _useSheetMotion).
 const motion = useSheetMotion('x', close, { confirm: (anchor) => confirm(anchor >= 1 ? 'hidden' : 'expanded') })
@@ -136,7 +147,7 @@ const titleId = `m3-side-sheet-${useId()}`
 // Modal: focus moves in on open (an `autofocus` element, else the first control past the handle and close
 // button), Tab stays inside, and closing returns focus to the opener
 const sheetPanelEl = ref<HTMLElement>()
-useFocusTrap(() => sheetPanelEl.value, () => props.modelValue, {
+useFocusTrap(() => sheetPanelEl.value, () => props.modal && props.modelValue, {
   initialFocus: () => {
     const root = sheetPanelEl.value
     if (!root) return null
@@ -144,10 +155,50 @@ useFocusTrap(() => sheetPanelEl.value, () => props.modelValue, {
   },
 })
 
+
+// ── Standard sheet: the wrapper's width springs between 0 and the sheet's (layout, so a rAF spring writing it once
+// per frame, as MNavigationSuite's show/hide); the sheet keeps its own width inside and is clipped meanwhile
+const standardEl = ref<HTMLElement>()
+const standardShown = ref(!props.modal && props.modelValue)
+let standardP = standardShown.value ? 1 : 0
+function applyStandard() {
+  const wrap = standardEl.value
+  const sheet = wrap?.firstElementChild as HTMLElement | null
+  if (!wrap || !sheet) return
+  wrap.style.width = standardP >= 1 ? '' : `${standardP * sheet.offsetWidth}px`
+}
+// DefaultSpatial (Standard): 0.9 / 700. Progress in thousandths, so the spring settles within a pixel
+useSpring(() => [!props.modal && props.modelValue ? 1000 : 0], ([p]) => {
+  standardP = p! / 1000
+  applyStandard()
+  if (p === 0 && !props.modelValue) standardShown.value = false
+}, { dampingRatio: 0.9, stiffness: 700 })
+watch(() => props.modelValue, (v) => {
+  if (!v || props.modal) return
+  standardShown.value = true
+  nextTick(applyStandard)
+})
 </script>
 
 <template>
-  <MPortal>
+  <!-- Standard: in the page's layout, the wrapper opens to the sheet's width -->
+  <div v-if="!modal" v-show="standardShown" ref="standardEl" class="m3-side-sheet-standard">
+    <aside
+      ref="sheetPanelEl"
+      :aria-labelledby="title || $slots.header ? titleId : undefined"
+      :aria-label="title || $slots.header ? undefined : locale.sideSheet"
+      :inert="!modelValue || undefined"
+      class="flex h-full max-w-[90vw] shrink-0 flex-col overflow-hidden bg-surface"
+      :class="[width, safeArea ? 'pe-(--m3-safe-end) pt-(--m3-safe-top) pb-(--m3-safe-bottom)' : '']"
+    >
+      <MSideSheetBody :title="title" :title-id="titleId" :closable="closable" @close="requestClose">
+        <template v-if="$slots.header" #header><slot name="header" /></template>
+        <slot />
+        <template v-if="$slots.actions" #actions><slot name="actions" /></template>
+      </MSideSheetBody>
+    </aside>
+  </div>
+  <MPortal v-else>
     <Transition :css="false" @enter="motion.onEnter" @leave="motion.onLeave" appear>
       <div v-if="modelValue" class="fixed inset-0 flex justify-end" :style="{ zIndex: layer }" @wheel="containWheel">
         <!-- Scrim -->
@@ -185,36 +236,25 @@ useFocusTrap(() => sheetPanelEl.value, () => props.modelValue, {
             @pointercancel="motion.onDragEnd"
           />
 
-          <!-- Header -->
-          <div v-if="title || $slots.header" class="flex shrink-0 items-center justify-between border-b border-outline-variant px-6 py-4">
-            <div :id="titleId" class="min-w-0">
-              <slot name="header">
-                <h2 class="text-title-large text-on-surface">{{ title }}</h2>
-              </slot>
-            </div>
-            <button
-              data-sheet-close
-              :aria-label="locale.close"
-              type="button"
-              class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-on-surface/8"
-              @click="requestClose"
-            >
-              <MIcon name="close" :size="20" />
-            </button>
-          </div>
-
-          <!-- Content -->
-          <div class="flex-1 overflow-y-auto px-6 py-4" :class="swipeEnabled ? 'touch-pan-y' : ''">
+          <MSideSheetBody :title="title" :title-id="titleId" :pan-y="swipeEnabled" :closable="closable" @close="requestClose">
+            <template v-if="$slots.header" #header><slot name="header" /></template>
             <slot />
-          </div>
-
-          <!-- Actions -->
-          <div v-if="$slots.actions" class="shrink-0 border-t border-outline-variant px-6 py-4">
-            <slot name="actions" />
-          </div>
+            <template v-if="$slots.actions" #actions><slot name="actions" /></template>
+          </MSideSheetBody>
         </aside>
         </div>
       </div>
     </Transition>
   </MPortal>
 </template>
+
+<style>
+@layer base {
+  /* No size of its own beyond the sheet's: the consumer's row gives it its height */
+  .m3-side-sheet-standard {
+    display: flex;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+}
+</style>

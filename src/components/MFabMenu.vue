@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * The M3 FAB menu (FloatingActionButtonMenu): a toggle FAB that morphs into a close button, and a column of
- * icon + label pills revealed one after another from the one nearest the FAB. Built on `MFab` (`toggle` for the
- * morph, its `#content` panel for placement, Escape and focus). Not modal by default, like Compose: the page stays
+ * icon + label pills in declaration order from top to bottom (with `direction="up"`, the default, the last item is the
+ * one next to the FAB, as in Compose), revealed one after another from the one nearest the FAB. Built on `MFab`
+ * (`toggle` for the morph, its `#content` panel for placement, Escape and focus). Not modal by default, like Compose: the page stays
  * usable and scrollable while it's open; `modal` adds a scrim and closes it on a click outside.
  *
  * @event update:modelValue The menu opened or closed
@@ -39,7 +40,11 @@ const props = withDefaults(
     label?: string
     /** Accessible name of the trigger; defaults to the label, or the locale's "Toggle menu" */
     ariaLabel?: string
-    /** The menu's items; see `FabMenuItem`. An item's own color overrides the menu's color for just that row. */
+    /**
+     * The menu's items, laid out top to bottom in this order (like Compose's menu column): opening up, the last one
+     * sits next to the FAB; opening down, the first. See `FabMenuItem`; an item's own color overrides the menu's
+     * color for just that row.
+     */
     items: FabMenuItem[]
     /** Color scheme applied to both the trigger FAB and every menu item row */
     color?: 'primary' | 'secondary' | 'tertiary' | 'surface'
@@ -128,7 +133,8 @@ const SLOW_EFFECTS = schemeSpring('slowEffects', scheme)
 
 // The reveal (FloatingActionButtonMenu.kt). A visible count springs from 0 to the number of items on SlowEffects
 // (with a visibility threshold of 1, so the last item doesn't wait for the tail), and back to 0 on close; items
-// show from the one nearest the FAB as the count passes them, and hide from the farthest. Each item then springs
+// show from the one nearest the FAB as the count passes them, and hide from the farthest (Compose shows index
+// >= itemCount - visibleCount: the column is top to bottom with the FAB below it). Each item then springs
 // its own width progress on FastSpatial (the pill's real width, past 100% while it overshoots: the rounded edge
 // moves, the content stays anchored to the aligned side) and its alpha on FastEffects. Items mount on the first open and stay.
 const count = computed(() => props.items.length)
@@ -144,8 +150,9 @@ useSpring(
   },
   SLOW_EFFECTS,
 )
-// items[0] sits next to the FAB
-const targets = () => props.items.map((_, i) => (i < visibleCount.value ? 1 : 0))
+// How far an item is from the FAB, in items: up, the last one is next to it; down (not in Compose), the first
+const rank = (i: number) => (props.direction === 'up' ? count.value - 1 - i : i)
+const targets = () => props.items.map((_, i) => (rank(i) < visibleCount.value ? 1 : 0))
 
 const itemEls = ref<HTMLElement[]>([])
 const itemEl = (i: number): HTMLElement | undefined => {
@@ -189,14 +196,17 @@ function handleItemClick(item: FabMenuItem, close: () => void) {
   item.onClick?.()
 }
 
-// Arrow keys move between the items in the direction they're laid out; past the first, back to the FAB
+// Arrow keys move focus the way they point (the items are in DOM order top to bottom); past the item next to the
+// FAB, to the FAB
 function onItemKeydown(e: KeyboardEvent, i: number) {
   if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
   e.preventDefault()
-  const away = (e.key === 'ArrowUp') === (props.direction === 'up')
-  const next = i + (away ? 1 : -1)
-  if (next < 0) return fab.value?.focus()
-  itemEl(Math.min(next, count.value - 1))?.focus()
+  const next = i + (e.key === 'ArrowDown' ? 1 : -1)
+  if (next < 0 || next >= count.value) {
+    if ((next < 0) === (props.direction === 'down')) fab.value?.focus()
+    return
+  }
+  itemEl(next)?.focus()
 }
 const fab = ref<{ focus: () => void }>()
 </script>
@@ -225,8 +235,8 @@ const fab = ref<{ focus: () => void }>()
   >
     <template #content="{ close, space }">
       <div
-        class="flex gap-1 overflow-y-auto"
-        :class="[direction === 'up' ? 'flex-col-reverse' : 'flex-col', align === 'end' ? 'items-end' : 'items-start']"
+        class="flex flex-col gap-1 overflow-y-auto"
+        :class="align === 'end' ? 'items-end' : 'items-start'"
         :style="{ maxHeight: `${Math.max(space, 56)}px` }"
       >
         <component

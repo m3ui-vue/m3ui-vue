@@ -62,6 +62,17 @@ describe('MFabMenu', () => {
     w.unmount()
   })
 
+  it('lays the items out top to bottom in declaration order, the last one next to the FAB, like Compose', async () => {
+    const w = menu()
+    await trigger(w).trigger('click')
+    // FloatingActionButtonMenuItemColumn places index 0 at y = 0 and the button below the column
+    expect(rows().map((el) => el.textContent?.trim().replace(/^\S+\s*/, ''))).toEqual(items.map((it) => it.label))
+    const column = rows()[0]!.parentElement!
+    expect(column.classList).toContain('flex-col')
+    expect(column.classList).not.toContain('flex-col-reverse')
+    w.unmount()
+  })
+
   it('reveals the items one after another from the one nearest the FAB, and hides them farthest first', async () => {
     const w = menu()
     await trigger(w).trigger('click')
@@ -70,21 +81,33 @@ describe('MFabMenu', () => {
     // Not drawn before the stagger reaches them
     expect(els.every((el) => !shown(el))).toBe(true)
     await frames(3)
-    expect(shown(els[0]!)).toBe(true)
-    expect(shown(els[3]!)).toBe(false)
+    // Opening up, the nearest is the last one (Compose shows index >= itemCount - visibleCount)
+    expect(shown(els[3]!)).toBe(true)
+    expect(shown(els[0]!)).toBe(false)
     // The nearest one is ahead in its own width spring too
-    expect(parseFloat(els[0]!.style.width || '120')).toBeGreaterThan(parseFloat(els[1]!.style.width || '0'))
+    expect(parseFloat(els[3]!.style.width || '120')).toBeGreaterThan(parseFloat(els[2]!.style.width || '0'))
     await frames(60)
     expect(els.every((el) => el.style.width === '' && el.style.opacity === '' && shown(el))).toBe(true)
 
     await trigger(w).trigger('click')
     await frames(4)
-    // The count runs down: the farthest goes first
-    expect(parseFloat(els[3]!.style.opacity || '1')).toBeLessThan(parseFloat(els[0]!.style.opacity || '1'))
+    // The count runs down: the farthest (the top one) goes first
+    expect(parseFloat(els[0]!.style.opacity || '1')).toBeLessThan(parseFloat(els[3]!.style.opacity || '1'))
     await frames(60)
     expect(els.every((el) => !shown(el))).toBe(true)
     // Kept mounted after the first open, like Compose
     expect(rows()).toHaveLength(4)
+    w.unmount()
+  })
+
+  it('opening down, the first item is the one next to the FAB and the first revealed', async () => {
+    const w = menu({ direction: 'down' })
+    await trigger(w).trigger('click')
+    await frames(3)
+    const els = rows()
+    expect(els.map((el) => el.textContent?.trim().replace(/^\S+\s*/, ''))).toEqual(items.map((it) => it.label))
+    expect(shown(els[0]!)).toBe(true)
+    expect(shown(els[3]!)).toBe(false)
     w.unmount()
   })
 
@@ -94,7 +117,7 @@ describe('MFabMenu', () => {
     let max = 0
     for (let i = 0; i < 60; i++) {
       await frames(1)
-      max = Math.max(max, parseFloat(rows()[0]!.style.width || '0'))
+      max = Math.max(max, parseFloat(rows().at(-1)!.style.width || '0'))
     }
     w.unmount()
     return max
@@ -155,12 +178,19 @@ describe('MFabMenu', () => {
     const w = menu()
     await trigger(w).trigger('click')
     await frames(60)
+    // Compose: "the focus order should go from the fab menu button to the first item at the top"
     await trigger(w).trigger('keydown', { key: 'Tab' })
     expect(document.activeElement).toBe(rows()[0])
+    // Arrows go the way they point; nothing above the top one
     rows()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
-    expect(document.activeElement).toBe(rows()[1])
-    rows()[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(document.activeElement).toBe(rows()[0])
     rows()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(document.activeElement).toBe(rows()[1])
+    rows()[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+    expect(document.activeElement).toBe(rows()[0])
+    // Down past the one next to the FAB reaches the FAB
+    rows()[3]!.focus()
+    rows()[3]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
     expect(document.activeElement).toBe(trigger(w).element)
     await trigger(w).trigger('keydown', { key: 'ArrowDown' })
     rows()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }))
@@ -171,6 +201,23 @@ describe('MFabMenu', () => {
     await nextTick()
     await nextTick()
     expect(trigger(w).attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(trigger(w).element)
+    w.unmount()
+  })
+
+  it('opening down, Up from the first item (next to the FAB) goes back to the FAB', async () => {
+    const w = menu({ direction: 'down' })
+    await trigger(w).trigger('click')
+    await frames(60)
+    await trigger(w).trigger('keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(rows()[0])
+    rows()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(document.activeElement).toBe(rows()[1])
+    rows()[3]!.focus()
+    rows()[3]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(document.activeElement).toBe(rows()[3])
+    rows()[0]!.focus()
+    rows()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
     expect(document.activeElement).toBe(trigger(w).element)
     w.unmount()
   })

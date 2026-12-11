@@ -37,6 +37,7 @@ import { useFocusTrap } from '../composables/_useFocusTrap'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useDocumentRtl } from '../composables/_rtl'
 import { useModalLayer } from '../composables/_useModalLayer'
+import { navIcon } from '../composables/_navIcon'
 
 export interface DrawerItem {
   value: string | number;
@@ -44,6 +45,8 @@ export interface DrawerItem {
   icon?: string;
   /** Icon shown instead of `icon` while the item is selected (e.g. a filled variant, as Compose's samples do) */
   selectedIcon?: string;
+  /** Plus, not in Compose: overrides the drawer's `fillSelected` for this item */
+  fillSelected?: boolean;
   badge?: string | number;
   disabled?: boolean;
   /** A vue-router location (rendered as a RouterLink), or a URL (a plain link without vue-router) */
@@ -107,8 +110,14 @@ const props = withDefaults(
      * for a cover image. The slot's `insetTop` (a CSS length) keeps its own text clear of the bar
      */
     headerBleed?: boolean;
+    /**
+     * Draw the selected item's `icon` filled (the Material Symbols FILL axis, eased in over 200ms) instead of naming
+     * a second `selectedIcon`, nested items included. A plus, not in Compose (its samples swap to a filled icon). An
+     * item's `selectedIcon` wins; an item's own `fillSelected` overrides this
+     */
+    fillSelected?: boolean;
   }>(),
-  { modal: true, side: 'start', swipeEnabled: true, expandSelected: true, accordion: false, safeArea: true },
+  { modal: true, side: 'start', swipeEnabled: true, expandSelected: true, accordion: false, safeArea: true, fillSelected: false },
 );
 
 const emit = defineEmits<{
@@ -118,9 +127,9 @@ const emit = defineEmits<{
 }>();
 const locale = useLocale();
 const itemLink = useItemLink();
-// The selected item swaps to its selectedIcon, when it has one
+// The selected item swaps to its selectedIcon, when it has one, or is drawn filled with fillSelected
 function iconOf(item: DrawerItem) {
-  return item.value === props.selected && item.selectedIcon ? item.selectedIcon : item.icon;
+  return navIcon(item, item.value === props.selected, props.fillSelected);
 }
 
 const openSections = ref<Record<string, boolean>>({});
@@ -252,6 +261,7 @@ provide("nd-collapsed-labels", computed(() => !props.modal && !!props.collapsedL
 // A collapsed item's tooltip opens beside it, toward the content
 const tooltipPlacement = computed<TooltipPlacement>(() => (inlineSide.value === 'right' ? 'left' : 'right'))
 provide("nd-tooltip-placement", tooltipPlacement);
+provide("nd-fill-selected", computed(() => props.fillSelected));
 
 // A collapsed item's badge sits on its icon: a number as a count, anything else ("New") as a dot
 function badgeProps(badge: string | number) {
@@ -654,7 +664,7 @@ function onPanelClickCapture(e: MouseEvent) {
                         ]"
                         @click="select(item)"
                       >
-                        <MIcon v-if="item.icon" :name="iconOf(item)!" :size="item.iconSize ?? 24" />
+                        <MIcon v-if="item.icon" v-bind="iconOf(item)" :size="item.iconSize ?? 24" />
                         <span class="flex-1 font-medium" :class="item.labelClass ?? 'text-label-large'">{{
                           item.label
                         }}</span>
@@ -825,11 +835,11 @@ function onPanelClickCapture(e: MouseEvent) {
                       v-bind="badgeProps(item.badge)"
                       class="shrink-0"
                     >
-                      <MIcon :name="iconOf(item)!" :size="item.iconSize ?? 24" />
+                      <MIcon v-bind="iconOf(item)" :size="item.iconSize ?? 24" />
                     </MBadge>
                     <MIcon
                       v-else-if="item.icon"
-                      :name="iconOf(item)!"
+                      v-bind="iconOf(item)"
                       :size="item.iconSize ?? 24"
                       class="relative shrink-0"
                     />

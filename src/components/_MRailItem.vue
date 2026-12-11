@@ -13,13 +13,14 @@
  * Selection (`animateIndicatorProgressAsState`, DefaultSpatial): the indicator fades in and grows from its start
  * edge, played as a Web Animation of a rounded clip so the pill's ends stay round while it grows.
  */
-import { onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import MIcon from './MIcon.vue'
 import MBadge from './MBadge.vue'
 import { useItemLink, type ItemLink } from '../composables/_useItemLink'
 import { sampleSpring, sampleAt, playSamples, prefersReducedMotion } from '../composables/_springAnimation'
 import { DEFAULT_SPATIAL } from '../composables/_useSpring'
 import { isRtl } from '../composables/_rtl'
+import { navIcon } from '../composables/_navIcon'
 
 const props = defineProps<{
   item: {
@@ -27,6 +28,7 @@ const props = defineProps<{
     label: string
     icon: string
     selectedIcon?: string
+    fillSelected?: boolean
     badge?: number
     badgeDot?: boolean
     disabled?: boolean
@@ -37,11 +39,14 @@ const props = defineProps<{
   labelWidth: number
   /** Cap on the label's width, in px; longer labels end in an ellipsis */
   labelMax: number
+  /** Draw the selected item's `icon` filled (the rail's `fillSelected`; the item's own one wins) */
+  fillSelected?: boolean
 }>()
 
 const emit = defineEmits<{ select: [] }>()
 
 const itemLink = useItemLink()
+const icon = computed(() => navIcon(props.item, props.selected, props.fillSelected))
 const indicator = ref<HTMLElement>()
 
 // Selection progress: 1 selected, 0 not. Only the animation reads it; the resting state is the class binding below
@@ -101,12 +106,12 @@ function onClick() {
 
     <span class="m3-rail-icon pointer-events-none" :class="selected ? 'text-on-secondary-container' : 'text-on-surface-variant'">
       <MBadge v-if="item.badge != null" :count="item.badge">
-        <MIcon :name="(selected && item.selectedIcon) || item.icon" :size="24" />
+        <MIcon v-bind="icon" :size="24" />
       </MBadge>
       <MBadge v-else-if="item.badgeDot" dot>
-        <MIcon :name="(selected && item.selectedIcon) || item.icon" :size="24" />
+        <MIcon v-bind="icon" :size="24" />
       </MBadge>
-      <MIcon v-else :name="(selected && item.selectedIcon) || item.icon" :size="24" />
+      <MIcon v-else v-bind="icon" :size="24" />
     </span>
 
     <!-- Label under the icon (collapsed): LabelMedium, selected in secondary (ItemActiveLabelText) -->

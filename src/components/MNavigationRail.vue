@@ -31,6 +31,8 @@ export interface NavRailItem {
   icon: string
   /** Icon shown while the item is selected, e.g. a filled glyph (Compose's samples swap an outlined icon for a filled one) */
   selectedIcon?: string
+  /** Plus, not in Compose: overrides the component's `fillSelected` for this item */
+  fillSelected?: boolean
   badge?: number
   badgeDot?: boolean
   disabled?: boolean
@@ -90,7 +92,13 @@ const props = withDefaults(defineProps<{
    * `WideNavigationRail`) draws none: turn it off for the spec's look, or when the content has its own edge
    */
   divider?: boolean
-}>(), { alignment: 'top', variant: 'wide', expanded: false, modal: false, hideOnCollapse: false, safeArea: true, divider: true })
+  /**
+   * Draw the selected item's `icon` filled (the Material Symbols FILL axis, eased in over 200ms) instead of naming
+   * a second `selectedIcon`. A plus, not in Compose (its samples swap to a filled icon). An item's `selectedIcon`
+   * wins; an item's own `fillSelected` overrides this
+   */
+  fillSelected?: boolean
+}>(), { alignment: 'top', variant: 'wide', expanded: false, modal: false, hideOnCollapse: false, safeArea: true, divider: true, fillSelected: false })
 
 const emit = defineEmits<{
   'update:modelValue': [string | number]
@@ -480,6 +488,7 @@ useFocusTrap(() => modalEl.value, () => !!(props.modal && props.expanded))
             :selected="item.value === modelValue"
             :label-width="labelWidths[String(item.value)] ?? 0"
             :label-max="labelMax"
+            :fill-selected="fillSelected"
             @select="emit('update:modelValue', item.value)"
           />
         </div>
@@ -537,6 +546,7 @@ useFocusTrap(() => modalEl.value, () => !!(props.modal && props.expanded))
                     :selected="item.value === modelValue"
                     :label-width="labelWidths[String(item.value)] ?? 0"
                     :label-max="labelMax"
+                    :fill-selected="fillSelected"
                     @select="selectModal(item)"
                   />
                 </div>

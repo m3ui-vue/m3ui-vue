@@ -17,12 +17,14 @@ import MBadge from './MBadge.vue'
 import { vRipple } from '../directives/vRipple'
 import { useItemLink, type ItemLink } from '../composables/_useItemLink'
 import { useSpring, FAST_SPATIAL, DEFAULT_EFFECTS, DEFAULT_SPATIAL } from '../composables/_useSpring'
+import { navIcon } from '../composables/_navIcon'
 
 export interface NavBarItemBase {
   value: string | number
   label: string
   icon: string
   selectedIcon?: string
+  fillSelected?: boolean
   badge?: number
   badgeDot?: boolean
   disabled?: boolean
@@ -37,6 +39,8 @@ const props = withDefaults(defineProps<{
   iconPosition?: 'top' | 'start'
   /** 'bar' only: false shows the label on the selected item alone, the icon sliding up to make room for it */
   alwaysShowLabel?: boolean
+  /** Draw the selected item's `icon` filled (the bar's `fillSelected`; the item's own one wins) */
+  fillSelected?: boolean
 }>(), { iconPosition: 'top', alwaysShowLabel: true })
 
 defineEmits<{ select: [] }>()
@@ -48,7 +52,7 @@ const currentAttrs = computed(() => props.selected ? { 'aria-current': 'page' } 
 
 const top = computed(() => props.iconPosition === 'top')
 const hidesLabel = computed(() => props.variant === 'bar' && !props.alwaysShowLabel)
-const iconName = computed(() => props.selected && props.item.selectedIcon ? props.item.selectedIcon : props.item.icon)
+const icon = computed(() => navIcon(props.item, props.selected, props.fillSelected))
 
 // NavigationBarItemDefaults / ShortNavigationBarItemDefaults.colors(): disabled icon and label are the unselected
 // color at DisabledAlpha (0.38) whether or not the item is selected; the indicator keeps its color
@@ -130,12 +134,12 @@ watch([hidesLabel, top], () => { size.snap(); alpha.snap() }, { flush: 'post' })
       </span>
       <span class="relative inline-flex items-center gap-1 transition-colors duration-200" :class="iconColor">
         <MBadge v-if="item.badge != null" :count="item.badge">
-          <MIcon :name="iconName" :size="24" />
+          <MIcon v-bind="icon" :size="24" />
         </MBadge>
         <MBadge v-else-if="item.badgeDot" dot>
-          <MIcon :name="iconName" :size="24" />
+          <MIcon v-bind="icon" :size="24" />
         </MBadge>
-        <MIcon v-else :name="iconName" :size="24" />
+        <MIcon v-else v-bind="icon" :size="24" />
         <span v-if="!top" class="text-label-medium font-medium">{{ item.label }}</span>
       </span>
     </span>

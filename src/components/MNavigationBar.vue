@@ -15,6 +15,8 @@ export interface NavBarItem {
   icon: string
   /** Icon shown while the item is selected (Compose's samples swap to a filled icon); defaults to `icon` */
   selectedIcon?: string
+  /** Plus, not in Compose: overrides the component's `fillSelected` for this item */
+  fillSelected?: boolean
   badge?: number
   badgeDot?: boolean
   /** Not selectable: icon and label at 38% of the unselected color, no hover. */
@@ -38,7 +40,13 @@ withDefaults(defineProps<{
    * page draws under them (viewport-fit=cover, Capacitor). Turn it off for a bar that doesn't sit at the bottom of the screen
    */
   safeArea?: boolean
-}>(), { alwaysShowLabel: true, safeArea: true })
+  /**
+   * Draw the selected item's `icon` filled (the Material Symbols FILL axis, eased in over 200ms) instead of naming
+   * a second `selectedIcon`. A plus, not in Compose (its samples swap to a filled icon). An item's `selectedIcon`
+   * wins; an item's own `fillSelected` overrides this
+   */
+  fillSelected?: boolean
+}>(), { alwaysShowLabel: true, safeArea: true, fillSelected: false })
 
 defineEmits<{ 'update:modelValue': [string | number] }>()
 </script>
@@ -58,6 +66,7 @@ defineEmits<{ 'update:modelValue': [string | number] }>()
       :selected="item.value === modelValue"
       variant="bar"
       :always-show-label="alwaysShowLabel"
+      :fill-selected="fillSelected"
       @select="$emit('update:modelValue', item.value)"
     />
   </nav>

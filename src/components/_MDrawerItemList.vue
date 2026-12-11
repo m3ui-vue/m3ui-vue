@@ -6,6 +6,7 @@ import { vTooltip } from '../directives/vTooltip'
 import { vStateLayer } from '../directives/vStateLayer'
 import { useItemLink } from '../composables/_useItemLink'
 import type { TooltipPlacement } from '../composables/_tooltipTrigger'
+import { navIcon } from '../composables/_navIcon'
 
 export default defineComponent({
   name: 'MDrawerItemList',
@@ -24,12 +25,13 @@ export default defineComponent({
     const rail = inject<Ref<boolean>>('nd-rail')!
     const collapsedLabels = inject<Ref<boolean>>('nd-collapsed-labels')!
     const tooltipPlacement = inject<Ref<TooltipPlacement>>('nd-tooltip-placement')!
+    const fillSelected = inject<Ref<boolean>>('nd-fill-selected')!
     const itemLink = useItemLink()
-    return { openItems, toggleItem, selectItem, collapsed, rail, collapsedLabels, tooltipPlacement, itemLink }
+    return { openItems, toggleItem, selectItem, collapsed, rail, collapsedLabels, tooltipPlacement, fillSelected, itemLink }
   },
   methods: {
     iconOf(item: DrawerItem) {
-      return item.value === this.selected && item.selectedIcon ? item.selectedIcon : item.icon
+      return navIcon(item, item.value === this.selected, this.fillSelected)
     },
     onClick(item: DrawerItem) {
       if (item.children?.length) this.toggleItem(item)
@@ -111,7 +113,7 @@ export default defineComponent({
         class="pointer-events-none absolute start-0 top-1 h-8 w-14 rounded-full transition-colors"
         :class="item.value === selected && !item.disabled ? 'bg-secondary-container' : 'group-hover:bg-on-surface/8'"
       />
-      <MIcon v-if="item.icon" :name="iconOf(item)!" :size="iSize(item)" class="relative shrink-0" />
+      <MIcon v-if="item.icon" v-bind="iconOf(item)" :size="iSize(item)" class="relative shrink-0" />
       <span class="nd-label min-w-0 flex-1" :class="lClass(item)">{{ item.label }}</span>
       <MIcon
         v-if="item.children?.length"

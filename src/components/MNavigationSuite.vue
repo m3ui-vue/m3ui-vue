@@ -28,8 +28,10 @@ export interface NavigationSuiteItem {
   value: string | number
   label: string
   icon: string
-  /** Icon while selected, e.g. a filled glyph (where the navigation in use supports it; the rail does) */
+  /** Icon while selected, e.g. a filled glyph (Compose's samples swap to a filled icon) */
   selectedIcon?: string
+  /** Plus, not in Compose: overrides the suite's `fillSelected` for this item */
+  fillSelected?: boolean
   badge?: number
   badgeDot?: boolean
   disabled?: boolean
@@ -84,7 +86,13 @@ const props = withDefaults(defineProps<{
   fabAlign?: 'start' | 'center' | 'end'
   /** Vertical alignment of the rail's items without a `section` of their own (Compose's navigationItemVerticalArrangement) */
   railAlignment?: 'top' | 'center' | 'bottom'
-}>(), { layout: 'auto', railDivider: true, expanded: false, modal: false, visible: true, fabAlign: 'end', railAlignment: 'top' })
+  /**
+   * Draw the selected item's `icon` filled (the Material Symbols FILL axis, eased in over 200ms) instead of naming
+   * a second `selectedIcon`, in whichever navigation is shown. A plus, not in Compose (its samples swap to a filled
+   * icon). An item's `selectedIcon` wins; an item's own `fillSelected` overrides this
+   */
+  fillSelected?: boolean
+}>(), { layout: 'auto', railDivider: true, expanded: false, modal: false, visible: true, fabAlign: 'end', railAlignment: 'top', fillSelected: false })
 
 const emit = defineEmits<{ 'update:modelValue': [string | number]; 'update:expanded': [boolean] }>()
 
@@ -176,6 +184,7 @@ watch(resolved, () => nextTick(applyNav))
       <MNavigationDrawer
         v-if="isDrawer"
         :model-value="true"
+        :fill-selected="fillSelected"
         :modal="false"
         :selected="modelValue"
         :sections="drawerSections"
@@ -186,6 +195,7 @@ watch(resolved, () => nextTick(applyNav))
       <MNavigationRail
         v-else
         :model-value="modelValue"
+        :fill-selected="fillSelected"
         :items="items"
         :expanded="railExpanded"
         :modal="modal"
@@ -221,6 +231,7 @@ watch(resolved, () => nextTick(applyNav))
       >
         <MShortNavigationBar
           :model-value="modelValue"
+          :fill-selected="fillSelected"
           :items="items"
           :arrangement="medium ? 'centered' : 'equal'"
           :icon-position="medium ? 'start' : 'top'"
@@ -232,12 +243,14 @@ watch(resolved, () => nextTick(applyNav))
       <MNavigationBar
         v-if="resolved === 'bar-classic'"
         :model-value="modelValue"
+        :fill-selected="fillSelected"
         :items="items"
         @update:model-value="emit('update:modelValue', $event)"
       />
       <MShortNavigationBar
         v-else
         :model-value="modelValue"
+        :fill-selected="fillSelected"
         :items="items"
         :arrangement="resolved === 'bar-medium' ? 'centered' : 'equal'"
         :icon-position="resolved === 'bar-medium' ? 'start' : 'top'"

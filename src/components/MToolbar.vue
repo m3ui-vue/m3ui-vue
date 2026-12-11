@@ -56,14 +56,16 @@ const props = withDefaults(defineProps<{
    * Collapse a floating toolbar as the content scrolls down and expand it as it scrolls back up (40px each way):
    * `true` follows the window, or pass the scrolling element (or a CSS selector for it). Off by default
    */
-  collapseOnScroll?: boolean | string | HTMLElement | null
+  // `object`: Vue's compiler drops the DOM type HTMLElement from the runtime check, which then rejected an element
+  collapseOnScroll?: boolean | string | HTMLElement | object | null
   /**
    * Slide the whole toolbar off `hideDirection`'s edge as the content scrolls down, following it pixel for pixel,
    * and back as it scrolls up; when the scroll stops it finishes showing or hiding, whichever is nearer (Compose's
    * exitAlwaysScrollBehavior). `true` follows the window, or pass the scrolling element (or a CSS selector for
    * it); with collapseOnScroll too, both follow collapseOnScroll's. Off by default
    */
-  hideOnScroll?: boolean | string | HTMLElement | null
+  // `object`: Vue's compiler drops the DOM type HTMLElement from the runtime check, which then rejected an element
+  hideOnScroll?: boolean | string | HTMLElement | object | null
   /**
    * Which edge hideOnScroll slides it off: the window's, or the nearest ancestor that clips it. Default
    * `'bottom'`; `start` / `end` follow the page direction
@@ -311,7 +313,7 @@ function attachScroll() {
   scroller = null
   const target = props.collapseOnScroll || props.hideOnScroll
   if (!target || typeof window === 'undefined') return
-  scroller = target === true ? window : typeof target === 'string' ? document.querySelector<HTMLElement>(target) : target
+  scroller = target === true ? window : typeof target === 'string' ? document.querySelector<HTMLElement>(target) : (target as HTMLElement)
   if (!scroller) return
   scroller.addEventListener('scroll', onScroll, { passive: true })
   lastTop = scrollTop()

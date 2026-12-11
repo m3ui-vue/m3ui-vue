@@ -170,6 +170,13 @@ export interface ZoomPanOptions {
   /** The starting viewport (default: home) */
   initial?: () => ZoomPanViewport | undefined
   spring?: () => SpringSpec
+  /**
+   * Whether a mouse / pen press pans, instead of `panButton` + `panModifier` (MInfiniteCanvas: the middle button, or
+   * the left one with Space held). `spaceHeld`: Space is down. Setting it also keeps Space from scrolling the page.
+   */
+  panPointer?: (e: PointerEvent, spaceHeld: boolean) => boolean
+  /** Space went down (true) or up (false) anywhere: a grab cursor while it's held */
+  onSpaceHeld?: (held: boolean) => void
   /** Veto a pointer pan/pinch from starting (MFlow-like: only on empty canvas) */
   canStart?: (e: PointerEvent) => boolean
   /** Called with each frame's viewport, after the transform is written (redraw a canvas, emit) */
@@ -360,6 +367,18 @@ export function useZoomPan(o: ZoomPanOptions) {
     if (!h) return
     setViewport(h, { ...opts, home: true })
   }
+  /**
+   * Lets go of a press that hasn't started panning yet (another gesture claimed it, e.g. a long-press marquee).
+   * A pan or pinch already under way is left alone.
+   */
+  function releasePointer() {
+    if (mode !== 'pending') return
+    pointers.clear()
+    removeWindowListeners()
+    mode = 'idle'
+    lastTap = { t: 0, x: 0, y: 0 }
+  }
+
   /** Stops any animation or fling where it is */
   function stop() {
     anim = null
@@ -446,7 +465,7 @@ export function useZoomPan(o: ZoomPanOptions) {
     }
     if (pointers.size) return
     const button = e.pointerType === 'pen' ? 'left' : BUTTONS[e.button]
-    if (!button || button !== (o.panButton?.() ?? 'left') || !modifierHeld(e)) return
+    if (o.panPointer ? !o.panPointer(e, spaceHeld) : !button || button !== (o.panButton?.() ?? 'left') || !modifierHeld(e)) return
     // The middle button would start the browser's autoscroll
     if (button === 'middle') e.preventDefault()
     stop()
@@ -606,7 +625,7 @@ export function useZoomPan(o: ZoomPanOptions) {
     if (!enabled() || !(o.keyboard?.() ?? true) || e.ctrlKey || e.metaKey || e.altKey) return
     if ((e.target as Element | null)?.closest?.(IGNORE)) return
     // Space held to pan (panModifier 'space') mustn't scroll the page or press a focused button
-    if (e.key === ' ' && o.panModifier?.() === 'space' && e.target === o.el.value) {
+    if (e.key === ' ' && (o.panModifier?.() === 'space' || o.panPointer) && e.target === o.el.value) {
       e.preventDefault()
       return
     }
@@ -625,10 +644,16 @@ export function useZoomPan(o: ZoomPanOptions) {
     e.preventDefault()
     fn()
   }
-  function onWindowKey(e: KeyboardEvent) {
-    if (e.key === ' ' || e.code === 'Space') spaceHeld = e.type === 'keydown'
+  function setSpace(held: boolean) {
+    if (held === spaceHeld) return
+    spaceHeld = held
+    o.onSpaceHeld?.(held)
   }
-  const onBlur = () => { spaceHeld = false }
+  function onWindowKey(e: KeyboardEvent) {
+    // Not while typing: a space in a text field isn't a pan
+    if ((e.key === ' ' || e.code === 'Space') && !(e.type === 'keydown' && (e.target as Element | null)?.closest?.(IGNORE))) setSpace(e.type === 'keydown')
+  }
+  const onBlur = () => setSpace(false)
 
   // Fingers down: the page doesn't pan (touch-action doesn't reach SVG shapes in Chrome)
   function onTouchMove(e: TouchEvent) {
@@ -710,6 +735,9 @@ export function useZoomPan(o: ZoomPanOptions) {
     get target(): ZoomPanViewport { return { ...target() } },
     /** A drag or pinch is moving the view */
     get panning() { return panning },
+    /** Space is held down (outside text fields) */
+    get spaceHeld() { return spaceHeld },
+    releasePointer,
     setViewport,
     zoomTo,
     zoomBy,

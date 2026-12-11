@@ -1185,6 +1185,10 @@ export interface M3Locale {
   resizeSize: string
   /** MZoomable: the view's accessible name when no `label` is given */
   zoomableLabel: string
+  /** MInfiniteCanvas's default accessible name */
+  infiniteCanvasLabel: string
+  /** MInfiniteCanvas's minimap */
+  infiniteCanvasMinimap: string
   zoomIn: string
   zoomOut: string
   zoomReset: string
@@ -2193,6 +2197,8 @@ export const defaultLocale: M3Locale = {
   resizeCorner: 'Resize',
   resizeSize: '{width} by {height} pixels',
   zoomableLabel: 'Zoomable view',
+  infiniteCanvasLabel: 'Infinite canvas',
+  infiniteCanvasMinimap: 'Canvas overview',
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
   zoomReset: 'Reset zoom',

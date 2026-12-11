@@ -7,6 +7,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { useFlow, type FlowNode } from '../composables/useFlow'
 import { panelPositionClass, type FlowPanelPosition } from '../composables/_flowPanel'
 import { useLocale } from '../composables/useLocale'
+import { minimapFrame, minimapMask, minimapPoint, viewWorldRect } from '../composables/_canvasView'
 
 const props = withDefaults(defineProps<{
   position?: FlowPanelPosition
@@ -34,43 +35,14 @@ const blocks = computed(() => flow.nodes.value
   .filter((n) => !n.hidden)
   .map((n) => ({ node: n, ...flow.getAbsolutePosition(n.id), ...flow.getSize(n.id) }))
   .filter((b) => b.width > 0 && b.height > 0))
-const view = computed(() => {
-  const v = flow.viewport.value
-  const s = flow.size.value
-  return { x: -v.x / v.zoom, y: -v.y / v.zoom, width: s.width / v.zoom, height: s.height / v.zoom }
-})
+const view = computed(() => viewWorldRect(flow.viewport.value, flow.size.value))
 // Reactive: a plain variable read here left `box` with no dependencies after a drag, so it never refit again
 const frozen = shallowRef<{ x: number; y: number; width: number; height: number } | null>(null)
-const box = computed(() => {
-  if (frozen.value) return frozen.value
-  let x1 = view.value.x
-  let y1 = view.value.y
-  let x2 = x1 + view.value.width
-  let y2 = y1 + view.value.height
-  for (const b of blocks.value) {
-    x1 = Math.min(x1, b.x)
-    y1 = Math.min(y1, b.y)
-    x2 = Math.max(x2, b.x + b.width)
-    y2 = Math.max(y2, b.y + b.height)
-  }
-  // The minimap's own aspect, centered on everything, with a margin
-  const w = Math.max(1, x2 - x1)
-  const h = Math.max(1, y2 - y1)
-  const scale = Math.max(w / props.width, h / props.height) * 1.1
-  const vw = props.width * scale
-  const vh = props.height * scale
-  return { x: x1 + w / 2 - vw / 2, y: y1 + h / 2 - vh / 2, width: vw, height: vh }
-})
-const mask = computed(() => {
-  const b = box.value
-  const v = view.value
-  return `M${b.x},${b.y}h${b.width}v${b.height}h${-b.width}Z M${v.x},${v.y}v${v.height}h${v.width}v${-v.height}Z`
-})
+const box = computed(() => frozen.value ?? minimapFrame(blocks.value, view.value, props.width, props.height))
+const mask = computed(() => minimapMask(box.value, view.value))
 
 function toFlow(e: PointerEvent | WheelEvent) {
-  const r = svg.value!.getBoundingClientRect()
-  const b = box.value
-  return { x: b.x + ((e.clientX - r.left) / r.width) * b.width, y: b.y + ((e.clientY - r.top) / r.height) * b.height }
+  return minimapPoint(e.clientX, e.clientY, svg.value!.getBoundingClientRect(), box.value)
 }
 function onPointerDown(e: PointerEvent) {
   if (!props.pannable) return

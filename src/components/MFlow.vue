@@ -85,6 +85,7 @@ import { distanceToPoints, edgePathPoints, getRoutedPath, pointsToRoute, routePo
 import { DEFAULT_SPATIAL } from '../composables/_useSpring'
 import { OPPOSITE_SIDE, PORT_RADIUS, portCenter, portPath, resolveSide, sideToward } from '../composables/_ports'
 import { zoomAround } from '../composables/_useZoomPan'
+import { gridPattern } from '../composables/_canvasView'
 import { marqueeHits, marqueeOp, rectFromPoints, resolveSelection, type MarqueeOp } from '../composables/_useMarquee'
 import { prefersReducedMotion } from '../composables/_springAnimation'
 import { useLocale, formatMessage } from '../composables/useLocale'
@@ -2135,12 +2136,7 @@ function onEdgeKey(e: KeyboardEvent, id: string) {
 
 // ── Background ────────────────────────────────────────────────────────────────────────────────────────────
 const patternId = `m3-flow-bg-${Math.random().toString(36).slice(2, 8)}`
-const pattern = computed(() => {
-  let gap = props.gridSize * vp.value.zoom
-  // Coarser when zoomed out, so the dots don't turn into a gray haze
-  while (gap < 10) gap *= 2
-  return { gap, x: ((vp.value.x % gap) + gap) % gap, y: ((vp.value.y % gap) + gap) % gap, r: Math.max(0.6, Math.min(1.4, vp.value.zoom)) }
-})
+const pattern = computed(() => gridPattern(vp.value, props.gridSize))
 
 // ── Context ───────────────────────────────────────────────────────────────────────────────────────────────
 const context: FlowInternals = {

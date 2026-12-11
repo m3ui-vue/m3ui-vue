@@ -973,6 +973,8 @@ export const ptLocale: M3Locale = {
   resizeCorner: 'Redimensionar',
   resizeSize: '{width} por {height} pixels',
   zoomableLabel: 'Visualização com zoom',
+  infiniteCanvasLabel: 'Tela infinita',
+  infiniteCanvasMinimap: 'Visão geral da tela',
   zoomIn: 'Aumentar zoom',
   zoomOut: 'Diminuir zoom',
   zoomReset: 'Redefinir zoom',

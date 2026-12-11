@@ -973,6 +973,8 @@ export const koLocale: M3Locale = {
   resizeCorner: '크기 조절',
   resizeSize: '{width} × {height} 픽셀',
   zoomableLabel: '확대/축소 가능한 보기',
+  infiniteCanvasLabel: '무한 캔버스',
+  infiniteCanvasMinimap: '캔버스 개요',
   zoomIn: '확대',
   zoomOut: '축소',
   zoomReset: '확대/축소 초기화',

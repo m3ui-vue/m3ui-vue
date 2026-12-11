@@ -973,6 +973,8 @@ export const esLocale: M3Locale = {
   resizeCorner: 'Redimensionar',
   resizeSize: '{width} por {height} píxeles',
   zoomableLabel: 'Vista ampliable',
+  infiniteCanvasLabel: 'Lienzo infinito',
+  infiniteCanvasMinimap: 'Vista general del lienzo',
   zoomIn: 'Acercar',
   zoomOut: 'Alejar',
   zoomReset: 'Restablecer zoom',

@@ -973,6 +973,8 @@ export const frLocale: M3Locale = {
   resizeCorner: 'Redimensionner',
   resizeSize: '{width} sur {height} pixels',
   zoomableLabel: 'Vue zoomable',
+  infiniteCanvasLabel: 'Canevas infini',
+  infiniteCanvasMinimap: 'Vue d’ensemble du canevas',
   zoomIn: 'Zoom avant',
   zoomOut: 'Zoom arrière',
   zoomReset: 'Réinitialiser le zoom',

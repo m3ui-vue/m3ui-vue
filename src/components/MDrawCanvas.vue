@@ -44,6 +44,7 @@ import { DRAW_KEY, type DrawExportOptions, type DrawTool } from '../composables/
 import { useLocale } from '../composables/useLocale'
 import { clampZoom as clampZoomTo, fitViewport, zoomAround } from '../composables/_useZoomPan'
 import { resolveSelection } from '../composables/_useMarquee'
+import { viewWorldRect } from '../composables/_canvasView'
 
 const props = withDefaults(defineProps<{
   /** An endless canvas, or pages of `pageSize` stacked one under another */
@@ -602,10 +603,7 @@ const editingId = computed(() => editing.value?.id)
 const pageList = computed(() => (isPages.value ? Array.from({ length: Math.max(1, pages.value) }, (_, i) => i) : [undefined]))
 const itemsOn = (page: number | undefined) => ordered.value.filter((i) => (page === undefined ? true : (i.page ?? 0) === page) && i.id !== editingId.value)
 // The infinite canvas' paper and ruling cover the visible area
-const visibleArea = computed(() => {
-  const z = vp.value.zoom
-  return { x: -vp.value.x / z, y: -vp.value.y / z, width: size2.value.width / z, height: size2.value.height / z }
-})
+const visibleArea = computed(() => viewWorldRect(vp.value, size2.value))
 // Stable across server and client render (pattern and clip ids)
 const uid = `m3d${useId().replace(/[^a-zA-Z0-9-]/g, "")}`
 const rule = computed(() => props.backgroundSize)

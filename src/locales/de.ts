@@ -973,6 +973,8 @@ export const deLocale: M3Locale = {
   resizeCorner: 'Größe ändern',
   resizeSize: '{width} mal {height} Pixel',
   zoomableLabel: 'Zoombare Ansicht',
+  infiniteCanvasLabel: 'Unendliche Leinwand',
+  infiniteCanvasMinimap: 'Leinwand-Übersicht',
   zoomIn: 'Vergrößern',
   zoomOut: 'Verkleinern',
   zoomReset: 'Zoom zurücksetzen',

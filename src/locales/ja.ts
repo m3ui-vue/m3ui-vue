@@ -973,6 +973,8 @@ export const jaLocale: M3Locale = {
   resizeCorner: 'サイズ変更',
   resizeSize: '{width} × {height} ピクセル',
   zoomableLabel: 'ズーム可能なビュー',
+  infiniteCanvasLabel: '無限キャンバス',
+  infiniteCanvasMinimap: 'キャンバスの概要',
   zoomIn: '拡大',
   zoomOut: '縮小',
   zoomReset: 'ズームをリセット',

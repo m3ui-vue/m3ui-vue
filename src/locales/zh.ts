@@ -973,6 +973,8 @@ export const zhLocale: M3Locale = {
   resizeCorner: '调整大小',
   resizeSize: '{width} × {height} 像素',
   zoomableLabel: '可缩放视图',
+  infiniteCanvasLabel: '无限画布',
+  infiniteCanvasMinimap: '画布概览',
   zoomIn: '放大',
   zoomOut: '缩小',
   zoomReset: '重置缩放',

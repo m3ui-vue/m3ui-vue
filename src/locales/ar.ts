@@ -978,6 +978,8 @@ export const arLocale: M3Locale = {
   resizeCorner: 'تغيير الحجم',
   resizeSize: '{width} × {height} بكسل',
   zoomableLabel: 'عرض قابل للتكبير',
+  infiniteCanvasLabel: 'لوحة لا نهائية',
+  infiniteCanvasMinimap: 'نظرة عامة على اللوحة',
   zoomIn: 'تكبير',
   zoomOut: 'تصغير',
   zoomReset: 'إعادة ضبط التكبير',

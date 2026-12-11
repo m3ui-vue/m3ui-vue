@@ -964,6 +964,8 @@ export const plLocale: M3Locale = {
   resizeCorner: 'Zmień rozmiar',
   resizeSize: '{width} na {height} pikseli',
   zoomableLabel: 'Widok z powiększeniem',
+  infiniteCanvasLabel: 'Nieskończone płótno',
+  infiniteCanvasMinimap: 'Podgląd płótna',
   zoomIn: 'Powiększ',
   zoomOut: 'Pomniejsz',
   zoomReset: 'Resetuj powiększenie',

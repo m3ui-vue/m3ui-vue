@@ -5,7 +5,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-11
 
 ### Added
 - MTextField `tonal`: M3 Expressive's text fields (Compose's `roundedShape` + `tonalColors()`, the Expressive samples of the M3 catalog). 12dp corners all round; filled on `surface-container` with no indicator line (`error-container` in error); outlined with an `outline-variant` border (2dp focused) and its label inside the box. The label stays `on-surface-variant` when focused
@@ -94,6 +94,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MListDetail / MSupportingPane: drag-to-resize levitated pane (`levitate-resize`, min/max, `#levitate-handle`), per-pane levitate-when, Compose anchor kinds (`proportion`, `fromStart`, `fromEnd`), pane titles and handle announcements
 - MSlider `change` (on release), `topToBottom`, `#thumb` / `#track`; MMenu `offset`; MTabs `minTabWidth`; MBadge `text` / `#content`; MLoadingIndicator `shapes`; MCheckbox `outlineWidth`; MListItem `longpress` / `longPressLabel`
 - MCheckbox `checkmarkWidth` (Compose's checkmarkStroke)
+- `fillSelected` on MNavigationBar, MShortNavigationBar, MNavigationRail, MNavigationDrawer and MNavigationSuite (and per item): the selected item's icon is drawn filled without a second `selectedIcon`, which still wins. A plus: Compose swaps two icons
+- `containerColor`/`contentColor` on MNavigationBar, MShortNavigationBar, MNavigationRail (+ `modalContainerColor`/`modalContentColor`), MNavigationDrawer and MNavigationSuite (+ `colors`), as Compose's navigation components take them: an M3 role or any CSS color
+- MSearchBar `trigger`: the collapsed bar as a button that emits `click`, to open your own search UI. A plus
+- MButton / MIconButton `href` (+ `target`, `rel`): an `<a>` with the button's look for external links. A web plus
+- The inline MNavigationRail scrolls its items when they're taller than the rail. A plus: Compose's rails clip
 
 ### Changed
 - **MCircleProgressBar draws `thickness` in real px** (4px by default, as M3's 4dp), with the ring spanning `size − thickness`: it used to come out at size/100 of the value (1.6px at 40px), so every circular indicator is now thicker. Fixes MPullToRefresh's arrow-variant spinner looking thinner and lighter than its arrow
@@ -177,6 +182,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **MSlider: Page Up/Down move by a tenth of the steps (1–10), as Compose's slideOnKeyEvents**
 - **MListDetail / MSupportingPane: from 1200px the `#extra` pane is always shown (calculateThreePaneScaffoldValue); the resize handle sits between whichever two panes are shown, and there is none with three**
 - **Date pickers: arrow keys move between days and cross into the neighbouring month (Compose's dayOnKeyEvent); docked MDatePicker / MDateRangePicker panels have 16px corners and 12px side padding (DatePickerDocked); the month title row is 56px; the single-date picker loses the 8px above and below the month**
+- **MFabMenu lists its items top to bottom in declaration order, like Compose's FloatingActionButtonMenu: opening up, the last item sits next to the FAB and appears first (reverse your array for the old order)**
+- **MDateRangePicker(Modal) `fullscreen` defaults to `'auto'`: full screen while the window's shorter side is at most 480px, the centered dialog otherwise, switching live (MDC-Android's range picker rule)**
+- **With `colorScheme: 'expressive'`, the light scheme also moves `on-success/warning/info-container` to tone 30**
+- **MButton / MIconButton links (`to` or `href`) now show the state layer and hover elevation**
+- Not in 2.0.0, moved to 2.0.1: toolbar and app bar overflow menus, MNavigationSuite show/hide state, MScaffold safe areas, MSideSheet review, MSlider inset icon, MScrollField `flingBehavior`, navigation transitions, a secure text field
 
 ### Fixed
 - MFab: a large extended FAB that started collapsed kept its collapsed start padding after expanding, and in right-to-left the padding animated on the wrong side
@@ -211,6 +221,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MNavigationDrawer inline: collapsing and expanding was slow in Chrome (a transition per label and per row, 382 at once in a long drawer); the labels and rows now follow one transition on the drawer
 - MSlider top-to-bottom vertical: Chrome left stray pixels beside the track while dragging (it was drawn mirrored with scaleY(-1); it is laid out from the top now)
 - MListDetail / MSupportingPane resizable levitated pane: a tap on the handle could land in the wrong state (collapsed → default stayed collapsed), so the next tap went the wrong way
+- **Under RTL, MFab's `#content` panel and MFabMenu anchor to the FAB's end (left) edge**
+- MSlider's accessible name lands on the `role=slider` element (the group for a range); a consumer's `aria-label` no longer lands on the root
+- A disabled or loading MButton / MIconButton with `to` no longer navigates
+- MDivider vertical can be centered with `self-center` (its default stretch moved to `@layer base`)
+- MToolbar `collapseOnScroll` / `hideOnScroll` accept an element without a Vue prop warning
 
 ## [1.19.0] - 2026-12-07
 

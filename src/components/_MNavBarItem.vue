@@ -121,7 +121,7 @@ watch([hidesLabel, top], () => { size.snap(); alpha.snap() }, { flush: 'post' })
         class="absolute inset-y-0 left-1/2 -translate-x-1/2 rounded-full bg-secondary-container"
         :class="selected ? 'w-full' : 'w-0 opacity-0'"
       />
-      <span ref="stateEl" aria-hidden="true" class="absolute inset-0 rounded-full text-on-surface">
+      <span ref="stateEl" aria-hidden="true" data-m3-inset-ring="group" class="absolute inset-0 rounded-full text-on-surface">
         <span
           v-if="!item.disabled"
           data-nav-state-layer

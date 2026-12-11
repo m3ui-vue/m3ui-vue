@@ -309,8 +309,11 @@ const alone = computed(() => !props.label && !props.description && !errorMessage
       :class="alone ? MIN_INTERACTIVE_BLOCK : '-my-2'"
       :style="alone ? minInteractiveVars(null, 48, { h: 32 }) : undefined"
     >
+      <!-- data-m3-inset-ring: under createM3UI({ focusRing: 'inset' }) the focus ring goes on the track (Switch.kt's
+           focusRingShape = trackShape), not around the thumb -->
       <span
-        class="relative inline-flex h-8 w-[52px] touch-pan-y items-center rounded-full border-2 transition-colors duration-200"
+        data-m3-inset-ring="has"
+        class="relative inline-flex h-8 w-[52px] touch-pan-y [--m3-inset-ring-border:2px] items-center rounded-full border-2 transition-colors duration-200"
         :class="modelValue ? trackClasses[color] : 'border-outline bg-surface-container-highest'"
         @pointerdown="onTrackPointerDown"
         @pointermove="onTrackPointerMove"
@@ -351,6 +354,7 @@ const alone = computed(() => !props.label && !props.description && !errorMessage
         />
         <span
           v-if="!isDisabled"
+          data-m3-inset-ring="off"
           class="pointer-events-none absolute top-1/2 -start-1.5 h-10 w-10 -translate-y-1/2 rounded-full peer-focus-visible:outline-3 peer-focus-visible:outline-solid peer-focus-visible:outline-secondary peer-focus-visible:-outline-offset-3"
           :style="stateLayerStyle"
         />

@@ -146,6 +146,15 @@ export interface M3UIOptions {
    * in-app setting, a kiosk). `'system'` (default) follows the device. Same as `data-m3-motion="reduce"` on `<html>`.
    */
   reducedMotion?: 'system' | 'always'
+  /**
+   * How keyboard focus is drawn. `'default'`: each component's usual indicator (the 10% focus state layer, or the
+   * 3dp ring outside the element). `'inset'`: Compose's inset focus ring
+   * (`RippleDefaults.InsetFocusRingThemeConfiguration`): a 2dp `secondary` stroke at the edge over a 3dp
+   * `onSecondary` one, inside the component and following its shape, growing in with FastSpatial, in place of the
+   * focus state layer. Applies to every component and to `v-focus-ring`/`v-state-layer`. Same as
+   * `data-m3-focus="inset"` on `<html>` (or on any element, for its subtree).
+   */
+  focusRing?: 'default' | 'inset'
 }
 
 function readStored(key: string): string | null {
@@ -195,6 +204,7 @@ export function createM3UI(options: M3UIOptions = {}) {
         if (options.motionScheme === 'expressive') root.m3MotionScheme = 'expressive'
         if (options.colorScheme === 'expressive') root.m3ColorScheme = 'expressive'
         if (options.reducedMotion === 'always') root.m3Motion = 'reduce'
+        if (options.focusRing === 'inset') root.m3Focus = 'inset'
       }
       // First: the stored choices below (and those the modules read when they loaded) are this app's own
       if (typeof window !== 'undefined') setStoragePrefix(options.storagePrefix ?? '')

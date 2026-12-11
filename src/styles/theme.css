@@ -675,3 +675,62 @@ html.theme-transitioning *::after {
     display: none;
   }
 }
+
+/* Inset focus ring, opt-in: createM3UI({ focusRing: 'inset' }), or data-m3-focus="inset" on <html> (or on any element,
+   for what's inside it). Compose's RippleDefaults.InsetFocusRingThemeConfiguration (Ripple.kt): an inner stroke 3dp
+   wide, 1dp in, in onSecondary, then an outer stroke 2dp wide at the edge, in secondary, both following the
+   component's shape and drawn instead of the 10% focus state layer. Width and inset grow from 0 with FastSpatial (the
+   app's motion scheme, sampled below as linear()). The outline is the outer stroke, the inset box-shadow the inner
+   one (its first 1dp lies under the outer stroke anyway), keeping Tailwind's shadow/ring layers. Targets: the
+   library's own focus utilities (outline-secondary rings, `before:` focus layers), v-focus-ring, v-state-layer, and
+   `data-m3-inset-ring` (group | peer | has: where the ring goes when focus is elsewhere; off: no ring here) */
+:root {
+  --m3-focus-ring-easing: linear(0, 0.175, 0.423, 0.632, 0.778, 0.872, 0.929, 0.961, 0.98, 0.99, 0.995, 0.998, 0.999, 1, 1);
+  --m3-focus-ring-duration: 233ms;
+}
+:root[data-m3-motion-scheme='expressive'] {
+  --m3-focus-ring-easing: linear(0, 0.116, 0.335, 0.571, 0.774, 0.925, 1.02, 1.069, 1.083, 1.076, 1.059, 1.04, 1.022, 1.008, 1, 0.995, 0.993, 0.993, 0.995, 0.996, 0.998, 0.999, 1, 1, 1);
+  --m3-focus-ring-duration: 400ms;
+}
+:root[data-m3-motion='reduce'] { --m3-focus-ring-duration: 0s !important; }
+@media (prefers-reduced-motion: reduce) { :root { --m3-focus-ring-duration: 0s !important; } }
+
+:where([data-m3-focus='inset']) :is(
+  .focus-visible\:outline-secondary:focus-visible,
+  .focus-visible\:before\:opacity-\[0\.1\]:focus-visible,
+  .enabled\:focus-visible\:before\:opacity-\[0\.1\]:enabled:focus-visible,
+  :where(.group):focus-visible .group-focus-visible\:outline-secondary,
+  :where(.peer):focus-visible ~ .peer-focus-visible\:outline-secondary,
+  .has-\[button\:focus-visible\]\:outline-secondary:has(button:focus-visible),
+  [data-m3-focus-ring='']:focus-visible,
+  [data-m3-focus-ring='within']:is(:focus-visible, :has(:focus-visible)),
+  [data-m3-state-layer='']:focus-visible,
+  :where(.group):focus-visible [data-m3-inset-ring='group'],
+  :where(.peer):focus-visible ~ [data-m3-inset-ring='peer'],
+  [data-m3-inset-ring='has']:has(:focus-visible)
+):not([data-m3-inset-ring='off']) {
+  outline: 2px solid var(--m3-focus-ring-color, var(--color-secondary));
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 calc(4px - var(--m3-inset-ring-border, 0px)) var(--m3-focus-ring-inner-color, var(--color-on-secondary)),
+    var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000);
+  animation: m3-focus-ring-in var(--m3-focus-ring-duration) var(--m3-focus-ring-easing) both;
+}
+@keyframes m3-focus-ring-in {
+  from {
+    outline-width: 0;
+    outline-offset: 0;
+    box-shadow: inset 0 0 0 0 var(--m3-focus-ring-inner-color, var(--color-on-secondary)),
+      var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000);
+  }
+}
+:where([data-m3-focus='inset']) [data-m3-inset-ring='off'] { outline-style: none; }
+/* The ring replaces the focus state layer (hover and press layers stay) */
+:where([data-m3-focus='inset']) :is(
+  .focus-visible\:before\:opacity-\[0\.1\]:focus-visible,
+  .enabled\:focus-visible\:before\:opacity-\[0\.1\]:enabled:focus-visible
+):not(:hover, :active)::before,
+:where([data-m3-focus='inset']) :where(.peer):focus-visible ~ .peer-focus-visible\:opacity-\[0\.1\]:not(:where(.group:hover, .group:active) *),
+:where([data-m3-focus='inset']) :where(.group):focus-visible:not(:hover, :active) .group-focus-visible\:opacity-10,
+:where([data-m3-focus='inset']) [data-m3-state-layer='']:focus-visible:not(:hover, :active) > .m3-state-layer { opacity: 0; }

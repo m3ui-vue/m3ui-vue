@@ -127,6 +127,9 @@ const alone = computed(() => !props.label && !props.description)
         class="pointer-events-none absolute inset-0 rounded-full opacity-0 transition-opacity duration-150 group-hover:opacity-[0.08] group-active:opacity-[0.1] peer-focus-visible:opacity-[0.1]"
         :class="isChecked ? checkedBgColor[color] : 'bg-on-surface'"
       />
+      <!-- The inset focus ring (createM3UI({ focusRing: 'inset' })): RadioButton.kt's focusRingShape CircleShape on the
+           40dp state layer -->
+      <span v-if="!disabled" data-m3-inset-ring="peer" class="pointer-events-none absolute inset-0 rounded-full" />
       <span
         v-if="!disabled"
         ref="rippleEl"

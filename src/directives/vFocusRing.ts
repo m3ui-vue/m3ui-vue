@@ -6,6 +6,11 @@ export interface FocusRingOptions {
   disabled?: boolean
   /** Any CSS color or token for the ring; defaults to `var(--color-secondary)`, as M3's focus indicator. */
   color?: string
+  /**
+   * The inner stroke's color in the inset focus ring (`createM3UI({ focusRing: 'inset' })`); defaults to
+   * `var(--color-on-secondary)`, as Compose. `color` is the outer stroke there.
+   */
+  innerColor?: string
   /** Draws the ring inside the element's edge instead of 2px outside it, for elements clipped by a parent. */
   inset?: boolean
   /** Also shows while an element inside it has keyboard focus (a card holding a link or a field). */
@@ -28,6 +33,8 @@ function apply(el: HTMLElement, options: FocusRingOptions) {
   el.dataset.m3FocusRing = options.disabled ? 'off' : options.within ? 'within' : ''
   if (options.color) el.style.setProperty('--m3-focus-ring-color', options.color)
   else el.style.removeProperty('--m3-focus-ring-color')
+  if (options.innerColor) el.style.setProperty('--m3-focus-ring-inner-color', options.innerColor)
+  else el.style.removeProperty('--m3-focus-ring-inner-color')
   if (options.inset) el.style.setProperty('--m3-focus-ring-offset', '-3px')
   else el.style.removeProperty('--m3-focus-ring-offset')
 }
@@ -35,7 +42,8 @@ function apply(el: HTMLElement, options: FocusRingOptions) {
 /**
  * The M3 focus indicator on any element: a 3dp ring in `secondary`, 2dp outside the element, shown on keyboard
  * focus only (`:focus-visible`), never on a click or tap. `<div v-focus-ring tabindex="0">`, `v-focus-ring="false"`,
- * `v-focus-ring="'#e91e63'"` or `v-focus-ring="{ disabled, color, inset, within }"`. It wins over an `outline-none`
+ * `v-focus-ring="'#e91e63'"` or `v-focus-ring="{ disabled, color, innerColor, inset, within }"`. Under
+ * `createM3UI({ focusRing: 'inset' })` it draws Compose's inset two-stroke ring instead (inside the element). It wins over an `outline-none`
  * class on the same element. Registered globally as `v-focus-ring` by `createM3UI()`; import `vFocusRing` to use
  * it without the plugin.
  */
@@ -55,6 +63,7 @@ export const vFocusRing: Directive<HTMLElement, FocusRingValue> = {
   beforeUnmount(el) {
     delete el.dataset.m3FocusRing
     el.style.removeProperty('--m3-focus-ring-color')
+    el.style.removeProperty('--m3-focus-ring-inner-color')
     el.style.removeProperty('--m3-focus-ring-offset')
   },
 }

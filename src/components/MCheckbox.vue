@@ -237,8 +237,12 @@ const alone = computed(() => !props.label && !slots.default && !props.descriptio
            layer it would run into the label, which starts inside that circle -->
       <span
         v-if="!isDisabled"
+        data-m3-inset-ring="off"
         class="pointer-events-none absolute inset-[11px] rounded-[2px] peer-focus-visible:outline-3 peer-focus-visible:outline-solid peer-focus-visible:outline-secondary peer-focus-visible:outline-offset-2"
       />
+      <!-- The inset focus ring (createM3UI({ focusRing: 'inset' })): Checkbox.kt's focusRingShape RoundedCornerShape(25)
+           on the 40dp state layer box -->
+      <span v-if="!isDisabled" data-m3-inset-ring="peer" class="pointer-events-none absolute inset-0 rounded-[25%]" />
 
       <span
         class="relative inline-flex h-4.5 w-4.5 items-center justify-center rounded-[2px] border-2 transition-colors"

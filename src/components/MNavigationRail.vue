@@ -500,10 +500,11 @@ useFocusTrap(() => modalEl.value, () => !!(props.modal && props.expanded))
 
       <!-- Items: top, center (taking the free space) and bottom groups. They scroll under the header when they're
            taller than the rail, as the modal panel's do: a plus, Compose's WideNavigationRail/NavigationRail lay
-           their items out in a plain column that clips. No scrollbar and no change while they fit. -my-2 py-2: room
-           for the focus ring (3px at 2px offset) of an indicator touching the top or bottom, which the scroller
-           would clip otherwise -->
-      <div data-rail-scroll class="scrollbar-none -my-2 min-h-0 flex-1 overflow-y-auto py-2">
+           their items out in a plain column that clips. No scrollbar and no change while they fit. Room for the
+           focus ring (3px at 2px offset) of an indicator touching the top or bottom, which the scroller would clip
+           otherwise: -mt-2 pt-2 at the top, pb-2 inside at the bottom. A negative bottom margin would hang 8px below
+           the rail and make a full-height rail's page scroll -->
+      <div data-rail-scroll class="scrollbar-none -mt-2 min-h-0 flex-1 overflow-y-auto pt-2 pb-2">
         <div class="m3-rail-gap flex min-h-full flex-col" :class="!wide && 'py-3'">
           <div v-for="g in groups" :key="g.key" class="m3-rail-gap flex flex-col" :class="g.cls" :data-rail-section="g.key">
             <MRailItem

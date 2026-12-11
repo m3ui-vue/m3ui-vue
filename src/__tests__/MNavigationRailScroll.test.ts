@@ -31,4 +31,13 @@ describe('MNavigationRail inline scrolling', () => {
     expect(column.classes()).toContain('min-h-full')
     expect(w.find('[data-rail-section="center"]').classes()).toContain('flex-1')
   })
+
+  // -my-2 (room for a focus ring at the edges) pushed the scroller 8px below the rail: a full-height rail made the
+  // page scroll by 8px on top of the app's own scroller. Only the top may reach out (that never adds scroll)
+  it("doesn't reach out below the rail", () => {
+    w = mount(MNavigationRail, { props: { modelValue: 0, items } })
+    const cls = w.find('[data-rail-scroll]').classes()
+    expect(cls.some((c) => /^-m[yb]-/.test(c))).toBe(false)
+    expect(cls).toEqual(expect.arrayContaining(['-mt-2', 'pt-2', 'pb-2']))
+  })
 })

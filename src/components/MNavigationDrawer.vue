@@ -74,7 +74,7 @@ const props = withDefaults(
     sections: DrawerSection[];
     /** Drawer header title (ignored if the #header slot is used) */
     title?: string;
-    /** Modal with a Teleported scrim overlay, or an inline sidebar that participates in normal layout flow */
+    /** Modal with a Teleported scrim overlay, or an inline sidebar that participates in normal layout flow (a plain rectangle with no border, like Compose's Dismissible/PermanentDrawerSheet; add a `border-e` class for a divider) */
     modal?: boolean;
     /** Compact mode (72px) showing only icons — inline variant only */
     collapsed?: boolean;
@@ -715,9 +715,8 @@ function onPanelClickCapture(e: MouseEvent) {
       class="nd-inline flex h-full shrink-0 flex-col bg-surface [--m3-content-color:var(--color-on-surface)]"
       :class="[
         rail ? 'nd-rail' : '',
-        inlineSide === 'right' ? 'border-l border-outline-variant rounded-l-lg' : 'border-r border-outline-variant rounded-r-lg',
         !modelValue
-          ? inlineSide === 'right' ? 'nd-hidden w-0 border-l-0' : 'nd-hidden w-0 border-r-0'
+          ? 'nd-hidden w-0'
           : collapsed
             ? 'nd-collapsed w-[72px]'
             : width ? '' : 'w-[22.5rem]',

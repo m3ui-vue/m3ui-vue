@@ -359,3 +359,20 @@ describe('MNavigationDrawer items (NavigationDrawerItem)', () => {
     expect(footer.closest('.nd-panel')).not.toBeNull()
   })
 })
+
+// NavigationDrawer.kt: DismissibleDrawerSheet/PermanentDrawerSheet use drawerShape = RectangleShape and no border
+describe('MNavigationDrawer inline sheet', () => {
+  it('draws a rectangle with no border, on either side', async () => {
+    wrapper = mount(MNavigationDrawer, { props: { modelValue: true, modal: false, sections } })
+    for (const side of ['start', 'end'] as const) {
+      await wrapper.setProps({ side })
+      const cls = [...wrapper.find('nav.nd-inline').classes()]
+      expect(cls.filter((c) => /^(border|rounded)/.test(c))).toEqual([])
+    }
+  })
+
+  it('still takes a border or corners passed as classes', () => {
+    wrapper = mount(MNavigationDrawer, { props: { modelValue: true, modal: false, sections }, attrs: { class: 'border-e border-outline-variant' } })
+    expect(wrapper.find('nav.nd-inline').classes()).toContain('border-e')
+  })
+})

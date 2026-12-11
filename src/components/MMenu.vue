@@ -28,6 +28,12 @@ const props = withDefaults(
      */
     align?: 'start' | 'end' | 'left' | 'right'
     /**
+     * `[x, y]` px added to the panel's position (Compose's `DropdownMenu(offset: DpOffset)`): `x` toward the
+     * reading direction's end (subtracted right to left), `y` downward, whichever side it opens on. The panel still
+     * stays inside the window
+     */
+    offset?: [number, number]
+    /**
      * How items with a `#children` slot behave.
      * `'flyout'` opens a hover-positioned side panel (desktop).
      * `'push'` replaces the panel's own content with the submenu and a
@@ -137,6 +143,8 @@ const dropStyle = ref<Record<string, string>>({})
 // window's left edge, where nothing narrows it while it's measured.
 let anchorRect: DOMRect | null = null
 const openAbove = ref(false)
+const offsetX = () => props.offset?.[0] ?? 0
+const offsetY = () => props.offset?.[1] ?? 0
 function computePos() {
   if (!triggerEl.value) return
   const rect = triggerEl.value.getBoundingClientRect()
@@ -147,7 +155,7 @@ function computePos() {
     maxHeight: `${props.maxHeight}px`,
     maxWidth: popupMaxWidth(),
     left: '0px',
-    top: `${rect.bottom + GAP}px`,
+    top: `${rect.bottom + GAP + offsetY()}px`,
   }
 }
 
@@ -159,8 +167,10 @@ function placeY(el: HTMLElement) {
   if (!anchorRect || !navBox.value) return
   const height = Math.min(navBox.value.scrollHeight, props.maxHeight)
   const [top, bottom] = safeY()
-  const below = bottom - anchorRect.bottom - GAP - POPUP_MARGIN
-  const above = anchorRect.top - top - GAP - POPUP_MARGIN
+  // Compose adds the offset to every candidate: down moves both the below and the above position down
+  const dy = offsetY()
+  const below = bottom - anchorRect.bottom - GAP - dy - POPUP_MARGIN
+  const above = anchorRect.top - top - GAP + dy - POPUP_MARGIN
   openAbove.value = height > below && (height <= above || above > below)
   const style: Record<string, string> = {
     ...dropStyle.value,
@@ -168,8 +178,8 @@ function placeY(el: HTMLElement) {
   }
   delete style.top
   delete style.bottom
-  if (openAbove.value) style.bottom = `${window.innerHeight - anchorRect.top + GAP}px` // from the window's own edge
-  else style.top = `${anchorRect.bottom + GAP}px`
+  if (openAbove.value) style.bottom = `${window.innerHeight - anchorRect.top + GAP - dy}px` // from the window's own edge
+  else style.top = `${anchorRect.bottom + GAP + dy}px`
   dropStyle.value = style
   // Now, not on the next render: the enter animation starts this frame
   el.style.top = style.top ?? ''
@@ -187,9 +197,11 @@ function placeX(el: HTMLElement) {
   // left/right are physical: in RTL they ask for the opposite logical edge
   const rtl = isRtl()
   const logical = props.align === 'left' ? (rtl ? 'end' : 'start') : props.align === 'right' ? (rtl ? 'start' : 'end') : props.align
-  const x = dropdownX(anchorRect, width, safeX(), logical, undefined, rtl)
+  // The x offset shifts the trigger-aligned candidates (added left to right, subtracted right to left, like Compose)
+  const dx = offsetX() * (rtl ? -1 : 1)
+  const x = dropdownX({ left: anchorRect.left + dx, right: anchorRect.right + dx }, width, safeX(), logical, undefined, rtl)
   const pivot = Math.min(width, Math.max(0, (anchorRect.left + anchorRect.right) / 2 - x))
-  const fromEdge = Math.abs(x - anchorRect.left) < 1 ? 'left' : Math.abs(x + width - anchorRect.right) < 1 ? 'right' : `${pivot}px`
+  const fromEdge = Math.abs(x - anchorRect.left - dx) < 1 ? 'left' : Math.abs(x + width - anchorRect.right - dx) < 1 ? 'right' : `${pivot}px`
   originX.value = fromEdge
   dropStyle.value = { ...dropStyle.value, left: `${x}px` }
   // Now, not on the next render: the enter animation starts this frame

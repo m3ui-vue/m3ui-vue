@@ -300,11 +300,11 @@ describe('MMenu vertical side', () => {
     if (desc) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', desc)
   })
 
-  async function openAt(top: number) {
+  async function openAt(top: number, props: Record<string, unknown> | null = null) {
     const wrapper = mount(
       defineComponent({
         setup: () => () =>
-          h(MMenu, null, {
+          h(MMenu, props, {
             trigger: () => h('button', { class: 'trigger' }, 'open'),
             default: () => h(MMenuItem, null, () => 'Item'),
           }),
@@ -334,6 +334,23 @@ describe('MMenu vertical side', () => {
     const { wrapper, panel } = await openAt(100)
     expect(panel.style.top).toBe('144px')
     expect(panel.style.bottom).toBe('')
+    wrapper.unmount()
+  })
+
+  // Menu.kt DropdownMenu(offset: DpOffset), MenuPosition.kt: x added in LTR (subtracted in RTL), y added to
+  // every vertical candidate
+  it('adds offset to its position, x toward the end and y downward', async () => {
+    const { wrapper, panel } = await openAt(100, { offset: [8, 12] })
+    expect(panel.style.top).toBe('156px')
+    // align end: the panel's end edge on the trigger's right (200), plus 8 (happy-dom measures it 0 wide)
+    expect(panel.style.left).toBe('208px')
+    wrapper.unmount()
+  })
+
+  it('moves an above menu down by the y offset too, like Compose', async () => {
+    const { wrapper, panel } = await openAt(488, { offset: [0, 10] })
+    // 768 - 488 + 4 - 10
+    expect(panel.style.bottom).toBe('274px')
     wrapper.unmount()
   })
 })

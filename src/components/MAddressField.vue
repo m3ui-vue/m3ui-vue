@@ -10,6 +10,8 @@
  * @event update:modelValue A place was picked, or the text changed after picking one (null)
  * @event select A place was picked
  * @event blur Focus left the field and its list
+ * @slot leading Any content in the leading icon's place, instead of `leading-icon` (Compose's `leadingIcon` composable): an
+ *   avatar, an icon button, a flag. A box at least 48dp wide where the icon sits; wider content moves the text past it
  */
 import MPortal from './_MPortal.vue'
 import { computed, nextTick, onBeforeUnmount, provide, ref, shallowRef, useId, watch, watchEffect } from 'vue'
@@ -293,6 +295,7 @@ defineExpose({
       @update:model-value="onText"
     >
       <!-- Always passed: MTextField reserves the room for #trailing only when the slot exists from the start -->
+      <template v-if="$slots.leading" #leading><slot name="leading" /></template>
       <template #trailing>
         <MSpinner v-if="loading" :size="20" class="m-2" />
         <MIconButton v-else-if="text" icon="close" :label="t.clearSearch" size="sm" :disabled="isDisabled" @click="clear" />

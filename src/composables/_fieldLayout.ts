@@ -66,6 +66,11 @@ export interface FieldLabelOptions {
   variant: FieldVariant
   /** There is a leading icon (the label starts after it) */
   leading?: boolean
+  /**
+   * The leading content is wider than its 48dp box (a `#leading` slot): the expanded label starts at
+   * `--m3-field-lead` (its measured width + 4dp, set by _MFieldShell) instead of 52dp
+   */
+  leadingWide?: boolean
   right: FieldEndInset
   /**
    * `true`/`false` when the component knows whether the label floats; `'peer'` to float it with CSS from
@@ -219,9 +224,13 @@ const PEER_CUTOUT_SLIDE_FLOATED =
   'peer-focus:-top-2.5 peer-focus:translate-y-0 peer-focus:text-label-small peer-focus:start-4 peer-focus:end-4 peer-focus:[--m3-label-cut:var(--field-bg)] ' +
   'peer-[&:not(:placeholder-shown)]:-top-2.5 peer-[&:not(:placeholder-shown)]:translate-y-0 peer-[&:not(:placeholder-shown)]:text-label-small peer-[&:not(:placeholder-shown)]:start-4 peer-[&:not(:placeholder-shown)]:end-4 peer-[&:not(:placeholder-shown)]:[--m3-label-cut:var(--field-bg)]'
 
+// After the leading content: its 48dp box + 4dp (Compose's 16dp start padding less the 12dp icon padding), or the
+// measured width of wider #leading content + 4dp
+const leadStart = (o: FieldLabelOptions) => (o.leadingWide ? 'start-[var(--m3-field-lead)]' : 'start-13')
+
 function cutoutSlideLabelClasses(o: FieldLabelOptions, align: FieldLabelAlign, expandedAlign: FieldLabelAlign): string {
   const head = 'pointer-events-none absolute transition-all duration-200'
-  const rest = [o.leading ? 'start-13' : 'start-4', o.right, 'top-1/2 -translate-y-1/2 text-body-large', LABEL_X[expandedAlign]].join(' ')
+  const rest = [o.leading ? leadStart(o) : 'start-4', o.right, 'top-1/2 -translate-y-1/2 text-body-large', LABEL_X[expandedAlign]].join(' ')
   if (o.floated === 'peer') return [head, rest, PEER_CUTOUT_SLIDE_FLOATED, PEER_LABEL_X[align], o.color].join(' ')
   return [head, o.floated ? `${CUTOUT_SLIDE_FLOATED} ${LABEL_X[align]}` : rest, o.color].join(' ')
 }
@@ -238,7 +247,7 @@ export function fieldLabelClasses(o: FieldLabelOptions): string {
   const expandedAlign = o.expandedAlign ?? 'start'
   const slides = fieldLabelSlides(o)
   if (slides && outlined) return cutoutSlideLabelClasses(o, align, expandedAlign)
-  const left = o.floated === true && outlined ? 'start-3' : o.leading ? 'start-13' : 'start-4'
+  const left = o.floated === true && outlined ? 'start-3' : o.leading ? leadStart(o) : 'start-4'
   const base = ['pointer-events-none absolute truncate transition-all duration-200', left, o.right]
   const rest = outlined ? 'top-1/2 -translate-y-1/2 text-body-large' : 'top-[53%] -translate-y-1/2 text-body-large'
   const restAlign = slides ? LABEL_X[expandedAlign] : expandedAlign === 'start' ? '' : TEXT_ALIGN[expandedAlign]

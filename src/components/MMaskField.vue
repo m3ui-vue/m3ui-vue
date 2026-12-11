@@ -7,6 +7,8 @@
  *
  * @event update:modelValue Emitted on every keystroke — powers v-model
  * @event debounced Emitted debounce ms after the user stops typing (only when debounce > 0)
+ * @slot leading Any content in the leading icon's place, instead of `leading-icon` (Compose's `leadingIcon` composable): an
+ *   avatar, an icon button, a flag. A box at least 48dp wide where the icon sits; wider content moves the text past it
  */
 import { computed, ref, useId, watch } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
@@ -266,6 +268,7 @@ defineExpose({
       />
     </template>
 
+    <template v-if="$slots.leading" #leading><slot name="leading" /></template>
     <template #trailing>
       <!-- Compose's trailing slot: a 48dp box flush with the end edge (see _fieldLayout's FIELD_TRAILING) -->
       <div v-if="showClear" :class="FIELD_TRAILING">

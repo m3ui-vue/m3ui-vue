@@ -12,6 +12,8 @@
  * @event update:modelValue The text changed
  * @event update:mentions The picked items still in the text changed
  * @event mention An item was picked: `(item, trigger)`
+ * @slot leading Any content in the leading icon's place, instead of `leading-icon` (Compose's `leadingIcon` composable): an
+ *   avatar, an icon button, a flag. A box at least 48dp wide where the icon sits; wider content moves the text past it
  */
 import MPortal from './_MPortal.vue'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch, watchEffect } from 'vue'
@@ -350,7 +352,9 @@ defineExpose({
       :required="required"
       :disabled="disabled"
       @update:model-value="onText"
-    />
+    >
+      <template v-if="$slots.leading" #leading><slot name="leading" /></template>
+    </MTextField>
   </div>
 
   <MPortal>

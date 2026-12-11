@@ -7,6 +7,8 @@
  *
  * @event update:modelValue Emitted on selection — powers v-model (`null` when the clear button empties it)
  * @event debounced Emitted debounce ms after the user stops typing the search query (only when debounce > 0)
+ * @slot leading Any content in the leading icon's place, instead of `leading-icon` (Compose's `leadingIcon` composable): an
+ *   avatar, an icon button, a flag. A box at least 48dp wide where the icon sits; wider content moves the text past it
  */
 import MPortal from './_MPortal.vue'
 import MSelectModal from './_MSelectModal.vue'
@@ -317,6 +319,7 @@ watchEffect(() => {
       />
     </template>
 
+    <template v-if="$slots.leading" #leading><slot name="leading" /></template>
     <template #trailing>
       <!-- Compose's trailing slot: 48dp boxes flush with the end edge (see _fieldLayout's FIELD_TRAILING): the
            clear button, then the arrow (ExposedDropdownMenuDefaults.TrailingIcon, 12dp from the edge) -->

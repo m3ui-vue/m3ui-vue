@@ -5,13 +5,14 @@
  * minimized), the leading icon, `prefix`/`suffix`, the placeholder's fade, the place in an `MTextFieldGroup`, and the
  * `--field-bg` the cutout label paints with. A field draws only what's its own: its input (or trigger) in the default
  * slot, given `boxClass`/`boxStyle` to put on whatever element is the box, its trailing controls in `#trailing` and
- * its messages in `#after`. The consumer's attrs (class, style, data-*) and the field's own listeners fall through
+ * its messages in `#after`. A field forwards its consumer's `#leading` slot here: any content (an avatar, an icon
+ * button) in the leading icon's place, instead of `leadingIcon`. The consumer's attrs (class, style, data-*) and the field's own listeners fall through
  * onto the root.
  *
  * With a native input as the box, the label and the affixes follow it from CSS (`floated: 'peer'`); the input must be
  * the slot's top-level element so they're its `.peer` siblings. Otherwise the field says whether its label floats.
  */
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useSlots, watch } from 'vue'
 import MIcon from './MIcon.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import {
@@ -82,6 +83,18 @@ const props = withDefaults(defineProps<{
   boxActive: 'focus',
 })
 
+// Leading content: the icon, or the consumer's #leading slot (Compose's leadingIcon takes any composable)
+const slots = useSlots()
+const hasLeading = computed(() => !!props.leadingIcon || !!slots.leading)
+// TextFieldImpl measures the leading box (48dp at least, wider if its content is) and starts the text 4dp after it
+// (the 16dp start padding less the 12dp icon padding); the expanded label sits there too. A box no wider than
+// 48dp keeps the icon's classes; a wider one moves them to `--m3-field-lead`
+const leadingEl = ref<HTMLElement | null>(null)
+const leadingW = ref(48)
+const leadingWide = computed(() => !!slots.leading && leadingW.value > 48)
+const leadInset = computed(() => (leadingWide.value ? leadingW.value + 4 : 52))
+const leadStartClass = computed(() => (leadingWide.value ? 'start-[var(--m3-field-lead)]' : 'start-13'))
+
 // Compose's TextFieldLabelPosition, resolved: Inside for a filled or tonal field, Cutout for an outlined one (a filled
 // field has no border to cut into)
 const labelPos = computed<FieldLabelPosition>(() => {
@@ -134,6 +147,10 @@ const suffixW = ref(0)
 const hasPrefix = computed(() => !props.multiline && !!props.prefix)
 const hasSuffix = computed(() => !props.multiline && !!props.suffix)
 let affixObserver: ResizeObserver | null = null
+let leadingObserver: ResizeObserver | null = null
+function measureLeading() {
+  leadingW.value = Math.max(48, leadingEl.value?.offsetWidth ?? 48)
+}
 function measureAffixes() {
   prefixW.value = prefixEl.value?.offsetWidth ?? 0
   suffixW.value = suffixEl.value?.offsetWidth ?? 0
@@ -153,10 +170,17 @@ onMounted(() => {
     for (const e of [p, x]) if (e) affixObserver?.observe(e)
     measureAffixes()
   }, { immediate: true })
+  if (typeof ResizeObserver !== 'undefined') leadingObserver = new ResizeObserver(measureLeading)
+  watch(leadingEl, (el, old) => {
+    if (old) leadingObserver?.unobserve(old)
+    if (el) leadingObserver?.observe(el)
+    measureLeading()
+  }, { immediate: true })
 })
 onBeforeUnmount(() => {
   groupObserver?.disconnect()
   affixObserver?.disconnect()
+  leadingObserver?.disconnect()
 })
 
 
@@ -172,7 +196,7 @@ const boxClass = computed(() => [
   // m3-field-anim carries the transitions whether or not the text is shifted, so switching shifts eases too
   props.floated === 'peer' ? 'm3-field-anim' : '',
   shifts.value ? 'm3-field-shift' : '',
-  props.inlinePadding ? (props.leadingIcon ? 'ps-13' : 'ps-4') : '',
+  props.inlinePadding ? (!hasLeading.value ? 'ps-4' : leadingWide.value ? 'ps-[var(--m3-field-lead)]' : 'ps-13') : '',
   props.inlinePadding ? FIELD_PADDING_END[props.rightInset] : '',
   verticalPad.value,
   fieldBoxClasses({ variant: props.variant, disabled: !!props.disabled, error: !!props.error, active: props.boxActive, tonal: props.tonal }),
@@ -185,7 +209,7 @@ const boxStyle = computed(() => {
     const bottom = groupJoin.value.bottom ? 4 : 12
     style.borderRadius = `${top}px ${top}px ${bottom}px ${bottom}px`
   }
-  if (hasPrefix.value) style.paddingInlineStart = `${(props.leadingIcon ? 52 : 16) + prefixW.value}px`
+  if (hasPrefix.value) style.paddingInlineStart = `${(hasLeading.value ? leadInset.value : 16) + prefixW.value}px`
   if (hasSuffix.value) style.paddingInlineEnd = `${FIELD_END_PX[props.rightInset] + suffixW.value}px`
   return style
 })
@@ -202,7 +226,8 @@ const placeholderClass = computed(() => {
 const labelClasses = computed(() =>
   fieldLabelClasses({
     variant: layout.value,
-    leading: !!props.leadingIcon,
+    leading: hasLeading.value,
+    leadingWide: leadingWide.value,
     right: props.rightInset,
     floated: props.labelAlwaysMinimized ? true : props.floated,
     density: props.multiline ? 'default' : props.density,
@@ -268,10 +293,26 @@ defineExpose({ root: rootEl, field: fieldBgEl, layout, labelPos })
       ref="fieldBgEl"
       class="group/field relative"
       :class="labelPos === 'cutout' ? 'mt-2' : ''"
-      :style="labelPos === 'cutout' ? { '--field-bg': resolvedFieldBg } : undefined"
+      :style="{
+        ...(labelPos === 'cutout' ? { '--field-bg': resolvedFieldBg } : {}),
+        ...(leadingWide ? { '--m3-field-lead': `${leadInset}px` } : {}),
+      }"
     >
+      <!-- #leading (TextFieldImpl: a minimumInteractiveComponentSize box at the start, its content centered in it):
+           at least 48dp wide, centered on the 24dp icon's center: up to 48dp it stands in the icon's place, wider
+           it grows from the start and the text and label move past it (measured). It takes clicks (an icon button) -->
       <div
-        v-if="leadingIcon"
+        v-if="$slots.leading"
+        data-field-leading
+        class="absolute start-0 z-1 flex h-6 min-w-12 items-center justify-center"
+        :class="[iconPos, disabled ? 'text-on-surface/38' : 'text-on-surface-variant']"
+      >
+        <div ref="leadingEl" class="flex min-h-12 min-w-12 shrink-0 items-center justify-center">
+          <slot name="leading" />
+        </div>
+      </div>
+      <div
+        v-else-if="leadingIcon"
         class="pointer-events-none absolute start-3 flex"
         :class="[iconPos, disabled ? 'text-on-surface/38' : 'text-on-surface-variant']"
       >
@@ -280,7 +321,7 @@ defineExpose({ root: rootEl, field: fieldBgEl, layout, labelPos })
 
       <slot :box-class="boxClass" :box-style="boxStyle" :placeholder-class="placeholderClass" :layout="layout" />
 
-      <span v-if="hasPrefix" ref="prefixEl" aria-hidden="true" :class="[affixClasses, leadingIcon ? 'start-13' : 'start-4']">{{ prefix }}</span>
+      <span v-if="hasPrefix" ref="prefixEl" aria-hidden="true" :class="[affixClasses, hasLeading ? leadStartClass : 'start-4']">{{ prefix }}</span>
       <span v-if="hasSuffix" ref="suffixEl" aria-hidden="true" :class="[affixClasses, rightInset]">{{ suffix }}</span>
 
       <label v-if="!labelAbove" :id="labelId" :for="inputId" :class="labelClasses">

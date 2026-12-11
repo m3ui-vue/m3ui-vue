@@ -8,6 +8,8 @@
  * @event update:modelValue Emitted on every change — typing, stepper clicks, or arrow keys — powers v-model
  * @event debounced Emitted debounce ms after the user stops typing (only when debounce > 0). Stepper
  *   clicks/arrow keys still emit instantly
+ * @slot leading Any content in the leading icon's place, instead of `leading-icon` (Compose's `leadingIcon` composable): an
+ *   avatar, an icon button, a flag. A box at least 48dp wide where the icon sits; wider content moves the text past it
  */
 import { computed, ref, useId } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
@@ -249,6 +251,7 @@ defineExpose({
       />
     </template>
 
+    <template v-if="$slots.leading" #leading><slot name="leading" /></template>
     <template #trailing>
       <!-- Not M3: two 32px icon buttons in Compose's trailing slot, each in its 48px minimum interactive box, flush
            with the end edge and centered on the 56px box; the text stops 4px before them (end-25) -->

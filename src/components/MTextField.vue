@@ -13,6 +13,8 @@
  * @event blur Emitted when the field loses focus (wire vee-validate's `handleBlur` / Vuelidate's `$touch` here)
  * @event focus Emitted when the field gains focus
  * @event update:passwordVisible Emitted when the reveal toggle shows or hides the password (v-model:password-visible)
+ * @slot leading Any content in the leading icon's place, instead of `leading-icon` (Compose's `leadingIcon` composable): an
+ *   avatar, an icon button, a flag. A box at least 48dp wide where the icon sits; wider content moves the text past it
  */
 import { computed, nextTick, onUnmounted, ref, useId, useSlots, watch } from "vue";
 import MIcon from "./MIcon.vue";
@@ -368,6 +370,7 @@ defineExpose({
 
     <!-- Compose's trailing slot: a box of at least 48dp flush with the end edge, its content centered
          (TextFieldLayout + minimumInteractiveComponentSize); the text stops 4dp before it (end-13) -->
+    <template v-if="$slots.leading" #leading><slot name="leading" /></template>
     <template #trailing>
       <div v-if="$slots.trailing" :class="FIELD_TRAILING">
         <div :class="FIELD_SLOT_BOX"><slot name="trailing" /></div>

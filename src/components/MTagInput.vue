@@ -7,6 +7,8 @@
  *
  * @event update:modelValue Emitted whenever a tag is added or removed — powers v-model
  * @event debounced Emitted debounce ms after the tag list stops changing (only when debounce > 0)
+ * @slot leading Any content in the leading icon's place, instead of `leading-icon` (Compose's `leadingIcon` composable): an
+ *   avatar, an icon button, a flag. A box at least 48dp wide where the icon sits; wider content moves the text past it
  */
 import { computed, ref, useId, watchEffect } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
@@ -315,6 +317,7 @@ watchEffect(() => {
       </div>
     </template>
 
+    <template v-if="$slots.leading" #leading><slot name="leading" /></template>
     <template #trailing>
       <!-- Compose's trailing slot: a 48dp box flush with the end edge, on the first row (see _fieldLayout) -->
       <div v-if="clearable && hasValue && !isDisabled" :class="FIELD_TRAILING_TOP">

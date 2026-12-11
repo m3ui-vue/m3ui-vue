@@ -7,6 +7,8 @@
  *
  * @slot no-results Custom content shown in the dropdown when no options match the search query
  * @event update:modelValue Emitted with the new array of selected values.
+ * @slot leading Any content in the leading icon's place, instead of `leading-icon` (Compose's `leadingIcon` composable): an
+ *   avatar, an icon button, a flag. A box at least 48dp wide where the icon sits; wider content moves the text past it
  */
 import MPortal from './_MPortal.vue'
 import MSelectModal from './_MSelectModal.vue'
@@ -269,6 +271,7 @@ watchEffect(() => {
       </div>
     </template>
 
+    <template v-if="$slots.leading" #leading><slot name="leading" /></template>
     <template #trailing>
       <!-- Compose's trailing slot: 48dp boxes flush with the end edge (see _fieldLayout's FIELD_TRAILING): the
            clear button, then the arrow (ExposedDropdownMenuDefaults.TrailingIcon, 12dp from the edge) -->

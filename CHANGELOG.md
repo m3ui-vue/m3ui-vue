@@ -176,6 +176,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **MLoadingIndicator: the default shapes are the real MaterialShapes polygons (loaded on first use), as LoadingIndicatorDefaults**
 - **MSlider: Page Up/Down move by a tenth of the steps (1–10), as Compose's slideOnKeyEvents**
 - **MListDetail / MSupportingPane: from 1200px the `#extra` pane is always shown (calculateThreePaneScaffoldValue); the resize handle sits between whichever two panes are shown, and there is none with three**
+- **Date pickers: arrow keys move between days and cross into the neighbouring month (Compose's dayOnKeyEvent); docked MDatePicker / MDateRangePicker panels have 16px corners and 12px side padding (DatePickerDocked); the month title row is 56px; the single-date picker loses the 8px above and below the month**
 
 ### Fixed
 - MFab: a large extended FAB that started collapsed kept its collapsed start padding after expanding, and in right-to-left the padding animated on the wrong side

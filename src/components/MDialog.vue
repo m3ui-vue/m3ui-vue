@@ -46,6 +46,17 @@ const props = withDefaults(
     maxHeight?: string
     /** Prevent closing by clicking the scrim, pressing Escape, or the X button */
     persistent?: boolean
+    /**
+     * Clicking the scrim closes the dialog (Compose's `DialogProperties.dismissOnClickOutside`). `persistent` turns
+     * it off too
+     */
+    dismissOnScrim?: boolean
+    /**
+     * Escape (or a back gesture wired to the library's escape stack) closes the dialog (Compose's
+     * `DialogProperties.dismissOnBackPress`). Off, the dialog still takes the key and stays. `persistent` turns it
+     * off too
+     */
+    dismissOnEscape?: boolean
     /** Full-screen variant — slides up from the bottom, covers the entire viewport */
     fullscreen?: boolean
     /** Aria label for the close (X) button — falls back to the locale string when omitted */
@@ -99,6 +110,8 @@ const props = withDefaults(
     // reached under the status bar
     maxHeight: 'max-h-[min(90vh,calc(100dvh-2rem-var(--m3-safe-top)-var(--m3-safe-bottom)))]',
     persistent: false,
+    dismissOnScrim: true,
+    dismissOnEscape: true,
     fullscreen: false,
     closable: true,
     bare: false,
@@ -137,6 +150,13 @@ function close() {
   if (props.persistent) return
   emit('update:modelValue', false)
 }
+// DialogProperties: dismissOnClickOutside and dismissOnBackPress, each on its own
+function onScrim() {
+  if (props.dismissOnScrim) close()
+}
+function onEscape() {
+  if (props.dismissOnEscape) close()
+}
 
 
 // M3's dialog anatomy lists optional dividers around scrolling content. Compose's AlertDialog.kt draws none; this
@@ -169,7 +189,7 @@ const fsHeaderScrolled = computed(() => props.dividers === 'auto' && scrolledFro
 
 useScrollLock(() => props.modelValue)
 // Escape closes the dialog on top only, when several are stacked
-useEscapeStack(() => props.modelValue, close)
+useEscapeStack(() => props.modelValue, onEscape)
 const layer = useModalLayer(() => props.modelValue)
 
 const titleId = `m3-dialog-${useId()}`
@@ -224,7 +244,7 @@ onUnmounted(() => {
         class="fixed inset-0 flex items-center justify-center bg-scrim/32"
         :style="{ zIndex: layer }" @wheel="containWheel"
         :class="safeArea ? 'pt-[calc(1rem+var(--m3-safe-top))] pb-[calc(1rem+var(--m3-safe-bottom))] ps-[calc(1rem+var(--m3-safe-start))] pe-[calc(1rem+var(--m3-safe-end))]' : 'p-4'"
-        @click.self="close"
+        @click.self="onScrim"
       >
         <div
           ref="surfaceEl"

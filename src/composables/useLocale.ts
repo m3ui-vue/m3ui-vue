@@ -1061,6 +1061,20 @@ export interface M3Locale {
   diceResult: string
   /** Dice's accessible name, `{values}` */
   diceShowing: string
+  /** Health bar's default accessible name */
+  healthBarLabel: string
+  /** Health bar value: `{value}`, `{max}` */
+  healthBarValue: string
+  /** Health bar value with a shield: `{value}`, `{max}`, `{shield}` */
+  healthBarValueShield: string
+  /** Experience bar's accessible name */
+  xpBarLabel: string
+  /** Experience bar level: `{level}` */
+  xpBarLevel: string
+  /** Experience bar progress: `{xp}`, `{max}` */
+  xpBarProgress: string
+  /** Announced on a level up: `{level}` */
+  xpBarLevelUp: string
   coinFlip: string
   coinFlipping: string
   coinHeads: string
@@ -2056,6 +2070,13 @@ export const defaultLocale: M3Locale = {
   diceRolling: 'Rolling…',
   diceResult: 'Rolled {values} (total {total})',
   diceShowing: 'Dice showing {values}',
+  healthBarLabel: 'Health',
+  healthBarValue: '{value} of {max}',
+  healthBarValueShield: '{value} of {max}, shield {shield}',
+  xpBarLabel: 'Experience',
+  xpBarLevel: 'Level {level}',
+  xpBarProgress: '{xp} / {max} XP',
+  xpBarLevelUp: 'Level up! Level {level}',
   coinFlip: 'Flip the coin',
   coinFlipping: 'Flipping…',
   coinHeads: 'Heads',

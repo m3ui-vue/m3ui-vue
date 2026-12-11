@@ -1,10 +1,14 @@
 <script setup lang="ts">
 /**
  * A button split into a main action and a dropdown toggle — click the main part for the primary action, the
- * arrow for alternatives.
+ * arrow for alternatives. With `trailing-action` the trailing button is a plain action of its own instead
+ * (Compose's `TrailingButton(onClick)`), with no menu.
  *
  * @slot menu Custom dropdown content. Used instead of items. Call close() to dismiss.
+ * @slot leading The leading button's content instead of `icon` and `label` (Compose's `LeadingButton { ... }`)
+ * @slot trailing The trailing button's content instead of the arrow: `{ open }`. Still centered optically
  * @event click Emitted when the main (left) button is clicked
+ * @event trailing-click Emitted when the trailing button is clicked (with `trailing-action`, its only effect)
  */
 import MPortal from './_MPortal.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -27,8 +31,8 @@ const locale = useLocale()
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<{
-  /** Main button label */
-  label: string
+  /** Main button label (or its content in the `#leading` slot) */
+  label?: string
   /** Main button icon */
   icon?: string
   /** Visual style */
@@ -43,6 +47,15 @@ const props = withDefaults(defineProps<{
   items?: SplitButtonItem[]
   /** Any CSS color for the press ripple; defaults to the button's content color */
   rippleColor?: string
+  /**
+   * The trailing button is a plain action (Compose's `TrailingButton(onClick)`): it emits `trailing-click` and
+   * opens no menu, so it's never checked. Give it a `trailing-label`
+   */
+  trailingAction?: boolean
+  /** The trailing button's icon: the dropdown arrow by default (it turns over while the menu is open) */
+  trailingIcon?: string
+  /** The trailing button's accessible name; the locale's "Menu" by default */
+  trailingLabel?: string
 }>(), {
   variant: 'tonal',
   color: 'primary',
@@ -50,7 +63,7 @@ const props = withDefaults(defineProps<{
   disabled: false,
 })
 
-const emit = defineEmits<{ click: [MouseEvent] }>()
+const emit = defineEmits<{ click: [MouseEvent]; 'trailing-click': [MouseEvent] }>()
 
 const open = ref(false)
 const containerEl = ref<HTMLElement>()
@@ -97,11 +110,11 @@ const containerClasses = computed(() => {
 // the open trailing button's circle (TrailingInnerSelectedCornerCornerSizePercent = 50).
 const sizeConfig = computed(() => {
   const map = {
-    xs: { h: 'h-8', w: 'w-12', px: 'ps-3 pe-2.5', gap: 'gap-1', text: 'text-label-large', icon: 20, arrow: 22, r: 16, ri: 4, rp: 8 },
-    sm: { h: 'h-10', w: 'w-12', px: 'ps-4 pe-3', gap: 'gap-2', text: 'text-label-large', icon: 20, arrow: 22, r: 20, ri: 4, rp: 12 },
-    md: { h: 'h-14', w: 'w-14', px: 'px-6', gap: 'gap-2', text: 'text-title-medium', icon: 24, arrow: 26, r: 28, ri: 4, rp: 12 },
-    lg: { h: 'h-24', w: 'w-24', px: 'px-12', gap: 'gap-3', text: 'text-headline-small', icon: 32, arrow: 38, r: 48, ri: 8, rp: 20 },
-    xl: { h: 'h-[136px]', w: 'w-[136px]', px: 'px-16', gap: 'gap-4', text: 'text-headline-large', icon: 40, arrow: 50, r: 68, ri: 12, rp: 20 },
+    xs: { h: 'h-8', w: 'min-w-12', px: 'ps-3 pe-2.5', gap: 'gap-1', text: 'text-label-large', icon: 20, arrow: 22, r: 16, ri: 4, rp: 8 },
+    sm: { h: 'h-10', w: 'min-w-12', px: 'ps-4 pe-3', gap: 'gap-2', text: 'text-label-large', icon: 20, arrow: 22, r: 20, ri: 4, rp: 12 },
+    md: { h: 'h-14', w: 'min-w-14', px: 'px-6', gap: 'gap-2', text: 'text-title-medium', icon: 24, arrow: 26, r: 28, ri: 4, rp: 12 },
+    lg: { h: 'h-24', w: 'min-w-24', px: 'px-12', gap: 'gap-3', text: 'text-headline-small', icon: 32, arrow: 38, r: 48, ri: 8, rp: 20 },
+    xl: { h: 'h-[136px]', w: 'min-w-[136px]', px: 'px-16', gap: 'gap-4', text: 'text-headline-large', icon: 40, arrow: 50, r: 68, ri: 12, rp: 20 },
   }
   return map[props.size] ?? map.sm
 })
@@ -179,6 +192,17 @@ const trailingTarget = () => {
   const s = sizeConfig.value
   return [trailingPressed.value ? s.rp : open.value ? s.r : trailingHovered.value ? s.rp : s.ri]
 }
+// Optical centering (TrailingButton's Modifier.horizontalCenterOptically, AnimatedShape.kt's offset()): the content
+// moves by 0.11 × (average start corner − average end corner), each corner capped at half the height, rounded to
+// whole px and placed relative to the direction. The trailing button's start corners are the inner ones, so the
+// arrow moves toward the flatter inner side, less as they open, and sits in the middle of the open circle. Written
+// with the `translate` property (the arrow's own transform turns it over), every frame with the corners.
+const trailingContentEl = ref<HTMLElement>()
+const CENTER_OPTICALLY = 0.11
+function opticalOffset(inner: number, outer: number, height: number) {
+  const cap = (v: number) => Math.min(Math.max(v, 0), height / 2)
+  return Math.round(CENTER_OPTICALLY * (cap(inner) - cap(outer)))
+}
 const trailingSpring = useSpring(
   trailingTarget,
   (v) => {
@@ -186,7 +210,10 @@ const trailingSpring = useSpring(
     if (!el) return
     if (cssMorph) el.dataset.morph = ''
     else delete el.dataset.morph
-    setCorners(el, 'end', sizeConfig.value.r, v[0]!)
+    const { r } = sizeConfig.value
+    setCorners(el, 'end', r, v[0]!)
+    const off = opticalOffset(v[0]!, r, r * 2)
+    trailingContentEl.value?.style.setProperty('translate', `calc(${off}px * var(--m3-dir, 1)) 0`)
   },
   DEFAULT_EFFECTS,
 )
@@ -242,6 +269,12 @@ function placeMenu(el: Element) {
   menuStyle.value = { ...menuStyle.value, left: `${left}px`, top: `${top}px` }
   menu.style.left = `${left}px`
   menu.style.top = `${top}px`
+}
+
+function onTrailingClick(e: MouseEvent) {
+  if (props.disabled) return
+  emit('trailing-click', e)
+  if (!props.trailingAction) toggleMenu()
 }
 
 function toggleMenu() {
@@ -312,14 +345,18 @@ onUnmounted(() => {
       @keyup="keyPress($event, pressLeading, false)"
       @blur="pressLeading(false)"
     >
-      <MIcon v-if="icon" :name="icon" :size="sizeConfig.icon" />
-      {{ label }}
+      <slot name="leading">
+        <MIcon v-if="icon" :name="icon" :size="sizeConfig.icon" />
+        {{ label }}
+      </slot>
     </button>
 
     <!-- Toggle -->
     <button
       ref="trailingEl"
-      :aria-label="locale.menu" aria-haspopup="menu" :aria-expanded="open"
+      :aria-label="trailingLabel ?? locale.menu"
+      :aria-haspopup="trailingAction ? undefined : 'menu'"
+      :aria-expanded="trailingAction ? undefined : open"
       type="button"
       class="toggle-btn relative flex cursor-pointer items-center justify-center overflow-hidden"
       :class="[
@@ -329,7 +366,7 @@ onUnmounted(() => {
       ]"
       :disabled="disabled"
       v-ripple="rippleColor"
-      @click="toggleMenu"
+      @click="onTrailingClick"
       @pointerdown="pressTrailing(true)"
       @pointerup="pressTrailing(false)"
       @pointercancel="pressTrailing(false)"
@@ -347,12 +384,16 @@ onUnmounted(() => {
         aria-hidden="true"
         class="pointer-events-none absolute inset-0 rounded-[inherit] bg-current opacity-10"
       />
-      <MIcon
-        name="arrow_drop_down"
-        :size="sizeConfig.arrow"
-        class="transition-transform duration-200"
-        :class="open ? 'rotate-180' : ''"
-      />
+      <span ref="trailingContentEl" data-optical class="trailing-content relative flex items-center justify-center">
+        <slot name="trailing" :open="open">
+          <MIcon
+            :name="trailingIcon ?? 'arrow_drop_down'"
+            :size="sizeConfig.arrow"
+            class="transition-transform duration-200"
+            :class="open ? 'rotate-180' : ''"
+          />
+        </slot>
+      </span>
     </button>
   </div>
 
@@ -413,5 +454,9 @@ onUnmounted(() => {
 }
 .toggle-btn[data-morph] {
   transition: border-radius 250ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+/* The optical offset follows the corners: eased with them through the open/close morph, frame by frame otherwise */
+.toggle-btn[data-morph] .trailing-content {
+  transition: translate 250ms ease;
 }
 </style>

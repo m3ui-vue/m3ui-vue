@@ -160,3 +160,54 @@ describe('MSplitButton tokens', () => {
     expect(leading.className).not.toMatch(/hover:bg-|brightness/)
   })
 })
+
+// SplitButton.kt TrailingButton: Modifier.horizontalCenterOptically(shape); AnimatedShape.kt offset() =
+// 0.11 × (avg start corners − avg end corners), corners capped at height/2, rounded, placed relative to direction.
+describe('MSplitButton trailing button (Compose TrailingButton)', () => {
+  const optical = (el: HTMLElement) => (el.querySelector('[data-optical]') as HTMLElement | null)?.style.getPropertyValue('translate')
+
+  it('centers its content optically, toward the flatter inner side, and not at all as a circle', async () => {
+    document.documentElement.dataset.m3Motion = 'reduce'
+    // sm: inner 4, outer 20 → 0.11 × (4 − 20) = −1.76 → −2
+    let { trailing } = make()
+    expect(optical(trailing)).toBe('calc(-2px * var(--m3-dir, 1)) 0')
+    // Hovered: inner 12 → 0.11 × (12 − 20) = −0.88 → −1
+    pointer(trailing, 'pointerenter')
+    await nextTick()
+    expect(optical(trailing)).toBe('calc(-1px * var(--m3-dir, 1)) 0')
+    pointer(trailing, 'pointerleave')
+    await nextTick()
+    trailing.click()
+    await nextTick()
+    // Open: a circle, symmetric
+    expect(optical(trailing)).toBe('calc(0px * var(--m3-dir, 1)) 0')
+    wrapper!.unmount()
+    // xl: inner 12, outer 68 → 0.11 × (12 − 68) = −6.16 → −6
+    ;({ trailing } = make({ size: 'xl' }))
+    expect(optical(trailing)).toBe('calc(-6px * var(--m3-dir, 1)) 0')
+  })
+
+  it('trailing-action: a plain action button, no menu and never checked (TrailingButton(onClick))', async () => {
+    const { trailing } = make({ trailingAction: true, trailingIcon: 'expand_more', trailingLabel: 'More options' })
+    expect(trailing.getAttribute('aria-haspopup')).toBeNull()
+    expect(trailing.getAttribute('aria-expanded')).toBeNull()
+    expect(trailing.getAttribute('aria-label')).toBe('More options')
+    expect(trailing.textContent).toContain('expand_more')
+    trailing.click()
+    await nextTick()
+    expect(wrapper!.emitted('trailing-click')).toHaveLength(1)
+    expect(trailing.querySelector('[data-checked-layer]')).toBeNull()
+    expect(document.body.textContent).not.toContain('Save as')
+  })
+
+  it('takes any leading and trailing content (SplitButtonLayout)', async () => {
+    wrapper = mount(MSplitButton, {
+      slots: { leading: '<img class="avatar" alt="">Send to Ana', trailing: '<span class="custom-trailing">{{ params.open }}</span>' },
+      attachTo: document.body,
+    })
+    const [leading, trailing] = wrapper.findAll('button')
+    expect(leading!.find('.avatar').exists()).toBe(true)
+    expect(leading!.text()).toBe('Send to Ana')
+    expect(trailing!.find('.custom-trailing').text()).toBe('false')
+  })
+})

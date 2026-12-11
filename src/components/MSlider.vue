@@ -18,7 +18,7 @@
  *   startPercent, endPercent, vertical, dragging, disabled }` (`percent` = where the thumb is, 0–100;
  *   `startPercent`/`endPercent` = the active piece's ends).
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useAttrs, useId } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
@@ -132,6 +132,22 @@ const validation = useFieldValidation({
 /** Its own `disabled` or its MForm's */
 const isDisabled = validation.disabled
 const { hasError, message: errorMessage, messageId } = validation
+
+// The accessible name goes on the element with the slider role (the group of a range), not the root: a consumer's
+// aria-label / aria-labelledby moves there, and `label` names it through aria-labelledby. A consumer's aria-label
+// wins over `label` (aria-labelledby would override it otherwise)
+defineOptions({ inheritAttrs: false })
+const attrs = useAttrs()
+const labelId = `${useId()}-label`
+const rootAttrs = computed(() => {
+  const { 'aria-label': _l, 'aria-labelledby': _lb, ...rest } = attrs
+  return rest
+})
+const nameAttrs = computed(() => {
+  const ariaLabel = attrs['aria-label'] as string | undefined
+  const labelledBy = (attrs['aria-labelledby'] as string | undefined) ?? (props.label && !ariaLabel ? labelId : undefined)
+  return { 'aria-label': ariaLabel, 'aria-labelledby': labelledBy }
+})
 const onFocusOut = useFocusLeave(() => rootEl.value, () => {
   validation.onBlur()
   emit('blur')
@@ -830,9 +846,9 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="rootEl" class="flex select-none" :class="isVertical ? 'h-full flex-col items-center' : 'flex-col gap-1'" @focusout="onFocusOut">
+  <div ref="rootEl" v-bind="rootAttrs" class="flex select-none" :class="isVertical ? 'h-full flex-col items-center' : 'flex-col gap-1'" @focusout="onFocusOut">
     <div v-if="label || showValue" class="flex items-center justify-between">
-      <span v-if="label" class="text-label-large" :class="hasError ? 'text-error' : 'text-on-surface'">{{ label }}<span v-if="required" class="text-error">&nbsp;*</span></span>
+      <span v-if="label" :id="labelId" class="text-label-large" :class="hasError ? 'text-error' : 'text-on-surface'">{{ label }}<span v-if="required" class="text-error">&nbsp;*</span></span>
       <span v-if="showValue" class="tabular-nums text-label-large text-on-surface-variant">{{ displayValue }}</span>
     </div>
 
@@ -842,7 +858,7 @@ defineExpose({
         ref="trackEl"
         :role="isRange ? 'group' : 'slider'"
         :tabindex="isRange ? undefined : isDisabled ? -1 : 0"
-        :aria-label="isRange ? label : undefined"
+        v-bind="nameAttrs"
         :aria-valuenow="isRange ? undefined : (modelValue as number)"
         :aria-valuemin="isRange ? undefined : min"
         :aria-valuemax="isRange ? undefined : max"

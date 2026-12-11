@@ -19,10 +19,7 @@ import { useLocale, formatMessage } from '../composables/useLocale'
 import type { FloorArea, FloorDecor, FloorTable, FloorWall } from './MFloorPlan.vue'
 import MButton from './MButton.vue'
 import MIcon from './MIcon.vue'
-import MNumberField from './MNumberField.vue'
-import MSegmentedButton from './MSegmentedButton.vue'
-import MSlider from './MSlider.vue'
-import MTextField from './MTextField.vue'
+import MPropertyGrid, { type PropertyField } from './MPropertyGrid.vue'
 import { TOUCH_TARGET } from '../composables/_touchTarget'
 
 const props = withDefaults(defineProps<{
@@ -75,6 +72,82 @@ const kept = (v: number | null) => (v === null ? null : unit.value ? v * unit.va
 const sizeLabel = (l: string) => (unit.value ? `${l} (${unit.value.unit})` : l)
 const sizeStep = computed(() => (unit.value ? 10 ** -(unit.value.decimals ?? 2) : 1))
 const sizeMin = (v: number) => (unit.value ? v / unit.value.per : v)
+
+// ── The fields, drawn by MPropertyGrid: per kind a schema and a model read off the picked item; each edit maps back
+// to one ctx.update (one undo step) ──
+type Model = Record<string, unknown>
+const num = (v: unknown) => (typeof v === 'number' ? v : null)
+const sizeField = (key: 'width' | 'height', min: number): PropertyField =>
+  ({ key, label: sizeLabel(key === 'width' ? locale.floorWidth : locale.floorHeight), type: 'number', min: sizeMin(min), step: sizeStep.value })
+const angleField = (): PropertyField => ({ key: 'rotation', label: locale.floorAngle, type: 'slider', min: 0, max: 345, step: 15, unit: '°' })
+
+const tableSchema = computed<PropertyField[]>(() => [
+  { key: 'label', label: locale.floorLabel, type: 'text' },
+  { key: 'seats', label: locale.floorSeatsField, type: 'number', min: 0, max: 40 },
+  { key: 'shape', label: locale.floorShape, type: 'segmented', options: [{ value: 'round', label: locale.floorRound }, { value: 'square', label: locale.floorSquare }, { value: 'rect', label: locale.floorLong }] },
+  sizeField('width', 20),
+  sizeField('height', 20),
+  angleField(),
+])
+const tableModel = computed<Model>(() => {
+  const t = table.value
+  if (!t || !ctx.value) return {}
+  const size = ctx.value.tableSize(t)
+  return { label: t.label, seats: t.seats ?? 0, shape: t.shape ?? 'square', width: shown(size.w), height: shown(size.h), rotation: t.rotation ?? 0 }
+})
+function onTable(path: string, v: unknown) {
+  const size = ctx.value!.tableSize(table.value!)
+  // A new seat count or shape goes back to that table's own size; a size sets both sides, so the other stays put
+  if (path === 'label') upTable({ label: String(v ?? '') })
+  else if (path === 'seats') upTable({ seats: num(v) ?? 0, width: undefined, height: undefined })
+  else if (path === 'shape') upTable({ shape: v as FloorTable['shape'], width: undefined, height: undefined })
+  else if (path === 'width') upTable({ width: kept(num(v)) ?? undefined, height: num(v) === null ? undefined : size.h })
+  else if (path === 'height') upTable({ height: kept(num(v)) ?? undefined, width: num(v) === null ? undefined : size.w })
+  else if (path === 'rotation') upTable({ rotation: v as number })
+}
+
+const areaSchema = computed<PropertyField[]>(() => [
+  { key: 'label', label: locale.floorLabel, type: 'text' },
+  { key: 'color', label: locale.floorColor, type: 'custom' },
+  // A zone of any shape is sized by its corners
+  { ...sizeField('width', 10), hidden: !!area.value?.points },
+  { ...sizeField('height', 10), hidden: !!area.value?.points },
+])
+const areaModel = computed<Model>(() => {
+  const a = area.value
+  return a ? { label: a.label ?? '', color: a.color ?? 'secondary', width: shown(a.width), height: shown(a.height) } : {}
+})
+function onArea(path: string, v: unknown) {
+  const a = area.value!
+  if (path === 'label') upArea({ label: String(v ?? '') })
+  else if (path === 'color') upArea({ color: v as string })
+  else if (path === 'width') upArea({ width: kept(num(v)) ?? a.width })
+  else if (path === 'height') upArea({ height: kept(num(v)) ?? a.height })
+}
+
+const wallSchema = computed<PropertyField[]>(() => [{ key: 'thickness', label: locale.floorThickness, type: 'slider', min: 2, max: 30, step: 1 }])
+const wallModel = computed<Model>(() => (wall.value ? { thickness: wall.value.thickness ?? 8 } : {}))
+function onWall(path: string, v: unknown) {
+  if (path === 'thickness') upWall({ thickness: v as number })
+}
+
+const decorSchema = computed<PropertyField[]>(() => [
+  { key: 'label', label: locale.floorLabel, type: 'text' },
+  sizeField('width', 4),
+  sizeField('height', 4),
+  angleField(),
+])
+const decorModel = computed<Model>(() => {
+  const d = item.value
+  if (!d) return {}
+  return { label: d.label ?? '', width: shown(d.width ?? kind.value?.width ?? 40), height: shown(d.height ?? kind.value?.height ?? 40), rotation: d.rotation ?? 0 }
+})
+function onDecor(path: string, v: unknown) {
+  if (path === 'label') upDecor({ label: String(v ?? '') || undefined })
+  else if (path === 'width') upDecor({ width: kept(num(v)) ?? undefined })
+  else if (path === 'height') upDecor({ height: kept(num(v)) ?? undefined })
+  else if (path === 'rotation') upDecor({ rotation: v as number })
+}
 </script>
 
 <template>
@@ -82,21 +155,7 @@ const sizeMin = (v: number) => (unit.value ? v / unit.value.per : v)
     <!-- A table -->
     <template v-if="table">
       <div class="flex items-center gap-2 text-title-small"><MIcon name="table_restaurant" :size="18" />{{ formatMessage(locale.floorTableN, { label: table.label }, locale.lang) }}</div>
-      <div class="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
-        <MTextField :model-value="table.label" :label="locale.floorLabel" variant="outlined" @update:model-value="upTable({ label: String($event) })" />
-        <MNumberField :model-value="table.seats ?? 0" :label="locale.floorSeatsField" variant="outlined" :min="0" :max="40" @update:model-value="upTable({ seats: $event ?? 0, width: undefined, height: undefined })" />
-      </div>
-      <MSegmentedButton
-        :model-value="table.shape ?? 'square'"
-        :options="[{ value: 'round', label: locale.floorRound }, { value: 'square', label: locale.floorSquare }, { value: 'rect', label: locale.floorLong }]"
-        density="compact"
-        @update:model-value="upTable({ shape: $event as FloorTable['shape'], width: undefined, height: undefined })"
-      />
-      <div class="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
-        <MNumberField :model-value="shown(ctx.tableSize(table).w)" :label="sizeLabel(locale.floorWidth)" variant="outlined" :min="sizeMin(20)" :step="sizeStep" @update:model-value="upTable({ width: kept($event) ?? undefined, height: $event === null ? undefined : ctx.tableSize(table).h })" />
-        <MNumberField :model-value="shown(ctx.tableSize(table).h)" :label="sizeLabel(locale.floorHeight)" variant="outlined" :min="sizeMin(20)" :step="sizeStep" @update:model-value="upTable({ height: kept($event) ?? undefined, width: $event === null ? undefined : ctx.tableSize(table).w })" />
-      </div>
-      <MSlider :model-value="table.rotation ?? 0" :min="0" :max="345" :step="15" :label="locale.floorAngle" @update:model-value="upTable({ rotation: $event as number })" show-value />
+      <MPropertyGrid :schema="tableSchema" :model-value="tableModel" layout="stacked" @change="onTable" />
       <slot name="table" :table="table" :update="upTable" />
       <div class="flex flex-wrap gap-2">
         <MButton variant="tonal" :icon="table.locked ? 'lock' : 'lock_open'" :aria-pressed="!!table.locked" @click="upTable({ locked: !table.locked || undefined })">{{ locale.floorLocked }}</MButton>
@@ -120,30 +179,25 @@ const sizeMin = (v: number) => (unit.value ? v / unit.value.per : v)
     <!-- A zone -->
     <template v-else-if="area">
       <div class="flex items-center gap-2 text-title-small"><MIcon name="crop_square" :size="18" />{{ locale.floorZone }}</div>
-      <MTextField :model-value="area.label ?? ''" :label="locale.floorLabel" variant="outlined" @update:model-value="upArea({ label: String($event) })" />
-      <div>
-        <div class="mb-1 text-label-medium text-on-surface-variant">{{ locale.floorColor }}</div>
-        <!-- With a finger, each swatch takes a 48px touch, and they spread out so those don't overlap -->
-        <div class="flex flex-wrap gap-2 pointer-coarse:gap-4">
-          <button
-            v-for="c in zoneColors"
-            :key="c"
-            type="button"
-            class="relative size-8 rounded-full border border-outline-variant outline-offset-2"
-            :class="[TOUCH_TARGET, (area.color ?? 'secondary') === c ? 'outline-2 outline-primary' : 'outline-2 outline-transparent']"
-            :style="{ background: swatch(c) }"
-            :aria-label="`${locale.floorColor} ${c}`"
-            :aria-pressed="(area.color ?? 'secondary') === c"
-            @click="upArea({ color: c })"
-          />
-        </div>
-      </div>
-      <!-- A zone of any shape is sized by its corners -->
-      <div v-if="!area.points" class="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
-        <MNumberField :model-value="shown(area.width)" :label="sizeLabel(locale.floorWidth)" variant="outlined" :min="sizeMin(10)" :step="sizeStep" @update:model-value="upArea({ width: kept($event) ?? area.width })" />
-        <MNumberField :model-value="shown(area.height)" :label="sizeLabel(locale.floorHeight)" variant="outlined" :min="sizeMin(10)" :step="sizeStep" @update:model-value="upArea({ height: kept($event) ?? area.height })" />
-      </div>
-      <p v-else class="text-body-small text-on-surface-variant">{{ locale.floorShapeHint }}</p>
+      <MPropertyGrid :schema="areaSchema" :model-value="areaModel" layout="stacked" @change="onArea">
+        <template #field-color="{ labelId }">
+          <!-- With a finger, each swatch takes a 48px touch, and they spread out so those don't overlap -->
+          <div class="flex flex-wrap gap-2 pointer-coarse:gap-4" role="group" :aria-labelledby="labelId">
+            <button
+              v-for="c in zoneColors"
+              :key="c"
+              type="button"
+              class="relative size-8 rounded-full border border-outline-variant outline-offset-2"
+              :class="[TOUCH_TARGET, (area.color ?? 'secondary') === c ? 'outline-2 outline-primary' : 'outline-2 outline-transparent']"
+              :style="{ background: swatch(c) }"
+              :aria-label="`${locale.floorColor} ${c}`"
+              :aria-pressed="(area.color ?? 'secondary') === c"
+              @click="onArea('color', c)"
+            />
+          </div>
+        </template>
+      </MPropertyGrid>
+      <p v-if="area.points" class="text-body-small text-on-surface-variant">{{ locale.floorShapeHint }}</p>
       <slot name="area" :area="area" :update="upArea" />
       <div class="flex flex-wrap gap-2">
         <MButton variant="tonal" :icon="area.locked ? 'lock' : 'lock_open'" :aria-pressed="!!area.locked" @click="upArea({ locked: !area.locked || undefined })">{{ locale.floorLocked }}</MButton>
@@ -156,7 +210,7 @@ const sizeMin = (v: number) => (unit.value ? v / unit.value.per : v)
     <!-- A wall -->
     <template v-else-if="wall">
       <div class="flex items-center gap-2 text-title-small"><MIcon name="timeline" :size="18" />{{ locale.floorWall }}</div>
-      <MSlider :model-value="wall.thickness ?? 8" :min="2" :max="30" :step="1" :label="locale.floorThickness" @update:model-value="upWall({ thickness: $event as number })" show-value />
+      <MPropertyGrid :schema="wallSchema" :model-value="wallModel" layout="stacked" @change="onWall" />
       <slot name="wall" :wall="wall" :update="upWall" />
       <div class="flex flex-wrap gap-2">
         <MButton variant="tonal" :icon="wall.locked ? 'lock' : 'lock_open'" :aria-pressed="!!wall.locked" @click="upWall({ locked: !wall.locked || undefined })">{{ locale.floorLocked }}</MButton>
@@ -168,12 +222,7 @@ const sizeMin = (v: number) => (unit.value ? v / unit.value.per : v)
     <!-- Decor -->
     <template v-else-if="item">
       <div class="flex items-center gap-2 text-title-small"><MIcon :name="kind?.icon ?? 'category'" :size="18" />{{ floorDecorName(item.kind, ctx.kinds.value, locale) }}</div>
-      <MTextField :model-value="item.label ?? ''" :label="locale.floorLabel" variant="outlined" @update:model-value="upDecor({ label: String($event) || undefined })" />
-      <div class="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
-        <MNumberField :model-value="shown(item.width ?? kind?.width ?? 40)" :label="sizeLabel(locale.floorWidth)" variant="outlined" :min="sizeMin(4)" :step="sizeStep" @update:model-value="upDecor({ width: kept($event) ?? undefined })" />
-        <MNumberField :model-value="shown(item.height ?? kind?.height ?? 40)" :label="sizeLabel(locale.floorHeight)" variant="outlined" :min="sizeMin(4)" :step="sizeStep" @update:model-value="upDecor({ height: kept($event) ?? undefined })" />
-      </div>
-      <MSlider :model-value="item.rotation ?? 0" :min="0" :max="345" :step="15" :label="locale.floorAngle" @update:model-value="upDecor({ rotation: $event as number })" show-value />
+      <MPropertyGrid :schema="decorSchema" :model-value="decorModel" layout="stacked" @change="onDecor" />
       <slot name="decor" :item="item" :kind="kind" :update="upDecor" />
       <div class="flex flex-wrap gap-2">
         <MButton variant="tonal" :icon="item.locked ? 'lock' : 'lock_open'" :aria-pressed="!!item.locked" @click="upDecor({ locked: !item.locked || undefined })">{{ locale.floorLocked }}</MButton>

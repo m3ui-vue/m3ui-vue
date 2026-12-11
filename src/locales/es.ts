@@ -209,6 +209,7 @@ export const esLocale: M3Locale = {
   reorderMoved: 'Movido a la posición {pos} de {total}.',
   reorderDropped: 'Elemento soltado en la posición {pos} de {total}.',
   reorderCancelled: 'Reordenamiento cancelado.',
+  reorderTabsHint: 'Pulsa Control+Mayús con las flechas, Inicio o Fin para mover esta pestaña.',
 
   // Transfer list (panes)
   selectAll: 'Seleccionar todo',

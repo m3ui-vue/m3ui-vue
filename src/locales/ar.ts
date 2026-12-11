@@ -213,6 +213,7 @@ export const arLocale: M3Locale = {
   reorderMoved: 'نُقل إلى الموضع {pos} من {total}.',
   reorderDropped: 'أُفلت العنصر في الموضع {pos} من {total}.',
   reorderCancelled: 'أُلغيت إعادة الترتيب.',
+  reorderTabsHint: 'اضغط Ctrl+Shift مع مفاتيح الأسهم أو Home أو End لنقل علامة التبويب هذه.',
 
   // Transfer list (panes)
   selectAll: 'تحديد الكل',

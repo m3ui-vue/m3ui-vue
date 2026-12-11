@@ -209,6 +209,7 @@ export const zhLocale: M3Locale = {
   reorderMoved: '已移至位置 {pos}/{total}。',
   reorderDropped: '项目已放在位置 {pos}/{total}。',
   reorderCancelled: '已取消重新排序。',
+  reorderTabsHint: '按 Ctrl+Shift 加方向键、Home 或 End 可移动此标签页。',
 
   // Transfer list (panes)
   selectAll: '全选',

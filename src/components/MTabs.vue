@@ -31,6 +31,8 @@ export type TabItem = {
  * @slot tab Custom content for each tab instead of its icon and label (Compose's `FancyTab` sample), inside the tab,
  *   which keeps its click, keys, state layer and ripple. Receives `{ tab, index, selected }`.
  * @event update:modelValue Emitted with the value of the tab you picked.
+ * @event update:tabs With `reorderable`: the tabs in their new order (v-model:tabs)
+ * @event reorder With `reorderable`: emitted alongside update:tabs with the source and destination indices
  */
 import { computed, nextTick, onMounted, onUnmounted, onUpdated, ref, useId, watch } from 'vue'
 import { shouldReduceMotion } from '../composables/motion'
@@ -39,6 +41,8 @@ import MBadge from './MBadge.vue'
 import { isRtl, logicalKey } from '../composables/_rtl'
 import { vRipple } from '../directives/vRipple'
 import { vTooltip } from '../directives/vTooltip'
+import { useReorder } from '../composables/_useReorder'
+import { useLocale } from '../composables/useLocale'
 
 type Tab = TabItem
 
@@ -66,11 +70,21 @@ const props = withDefaults(defineProps<{
   divider?: boolean
   /** Narrowest a tab of a scrollable row gets, whatever its content, in px (Compose's `minTabWidth`, `ScrollableTabRowMinTabWidth` = 90dp) */
   minTabWidth?: number
-}>(), { variant: 'primary', scrollable: false, edgePadding: 52, divider: true, minTabWidth: 90 })
+  /**
+   * Lets the user drag tabs into a new order (a long press first on touch) or move the focused one with
+   * Ctrl+Shift and the arrow keys, Home or End. Bind `v-model:tabs` to keep the order; disabled tabs can't be picked up
+   */
+  reorderable?: boolean
+}>(), { variant: 'primary', scrollable: false, edgePadding: 52, divider: true, minTabWidth: 90, reorderable: false })
 
 const leading = computed(() => (props.iconPosition ?? (props.variant === 'primary' ? 'top' : 'leading')) === 'leading')
 
-const emit = defineEmits<{ 'update:modelValue': [string | number] }>()
+const emit = defineEmits<{
+  'update:modelValue': [string | number]
+  'update:tabs': [Tab[]]
+  reorder: [{ from: number; to: number; tabs: Tab[] }]
+}>()
+const t = useLocale()
 const slots = defineSlots<{
   indicator?: (props: { index: number; tab: Tab | undefined }) => unknown
   tab?: (props: { tab: Tab; index: number; selected: boolean }) => unknown
@@ -80,6 +94,7 @@ const selectedIndex = computed(() => props.tabs.findIndex((t) => t.value === pro
 const tabEls = ref<HTMLElement[]>([])
 const rowEl = ref<HTMLElement | null>(null)
 const contentEl = ref<HTMLElement | null>(null)
+const indicatorEl = ref<HTMLElement | null>(null)
 const indicatorLeft = ref(0)
 const indicatorWidth = ref(0)
 
@@ -287,6 +302,72 @@ watch(() => props.modelValue, () => updateIndicator(true, 'smooth'))
 watch(() => props.tabs, () => updateIndicator(true, shownValue === props.modelValue ? 'none' : 'instant'), { deep: true })
 watch(leading, () => updateIndicator(true))
 
+// ---------- Reordering (`reorderable`) ----------
+// The drag engine is MDragDropList's (`_useReorder`) on the horizontal axis, in logical order under RTL.
+// The indicator keeps its own springs on the tabs' natural layout and rides on the selected tab's drag offset
+// as a transform, so it moves with that tab while it's dragged or pushed aside. When the new order lands, the
+// FLIP step re-bases the tab's offset from its new slot, and the indicator's springs shift by the same amount
+// (a change of origin, not a snap), so the indicator keeps following the tab into place.
+function moveTab(from: number, to: number) {
+  const next = [...props.tabs]
+  next.splice(to, 0, next.splice(from, 1)[0]!)
+  emit('update:tabs', next)
+  emit('reorder', { from, to, tabs: next })
+}
+
+function shiftIndicator(offset: number) {
+  const el = indicatorEl.value
+  if (el) el.style.transform = offset ? `translateX(${offset}px)` : ''
+}
+
+const reorder = useReorder<Tab>({
+  items: () => props.tabs,
+  keyOf: (tab) => tab.value,
+  axis: 'x',
+  root: contentEl,
+  enabled: () => props.reorderable,
+  flip: () => props.reorderable,
+  isLocked: (tab) => !!tab.disabled,
+  scrollEl: () => (props.scrollable ? rowEl.value : null),
+  commit: moveTab,
+  onWrite: (id, offset) => { if (id === props.modelValue) shiftIndicator(offset) },
+  onRebase: (id, before, after) => {
+    if (id !== props.modelValue) return
+    offsetPos += after - before
+    offsetTarget += after - before
+    indicatorLeft.value = offsetPos
+  },
+})
+watch(() => props.modelValue, (v) => shiftIndicator(reorder.offsetOf(v)))
+
+const tabsHintId = `m3-tabs-hint-${useId()}`
+// The tab moved with the keys, refocused once Vue has moved its element
+let refocusValue: string | number | null = null
+onUpdated(() => {
+  if (refocusValue === null) return
+  const i = props.tabs.findIndex((tab) => tab.value === refocusValue)
+  refocusValue = null
+  if (i < 0) return
+  focusIndex.value = i
+  if (document.activeElement !== tabEls.value[i]) tabEls.value[i]?.focus({ preventScroll: true })
+})
+
+function onReorderKey(e: KeyboardEvent): boolean {
+  if (!props.reorderable || !e.shiftKey || !(e.ctrlKey || e.metaKey)) return false
+  const key = logicalKey(e, contentEl.value)
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return false
+  e.preventDefault()
+  const i = props.tabs.findIndex((_, j) => tabEls.value[j] === e.target)
+  const tab = props.tabs[i]
+  if (!tab || tab.disabled) return true
+  const to = key === 'ArrowLeft' ? i - 1 : key === 'ArrowRight' ? i + 1 : key === 'Home' ? 0 : props.tabs.length - 1
+  if (reorder.move(i, to)) {
+    refocusValue = tab.value
+    reorder.say(t.reorderMoved, to)
+  }
+  return true
+}
+
 function select(tab: Tab) {
   if (!tab.disabled) emit('update:modelValue', tab.value)
 }
@@ -310,6 +391,7 @@ const tabStop = computed(() => {
 watch(() => props.modelValue, () => { focusIndex.value = null })
 
 function onTabsKeydown(e: KeyboardEvent) {
+  if (onReorderKey(e)) return
   const enabled = props.tabs.flatMap((t, i) => (t.disabled ? [] : [i]))
   if (!enabled.length) return
   const pos = enabled.indexOf(tabStop.value)
@@ -346,12 +428,13 @@ const rippleColor = computed(() => (props.variant === 'primary' ? 'var(--color-p
         :style="scrollable && edgePadding ? { paddingInline: `${edgePadding}px` } : undefined"
         @keydown="onTabsKeydown"
         @focusout="onTabsFocusout"
+        @contextmenu="reorder.onContextMenu"
       >
         <button
           v-for="(tab, i) in tabs"
           :id="tabId(tab, i)"
           :key="tab.value"
-          :ref="(el) => { if (el) tabEls[i] = el as HTMLElement }"
+          :ref="(el) => { if (el) tabEls[i] = el as HTMLElement; if (reorderable) reorder.setEl(tab.value, el) }"
           v-ripple="{ disabled: tab.disabled, color: rippleColor }"
           v-tooltip="{ text: tab.ariaLabel, disabled: !!tab.label }"
           type="button"
@@ -359,10 +442,15 @@ const rippleColor = computed(() => (props.variant === 'primary' ? 'var(--color-p
           :aria-selected="tab.value === modelValue"
           :aria-controls="tab.panelId"
           :aria-label="tab.ariaLabel"
+          :aria-describedby="reorderable && !tab.disabled ? tabsHintId : undefined"
+          :data-lifted="reorderable && reorder.isLifted(tab.value) ? '' : undefined"
           :tabindex="i === tabStop ? 0 : -1"
           class="relative flex items-center justify-center px-4 text-title-small transition-colors duration-150 outline-none before:pointer-events-none before:absolute before:inset-0 before:opacity-0 before:transition-opacity before:duration-150 enabled:hover:before:opacity-[0.08] enabled:focus-visible:before:opacity-[0.1] enabled:active:before:opacity-[0.1] focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-solid focus-visible:outline-secondary"
           :class="[
             variant === 'primary' ? 'before:bg-primary' : 'before:bg-on-surface',
+            // Lifted while dragged: ListTokens' dragged item (elevation level 4, 16% state layer), as MDragDropList
+            reorderable && !tab.disabled && 'select-none [-webkit-touch-callout:none] data-[lifted]:z-10 data-[lifted]:rounded-md data-[lifted]:bg-surface data-[lifted]:shadow-elevation-4 data-[lifted]:before:opacity-[0.16]',
+            reorder.draggingId.value === tab.value && 'cursor-grabbing',
             // Scrollable: at least minTabWidth (ScrollableTabRowMinTabWidth, 90dp), in :style
             scrollable ? 'shrink-0' : 'flex-1 min-w-0',
             // Tab: 16dp text padding; 64dp with an icon above the label (the text's baseline 14dp over the
@@ -377,6 +465,7 @@ const rippleColor = computed(() => (props.variant === 'primary' ? 'var(--color-p
           :style="scrollable ? { minWidth: `${minTabWidth}px` } : undefined"
           :disabled="tab.disabled"
           @click="select(tab)"
+          @pointerdown="reorderable && reorder.onPointerDown($event, i)"
         >
           <span
             data-tab-content
@@ -400,7 +489,8 @@ const rippleColor = computed(() => (props.variant === 'primary' ? 'var(--color-p
         </button>
         <div
           v-if="$slots.indicator"
-          class="pointer-events-none absolute inset-y-0"
+          ref="indicatorEl"
+          class="pointer-events-none absolute inset-y-0 z-20"
           data-tabs-indicator
           :style="{ left: `${indicatorLeft}px`, width: `${indicatorWidth}px` }"
         >
@@ -408,12 +498,17 @@ const rippleColor = computed(() => (props.variant === 'primary' ? 'var(--color-p
         </div>
         <div
           v-else
-          class="pointer-events-none absolute bottom-0 h-[3px] bg-primary"
+          ref="indicatorEl"
+          class="pointer-events-none absolute bottom-0 z-20 h-[3px] bg-primary"
           :class="variant === 'primary' && 'rounded-t-full'"
           :style="{ left: `${indicatorLeft}px`, width: `${indicatorWidth}px` }"
         />
       </div>
     </div>
+    <template v-if="reorderable">
+      <span :id="tabsHintId" class="sr-only">{{ t.reorderTabsHint }}</span>
+      <span class="sr-only" aria-live="assertive" aria-atomic="true">{{ reorder.announcement.value }}</span>
+    </template>
   </div>
 </template>
 

@@ -209,6 +209,7 @@ export const frLocale: M3Locale = {
   reorderMoved: 'Déplacé à la position {pos} sur {total}.',
   reorderDropped: 'Élément déposé à la position {pos} sur {total}.',
   reorderCancelled: 'Réorganisation annulée.',
+  reorderTabsHint: 'Appuyez sur Ctrl+Maj avec les flèches, Début ou Fin pour déplacer cet onglet.',
 
   // Transfer list (panes)
   selectAll: 'Tout sélectionner',

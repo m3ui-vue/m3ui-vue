@@ -209,6 +209,7 @@ export const deLocale: M3Locale = {
   reorderMoved: 'Auf Position {pos} von {total} verschoben.',
   reorderDropped: 'Element auf Position {pos} von {total} abgelegt.',
   reorderCancelled: 'Neuanordnung abgebrochen.',
+  reorderTabsHint: 'Strg+Umschalt mit den Pfeiltasten, Pos1 oder Ende verschiebt diesen Tab.',
 
   // Transfer list (panes)
   selectAll: 'Alle auswählen',

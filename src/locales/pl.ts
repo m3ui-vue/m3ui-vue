@@ -199,6 +199,7 @@ export const plLocale: M3Locale = {
   reorderMoved: 'Przeniesiono na pozycję {pos} z {total}.',
   reorderDropped: 'Element upuszczony na pozycji {pos} z {total}.',
   reorderCancelled: 'Zmiana kolejności anulowana.',
+  reorderTabsHint: 'Naciśnij Ctrl+Shift ze strzałkami, Home lub End, aby przenieść tę kartę.',
 
   // Transfer list (panes)
   selectAll: 'Zaznacz wszystko',

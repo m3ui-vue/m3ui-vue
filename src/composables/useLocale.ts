@@ -242,6 +242,8 @@ export interface M3Locale {
   reorderMoved: string
   reorderDropped: string
   reorderCancelled: string
+  /** MTabs `reorderable`: how to move a tab with the keyboard (screen readers) */
+  reorderTabsHint: string
 
   // Transfer list (panes)
   selectAll: string
@@ -1403,6 +1405,7 @@ export const defaultLocale: M3Locale = {
   reorderMoved: 'Moved to position {pos} of {total}.',
   reorderDropped: 'Item dropped at position {pos} of {total}.',
   reorderCancelled: 'Reorder cancelled.',
+  reorderTabsHint: 'Press Control+Shift with the arrow keys, Home or End to move this tab.',
 
   // Transfer list (panes)
   selectAll: 'Select all',

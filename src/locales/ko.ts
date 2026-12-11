@@ -209,6 +209,7 @@ export const koLocale: M3Locale = {
   reorderMoved: '{total}개 중 {pos}번째로 이동했습니다.',
   reorderDropped: '{total}개 중 {pos}번째에 놓았습니다.',
   reorderCancelled: '순서 변경을 취소했습니다.',
+  reorderTabsHint: 'Ctrl+Shift와 화살표 키, Home, End로 이 탭을 이동합니다.',
 
   // Transfer list (panes)
   selectAll: '모두 선택',

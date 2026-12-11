@@ -20,6 +20,7 @@ import { vSwipe } from './directives/vSwipe'
 import { vClickOutside } from './directives/vClickOutside'
 import { vSkeleton } from './directives/vSkeleton'
 import { vSparkle } from './directives/vSparkle'
+import { vCarouselParallax } from './directives/vCarouselParallax'
 import { M3_HYDRATING_KEY } from './composables/_hydration'
 import { M3_DIR_KEY } from './composables/_rtl'
 import { M3_INITIAL_STATE_KEY, enableCookies, readCookie, trackViewport, writeCookie, type M3InitialState, type ResolvedInitialState } from './composables/_ssrState'
@@ -177,6 +178,7 @@ export function createM3UI(options: M3UIOptions = {}) {
       app.directive('click-outside', vClickOutside)
       app.directive('skeleton', vSkeleton)
       app.directive('sparkle', vSparkle)
+      app.directive('carousel-parallax', vCarouselParallax)
       if (options.ripple === false && typeof document !== 'undefined') document.documentElement.dataset.m3Ripple = 'off'
       if (typeof document !== 'undefined') {
         const root = document.documentElement.dataset
@@ -250,5 +252,6 @@ declare module 'vue' {
     vClickOutside: typeof vClickOutside
     vSkeleton: typeof vSkeleton
     vSparkle: typeof vSparkle
+    vCarouselParallax: typeof vCarouselParallax
   }
 }

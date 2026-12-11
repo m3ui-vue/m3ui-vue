@@ -82,6 +82,8 @@ export { vSkeleton } from './directives/vSkeleton'
 export type { SkeletonOptions, SkeletonValue } from './directives/vSkeleton'
 export { vSparkle } from './directives/vSparkle'
 export type { SparkleOptions, SparkleValue } from './directives/vSparkle'
+export { vCarouselParallax } from './directives/vCarouselParallax'
+export type { CarouselParallaxOptions, CarouselParallaxValue } from './directives/vCarouselParallax'
 
 // Components
 export { default as MAbsolute } from './components/MAbsolute.vue'

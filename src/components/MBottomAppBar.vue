@@ -222,7 +222,9 @@ watch(() => [props.scrollBehavior, props.scrollTarget], attach)
 </script>
 
 <template>
-  <div ref="outerEl" class="w-full shrink-0 overflow-hidden" :class="[colorClass, dragOn ? 'touch-none' : '']">
+  <div ref="outerEl" class="w-full shrink-0 overflow-hidden [--m3-content-color:currentColor]" :class="[colorClass, dragOn ? 'touch-none' : '']">
+    <!-- --m3-content-color: BottomAppBar's contentColor = contentColorFor(containerColor), LocalContentColor for
+         the icon buttons inside -->
     <!-- Bottom safe area (windowInsets) below the bar's own height, which stays fixed while it collapses -->
     <div ref="innerEl" :class="safeArea ? 'pb-(--m3-safe-bottom) ps-(--m3-safe-start) pe-(--m3-safe-end)' : ''">
       <!-- Standard: ContentPadding 4dp start/top/end (16dp minus the icon buttons' touch target).

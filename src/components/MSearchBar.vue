@@ -386,7 +386,8 @@ const headerClass = computed(() =>
         expanded ? 'invisible' : '',
       ]"
     >
-      <span class="inline-flex shrink-0 items-center" :class="iconPosition === 'end' ? 'order-last' : ''">
+      <!-- SearchBarDefaults.inputFieldColors: leadingIconColor on-surface (the trailing one is on-surface-variant) -->
+      <span class="inline-flex shrink-0 items-center [--m3-content-color:var(--color-on-surface)]" :class="iconPosition === 'end' ? 'order-last' : ''">
         <slot name="leading">
           <MIcon :name="leadingIcon" :size="24" class="text-on-surface" />
         </slot>
@@ -491,7 +492,8 @@ const headerClass = computed(() =>
             :class="gap ? 'mt-0.5 max-h-[calc(50dvh-58px)] overflow-hidden rounded-[12px] bg-surface-container-high' : 'relative flex-1'"
           >
             <div v-if="!contained && !gap" class="h-px shrink-0 bg-outline" />
-            <div ref="resultsEl" class="min-h-0 flex-1 overflow-y-auto">
+            <!-- The expanded content: LocalContentColor provides contentColorFor(colors.containerColor) -->
+            <div ref="resultsEl" class="min-h-0 flex-1 overflow-y-auto [--m3-content-color:var(--color-on-surface)]">
               <slot />
             </div>
           </div>

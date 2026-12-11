@@ -28,7 +28,7 @@ const colorMap: Record<string, string> = {
 
 <template>
   <div
-    class="w-full transition-shadow"
+    class="w-full transition-shadow [--m3-content-color:currentColor]"
     :class="[
       colorMap[color],
       elevated ? 'shadow-elevation-2' : '',

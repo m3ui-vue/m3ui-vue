@@ -190,7 +190,7 @@ function onKeydown(event: KeyboardEvent) {
 <template>
   <div
     v-ripple="isInteractive ? { disabled } : false"
-    class="overflow-hidden rounded-md transition-shadow duration-150"
+    class="overflow-hidden rounded-md transition-shadow duration-150 [--m3-content-color:currentColor]"
     :class="[
       containerClasses,
       stateClasses,

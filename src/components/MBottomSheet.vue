@@ -379,7 +379,7 @@ const squareCorners = computed(() => props.squareCornersWhenFull && isExpanded.v
           :aria-modal="modal ? 'true' : undefined"
           :aria-labelledby="title ? titleId : undefined"
           :aria-label="title ? undefined : locale.bottomSheet"
-          class="pointer-events-auto relative mx-auto flex w-full flex-col bg-surface-container-low transition-[border-radius] duration-200 after:absolute after:inset-x-0 after:top-full after:h-24 after:bg-surface-container-low"
+          class="pointer-events-auto relative mx-auto flex w-full flex-col bg-surface-container-low [--m3-content-color:var(--color-on-surface)] transition-[border-radius] duration-200 after:absolute after:inset-x-0 after:top-full after:h-24 after:bg-surface-container-low"
           :class="[
             squareCorners ? 'rounded-t-none' : 'rounded-t-[28px]',
             SHADOWS[shadowElevation] ?? '',

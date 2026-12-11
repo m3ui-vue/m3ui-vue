@@ -559,7 +559,7 @@ function onPanelClickCapture(e: MouseEvent) {
         <nav
           v-bind="$attrs"
           :class="[
-            'nd-panel relative flex flex-col bg-surface-container-low shadow-elevation-1 will-change-transform',
+            'nd-panel relative flex flex-col bg-surface-container-low shadow-elevation-1 will-change-transform [--m3-content-color:var(--color-on-surface)]',
             physicalSide === 'top' || physicalSide === 'bottom'
               ? 'w-full max-h-[85vh]'
               : 'h-full max-w-[85vw]',
@@ -712,7 +712,7 @@ function onPanelClickCapture(e: MouseEvent) {
       :aria-label="locale.navigationMenu"
       v-bind="$attrs"
       :inert="!modelValue"
-      class="nd-inline flex h-full shrink-0 flex-col bg-surface"
+      class="nd-inline flex h-full shrink-0 flex-col bg-surface [--m3-content-color:var(--color-on-surface)]"
       :class="[
         rail ? 'nd-rail' : '',
         inlineSide === 'right' ? 'border-l border-outline-variant rounded-l-lg' : 'border-r border-outline-variant rounded-r-lg',

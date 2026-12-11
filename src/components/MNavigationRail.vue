@@ -446,7 +446,7 @@ useFocusTrap(() => modalEl.value, () => !!(props.modal && props.expanded))
     v-if="!(modal && hideOnCollapse)"
     ref="railEl"
     v-bind="$attrs"
-    class="m3-rail flex h-full flex-col overflow-x-clip bg-surface"
+    class="m3-rail flex h-full flex-col overflow-x-clip bg-surface [--m3-content-color:var(--color-on-surface)]"
     :class="[
       wide ? 'm3-rail-wide' : 'm3-rail-classic',
       divider && 'border-e border-outline-variant',
@@ -500,7 +500,7 @@ useFocusTrap(() => modalEl.value, () => !!(props.modal && props.expanded))
         <div class="wnr-scrim absolute inset-0 bg-scrim/32" @click="close" />
 
         <nav
-          class="wnr-panel m3-rail fixed inset-y-0 start-0 z-10 flex flex-col overflow-hidden rounded-e-lg bg-surface-container shadow-elevation-2"
+          class="wnr-panel m3-rail fixed inset-y-0 start-0 z-10 flex flex-col overflow-hidden rounded-e-lg bg-surface-container shadow-elevation-2 [--m3-content-color:var(--color-on-surface)]"
           :class="[
             wide ? 'm3-rail-wide' : 'm3-rail-classic',
             hideOnCollapse ? 'touch-pan-y' : '',

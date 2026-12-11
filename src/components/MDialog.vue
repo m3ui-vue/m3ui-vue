@@ -292,13 +292,13 @@ onUnmounted(() => {
                 icon is present") — reserving `pe-10` on the title only when the close button is
                 also showing, so a centered title doesn't collide with it.
               -->
-              <div v-if="$slots.icon" class="mb-4 flex justify-center text-secondary" :style="iconStyle">
+              <div v-if="$slots.icon" class="mb-4 flex justify-center text-secondary [--m3-content-color:currentColor]" :style="iconStyle">
                 <slot name="icon" />
               </div>
               <h2
                 v-if="hasTitle"
                 :id="titleId"
-                class="text-headline-small text-on-surface"
+                class="text-headline-small text-on-surface [--m3-content-color:currentColor]"
                 :style="titleStyle"
                 :class="[
                   $slots.icon ? 'text-center' : 'text-start',
@@ -318,7 +318,7 @@ onUnmounted(() => {
             <div
               ref="contentEl"
               data-dialog-content
-              class="overflow-y-auto px-6 text-body-medium text-on-surface-variant"
+              class="overflow-y-auto px-6 text-body-medium text-on-surface-variant [--m3-content-color:currentColor]"
               :class="[hasHeader ? 'pt-2' : 'pt-6', $slots.actions ? 'pb-2' : 'pb-6']"
               :style="textStyle"
               @scroll="updateDividerVisibility"
@@ -327,8 +327,9 @@ onUnmounted(() => {
                 <slot />
               </div>
             </div>
-            <!-- flex-wrap approximates AlertDialogFlowRow: buttons wrap to a new line instead of overflowing when labels are too long to fit on one -->
-            <div v-if="$slots.actions" class="relative flex flex-wrap justify-end gap-2 px-6 pt-4 pb-6">
+            <!-- flex-wrap approximates AlertDialogFlowRow: buttons wrap to a new line instead of overflowing when labels are too long to fit on one.
+                 AlertDialog provides buttonContentColor (ActionLabelTextColor, Primary) to the buttons -->
+            <div v-if="$slots.actions" class="relative flex flex-wrap justify-end gap-2 px-6 pt-4 pb-6 [--m3-content-color:var(--color-primary)]">
               <!-- Bottom divider: above the actions while the content has more to scroll to -->
               <div
                 v-show="showBottomDivider"
@@ -380,7 +381,7 @@ onUnmounted(() => {
             data-dialog-close
             @click="close"
           />
-          <h2 :id="titleId" class="flex-1 text-title-large text-on-surface" :style="titleStyle">
+          <h2 :id="titleId" class="flex-1 text-title-large text-on-surface [--m3-content-color:currentColor]" :style="titleStyle">
             <slot name="title">{{ title }}</slot>
           </h2>
           <div v-if="$slots.actions" class="flex items-center gap-2">
@@ -391,7 +392,7 @@ onUnmounted(() => {
           v-if="!bare"
           ref="contentEl"
           data-dialog-content
-          class="flex-1 overflow-y-auto px-6 py-4 text-body-medium text-on-surface-variant"
+          class="flex-1 overflow-y-auto px-6 py-4 text-body-medium text-on-surface-variant [--m3-content-color:currentColor]"
           :style="textStyle"
           @scroll="updateDividerVisibility"
         >

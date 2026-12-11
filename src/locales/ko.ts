@@ -986,4 +986,5 @@ export const koLocale: M3Locale = {
   propertyOpen: '{name} 열기',
   propertyPath: '속성 경로',
   propertyRoot: '속성',
+  contextualToolbar: '상황별 작업',
 }

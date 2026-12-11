@@ -986,4 +986,5 @@ export const zhLocale: M3Locale = {
   propertyOpen: '打开 {name}',
   propertyPath: '属性路径',
   propertyRoot: '属性',
+  contextualToolbar: '上下文操作',
 }

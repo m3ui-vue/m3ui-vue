@@ -986,4 +986,5 @@ export const jaLocale: M3Locale = {
   propertyOpen: '{name}を開く',
   propertyPath: 'プロパティのパス',
   propertyRoot: 'プロパティ',
+  contextualToolbar: 'コンテキスト操作',
 }

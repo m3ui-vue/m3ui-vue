@@ -986,4 +986,5 @@ export const ptLocale: M3Locale = {
   propertyOpen: 'Abrir {name}',
   propertyPath: 'Caminho da propriedade',
   propertyRoot: 'Propriedades',
+  contextualToolbar: 'Ações contextuais',
 }

@@ -1203,6 +1203,8 @@ export interface M3Locale {
   propertyPath: string
   /** MPropertyGrid (drillable): the root's breadcrumb */
   propertyRoot: string
+  /** MContextualToolbar's accessible name */
+  contextualToolbar: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2179,6 +2181,7 @@ export const defaultLocale: M3Locale = {
   propertyOpen: 'Open {name}',
   propertyPath: 'Property path',
   propertyRoot: 'Properties',
+  contextualToolbar: 'Contextual actions',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

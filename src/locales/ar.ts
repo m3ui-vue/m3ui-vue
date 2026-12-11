@@ -991,4 +991,5 @@ export const arLocale: M3Locale = {
   propertyOpen: 'فتح {name}',
   propertyPath: 'مسار الخاصية',
   propertyRoot: 'الخصائص',
+  contextualToolbar: 'إجراءات سياقية',
 }

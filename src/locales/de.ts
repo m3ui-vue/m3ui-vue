@@ -986,4 +986,5 @@ export const deLocale: M3Locale = {
   propertyOpen: '{name} öffnen',
   propertyPath: 'Eigenschaftspfad',
   propertyRoot: 'Eigenschaften',
+  contextualToolbar: 'Kontextaktionen',
 }

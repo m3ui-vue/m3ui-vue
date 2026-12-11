@@ -944,4 +944,9 @@ export const zhLocale: M3Locale = {
   matrixAddColumn: '添加列',
   matrixRemoveColumn: '删除列',
   matrixCell: '第 {row} 行，第 {col} 列',
+  zoomableLabel: '可缩放视图',
+  zoomIn: '放大',
+  zoomOut: '缩小',
+  zoomReset: '重置缩放',
+  zoomLevel: '缩放 {pct}%',
 }

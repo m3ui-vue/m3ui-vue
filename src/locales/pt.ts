@@ -944,4 +944,9 @@ export const ptLocale: M3Locale = {
   matrixAddColumn: 'Adicionar coluna',
   matrixRemoveColumn: 'Remover coluna',
   matrixCell: 'Linha {row}, coluna {col}',
+  zoomableLabel: 'Visualização com zoom',
+  zoomIn: 'Aumentar zoom',
+  zoomOut: 'Diminuir zoom',
+  zoomReset: 'Redefinir zoom',
+  zoomLevel: 'Zoom {pct}%',
 }

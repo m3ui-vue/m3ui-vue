@@ -944,4 +944,9 @@ export const jaLocale: M3Locale = {
   matrixAddColumn: '列を追加',
   matrixRemoveColumn: '列を削除',
   matrixCell: '{row} 行 {col} 列',
+  zoomableLabel: 'ズーム可能なビュー',
+  zoomIn: '拡大',
+  zoomOut: '縮小',
+  zoomReset: 'ズームをリセット',
+  zoomLevel: 'ズーム {pct}%',
 }

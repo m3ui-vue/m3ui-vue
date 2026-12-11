@@ -1143,6 +1143,13 @@ export interface M3Locale {
   matrixRemoveColumn: string
   /** MMatrix: a cell's accessible name ({row}, {col} from 1) */
   matrixCell: string
+  /** MZoomable: the view's accessible name when no `label` is given */
+  zoomableLabel: string
+  zoomIn: string
+  zoomOut: string
+  zoomReset: string
+  /** MZoomable: the zoom level announced after a change ({pct}: a percentage, no sign) */
+  zoomLevel: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2077,6 +2084,11 @@ export const defaultLocale: M3Locale = {
   matrixAddColumn: 'Add column',
   matrixRemoveColumn: 'Remove column',
   matrixCell: 'Row {row}, column {col}',
+  zoomableLabel: 'Zoomable view',
+  zoomIn: 'Zoom in',
+  zoomOut: 'Zoom out',
+  zoomReset: 'Reset zoom',
+  zoomLevel: 'Zoom {pct}%',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

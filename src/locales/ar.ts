@@ -949,4 +949,9 @@ export const arLocale: M3Locale = {
   matrixAddColumn: 'إضافة عمود',
   matrixRemoveColumn: 'إزالة عمود',
   matrixCell: 'الصف {row}، العمود {col}',
+  zoomableLabel: 'عرض قابل للتكبير',
+  zoomIn: 'تكبير',
+  zoomOut: 'تصغير',
+  zoomReset: 'إعادة ضبط التكبير',
+  zoomLevel: 'التكبير {pct}٪',
 }

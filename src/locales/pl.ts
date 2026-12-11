@@ -935,4 +935,9 @@ export const plLocale: M3Locale = {
   matrixAddColumn: 'Dodaj kolumnę',
   matrixRemoveColumn: 'Usuń kolumnę',
   matrixCell: 'Wiersz {row}, kolumna {col}',
+  zoomableLabel: 'Widok z powiększeniem',
+  zoomIn: 'Powiększ',
+  zoomOut: 'Pomniejsz',
+  zoomReset: 'Resetuj powiększenie',
+  zoomLevel: 'Powiększenie {pct}%',
 }

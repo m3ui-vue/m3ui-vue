@@ -396,6 +396,8 @@ export { default as MTransition } from './components/MTransition.vue'
 export { default as MTreeTable } from './components/MTreeTable.vue'
 export { default as MVirtualTable } from './components/MVirtualTable.vue'
 export { default as MWindow } from './components/MWindow.vue'
+export { default as MZoomable } from './components/MZoomable.vue'
+export type { ZoomableViewport, ZoomableRect, ZoomableBounds, ZoomableWheel, ZoomablePanButton, ZoomablePanModifier } from './components/MZoomable.vue'
 
 // Re-export types from components that define them
 export type { EmojiCategory } from './data/emojis'

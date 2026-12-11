@@ -944,4 +944,9 @@ export const koLocale: M3Locale = {
   matrixAddColumn: '열 추가',
   matrixRemoveColumn: '열 삭제',
   matrixCell: '{row}행 {col}열',
+  zoomableLabel: '확대/축소 가능한 보기',
+  zoomIn: '확대',
+  zoomOut: '축소',
+  zoomReset: '확대/축소 초기화',
+  zoomLevel: '확대/축소 {pct}%',
 }

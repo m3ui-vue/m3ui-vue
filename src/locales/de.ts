@@ -944,4 +944,9 @@ export const deLocale: M3Locale = {
   matrixAddColumn: 'Spalte hinzufügen',
   matrixRemoveColumn: 'Spalte entfernen',
   matrixCell: 'Zeile {row}, Spalte {col}',
+  zoomableLabel: 'Zoombare Ansicht',
+  zoomIn: 'Vergrößern',
+  zoomOut: 'Verkleinern',
+  zoomReset: 'Zoom zurücksetzen',
+  zoomLevel: 'Zoom {pct} %',
 }

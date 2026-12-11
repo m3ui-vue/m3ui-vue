@@ -1207,6 +1207,29 @@ export interface M3Locale {
   propertyRoot: string
   /** MContextualToolbar's accessible name */
   contextualToolbar: string
+  /** MLogViewer: the list's accessible name */
+  logViewerLabel: string
+  logLevels: string
+  logLevelTrace: string
+  logLevelDebug: string
+  logLevelInfo: string
+  logLevelWarn: string
+  logLevelError: string
+  logLevelFatal: string
+  logSearch: string
+  logRegex: string
+  logInvalidRegex: string
+  /** MLogViewer: which search match is shown ({current}, 0 before moving to one) of how many ({total}) */
+  logMatchCount: string
+  logPrevMatch: string
+  logNextMatch: string
+  logWrap: string
+  logFollow: string
+  logCopyAll: string
+  /** MLogViewer: the pill counting lines that arrived while not following ({count}) */
+  logNewLines: string
+  logEmpty: string
+  logFilteredEmpty: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2185,6 +2208,26 @@ export const defaultLocale: M3Locale = {
   propertyPath: 'Property path',
   propertyRoot: 'Properties',
   contextualToolbar: 'Contextual actions',
+  logViewerLabel: 'Log',
+  logLevels: 'Levels',
+  logLevelTrace: 'Trace',
+  logLevelDebug: 'Debug',
+  logLevelInfo: 'Info',
+  logLevelWarn: 'Warning',
+  logLevelError: 'Error',
+  logLevelFatal: 'Fatal',
+  logSearch: 'Search logs',
+  logRegex: 'Regular expression',
+  logInvalidRegex: 'Invalid regular expression',
+  logMatchCount: '{current} of {total}',
+  logPrevMatch: 'Previous match',
+  logNextMatch: 'Next match',
+  logWrap: 'Wrap lines',
+  logFollow: 'Follow new lines',
+  logCopyAll: 'Copy all',
+  logNewLines: '{count, plural, one {# new line} other {# new lines}}',
+  logEmpty: 'No log lines yet',
+  logFilteredEmpty: 'No lines match the filters',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

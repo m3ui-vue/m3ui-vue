@@ -84,6 +84,10 @@ export function useVirtualRange(o: VirtualRangeOptions) {
     return false
   }
   function invalidate() { version.value++ }
+  /** Drops the sizes kept for rows that are gone for good (a log's trimmed lines), so a long stream doesn't keep them all */
+  function forget(keys: Iterable<string | number>) {
+    for (const k of keys) sizes.delete(k)
+  }
   /** Forgets every measured size (a new width can rewrap every row) */
   function reset() {
     sizes.clear()
@@ -107,6 +111,7 @@ export function useVirtualRange(o: VirtualRangeOptions) {
     indexAt: (y: number) => indexAt(offsets.value, o.count(), y),
     setSize,
     invalidate,
+    forget,
     reset,
     scrollTarget,
   }

@@ -81,10 +81,10 @@ const props = withDefaults(
     /** Keep speed-dial open after clicking an item or clicking outside */
     persistent?: boolean
     /** For the `up`/`down` #content panel only: which edge it anchors to when
-     *  it's wider than the FAB itself. 'start' (default) keeps its left edge
-     *  aligned with the FAB's left edge (existing behavior); 'end' aligns the
-     *  right edges instead, which keeps a wide panel from running off-screen
-     *  when the FAB sits in the bottom-right corner, a common placement. */
+     *  it's wider than the FAB itself, following the text direction. 'start'
+     *  (default) lines up the start edges (left, right in RTL); 'end' the end
+     *  edges, which keeps a wide panel from running off-screen when the FAB
+     *  sits in the bottom-end corner, a common placement. */
     align?: 'start' | 'end'
     /** Dims the rest of the screen behind the #content panel while open (has
      *  no effect on the `items` speed dial). A plain sibling with its own
@@ -526,23 +526,32 @@ const space = ref(0)
 // Between the panel and the window edge
 const EDGE = 16
 
+// The FAB's direction, read when the panel is placed: `align` start/end are its edges in that direction, and the
+// teleported panel gets it as `dir` (out of the FAB's ancestors, it would lose a `dir` set on one of them)
+const contentDir = ref<'rtl' | 'ltr'>()
+
 function computeContentPos() {
   const rect = fabEl.value?.getBoundingClientRect()
   if (!rect) return
   const gap = 8
   const base: Record<string, string> = { position: 'fixed', zIndex: '1000' }
+  const rtl = isRtl(fabEl.value!)
+  contentDir.value = rtl ? 'rtl' : 'ltr'
+  // The panel's edge flush with the FAB's: end is its right edge, its left one in RTL
+  const anchorX = () => {
+    if ((props.align === 'end') !== rtl) base.right = `${window.innerWidth - rect.right}px`
+    else base.left = `${rect.left}px`
+  }
   switch (props.direction) {
     case 'up':
       base.bottom = `${window.innerHeight - rect.top + gap}px`
-      if (props.align === 'end') base.right = `${window.innerWidth - rect.right}px`
-      else base.left = `${rect.left}px`
+      anchorX()
       base.minWidth = `${rect.width}px`
       space.value = rect.top - gap - EDGE
       break
     case 'down':
       base.top = `${rect.bottom + gap}px`
-      if (props.align === 'end') base.right = `${window.innerWidth - rect.right}px`
-      else base.left = `${rect.left}px`
+      anchorX()
       base.minWidth = `${rect.width}px`
       space.value = window.innerHeight - rect.bottom - gap - EDGE
       break
@@ -570,7 +579,7 @@ useFollowAnchor({
 })
 
 const contentTransformOrigin = computed(() => {
-  const side = props.align === 'end' ? 'right' : 'center'
+  const side = props.align === 'end' ? (contentDir.value === 'rtl' ? 'left' : 'right') : 'center'
   switch (props.direction) {
     case 'up': return `bottom ${side}`
     case 'down': return `top ${side}`
@@ -758,6 +767,7 @@ const smallMinInteractive = computed(() => props.size === 'small' && !extended.v
         ref="contentEl"
         :class="!open && 'pointer-events-none'"
         :style="{ ...contentStyle, transformOrigin: contentTransformOrigin }"
+        :dir="contentDir"
         :inert="!open || undefined"
         @keydown="onContentKeydown"
       >

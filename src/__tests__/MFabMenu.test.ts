@@ -233,6 +233,41 @@ describe('MFabMenu', () => {
     w.unmount()
   })
 
+  it("anchors to the FAB's end edge: its right edge, its left one under an RTL ancestor, and the panel keeps the direction", async () => {
+    const panel = () => rows()[0]!.parentElement!.parentElement!
+    const ltr = menu()
+    await trigger(ltr).trigger('click')
+    expect(panel().style.right).toBe(`${window.innerWidth - rect.right}px`)
+    expect(panel().style.left).toBe('')
+    expect(panel().style.transformOrigin).toBe('bottom right')
+    expect(panel().getAttribute('dir')).toBe('ltr')
+    ltr.unmount()
+
+    // Teleported to <body>, out of the dir="rtl" wrapper
+    const host = document.body.appendChild(document.createElement('div'))
+    host.setAttribute('dir', 'rtl')
+    const rtl = mount(MFabMenu, { props: { icon: 'add', items }, attachTo: host })
+    await rtl.find('button').trigger('click')
+    expect(panel().style.left).toBe(`${rect.left}px`)
+    expect(panel().style.right).toBe('')
+    expect(panel().style.transformOrigin).toBe('bottom left')
+    // So the column's items-end (Compose's Alignment.End) lines the pills up on the left
+    expect(panel().getAttribute('dir')).toBe('rtl')
+    expect(rows()[0]!.parentElement!.classList).toContain('items-end')
+    rtl.unmount()
+  })
+
+  it("anchors align='start' to the FAB's right edge in RTL", async () => {
+    const panel = () => rows()[0]!.parentElement!.parentElement!
+    const host = document.body.appendChild(document.createElement('div'))
+    host.setAttribute('dir', 'rtl')
+    const w = mount(MFabMenu, { props: { icon: 'add', items, align: 'start' }, attachTo: host })
+    await w.find('button').trigger('click')
+    expect(panel().style.right).toBe(`${window.innerWidth - rect.right}px`)
+    expect(panel().style.left).toBe('')
+    w.unmount()
+  })
+
   it('follows v-model', async () => {
     const w = menu({ modelValue: true })
     expect(trigger(w).attributes('aria-expanded')).toBe('true')

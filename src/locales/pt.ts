@@ -954,4 +954,9 @@ export const ptLocale: M3Locale = {
   zoomReset: 'Redefinir zoom',
   zoomLevel: 'Zoom {pct}%',
   scrollSpyLabel: 'Nesta página',
+  propertySearch: 'Pesquisar propriedades',
+  propertyReset: 'Repor o valor padrão',
+  propertyAddItem: 'Adicionar item',
+  propertyMoveUp: 'Mover para cima',
+  propertyMoveDown: 'Mover para baixo',
 }

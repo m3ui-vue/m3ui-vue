@@ -954,4 +954,9 @@ export const zhLocale: M3Locale = {
   zoomReset: '重置缩放',
   zoomLevel: '缩放 {pct}%',
   scrollSpyLabel: '本页内容',
+  propertySearch: '搜索属性',
+  propertyReset: '恢复默认值',
+  propertyAddItem: '添加项',
+  propertyMoveUp: '上移',
+  propertyMoveDown: '下移',
 }

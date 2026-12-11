@@ -2094,9 +2094,9 @@
     "semantic_hash": "a5d6dfe73f3317d1e548282b95557b41"
   },
   "src/composables/useLocale.ts": {
-    "mtime": 1797002133.3419988,
-    "seen": 1797002221.9286542,
-    "ast_hash": "e8fe8a239741e84c314bcaffeac08ce9",
+    "mtime": 1797004160.4925869,
+    "seen": 1797004349.4792788,
+    "ast_hash": "261c5940ef752b525ffe143eddf49397",
     "semantic_hash": ""
   },
   "src/composables/useMap.ts": {
@@ -2298,27 +2298,27 @@
     "semantic_hash": "dda986e28d3b06e795360687082de8c5"
   },
   "src/index.ts": {
-    "mtime": 1797002125.0229888,
-    "seen": 1797002221.9286978,
-    "ast_hash": "674fdcf5b19accc5dd2dd2ea64cdce3f",
+    "mtime": 1797004164.2426708,
+    "seen": 1797004349.4793496,
+    "ast_hash": "ed8a766e50628255882e8324142a0ea4",
     "semantic_hash": ""
   },
   "src/locales/de.ts": {
-    "mtime": 1797002133.3431032,
-    "seen": 1797002221.9287007,
-    "ast_hash": "2bd3618a156e8ed1997cb1f6e5db6b45",
+    "mtime": 1797004160.4937418,
+    "seen": 1797004349.4793544,
+    "ast_hash": "c2d1983d18eac09b8621b41bf126844b",
     "semantic_hash": ""
   },
   "src/locales/es.ts": {
-    "mtime": 1797002133.3435872,
-    "seen": 1797002221.9287012,
-    "ast_hash": "7a6cea8de60f3b1f52339441e5125e0b",
+    "mtime": 1797004160.4942315,
+    "seen": 1797004349.4793558,
+    "ast_hash": "d203059f3aacd25eb858821b3334c07f",
     "semantic_hash": ""
   },
   "src/locales/fr.ts": {
-    "mtime": 1797002133.3440633,
-    "seen": 1797002221.9287019,
-    "ast_hash": "a7f95fe225d0bb00ff091dc079b787c1",
+    "mtime": 1797004160.494742,
+    "seen": 1797004349.4793575,
+    "ast_hash": "225d0bf6ed6dade1b3fc372b528ec0ce",
     "semantic_hash": ""
   },
   "src/locales/index.ts": {
@@ -2328,27 +2328,27 @@
     "semantic_hash": ""
   },
   "src/locales/ja.ts": {
-    "mtime": 1797002133.3445635,
-    "seen": 1797002221.9287038,
-    "ast_hash": "08e6ae90e748597789e85740ea2afdff",
+    "mtime": 1797004160.4952517,
+    "seen": 1797004349.4793596,
+    "ast_hash": "f6113f0c6f9df57b2cb6b594030ef330",
     "semantic_hash": ""
   },
   "src/locales/ko.ts": {
-    "mtime": 1797002133.3450682,
-    "seen": 1797002221.9287045,
-    "ast_hash": "aff2ad310098c83f3e408074172692fa",
+    "mtime": 1797004160.4957476,
+    "seen": 1797004349.479361,
+    "ast_hash": "8412828892b1961a4a314b29a488ce80",
     "semantic_hash": ""
   },
   "src/locales/pt.ts": {
-    "mtime": 1797002133.3460538,
-    "seen": 1797002221.9287064,
-    "ast_hash": "c5b106640b7205f8526c88f6fb7a442c",
+    "mtime": 1797004160.4966874,
+    "seen": 1797004349.4793634,
+    "ast_hash": "bc8ba925378de0d2314ea50d7dd1f44d",
     "semantic_hash": ""
   },
   "src/locales/zh.ts": {
-    "mtime": 1797002133.346532,
-    "seen": 1797002221.9287071,
-    "ast_hash": "3616b04a610c8796876c971f6c8970ba",
+    "mtime": 1797004160.4971914,
+    "seen": 1797004349.4793646,
+    "ast_hash": "1a806d89a0b3537a2608d23959dcdc8e",
     "semantic_hash": ""
   },
   "src/map.ts": {
@@ -2412,9 +2412,9 @@
     "semantic_hash": "c11c1004e9d7542f8fbaa5f1f8d58de2"
   },
   "CHANGELOG.md": {
-    "mtime": 1796962399.072053,
-    "seen": 1796962408.8517733,
-    "ast_hash": "8dfe1d43dc3f94ab2ad4d99d984072e4",
+    "mtime": 1797003140.4981148,
+    "seen": 1797004349.4793909,
+    "ast_hash": "5e0a179188993ac13cbe718d140ab5fc",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -3546,9 +3546,9 @@
     "semantic_hash": ""
   },
   "src/components/MFormRenderer.vue": {
-    "mtime": 1795981609.3937979,
-    "seen": 1795982883.299874,
-    "ast_hash": "0b4114e0bbc3a1c51343294fa5a517a3",
+    "mtime": 1797004164.2426708,
+    "seen": 1797004349.478957,
+    "ast_hash": "096d3779fa53a1cd8c7a43cd51715800",
     "semantic_hash": ""
   },
   "src/components/MPdfSigner.vue": {
@@ -3594,9 +3594,9 @@
     "semantic_hash": ""
   },
   "src/locales/ar.ts": {
-    "mtime": 1797002133.342613,
-    "seen": 1797002221.9286997,
-    "ast_hash": "bc9b91e8788e2778eb26a6434744741e",
+    "mtime": 1797004160.4932284,
+    "seen": 1797004349.479353,
+    "ast_hash": "2ecba76cb0998346523da4296aef8494",
     "semantic_hash": ""
   },
   "src/composables/_menuGroups.ts": {
@@ -3666,9 +3666,9 @@
     "semantic_hash": ""
   },
   "src/components/MVirtualList.vue": {
-    "mtime": 1796069327.2268004,
-    "seen": 1796069748.5645473,
-    "ast_hash": "9d8af9a5fd97e34c3ab54679dff69fd7",
+    "mtime": 1797004147.1427424,
+    "seen": 1797004349.4791076,
+    "ast_hash": "86fba6773c2cb9c4d13c167e933b24ed",
     "semantic_hash": ""
   },
   "src/components/_MComment.vue": {
@@ -3840,9 +3840,9 @@
     "semantic_hash": ""
   },
   "src/locales/pl.ts": {
-    "mtime": 1797002133.3455765,
-    "seen": 1797002221.9287055,
-    "ast_hash": "743e57f7b2fff608ead1886aa0cdc628",
+    "mtime": 1797004160.4962125,
+    "seen": 1797004349.479362,
+    "ast_hash": "4f910d6a7ab5b856a15cd59345d93e1c",
     "semantic_hash": ""
   },
   "src/__tests__/countLabels.test.ts": {
@@ -5280,9 +5280,9 @@
     "semantic_hash": ""
   },
   "src/composables/_useSelectField.ts": {
-    "mtime": 1796962399.167416,
-    "seen": 1796962420.7459152,
-    "ast_hash": "94c66bb357223671b00473105ab20983",
+    "mtime": 1797004147.222742,
+    "seen": 1797004349.4792345,
+    "ast_hash": "aec5d980997ee5093fa965d665ab1b49",
     "semantic_hash": ""
   },
   "src/composables/_useTimePickerLayout.ts": {
@@ -5469,6 +5469,120 @@
     "mtime": 1797002122.2362816,
     "seen": 1797002221.928614,
     "ast_hash": "93ce3e0be4343049571899442102450e",
+    "semantic_hash": ""
+  },
+  "src/__tests__/MCascader.test.ts": {
+    "mtime": 1797004147.2310245,
+    "seen": 1797004349.4785159,
+    "ast_hash": "6b1bf3efb18800146c1a2572463c48af",
+    "semantic_hash": ""
+  },
+  "src/__tests__/MPropertyGrid.test.ts": {
+    "mtime": 1797004147.2604754,
+    "seen": 1797004349.4786215,
+    "ast_hash": "7b31e831d3c5c9b9a71061130a9fb5bf",
+    "semantic_hash": ""
+  },
+  "src/__tests__/MScrollSpy.test.ts": {
+    "mtime": 1797004147.2047083,
+    "seen": 1797004349.4786346,
+    "ast_hash": "e60cf2bc926d811f62861b429355a0f5",
+    "semantic_hash": ""
+  },
+  "src/__tests__/MSwipeActions.test.ts": {
+    "mtime": 1797004147.170146,
+    "seen": 1797004349.4786556,
+    "ast_hash": "529abc57342c53f38e7f1152e0cec23b",
+    "semantic_hash": ""
+  },
+  "src/__tests__/MVirtualGrid.test.ts": {
+    "mtime": 1797004147.1499434,
+    "seen": 1797004349.478676,
+    "ast_hash": "9820b62212a43f29a66c52add91c33b1",
+    "semantic_hash": ""
+  },
+  "src/__tests__/useScrollSpy.test.ts": {
+    "mtime": 1797004147.207538,
+    "seen": 1797004349.47885,
+    "ast_hash": "2613045a85ad25c21f6d59c5ec9b8bd7",
+    "semantic_hash": ""
+  },
+  "src/components/MCascader.vue": {
+    "mtime": 1797004147.23347,
+    "seen": 1797004349.478901,
+    "ast_hash": "f64f1f4e93d4f33aa589637e51e54adb",
+    "semantic_hash": ""
+  },
+  "src/components/MPropertyGrid.vue": {
+    "mtime": 1797004147.263038,
+    "seen": 1797004349.4790273,
+    "ast_hash": "ffa8ff026b3fd1cf33a0f479296f26b2",
+    "semantic_hash": ""
+  },
+  "src/components/MScrollSpy.vue": {
+    "mtime": 1797004147.2103446,
+    "seen": 1797004349.4790487,
+    "ast_hash": "75acd9f83e97d8b8135f88dea8915cea",
+    "semantic_hash": ""
+  },
+  "src/components/MSwipeActions.vue": {
+    "mtime": 1797004240.3090744,
+    "seen": 1797004349.47908,
+    "ast_hash": "4c7c7b63bbaa2d1fddf1341ce755b825",
+    "semantic_hash": ""
+  },
+  "src/components/MVirtualGrid.vue": {
+    "mtime": 1797004147.152365,
+    "seen": 1797004349.4791067,
+    "ast_hash": "33d1103d38489edcf95916b9a847b163",
+    "semantic_hash": ""
+  },
+  "src/components/_MCascaderOption.vue": {
+    "mtime": 1797004147.2359414,
+    "seen": 1797004349.4791145,
+    "ast_hash": "0019103844076bc47f221c8a1db33d59",
+    "semantic_hash": ""
+  },
+  "src/components/_MPropertyEditor.vue": {
+    "mtime": 1797004147.265529,
+    "seen": 1797004349.4791358,
+    "ast_hash": "ae143c4d99a0231b45a3cb5f8efaf10a",
+    "semantic_hash": ""
+  },
+  "src/components/_MPropertyRows.vue": {
+    "mtime": 1797004147.2680926,
+    "seen": 1797004349.4791367,
+    "ast_hash": "fbbb11866f0ac125765e398a52d137a3",
+    "semantic_hash": ""
+  },
+  "src/composables/_fieldRegistry.ts": {
+    "mtime": 1797004147.2706933,
+    "seen": 1797004349.4791625,
+    "ast_hash": "f9fc67760924a41656099ac49ce712cf",
+    "semantic_hash": ""
+  },
+  "src/composables/_propertyGrid.ts": {
+    "mtime": 1797004147.2732158,
+    "seen": 1797004349.4791818,
+    "ast_hash": "efa3c267c31a971114a76c3c63afcee8",
+    "semantic_hash": ""
+  },
+  "src/composables/_treeCheck.ts": {
+    "mtime": 1797004147.2385042,
+    "seen": 1797004349.4791975,
+    "ast_hash": "c18f80d131611e0e5996db315afc95fd",
+    "semantic_hash": ""
+  },
+  "src/composables/_useVirtualRange.ts": {
+    "mtime": 1797004147.1549318,
+    "seen": 1797004349.4792387,
+    "ast_hash": "3b857587795e313a6eb1cedcc843a846",
+    "semantic_hash": ""
+  },
+  "src/composables/useScrollSpy.ts": {
+    "mtime": 1797004147.213151,
+    "seen": 1797004349.4792905,
+    "ast_hash": "9d35b8c79e05d4f2fa6cb653a9f10cf0",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

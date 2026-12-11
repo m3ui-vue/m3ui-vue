@@ -959,4 +959,9 @@ export const arLocale: M3Locale = {
   zoomReset: 'إعادة ضبط التكبير',
   zoomLevel: 'التكبير {pct}٪',
   scrollSpyLabel: 'في هذه الصفحة',
+  propertySearch: 'البحث في الخصائص',
+  propertyReset: 'إعادة التعيين إلى الافتراضي',
+  propertyAddItem: 'إضافة عنصر',
+  propertyMoveUp: 'نقل لأعلى',
+  propertyMoveDown: 'نقل لأسفل',
 }

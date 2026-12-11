@@ -954,4 +954,9 @@ export const deLocale: M3Locale = {
   zoomReset: 'Zoom zurücksetzen',
   zoomLevel: 'Zoom {pct} %',
   scrollSpyLabel: 'Auf dieser Seite',
+  propertySearch: 'Eigenschaften suchen',
+  propertyReset: 'Auf Standard zurücksetzen',
+  propertyAddItem: 'Element hinzufügen',
+  propertyMoveUp: 'Nach oben',
+  propertyMoveDown: 'Nach unten',
 }

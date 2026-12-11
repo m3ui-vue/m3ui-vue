@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { ValidationRule } from '../composables/validation'
+import { normalizeOptions as normalizeRegistryOptions } from '../composables/_fieldRegistry'
 
 /** The kinds of field a form schema can hold. `heading` and `divider` only lay the form out */
 export type FormFieldType =
@@ -83,8 +84,7 @@ export interface FormSchema {
 export const isValueField = (f: FormFieldSchema) => f.type !== 'heading' && f.type !== 'divider'
 
 /** A field's options as `{ label, value }` */
-export const normalizeOptions = (options: FormFieldSchema['options']): FormFieldOption[] =>
-  (options ?? []).map((o) => (typeof o === 'string' ? { label: o, value: o } : o))
+export const normalizeOptions = (options: FormFieldSchema['options']): FormFieldOption[] => normalizeRegistryOptions(options)
 
 /** What a field holds before anything is typed */
 export function emptyValue(f: FormFieldSchema): unknown {
@@ -129,23 +129,12 @@ export function fieldVisible(f: FormFieldSchema, values: Record<string, unknown>
  */
 import { computed, ref, watch } from 'vue'
 import MForm from './MForm.vue'
-import MTextField from './MTextField.vue'
-import MNumberField from './MNumberField.vue'
-import MSelect from './MSelect.vue'
-import MAutocomplete from './MAutocomplete.vue'
-import MRadioGroup from './MRadioGroup.vue'
-import MCheckbox from './MCheckbox.vue'
-import MSwitch from './MSwitch.vue'
-import MDatePicker from './MDatePicker.vue'
-import MTimePicker from './MTimePicker.vue'
-import MSlider from './MSlider.vue'
-import MRating from './MRating.vue'
-import MPhoneInput from './MPhoneInput.vue'
 import MDivider from './MDivider.vue'
 import MButton from './MButton.vue'
 import { email, maxLength, minLength, pattern, url } from '../composables/validation'
 import type { ValidateOn } from '../composables/validation'
 import { useLocale } from '../composables/useLocale'
+import { fieldControl } from '../composables/_fieldRegistry'
 
 const props = withDefaults(
   defineProps<{
@@ -222,35 +211,10 @@ function rulesFor(f: FormFieldSchema): ValidationRule[] {
   return [...out, ...(f.rules ?? [])]
 }
 
-/** The component and props for each kind of field */
+/** The component and props for each kind of field (the registry MPropertyGrid shares) */
 function control(f: FormFieldSchema): { is: unknown; props: Record<string, unknown> } {
-  const common = {
-    name: f.name,
-    label: f.label,
-    required: f.required,
-    disabled: f.disabled,
-    rules: rulesFor(f),
-    hint: f.hint,
-  }
-  const text = { ...common, placeholder: f.placeholder, leadingIcon: f.icon }
-  switch (f.type) {
-    case 'textarea': return { is: MTextField, props: { ...text, multiline: true, rows: f.rows ?? 3, autoGrow: true } }
-    case 'number': return { is: MNumberField, props: { ...text, min: num(f.min), max: num(f.max), step: f.step } }
-    case 'select': return { is: MSelect, props: { ...text, options: normalizeOptions(f.options), clearable: !f.required } }
-    case 'autocomplete': return { is: MAutocomplete, props: { ...text, options: normalizeOptions(f.options), clearable: !f.required } }
-    case 'radio': return { is: MRadioGroup, props: { ...common, hint: undefined, options: normalizeOptions(f.options) } }
-    case 'checkbox': return { is: MCheckbox, props: { ...common, hint: undefined } }
-    case 'switch': return { is: MSwitch, props: { ...common, hint: undefined } }
-    case 'date': return { is: MDatePicker, props: { ...text, leadingIcon: undefined, min: str(f.min), max: str(f.max) } }
-    case 'time': return { is: MTimePicker, props: { ...text, leadingIcon: undefined } }
-    case 'slider': return { is: MSlider, props: { ...common, hint: undefined, min: num(f.min) ?? 0, max: num(f.max) ?? 100, step: f.step ?? 1, showValue: true } }
-    case 'rating': return { is: MRating, props: { ...common, label: undefined, hint: undefined, max: num(f.max) ?? 5 } }
-    case 'phone': return { is: MPhoneInput, props: { ...text, leadingIcon: undefined } }
-    default: return { is: MTextField, props: { ...text, type: f.type === 'text' ? undefined : f.type } }
-  }
+  return fieldControl({ ...f, rules: rulesFor(f) })
 }
-const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v !== '' && !Number.isNaN(Number(v)) ? Number(v) : undefined)
-const str = (v: unknown) => (typeof v === 'string' ? v : undefined)
 
 function onSubmit() {
   // The values of the fields on show, flat by name as the schema names them

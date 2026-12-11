@@ -1160,6 +1160,11 @@ export interface M3Locale {
   zoomLevel: string
   /** MScrollSpy: the navigation's accessible name */
   scrollSpyLabel: string
+  propertySearch: string
+  propertyReset: string
+  propertyAddItem: string
+  propertyMoveUp: string
+  propertyMoveDown: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2104,6 +2109,11 @@ export const defaultLocale: M3Locale = {
   zoomReset: 'Reset zoom',
   zoomLevel: 'Zoom {pct}%',
   scrollSpyLabel: 'On this page',
+  propertySearch: 'Search properties',
+  propertyReset: 'Reset to default',
+  propertyAddItem: 'Add item',
+  propertyMoveUp: 'Move up',
+  propertyMoveDown: 'Move down',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

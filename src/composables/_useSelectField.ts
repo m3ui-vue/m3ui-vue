@@ -113,6 +113,8 @@ export function useSelectField(
     close: () => void
     /** Emits the component's `blur` */
     onBlur: () => void
+    /** The dropdown's width from the field's box; default: as wide as the field (MCascader's columns grow wider) */
+    width?: (anchor: DOMRect) => number
   },
 ) {
   const rootEl = ref<HTMLElement | null>(null)
@@ -160,7 +162,7 @@ export function useSelectField(
     anchor: fieldEl,
     popup: dropdownEl,
     close: options.close,
-    width: 'anchor',
+    width: options.width ?? 'anchor',
     escape: false,
   })
   useScrollLock(modalOpen)

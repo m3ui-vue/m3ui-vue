@@ -38,6 +38,7 @@ import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useDocumentRtl } from '../composables/_rtl'
 import { useModalLayer } from '../composables/_useModalLayer'
 import { navIcon } from '../composables/_navIcon'
+import { containerColorStyle } from '../composables/_colorRole'
 
 export interface DrawerItem {
   value: string | number;
@@ -116,9 +117,22 @@ const props = withDefaults(
      * item's `selectedIcon` wins; an item's own `fillSelected` overrides this
      */
     fillSelected?: boolean;
+    /**
+     * Container color, as the drawer sheets' `drawerContainerColor` in Compose: an M3 role (`surface-container`) or
+     * any CSS color (`transparent` for none). Defaults to surface-container-low (modal) or surface (inline)
+     */
+    containerColor?: string;
+    /**
+     * Content color (Compose's `drawerContentColor`): the text color and `--m3-content-color` for the slots. Defaults
+     * to the role that goes on `containerColor` (`contentColorFor`); items keep their own item colors
+     */
+    contentColor?: string;
   }>(),
   { modal: true, side: 'start', swipeEnabled: true, expandSelected: true, accordion: false, safeArea: true, fillSelected: false },
 );
+
+// Only what the props set: without them the classes' defaults stay
+const colorStyle = computed(() => containerColorStyle(props.containerColor, props.contentColor));
 
 const emit = defineEmits<{
   "update:modelValue": [boolean];
@@ -578,7 +592,7 @@ function onPanelClickCapture(e: MouseEvent) {
             swipeEnabled ? (physicalSide === 'left' || physicalSide === 'right' ? 'touch-pan-y' : 'touch-none') : '',
             safeArea ? panelSafeArea : '',
           ]"
-          :style="physicalSide !== 'top' && physicalSide !== 'bottom' && width ? { width } : undefined"
+          :style="[colorStyle, physicalSide !== 'top' && physicalSide !== 'bottom' && width ? { width } : {}]"
           @pointerdown="onPanelPointerDown"
           @pointermove="onPanelPointerMove"
           @pointerup="onPanelPointerUp"
@@ -733,7 +747,7 @@ function onPanelClickCapture(e: MouseEvent) {
             ? 'nd-collapsed w-[72px]'
             : width ? '' : 'w-[22.5rem]',
       ]"
-      :style="{ width: modelValue && !collapsed && width ? width : undefined, '--nd-width': width ?? '22.5rem' }"
+      :style="[colorStyle, { width: modelValue && !collapsed && width ? width : undefined, '--nd-width': width ?? '22.5rem' }]"
     >
       <div v-if="$slots.toggle" class="nd-toggle shrink-0 border-b border-outline-variant">
         <div class="nd-toggle-inner">

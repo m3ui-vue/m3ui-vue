@@ -24,6 +24,7 @@ import { useFocusTrap } from '../composables/_useFocusTrap'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { isRtl } from '../composables/_rtl'
 import { useModalLayer } from '../composables/_useModalLayer'
+import { containerColorStyle } from '../composables/_colorRole'
 
 export interface NavRailItem {
   value: string | number
@@ -98,12 +99,30 @@ const props = withDefaults(defineProps<{
    * wins; an item's own `fillSelected` overrides this
    */
   fillSelected?: boolean
+  /**
+   * Container color of the rail, as Compose's `WideNavigationRailDefaults.colors(containerColor)`: an M3 role
+   * (`surface-container`) or any CSS color (`transparent` for none). Defaults to surface
+   */
+  containerColor?: string
+  /**
+   * Content color of the rail (`colors(contentColor)`): the text color and `--m3-content-color` for the `menu`/`fab`
+   * slots. Defaults to the role that goes on `containerColor` (`contentColorFor`); items keep their own item colors
+   */
+  contentColor?: string
+  /** Container color of the modal panel (`colors(modalContainerColor)`), as `containerColor`. Defaults to surface-container */
+  modalContainerColor?: string
+  /** Content color of the modal panel (`colors(modalContentColor)`). Defaults to the role that goes on `modalContainerColor` */
+  modalContentColor?: string
 }>(), { alignment: 'top', variant: 'wide', expanded: false, modal: false, hideOnCollapse: false, safeArea: true, divider: true, fillSelected: false })
 
 const emit = defineEmits<{
   'update:modelValue': [string | number]
   'update:expanded': [boolean]
 }>()
+
+// Only what the props set: without them the classes' defaults stay
+const railColorStyle = computed(() => containerColorStyle(props.containerColor, props.contentColor))
+const modalColorStyle = computed(() => containerColorStyle(props.modalContainerColor, props.modalContentColor))
 
 // The inline rail never itself expands in modal mode — see `modal` prop doc above.
 const railExpanded = computed(() => !props.modal && props.expanded)
@@ -461,6 +480,7 @@ useFocusTrap(() => modalEl.value, () => !!(props.modal && props.expanded))
       safeArea ? 'm3-rail-safe ps-(--m3-safe-start) pt-(--m3-safe-top) pb-(--m3-safe-bottom)' : '',
     ]"
     :data-open="railExpanded || undefined"
+    :style="railColorStyle"
   >
     <div class="flex min-h-0 flex-1 flex-col" :class="wide && 'pt-11'">
       <!--
@@ -516,7 +536,7 @@ useFocusTrap(() => modalEl.value, () => !!(props.modal && props.expanded))
             safeArea ? 'ps-(--m3-safe-start) pt-(--m3-safe-top) pb-(--m3-safe-bottom)' : '',
           ]"
           :data-open="hideOnCollapse || undefined"
-          :style="hideOnCollapse ? { width: px(expandedWidth, safeArea) } : undefined"
+          :style="[modalColorStyle, hideOnCollapse ? { width: px(expandedWidth, safeArea) } : {}]"
           @pointerdown="onPanelPointerDown"
           @pointermove="onPanelPointerMove"
           @pointerup="onPanelPointerUp"

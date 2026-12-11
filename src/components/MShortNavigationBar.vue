@@ -8,6 +8,7 @@
 import { computed } from 'vue'
 import MNavBarItem from './_MNavBarItem.vue'
 import type { ItemLink } from '../composables/_useItemLink'
+import { containerColorStyle } from '../composables/_colorRole'
 
 export interface ShortNavBarItem {
   value: string | number
@@ -61,6 +62,16 @@ const props = withDefaults(
      * wins; an item's own `fillSelected` overrides this
      */
     fillSelected?: boolean
+    /**
+     * Container color, as Compose's `containerColor`: an M3 role (`surface-container-high`) or any CSS color
+     * (`transparent` for none). Defaults to surface-container
+     */
+    containerColor?: string
+    /**
+     * Content color (Compose's `contentColor`): the text color and `--m3-content-color` inside the bar. Defaults
+     * to the role that goes on `containerColor` (`contentColorFor`); the items keep their own item colors
+     */
+    contentColor?: string
   }>(),
   {
     arrangement: 'equal',
@@ -93,7 +104,7 @@ const centeredStyle = computed(() => {
   <nav
     class="flex w-full items-center bg-surface-container"
     :class="safeArea ? 'h-[calc(4rem+var(--m3-safe-bottom))] pb-(--m3-safe-bottom) ps-(--m3-safe-start) pe-(--m3-safe-end)' : 'h-16'"
-    :style="arrangement === 'centered' ? centeredStyle : undefined"
+    :style="[containerColorStyle(containerColor, contentColor), arrangement === 'centered' ? centeredStyle : {}]"
   >
     <!-- Top: 56x32dp pill above the label. Start: one 40dp pill hugging icon + label with 16dp sides
          (ActiveIndicatorLeadingSpace/TrailingSpace), its label in the icon's color -->

@@ -23,6 +23,7 @@ import { useSpring } from '../composables/_useSpring'
 import { isHydrating } from '../composables/_hydration'
 import { initialState } from '../composables/_ssrState'
 import type { ItemLink } from '../composables/_useItemLink'
+import { containerColorStyle } from '../composables/_colorRole'
 
 export interface NavigationSuiteItem {
   value: string | number
@@ -39,6 +40,22 @@ export interface NavigationSuiteItem {
   to?: ItemLink
   /** Where the item sits in a rail: top, center or bottom (MNavigationRail's `section`); the bars ignore it */
   section?: 'top' | 'center' | 'bottom'
+}
+
+/**
+ * The navigations' colors, Compose's `NavigationSuiteColors` (NavigationSuiteDefaults.colors): each an M3 role
+ * (`surface-container`) or any CSS color, given to whichever navigation is shown as its `containerColor` /
+ * `contentColor`. Unset ones keep that component's defaults
+ */
+export interface NavigationSuiteColors {
+  shortNavigationBarContainerColor?: string
+  shortNavigationBarContentColor?: string
+  navigationBarContainerColor?: string
+  navigationBarContentColor?: string
+  navigationRailContainerColor?: string
+  navigationRailContentColor?: string
+  navigationDrawerContainerColor?: string
+  navigationDrawerContentColor?: string
 }
 
 /**
@@ -92,6 +109,18 @@ const props = withDefaults(defineProps<{
    * icon). An item's `selectedIcon` wins; an item's own `fillSelected` overrides this
    */
   fillSelected?: boolean
+  /**
+   * Background of the whole scaffold behind the content, as NavigationSuiteScaffold's `containerColor`: an M3 role
+   * or any CSS color. Defaults to surface
+   */
+  containerColor?: string
+  /**
+   * Content color of the scaffold (`contentColor`): the text color and `--m3-content-color` of the content.
+   * Defaults to the role that goes on `containerColor` (`contentColorFor`)
+   */
+  contentColor?: string
+  /** The navigations' container and content colors (Compose's `navigationSuiteColors`, see `NavigationSuiteColors`) */
+  colors?: NavigationSuiteColors
 }>(), { layout: 'auto', railDivider: true, expanded: false, modal: false, visible: true, fabAlign: 'end', railAlignment: 'top', fillSelected: false })
 
 const emit = defineEmits<{ 'update:modelValue': [string | number]; 'update:expanded': [boolean] }>()
@@ -114,6 +143,9 @@ const resolved = computed<NavigationSuiteLayout>(() => {
   if (heightClass.value === 'compact') return 'bar-medium'
   return 'rail'
 })
+const rootColorStyle = computed(() => containerColorStyle(props.containerColor, props.contentColor))
+const c = computed(() => props.colors ?? {})
+
 const isRail = computed(() => resolved.value === 'rail' || resolved.value === 'rail-expanded' || resolved.value === 'rail-classic')
 const isBar = computed(() => resolved.value === 'bar' || resolved.value === 'bar-medium' || resolved.value === 'bar-classic')
 const isDrawer = computed(() => resolved.value === 'drawer')
@@ -171,7 +203,7 @@ watch(resolved, () => nextTick(applyNav))
 </script>
 
 <template>
-  <div ref="root" class="flex overflow-hidden bg-surface" :class="allLayouts ? 'm3-suite-guess' : isBar ? 'flex-col' : 'flex-row'">
+  <div ref="root" class="flex overflow-hidden bg-surface" :style="rootColorStyle" :class="allLayouts ? 'm3-suite-guess' : isBar ? 'flex-col' : 'flex-row'">
     <!-- No default size: give it the app's height (e.g. h-dvh) so the bar sits at the bottom. -->
     <div
       v-if="allLayouts || isRail || isDrawer"
@@ -185,6 +217,8 @@ watch(resolved, () => nextTick(applyNav))
         v-if="isDrawer"
         :model-value="true"
         :fill-selected="fillSelected"
+        :container-color="c.navigationDrawerContainerColor"
+        :content-color="c.navigationDrawerContentColor"
         :modal="false"
         :selected="modelValue"
         :sections="drawerSections"
@@ -197,6 +231,8 @@ watch(resolved, () => nextTick(applyNav))
         :model-value="modelValue"
         :fill-selected="fillSelected"
         :items="items"
+        :container-color="c.navigationRailContainerColor"
+        :content-color="c.navigationRailContentColor"
         :expanded="railExpanded"
         :modal="modal"
         :divider="railDivider"
@@ -232,6 +268,8 @@ watch(resolved, () => nextTick(applyNav))
         <MShortNavigationBar
           :model-value="modelValue"
           :fill-selected="fillSelected"
+          :container-color="c.shortNavigationBarContainerColor"
+          :content-color="c.shortNavigationBarContentColor"
           :items="items"
           :arrangement="medium ? 'centered' : 'equal'"
           :icon-position="medium ? 'start' : 'top'"
@@ -244,6 +282,8 @@ watch(resolved, () => nextTick(applyNav))
         v-if="resolved === 'bar-classic'"
         :model-value="modelValue"
         :fill-selected="fillSelected"
+        :container-color="c.navigationBarContainerColor"
+        :content-color="c.navigationBarContentColor"
         :items="items"
         @update:model-value="emit('update:modelValue', $event)"
       />
@@ -251,6 +291,8 @@ watch(resolved, () => nextTick(applyNav))
         v-else
         :model-value="modelValue"
         :fill-selected="fillSelected"
+        :container-color="c.shortNavigationBarContainerColor"
+        :content-color="c.shortNavigationBarContentColor"
         :items="items"
         :arrangement="resolved === 'bar-medium' ? 'centered' : 'equal'"
         :icon-position="resolved === 'bar-medium' ? 'start' : 'top'"

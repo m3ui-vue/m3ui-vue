@@ -27,6 +27,7 @@ import { containWheel, useScrollLock } from '../composables/_useScrollLock'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useModalLayer } from '../composables/_useModalLayer'
 import { focusableIn, useFocusTrap } from '../composables/_useFocusTrap'
+import { colorOf } from '../composables/_colorRole'
 
 const props = withDefaults(
   defineProps<{
@@ -133,10 +134,6 @@ const sizeStyle = computed(() => ({
   ...(isCssValue(props.maxHeight) ? { maxHeight: props.maxHeight } : {}),
 }))
 
-// Color props take an M3 role name (read from the theme's token) or any CSS color
-const ROLE =
-  /^(on-)?(primary|secondary|tertiary|error|success|info|warning)(-container|-fixed|-fixed-dim|-fixed-variant)?$|^(on-)?(surface|background)(-variant)?$|^surface-(dim|bright|container(-lowest|-low|-high|-highest)?)$|^(outline(-variant)?|scrim|shadow|inverse-surface|inverse-on-surface|inverse-primary)$/
-const colorOf = (c?: string) => (c ? (ROLE.test(c.trim()) ? `var(--color-${c.trim()})` : c) : undefined)
 const surfaceStyle = computed(() =>
   props.containerColor ? { ...sizeStyle.value, backgroundColor: colorOf(props.containerColor) } : sizeStyle.value)
 const containerStyle = computed(() => (props.containerColor ? { backgroundColor: colorOf(props.containerColor) } : {}))

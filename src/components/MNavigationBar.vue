@@ -8,6 +8,7 @@
  */
 import MNavBarItem from './_MNavBarItem.vue'
 import type { ItemLink } from '../composables/_useItemLink'
+import { containerColorStyle } from '../composables/_colorRole'
 
 export interface NavBarItem {
   value: string | number
@@ -25,7 +26,7 @@ export interface NavBarItem {
   to?: ItemLink
 }
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   /** Active item value, v-model */
   modelValue: string | number
   /** Array of nav bar items (see `NavBarItem`) */
@@ -46,6 +47,16 @@ withDefaults(defineProps<{
    * wins; an item's own `fillSelected` overrides this
    */
   fillSelected?: boolean
+  /**
+   * Container color, as Compose's `containerColor`: an M3 role (`surface-container-high`) or any CSS color
+   * (`transparent` for none). Defaults to surface-container
+   */
+  containerColor?: string
+  /**
+   * Content color (Compose's `contentColor`): the text color and `--m3-content-color` inside the bar. Defaults
+   * to the role that goes on `containerColor` (`contentColorFor`); the items keep their own item colors
+   */
+  contentColor?: string
 }>(), { alwaysShowLabel: true, safeArea: true, fillSelected: false })
 
 defineEmits<{ 'update:modelValue': [string | number] }>()
@@ -57,6 +68,7 @@ defineEmits<{ 'update:modelValue': [string | number] }>()
        items keep their size above it -->
   <nav
     class="flex w-full items-center gap-2 bg-surface-container"
+    :style="containerColorStyle(props.containerColor, props.contentColor)"
     :class="safeArea ? 'h-[calc(5rem+var(--m3-safe-bottom))] pb-(--m3-safe-bottom) ps-(--m3-safe-start) pe-(--m3-safe-end)' : 'h-20'"
   >
     <MNavBarItem

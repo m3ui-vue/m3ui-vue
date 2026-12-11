@@ -5,7 +5,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [2.0.3] - Unreleased
+## [2.0.3] - 2026-12-11
 
 ### Added
 - MHealthBar: a game health bar (HP, shield, mana, stamina): damage drops it at once and leaves a trail that drains after `trailDelay`, a heal lights up the gained chunk, `segments` ticks, a `shield`, low / critical colors at `lowAt` / `criticalAt` (with a pulse), or one color with `:thresholds="false"`. Not an M3 component
@@ -23,7 +23,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MToolbar is a `role="toolbar"`: the arrow keys move between its controls (Home / End to the ends), leaving sliders and other arrow-key controls their own keys
 
 ### Changed
-- MContextualToolbar and the new components above share their internals with the existing ones: press → drag (MDragDropList, MKanban, MDashboardGrid, MTabs, MInventoryGrid), hotkey parsing (MHotkeys, MCooldown), ports (MFlow)
+- **MFloorPlanInspector draws its fields with MPropertyGrid: each label now sits above its field (stacked rows), width and height are on separate rows, and the shape choice has a label.** Props, slots, buttons and the edits it makes (one undo step each) are unchanged
+- MPropertyGrid: a slider with a `unit` shows its value with the unit beside the track (`90°`)
+- **MContextualToolbar pops in faster (Fast spatial / effects springs, like a menu)**
+- Shared internals instead of copies: press → drag (MDragDropList, MKanban, MDashboardGrid, MTabs, MInventoryGrid), hotkey parsing (MHotkeys, MCooldown), ports (MFlow)
 
 ### Fixed
 - MCircleProgressBar's progress bar had no accessible name: `label` now names it

@@ -16,7 +16,7 @@ const emptySelection = (): FlowSelection => ({ nodes: [], edges: [] })
  * API shape of Vue Flow / React Flow. Nodes and edges are `v-model`s of plain objects; the view, the selection
  * and the lock are too. Pan by dragging the background (or the wheel, or two fingers), zoom with Ctrl + wheel, a
  * trackpad or touch pinch, or a double click. Shift + drag (or `selectionOnDrag`; on touch, a long press on the
- * background) draws a selection box; Delete
+ * background) draws a selection box, adding to the selection (Ctrl / ⌘ + drag toggles what it covers); Delete
  * removes what's selected, Ctrl+Z/Ctrl+Shift+Z undo and redo, Ctrl+C/X/V/D/A copy, cut, paste, duplicate and select all, and
  * the arrows move the selected nodes. A drag from a handle to another connects them; dropped on nothing it fires
  * `connect-end` with the spot, to offer a new node there. To disconnect: the × on a selected edge, Delete, dragging
@@ -83,6 +83,8 @@ import {
 import { layoutLayered, layoutTree, type FlowLayout, type FlowLayoutDirection, type FlowLayoutOptions } from '../composables/flowLayout'
 import { distanceToPoints, edgePathPoints, getBezierPath, getRoutedPath, getSmoothStepPath, getStepPath, getStraightPath, pointsToRoute, routePoints, smoothStepPoints, type FlowEdgePath, type FlowStepCenter } from '../composables/flowPaths'
 import { DEFAULT_SPATIAL } from '../composables/_useSpring'
+import { zoomAround } from '../composables/_useZoomPan'
+import { marqueeHits, marqueeOp, rectFromPoints, resolveSelection, type MarqueeOp } from '../composables/_useMarquee'
 import { prefersReducedMotion } from '../composables/_springAnimation'
 import { useLocale, formatMessage } from '../composables/useLocale'
 import NodeShell from './_MFlowNodeShell.vue'
@@ -116,7 +118,7 @@ const props = withDefaults(defineProps<{
   zoomOnDoubleClick?: boolean
   /** Dragging the background pans; off, it draws a selection box */
   panOnDrag?: boolean
-  /** Dragging the background draws a selection box (Shift + drag always does) */
+  /** Dragging the background draws a selection box (Shift + drag always does, adding; Ctrl / ⌘ + drag toggles) */
   selectionOnDrag?: boolean
   nodesDraggable?: boolean
   nodesConnectable?: boolean
@@ -869,11 +871,8 @@ function flowToScreen(p: FlowXY) {
 }
 /** Zoom to `zoom` keeping the canvas point (px from its corner) still */
 function zoomAt(zoom: number, px: number, py: number, animate = false) {
-  const z = clampZoom(zoom)
   const base = vpAnim && animate ? { x: vpAnim.x.t, y: vpAnim.y.t, zoom: vpAnim.z.t } : vp.value
-  const fx = (px - base.x) / base.zoom
-  const fy = (py - base.y) / base.zoom
-  setViewport({ x: px - fx * z, y: py - fy * z, zoom: z }, { animate })
+  setViewport(zoomAround(base, clampZoom(zoom), px, py), { animate })
 }
 const targetZoom = () => vpAnim?.z.t ?? vp.value.zoom
 const zoomIn = () => zoomAt(targetZoom() * 1.25, size.value.width / 2, size.value.height / 2, true)
@@ -1083,7 +1082,7 @@ const NO_DRAG = 'input, textarea, select, button, a, label, [contenteditable], [
 
 type Gesture =
   | { kind: 'pan'; id: number; sx: number; sy: number; vx: number; vy: number; moved: boolean; target: 'pane'; touch?: boolean; branch?: FlowEdge }
-  | { kind: 'marquee'; id: number; sx: number; sy: number; x: number; y: number; additive: string[]; moved: boolean }
+  | { kind: 'marquee'; id: number; sx: number; sy: number; x: number; y: number; base: string[]; op: MarqueeOp; moved: boolean }
   | { kind: 'node'; id: number; nodeId: string; sx: number; sy: number; touch: boolean; active: boolean; starts: Map<string, FlowXY>; moved: boolean; reselect: boolean; select?: () => void }
   | { kind: 'connect'; id: number; from: { nodeId: string; handleId: string | null; type: 'source' | 'target' }; reconnect?: { edge: FlowEdge; end: 'source' | 'target' }; branch?: { edge: FlowEdge; at: FlowXY; direction: FlowPosition; segment: number }; tap?: { x: number; y: number; touch: boolean; nodeId: string }; moved: boolean }
   | { kind: 'reroute'; id: number; edge: FlowEdge; segment: number; corners: [number, number][]; sx: number; sy: number; moved: boolean }
@@ -1221,7 +1220,7 @@ function onPointerDown(e: PointerEvent) {
     addWindowListeners()
     return
   }
-  if (e.shiftKey || (props.selectionOnDrag && e.pointerType !== 'touch') || !props.panOnDrag) {
+  if (e.shiftKey || e.ctrlKey || e.metaKey || (props.selectionOnDrag && e.pointerType !== 'touch') || !props.panOnDrag) {
     if (canSelect.value) return startMarquee(e)
   }
   startPan(e)
@@ -1243,7 +1242,7 @@ function startPan(e: PointerEvent) {
       const r = rootRect()
       const x = g.sx - r.left
       const y = g.sy - r.top
-      gesture = { kind: 'marquee', id: g.id, sx: x, sy: y, x, y, additive: [...selLocal.value.nodes], moved: true }
+      gesture = { kind: 'marquee', id: g.id, sx: x, sy: y, x, y, base: [...selLocal.value.nodes], op: 'add', moved: true }
       marquee.value = { x, y, width: 0, height: 0 }
       haptic('longPress')
     }, LONG_PRESS)
@@ -1251,7 +1250,8 @@ function startPan(e: PointerEvent) {
 }
 function startMarquee(e: PointerEvent) {
   const r = rootRect()
-  gesture = { kind: 'marquee', id: e.pointerId, sx: e.clientX - r.left, sy: e.clientY - r.top, x: e.clientX - r.left, y: e.clientY - r.top, additive: e.shiftKey ? [...selLocal.value.nodes] : [], moved: false }
+  // Shift adds to the selection, Ctrl / ⌘ toggles what the box covers, plain replaces it (MSelectionBox's rules)
+  gesture = { kind: 'marquee', id: e.pointerId, sx: e.clientX - r.left, sy: e.clientY - r.top, x: e.clientX - r.left, y: e.clientY - r.top, base: [...selLocal.value.nodes], op: marqueeOp(e), moved: false }
   addWindowListeners()
 }
 function startNode(e: PointerEvent, nodeId: string) {
@@ -1449,7 +1449,7 @@ function clickAt(e: PointerEvent) {
     emit('edge-click', edge, e)
     return
   }
-  if (!e.shiftKey) setSelection(emptySelection())
+  if (!e.shiftKey && !e.ctrlKey && !e.metaKey) setSelection(emptySelection())
   emit('pane-click', screenToFlow({ x: e.clientX, y: e.clientY }), e)
 }
 
@@ -1537,23 +1537,12 @@ function onContextMenu(e: MouseEvent) {
 
 // ── Selection box ─────────────────────────────────────────────────────────────────────────────────────────
 function updateMarquee(g: Extract<Gesture, { kind: 'marquee' }>) {
-  const x = Math.min(g.sx, g.x)
-  const y = Math.min(g.sy, g.y)
-  const w = Math.abs(g.x - g.sx)
-  const h = Math.abs(g.y - g.sy)
-  marquee.value = { x, y, width: w, height: h }
+  const box = rectFromPoints({ x: g.sx, y: g.sy }, { x: g.x, y: g.y })
+  marquee.value = box
   const z = vp.value.zoom
-  const fx1 = (x - vp.value.x) / z
-  const fy1 = (y - vp.value.y) / z
-  const fx2 = fx1 + w / z
-  const fy2 = fy1 + h / z
-  const inside = visibleNodes.value.filter((n) => {
-    if (n.selectable === false) return false
-    const a = getAbsolutePosition(n.id)
-    const s = getSize(n.id)
-    return a.x < fx2 && a.x + s.width > fx1 && a.y < fy2 && a.y + s.height > fy1
-  }).map((n) => n.id)
-  const nodes = [...new Set([...g.additive, ...inside])]
+  const inFlow = { x: (box.x - vp.value.x) / z, y: (box.y - vp.value.y) / z, width: box.width / z, height: box.height / z }
+  const hits = visibleNodes.value.filter((n) => n.selectable !== false && marqueeHits({ ...getAbsolutePosition(n.id), ...getSize(n.id) }, inFlow)).map((n) => n.id)
+  const nodes = resolveSelection(g.base, hits, g.op)
   const set = new Set(nodes)
   setSelection({ nodes, edges: visibleEdges.value.filter((e) => e.selectable !== false && set.has(e.source) && set.has(e.target)).map((e) => e.id) })
 }

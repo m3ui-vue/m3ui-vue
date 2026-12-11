@@ -181,6 +181,19 @@ describe('MFlow', () => {
     expect(w.emitted('update:selection')!.at(-1)![0]).toEqual({ nodes: ['b'], edges: [] })
   })
 
+  it('Ctrl / ⌘ + drag toggles what the box covers; Shift + drag adds to the selection', async () => {
+    const w = await flow({ nodes: [N('a', 0, 0), N('b', 300, 0), N('c', 0, 300)], selection: { nodes: ['a', 'b'], edges: [] } })
+    pointer(w.element, 'pointerdown', 250, -10, { ctrlKey: true })
+    pointer(window, 'pointermove', 500, 100, { ctrlKey: true })
+    pointer(window, 'pointerup', 500, 100, { ctrlKey: true })
+    expect(w.emitted('update:selection')!.at(-1)![0]).toEqual({ nodes: ['a'], edges: [] })
+    // Shift adds what the box covers to what was selected
+    pointer(w.element, 'pointerdown', -10, 250, { shiftKey: true })
+    pointer(window, 'pointermove', 100, 400, { shiftKey: true })
+    pointer(window, 'pointerup', 100, 400, { shiftKey: true })
+    expect(w.emitted('update:selection')!.at(-1)![0]).toEqual({ nodes: ['a', 'c'], edges: [] })
+  })
+
   it('a group carries its children, and dropIntoGroups moves a node into one', async () => {
     const nodes = [N('g', 0, 0, { type: 'group', width: 400, height: 300 }), N('k', 20, 50, { parentId: 'g' }), N('x', 600, 0)]
     const w = await flow({ nodes, edges: [], dropIntoGroups: true })

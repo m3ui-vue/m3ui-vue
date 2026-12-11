@@ -59,6 +59,16 @@ const props = withDefaults(
     morph?: boolean
     /** Vue Router destination — renders as RouterLink instead of button */
     to?: string | Record<string, any>
+    /**
+     * A URL: renders an `<a href>` with the same look, state layer and ripple, for external links (`to` is for
+     * vue-router). Disabled or loading, it's a disabled button with no href. A web plus: Compose's buttons have
+     * no links
+     */
+    href?: string
+    /** With `href`: the link's target (`_blank` for a new tab) */
+    target?: string
+    /** With `href`: the link's rel. Defaults to `noopener noreferrer` when `target` is `_blank` */
+    rel?: string
     /** Any CSS color for the press ripple; defaults to the button's content color */
     rippleColor?: string
     /**
@@ -81,7 +91,8 @@ const props = withDefaults(
   },
 )
 
-const tag = computed(() => props.to ? 'RouterLink' : 'button')
+const tag = computed(() => (props.href && !props.disabled && !props.loading ? 'a' : props.to ? 'RouterLink' : 'button'))
+const linkRel = computed(() => props.rel ?? (props.target === '_blank' ? 'noopener noreferrer' : undefined))
 
 const isCustomColor = computed(
   () => !!props.color && !(NAMED_COLORS as readonly string[]).includes(props.color),
@@ -127,7 +138,7 @@ const base =
   'disabled:cursor-not-allowed disabled:shadow-none disabled:text-on-surface/38 ' +
   "before:content-[''] before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] " +
   'before:bg-current before:opacity-0 before:transition-opacity before:duration-150 ' +
-  'enabled:hover:before:opacity-[0.08] enabled:focus-visible:before:opacity-[0.1] enabled:active:before:opacity-[0.1]'
+  'not-disabled:hover:before:opacity-[0.08] not-disabled:focus-visible:before:opacity-[0.1] not-disabled:active:before:opacity-[0.1]'
 
 // M3 disabled tokens: container at 10% on-surface opacity (DisabledContainerOpacity, same
 // across Filled/Tonal/Elevated), content/label always at 38% on-surface (handled in `base`
@@ -213,16 +224,16 @@ const variantClasses = computed(() => {
   switch (props.variant) {
     case 'filled':
       return err
-        ? 'bg-error text-on-error enabled:hover:shadow-elevation-1 enabled:active:shadow-none'
-        : 'bg-primary text-on-primary enabled:hover:shadow-elevation-1 enabled:active:shadow-none'
+        ? 'bg-error text-on-error not-disabled:hover:shadow-elevation-1 not-disabled:active:shadow-none'
+        : 'bg-primary text-on-primary not-disabled:hover:shadow-elevation-1 not-disabled:active:shadow-none'
     case 'tonal':
       return err
-        ? 'bg-error-container text-on-error-container enabled:hover:shadow-elevation-1 enabled:active:shadow-none'
-        : 'bg-secondary-container text-on-secondary-container enabled:hover:shadow-elevation-1 enabled:active:shadow-none'
+        ? 'bg-error-container text-on-error-container not-disabled:hover:shadow-elevation-1 not-disabled:active:shadow-none'
+        : 'bg-secondary-container text-on-secondary-container not-disabled:hover:shadow-elevation-1 not-disabled:active:shadow-none'
     case 'elevated':
       return err
-        ? 'bg-surface-container-low text-error shadow-elevation-1 enabled:hover:shadow-elevation-2'
-        : 'bg-surface-container-low text-primary shadow-elevation-1 enabled:hover:shadow-elevation-2'
+        ? 'bg-surface-container-low text-error shadow-elevation-1 not-disabled:hover:shadow-elevation-2'
+        : 'bg-surface-container-low text-primary shadow-elevation-1 not-disabled:hover:shadow-elevation-2'
     case 'outlined':
       // OutlinedButtonTokens.OutlineColor = ColorSchemeKeyTokens.OutlineVariant, not Outline
       return err
@@ -242,9 +253,12 @@ const variantClasses = computed(() => {
   <component
     :is="tag"
     ref="rootEl"
-    :to="to || undefined"
-    :type="to ? undefined : type"
-    :disabled="disabled || loading"
+    :to="tag === 'RouterLink' ? to : undefined"
+    :href="tag === 'a' ? href : undefined"
+    :target="tag === 'a' ? target : undefined"
+    :rel="tag === 'a' ? linkRel : undefined"
+    :type="tag === 'button' ? type : undefined"
+    :disabled="tag === 'a' ? undefined : disabled || loading"
     :class="[base, MIN_INTERACTIVE_BLOCK, shapeClass, sizeClasses, px, variantClasses, disabledContainerClasses]"
     :style="style"
     v-ripple="{ disabled: disabled || loading, color: rippleColor }"

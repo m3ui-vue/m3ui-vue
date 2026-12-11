@@ -62,6 +62,16 @@ const props = withDefaults(
     disabled?: boolean
     /** Vue Router destination — renders as RouterLink instead of button */
     to?: string | Record<string, any>
+    /**
+     * A URL: renders an `<a href>` with the same look, state layer and ripple, for external links (`to` is for
+     * vue-router). Disabled, it's a disabled button with no href. Ignored by a toggle. A web plus: Compose's buttons
+     * have no links
+     */
+    href?: string
+    /** With `href`: the link's target (`_blank` for a new tab) */
+    target?: string
+    /** With `href`: the link's rel. Defaults to `noopener noreferrer` when `target` is `_blank` */
+    rel?: string
     /** Any CSS color for the press ripple; defaults to the button's content color */
     rippleColor?: string
     /**
@@ -120,7 +130,8 @@ function paintStyle() {
       return { color: main }
   }
 }
-const tag = computed(() => props.to && !isToggle.value ? 'RouterLink' : 'button')
+const tag = computed(() => (isToggle.value ? 'button' : props.href && !props.disabled ? 'a' : props.to ? 'RouterLink' : 'button'))
+const linkRel = computed(() => props.rel ?? (props.target === '_blank' ? 'noopener noreferrer' : undefined))
 
 // Container height/width (square by default; the `width` prop's narrow/wide options are
 // `widthMap` above, from `IconButtonDefaults.<tier>ContainerSize(widthOption)`) and icon size
@@ -216,7 +227,7 @@ const base =
   'disabled:cursor-not-allowed ' +
   "before:content-[''] before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] " +
   'before:bg-current before:opacity-0 before:transition-opacity before:duration-150 ' +
-  'enabled:hover:before:opacity-[0.08] enabled:focus-visible:before:opacity-[0.1] enabled:active:before:opacity-[0.1]'
+  'not-disabled:hover:before:opacity-[0.08] not-disabled:focus-visible:before:opacity-[0.1] not-disabled:active:before:opacity-[0.1]'
 
 // M3 disabled container opacity is 10% on-surface (DisabledContainerOpacity, Filled/Tonal
 // only — Outlined has no container). Outlined's border needs no separate disabled class:
@@ -300,10 +311,13 @@ const variantClasses = computed(() => {
     :is="tag"
     ref="rootEl"
     :to="tag === 'RouterLink' ? to : undefined"
-    :type="tag === 'RouterLink' ? undefined : 'button'"
+    :href="tag === 'a' ? href : undefined"
+    :target="tag === 'a' ? target : undefined"
+    :rel="tag === 'a' ? linkRel : undefined"
+    :type="tag === 'button' ? 'button' : undefined"
     :aria-label="label || undefined"
     :aria-pressed="isToggle ? checked : undefined"
-    :disabled="disabled"
+    :disabled="tag === 'a' ? undefined : disabled"
     :class="[base, MIN_INTERACTIVE, shapeClass, variantClasses, disabledContainerClasses]"
     :style="[{ width: `${containerWidth}px`, height: `${resolved.px}px`, ...minInteractiveVars(containerWidth, resolved.px) }, colorStyle]"
     v-ripple="{ disabled, color: rippleColor }"

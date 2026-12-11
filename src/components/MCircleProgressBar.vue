@@ -28,8 +28,10 @@ const props = withDefaults(
     trackColor?: string;
     /** wavy: animated bumpy ring that fades to circle near 0% and 100%; circle: smooth arc */
     variant?: "circle" | "wavy";
-    /** Label text below the circle */
+    /** Label text below the circle, and the progress bar's accessible name */
     label?: string;
+    /** Keep `label` as the accessible name only, without showing it */
+    hideLabel?: boolean;
     /** Diameter in px. Default 40 (circle, CircularProgressIndicatorTokens.Size) or 48 (wavy, LargeSize) */
     size?: number;
     /** Stroke width of the ring/wave in px (ActiveThickness/TrackThickness: 4dp) */
@@ -291,7 +293,7 @@ watch(() => props.indeterminate, (v) => {
 
 <template>
   <div class="inline-flex flex-col items-center gap-1">
-    <span v-if="label" class="text-label-small text-on-surface-variant">{{ label }}</span>
+    <span v-if="label && !hideLabel" class="text-label-small text-on-surface-variant">{{ label }}</span>
 
     <div class="relative">
       <svg
@@ -299,6 +301,7 @@ watch(() => props.indeterminate, (v) => {
         :viewBox="`0 0 ${effectiveSize} ${effectiveSize}`"
         fill="none"
         role="progressbar"
+        :aria-label="label || undefined"
         :aria-valuenow="indeterminate ? undefined : clampedValue"
         aria-valuemin="0" aria-valuemax="100"
       >

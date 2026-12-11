@@ -172,14 +172,21 @@ describe('hydrating a right-to-left page', () => {
     hydrating = false
     await nextTick()
     document.documentElement.removeAttribute('dir')
-    return warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('Hydration'))
+    // Hydration keeps the server's attributes: the side the drawer ends up marked with
+    const side = container.querySelector('nav')?.getAttribute('data-side')
+    return { warnings: warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('Hydration')), side, html }
   }
 
   it('with createM3UI({ dir }), the server puts the drawer on the page\'s side, so hydration matches', async () => {
-    expect(await hydrateDrawer('rtl')).toEqual([])
+    const { warnings, side, html } = await hydrateDrawer('rtl')
+    expect(warnings).toEqual([])
+    expect(side).toBe('right')
+    expect(html).toContain('data-side="right"')
   })
 
-  it('without it, the server renders left to right and hydration mismatches (what dir fixes)', async () => {
-    expect((await hydrateDrawer()).length).toBeGreaterThan(0)
+  it('without it, the server renders left to right (what dir fixes); the client puts it right once hydrated', async () => {
+    const { side, html } = await hydrateDrawer()
+    expect(html).toContain('data-side="left"')
+    expect(side).toBe('right')
   })
 })

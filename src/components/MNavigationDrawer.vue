@@ -712,6 +712,7 @@ function onPanelClickCapture(e: MouseEvent) {
       :aria-label="locale.navigationMenu"
       v-bind="$attrs"
       :inert="!modelValue"
+      :data-side="inlineSide"
       class="nd-inline flex h-full shrink-0 flex-col bg-surface [--m3-content-color:var(--color-on-surface)]"
       :class="[
         rail ? 'nd-rail' : '',

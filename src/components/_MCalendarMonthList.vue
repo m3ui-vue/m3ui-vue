@@ -8,7 +8,7 @@
  * month scrolls there, as Compose's LaunchedEffect(monthIndex). Only the months on screen (and one each side) are
  * rendered, as LazyColumn composes only its visible items: every month has the same height.
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import MCalendarDays from './_MCalendarDays.vue'
 import { useCalendarMonth } from '../composables/_useCalendarMonth'
 
@@ -80,6 +80,15 @@ watch(view, (d) => {
   if (indexOf(d) !== first.value) scrollTo(indexOf(d))
 })
 
+// The arrows went to a day of the month before or after: brought in if it isn't rendered, then focused (the browser
+// scrolls a focused day into view)
+async function navigate(iso: string) {
+  const index = indexOf(new Date(`${iso.slice(0, 7)}-01T00:00:00`))
+  if (!shown.value.includes(index)) scrollTo(index)
+  await nextTick()
+  scroller.value?.querySelector<HTMLElement>(`[data-iso="${iso}"]`)?.focus()
+}
+
 onMounted(() => {
   viewport.value = scroller.value?.clientHeight ?? 0
   scrollTo(indexOf(view.value))
@@ -107,6 +116,7 @@ onMounted(() => {
           <MCalendarDays
             v-model:hovered="hovered"
             range
+            cross-weeks
             :month="monthAt(i)"
             :start="start"
             :end="end"
@@ -117,6 +127,7 @@ onMounted(() => {
             :selectable-years="selectableYears"
             :locale="locale"
             @pick="emit('pick', $event)"
+            @navigate="navigate"
           />
         </div>
       </div>

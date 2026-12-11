@@ -5,7 +5,7 @@
  * (YearPicker), the month arrows, the weekdays and the days (_MCalendarDays). A single date is `start` alone; a range also has `end`,
  * and with `preview` the days up to the hovered one are marked while its end is being picked.
  */
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import MIconButton from './MIconButton.vue'
 import MMonthYearButton from './_MMonthYearButton.vue'
 import MYearGrid from './_MYearGrid.vue'
@@ -56,6 +56,14 @@ const { weekdays, weekdayNames, monthLabel, prevMonth, nextMonth, years, showYea
   selectableYears: () => props.selectableYears,
 })
 
+// The arrows went past the month's first or last day: show that month (goToMonth), then focus the day
+const daysEl = ref<HTMLElement | null>(null)
+async function navigate(iso: string) {
+  viewDate.value = new Date(`${iso.slice(0, 7)}-01T00:00:00`)
+  await nextTick()
+  daysEl.value?.querySelector<HTMLElement>(`[data-iso="${iso}"]`)?.focus()
+}
+
 const yearPicker = ref(false)
 const yearToggle = ref<InstanceType<typeof MMonthYearButton>>()
 function pickYear(year: number) {
@@ -82,7 +90,7 @@ function pickYear(year: number) {
     </div>
   </div>
 
-  <div class="relative">
+  <div ref="daysEl" class="relative">
     <!-- WeekDays: a 48dp row of body-large on-surface narrow names (the full ones read), from the locale's first day -->
     <div class="grid h-12 grid-cols-7 items-center text-center">
       <span v-for="(wd, i) in weekdays" :key="i" class="text-body-large text-on-surface">
@@ -102,6 +110,7 @@ function pickYear(year: number) {
       :locale="locale"
       :range="range"
       @pick="emit('pick', $event)"
+      @navigate="navigate"
     />
 
     <!-- Year grid, over the days and as tall as them -->

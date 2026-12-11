@@ -8,8 +8,9 @@
  * months around it.
  */
 import { computed, toRef } from 'vue'
-import { useCalendarMonth, type CalendarDay } from '../composables/_useCalendarMonth'
+import { isoDate, useCalendarMonth, type CalendarDay } from '../composables/_useCalendarMonth'
 import { useLocale } from '../composables/useLocale'
+import { logicalKey } from '../composables/_rtl'
 
 const props = withDefaults(defineProps<{
   /** The month whose days these are (any day in it) */
@@ -28,15 +29,21 @@ const props = withDefaults(defineProps<{
   locale: string
   /** A range picker's: its days say whether they're the start, the end or in between */
   range?: boolean
+  /** Up / down past the month's first / last week go on to the months around it (the range list) */
+  crossWeeks?: boolean
 }>(), { end: null, range: false })
 
-const emit = defineEmits<{ pick: [iso: string] }>()
+const emit = defineEmits<{
+  pick: [iso: string]
+  /** The arrows went to a day of another month: the parent shows it, then focuses its `[data-iso]` button */
+  navigate: [iso: string]
+}>()
 
 /** The day under the pointer while a range's end is picked; shared by the months of a list (v-model:hovered) */
 const hovered = defineModel<string | null>('hovered', { default: null })
 
 const t = useLocale()
-const { days, isToday } = useCalendarMonth(toRef(props, 'month'), {
+const { days, isToday, isUnselectable } = useCalendarMonth(toRef(props, 'month'), {
   locale: () => props.locale,
   min: () => props.min,
   max: () => props.max,
@@ -107,6 +114,33 @@ function dayLabel(day: CalendarDay) {
 function pick(day: CalendarDay) {
   if (!day.disabled) emit('pick', day.iso)
 }
+
+// Compose's keys between days (DatePicker.kt's dayOnKeyEvent and the default directional focus): left / right go to
+// the previous / next day that can be picked (focusManager.moveFocus(Previous / Next), mirrored in RTL), past the
+// month's first / last one to the month before / after (goToMonth); up / down to the same weekday a week away. Tab
+// keeps moving through the days in order, as every Day is focusable. Up / down stay in the month (`crossWeeks`
+// false: the month grid has nothing above or below it) or reach the months around it (the range list).
+function step(iso: string, by: number) {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number]
+  return isoDate(y, m - 1, d + by)
+}
+function onKeydown(e: KeyboardEvent, day: CalendarDay) {
+  const key = logicalKey(e, e.currentTarget as Element)
+  const by = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 } as Record<string, number>)[key]
+  if (!by) return
+  e.preventDefault()
+  const vertical = Math.abs(by) === 7
+  let target = step(day.iso, by)
+  // The next day that can be picked that way (a disabled Day isn't focusable), a year at most
+  for (let i = 0; i < 366 && isUnselectable(target); i++) target = step(target, by)
+  if (isUnselectable(target)) return
+  const inMonth = days.value.some((d) => d.current && d.iso === target)
+  if (inMonth) {
+    ;(e.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>(`[data-iso="${target}"]`)?.focus()
+  } else if (!vertical || props.crossWeeks) {
+    emit('navigate', target)
+  }
+}
 </script>
 
 <template>
@@ -124,6 +158,8 @@ function pick(day: CalendarDay) {
         :aria-pressed="isSelected(day)"
         :aria-current="isToday(day.iso) ? 'date' : undefined"
         :disabled="day.disabled"
+        :data-iso="day.iso"
+        @keydown="onKeydown($event, day)"
         @mouseenter="preview && (hovered = day.iso)"
         @click="pick(day)"
       >

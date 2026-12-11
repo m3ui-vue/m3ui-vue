@@ -15,10 +15,11 @@
  *   dropped back where it was
  * @event cardClick Emitted when a card is clicked or Enter is pressed on it. Not emitted at the end of a drag
  */
-import { ref, onBeforeUpdate, onUpdated, onMounted, onBeforeUnmount } from 'vue'
+import { ref, onBeforeUpdate, onUpdated, onBeforeUnmount } from 'vue'
 import MIcon from './MIcon.vue'
 import { useLocale } from '../composables/useLocale'
 import { logicalKey } from '../composables/_rtl'
+import { useDragPress } from '../composables/_useDragPress'
 
 export interface KanbanCard {
   id: string | number
@@ -133,13 +134,11 @@ interface DragState {
   id: Id
   fromColumn: Id
   fromIndex: number
-  pointerId: number
   startX: number
   startY: number
   lastX: number
   lastY: number
   active: boolean
-  longPress?: ReturnType<typeof setTimeout>
   rect: DOMRect | null
   height: number
   toColumn: Id
@@ -147,6 +146,18 @@ interface DragState {
 }
 let drag: DragState | null = null
 let suppressClick = false
+
+// Press → activate (mouse threshold, touch long press, no scroll/selection/context menu while dragging)
+const press = useDragPress<DragState>(boardEl, {
+  activate: () => activate(),
+  move: (p) => {
+    drag!.lastX = p.x
+    drag!.lastY = p.y
+    update(p.x, p.y)
+  },
+  end: (_, commit) => finishDrag(commit),
+  release: () => { drag = null },
+})
 
 function cardGap(area: HTMLElement) {
   return parseFloat(getComputedStyle(area).rowGap) || 0
@@ -220,7 +231,6 @@ function step(now: number) {
 // any element the consumer marks with `data-kanban-action` (e.g. a clickable badge that
 // opens its own menu, or a "copy key" span) so it can do something else instead.
 const INTERACTIVE = 'input, textarea, select, button, a, label, [contenteditable], [data-kanban-action]'
-let prevUserSelect = ''
 let prevSnap = ''
 
 function onPointerDown(e: PointerEvent, card: KanbanCard, columnId: Id, index: number) {
@@ -230,7 +240,6 @@ function onPointerDown(e: PointerEvent, card: KanbanCard, columnId: Id, index: n
     id: card.id,
     fromColumn: columnId,
     fromIndex: index,
-    pointerId: e.pointerId,
     startX: e.clientX,
     startY: e.clientY,
     lastX: e.clientX,
@@ -242,18 +251,18 @@ function onPointerDown(e: PointerEvent, card: KanbanCard, columnId: Id, index: n
     toIndex: index,
   }
   // Touch needs a long press, so swiping still scrolls the board / page.
-  if (e.pointerType === 'touch') drag.longPress = setTimeout(activate, 350)
-  window.addEventListener('pointermove', onPointerMove)
-  window.addEventListener('pointerup', onPointerUp)
-  window.addEventListener('pointercancel', onPointerCancel)
+  press.start(e, drag)
 }
 
-function activate() {
-  if (!drag || drag.active) return
-  clearTimeout(drag.longPress)
-  drag.longPress = undefined
+function activate(): boolean {
+  if (!drag) return false
+  const p = press.current()
+  if (p) {
+    drag.lastX = p.x
+    drag.lastY = p.y
+  }
   const el = cardEls.get(drag.id)
-  if (!el) return cancelPress()
+  if (!el) return false
 
   // Remember where every card is, take the dragged one out of the flow, then spring the
   // cards below it up into the gap from where they were.
@@ -280,9 +289,6 @@ function activate() {
   s.x = s.y = s.vx = s.vy = 0
   settleFrom(before, drag.id)
 
-  prevUserSelect = document.body.style.userSelect
-  document.body.style.userSelect = 'none'
-  window.getSelection()?.removeAllRanges()
   if (boardEl.value) {
     prevSnap = boardEl.value.style.scrollSnapType
     boardEl.value.style.scrollSnapType = 'none'
@@ -291,23 +297,7 @@ function activate() {
   if (firstArea) basePadBottom = getComputedStyle(firstArea).paddingBottom
   update(drag.lastX, drag.lastY)
   kick()
-}
-
-function onPointerMove(e: PointerEvent) {
-  if (!drag || e.pointerId !== drag.pointerId) return
-  drag.lastX = e.clientX
-  drag.lastY = e.clientY
-  if (!drag.active) {
-    const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY)
-    if (drag.longPress !== undefined) {
-      if (dist > 8) cancelPress()
-      return
-    }
-    if (dist < 4) return
-    activate()
-    return
-  }
-  update(e.clientX, e.clientY)
+  return true
 }
 
 function columnAt(x: number): Id | null {
@@ -409,29 +399,6 @@ function autoScroll(dt: number) {
   if (board.scrollLeft !== before) update(drag.lastX, drag.lastY)
 }
 
-function removeListeners() {
-  window.removeEventListener('pointermove', onPointerMove)
-  window.removeEventListener('pointerup', onPointerUp)
-  window.removeEventListener('pointercancel', onPointerCancel)
-}
-
-function cancelPress() {
-  if (drag) clearTimeout(drag.longPress)
-  drag = null
-  removeListeners()
-}
-
-function onPointerUp(e: PointerEvent) {
-  if (!drag || e.pointerId !== drag.pointerId) return
-  if (!drag.active) return cancelPress()
-  finishDrag(true)
-}
-function onPointerCancel(e: PointerEvent) {
-  if (!drag || e.pointerId !== drag.pointerId) return
-  if (!drag.active) return cancelPress()
-  finishDrag(false)
-}
-
 function clearDragChrome() {
   for (const area of areaEls.values()) area.style.paddingBottom = ''
   for (const el of placeholderEls.values()) el.style.opacity = '0'
@@ -447,8 +414,6 @@ function finishDrag(commitMove: boolean) {
   if (!drag) return
   const d = drag
   drag = null
-  removeListeners()
-  document.body.style.userSelect = prevUserSelect
   if (boardEl.value) boardEl.value.style.scrollSnapType = prevSnap
   // The pointerup's click lands on the card; don't treat a drag as a cardClick.
   suppressClick = true
@@ -493,14 +458,6 @@ function commit(cardId: Id, fromColumn: Id, toColumn: Id, toIndex: number) {
   to.cards.splice(Math.min(toIndex, to.cards.length), 0, card!)
   emit('update:modelValue', columns)
   emit('cardMove', { cardId, fromColumn, toColumn, toIndex })
-}
-
-// While a card is actually being dragged, stop the page/board from scrolling under the finger.
-function onTouchMove(e: TouchEvent) {
-  if (drag?.active && e.cancelable) e.preventDefault()
-}
-function onContextMenu(e: Event) {
-  if (drag) e.preventDefault()
 }
 
 // ---------- FLIP ----------
@@ -695,19 +652,10 @@ const isLifted = (id: Id) => draggingId.value === id || settlingId.value === id 
 const overLimit = (col: KanbanColumn) => col.limit != null && col.cards.length > col.limit
 const atLimit = (col: KanbanColumn) => col.limit != null && col.cards.length === col.limit
 
-onMounted(() => {
-  boardEl.value?.addEventListener('touchmove', onTouchMove, { passive: false })
-})
 onBeforeUnmount(() => {
-  boardEl.value?.removeEventListener('touchmove', onTouchMove)
   cancelAnimationFrame(raf)
   raf = 0
-  if (drag) {
-    clearTimeout(drag.longPress)
-    if (drag.active) document.body.style.userSelect = prevUserSelect
-  }
   drag = null
-  removeListeners()
 })
 </script>
 
@@ -715,7 +663,6 @@ onBeforeUnmount(() => {
   <div
     ref="boardEl"
     class="flex snap-x snap-proximity items-start gap-3 overflow-x-auto pb-3 [scrollbar-width:thin]"
-    @contextmenu="onContextMenu"
   >
     <section
       v-for="column in modelValue"

@@ -15,6 +15,7 @@ import MIcon from './MIcon.vue'
 import { useLocale } from '../composables/useLocale'
 import { moveItem, normalizeLayout, layoutRows, type DashboardItem } from '../composables/dashboardLayout'
 import { resizeRect } from '../composables/_useResize'
+import { useDragPress } from '../composables/_useDragPress'
 
 const props = withDefaults(
   defineProps<{
@@ -145,11 +146,22 @@ watch(shown, (items) => {
 
 // ── Pointer: move and resize ───────────────────────────────────────────────────────────────────
 
-let press: { id: DashboardItem['id']; mode: 'move' | 'resize'; x: number; y: number; pointer: string; timer?: ReturnType<typeof setTimeout>; active: boolean } | null = null
+type Press = { id: DashboardItem['id']; mode: 'move' | 'resize' }
 let start = { x: 0, y: 0, w: 0, h: 0 }
 let snapshot: DashboardItem[] = []
 
 const CONTROLS = 'input, textarea, select, button, a, label, [contenteditable], [data-dashboard-action]'
+
+// Press → activate (mouse threshold, touch long press, no scroll/selection/context menu while dragging)
+const press = useDragPress<Press>(root, {
+  activate: (p) => activate(p.data),
+  move: (p) => onMove(p.data, p.x - p.startX, p.y - p.startY),
+  end: (_, ok) => {
+    if (ok && preview.value) commit(preview.value)
+    else if (!ok) preview.value = null
+    cleanup()
+  },
+})
 
 function onPointerDown(e: PointerEvent, item: DashboardItem, mode: 'move' | 'resize') {
   if (!canEdit.value || item.static || e.button > 0) return
@@ -158,52 +170,31 @@ function onPointerDown(e: PointerEvent, item: DashboardItem, mode: 'move' | 'res
     if (el.closest(CONTROLS) && !el.closest('[data-dashboard-resize]')) return
     if (props.handle && !el.closest(props.handle)) return
   }
-  press = { id: item.id, mode, x: e.clientX, y: e.clientY, pointer: e.pointerType, active: false }
-  // A finger picks up on a long press (moving first is a scroll); the resize corner and a mouse right away-ish
-  if (e.pointerType === 'touch' && mode === 'move') press.timer = setTimeout(() => activate(), 350)
-  window.addEventListener('pointermove', onPointerMove)
-  window.addEventListener('pointerup', onPointerUp)
-  window.addEventListener('pointercancel', onPointerCancel)
-  if (mode === 'resize') {
-    e.preventDefault()
-    activate()
-  }
+  // A finger picks up on a long press (moving first is a scroll); the resize corner right away
+  if (mode === 'resize') e.preventDefault()
+  press.start(e, { id: item.id, mode }, { now: mode === 'resize' })
 }
 
-function activate() {
-  if (!press) return
-  press.active = true
-  const item = shown.value.find((i) => i.id === press!.id)!
+function activate(p: Press) {
+  const item = shown.value.find((i) => i.id === p.id)!
   snapshot = layout.value
   start = target(item)
   Object.assign(held, start)
-  if (press.mode === 'move') dragging.value = item.id
+  if (p.mode === 'move') dragging.value = item.id
   else resizing.value = item.id
   preview.value = layout.value
-  document.body.style.userSelect = 'none'
   animate()
 }
 
-function onPointerMove(e: PointerEvent) {
-  if (!press) return
-  const dx = e.clientX - press.x
-  const dy = e.clientY - press.y
-  if (!press.active) {
-    if (press.pointer === 'touch') {
-      if (Math.hypot(dx, dy) > 8) cleanup()
-      return
-    }
-    if (Math.hypot(dx, dy) < 4) return
-    activate()
-  }
+function onMove(p: Press, dx: number, dy: number) {
   const unitX = colWidth.value + props.gap
   const unitY = props.rowHeight + props.gap
-  if (press.mode === 'move') {
+  if (p.mode === 'move') {
     held.x = Math.max(0, Math.min(width.value - start.w, start.x + dx))
     held.y = Math.max(0, start.y + dy)
     const x = Math.round(held.x / unitX)
     const y = Math.round(held.y / unitY)
-    preview.value = moveItem(snapshot, press.id, { x, y }, props.columns)
+    preview.value = moveItem(snapshot, p.id, { x, y }, props.columns)
   } else {
     // The corner is physical (bottom-right) in either direction, like the rest of the grid: at least one cell, never
     // past the grid's right edge
@@ -214,17 +205,8 @@ function onPointerMove(e: PointerEvent) {
     held.h = box.height
     const w = Math.round((held.w + props.gap) / unitX)
     const h = Math.round((held.h + props.gap) / unitY)
-    preview.value = moveItem(snapshot, press.id, { w, h }, props.columns)
+    preview.value = moveItem(snapshot, p.id, { w, h }, props.columns)
   }
-}
-
-function onPointerUp() {
-  if (press?.active && preview.value) commit(preview.value)
-  cleanup()
-}
-function onPointerCancel() {
-  preview.value = null
-  cleanup()
 }
 
 function commit(next: DashboardItem[]) {
@@ -233,24 +215,12 @@ function commit(next: DashboardItem[]) {
 }
 
 function cleanup() {
-  clearTimeout(press?.timer)
-  press = null
   dragging.value = null
   resizing.value = null
   // The preview stays until the v-model comes back with it, so nothing jumps
   nextTick(() => { preview.value = null })
-  document.body.style.userSelect = ''
-  window.removeEventListener('pointermove', onPointerMove)
-  window.removeEventListener('pointerup', onPointerUp)
-  window.removeEventListener('pointercancel', onPointerCancel)
   animate()
 }
-
-// A finger dragging a widget mustn't scroll the page (decided on its first touchmove, non-passive)
-function onTouchMove(e: TouchEvent) {
-  if (dragging.value !== null || resizing.value !== null) e.preventDefault()
-}
-const noMenu = (e: Event) => { if (press) e.preventDefault() }
 
 // ── Keyboard ───────────────────────────────────────────────────────────────────────────────────
 
@@ -315,13 +285,11 @@ onMounted(() => {
     observer = new ResizeObserver(measure)
     observer.observe(root.value)
   }
-  root.value?.addEventListener('touchmove', onTouchMove, { passive: false })
 })
 onBeforeUnmount(() => {
   cancelAnimationFrame(raf)
   observer?.disconnect()
-  root.value?.removeEventListener('touchmove', onTouchMove)
-  cleanup()
+  press.cancel()
 })
 
 const setEl = (id: DashboardItem['id']) => (el: unknown) => {
@@ -336,7 +304,7 @@ const stackOrder = computed(() => [...items.value].sort((a, b) => a.y - b.y || a
 </script>
 
 <template>
-  <div ref="root" class="m3-dashboard-grid relative" :style="stacked ? undefined : { height: `${height}px` }" @contextmenu="noMenu">
+  <div ref="root" class="m3-dashboard-grid relative" :style="stacked ? undefined : { height: `${height}px` }">
     <!-- Narrow: one column, in reading order, no editing -->
     <div v-if="stacked" class="flex flex-col" :style="{ gap: `${gap}px` }">
       <div v-for="item in stackOrder" :key="item.id" class="m3-dashboard-grid__item min-w-0" :style="{ height: `${spanH(item.h)}px` }">

@@ -1099,6 +1099,22 @@ export interface M3Locale {
   /** A card's accessible name: `{rank}`, `{suit}` */
   playingCardName: string
   playingCardFaceDown: string
+  cooldownReady: string
+  cooldownRemaining: string
+  cooldownMinutes: string
+  cooldownCharges: string
+  cooldownReadyAnnounce: string
+  inventoryLabel: string
+  inventoryEmpty: string
+  inventorySlot: string
+  inventoryQuantity: string
+  inventoryGrabbed: string
+  inventoryTargetMove: string
+  inventoryTargetSwap: string
+  inventoryTargetStack: string
+  inventoryTargetBlocked: string
+  inventoryDropped: string
+  inventoryCancelled: string
 
   // Assorted component strings (1.13.1)
   /** Marks an optional step or field */
@@ -2142,6 +2158,22 @@ export const defaultLocale: M3Locale = {
   playingCardClubs: 'clubs',
   playingCardName: '{rank} of {suit}',
   playingCardFaceDown: 'Face-down card',
+  cooldownReady: 'Ready',
+  cooldownRemaining: '{seconds, plural, one {# second} other {# seconds}} left',
+  cooldownMinutes: '{minutes}m',
+  cooldownCharges: '{count} of {max} charges',
+  cooldownReadyAnnounce: '{label} ready',
+  inventoryLabel: 'Inventory',
+  inventoryEmpty: 'Empty',
+  inventorySlot: 'Row {row}, column {col}: {content}',
+  inventoryQuantity: '{name}, {count}',
+  inventoryGrabbed: '{name} picked up. Use the arrow keys to choose a slot, Space to drop it, Escape to cancel.',
+  inventoryTargetMove: 'Row {row}, column {col}.',
+  inventoryTargetSwap: 'Row {row}, column {col}: swap with {name}.',
+  inventoryTargetStack: 'Row {row}, column {col}: stack onto {name}.',
+  inventoryTargetBlocked: "Row {row}, column {col}: can't go here.",
+  inventoryDropped: '{name} placed in row {row}, column {col}.',
+  inventoryCancelled: 'Move cancelled.',
   optional: 'Optional',
   copy: 'Copy',
   copied: 'Copied',

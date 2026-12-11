@@ -54,6 +54,8 @@ const props: Record<string, Record<string, unknown>> = {
   MTour: { steps: [{ target: '#x', title: 't' }] },
   MDiffViewer: { original: 'a\nb\nc', modified: 'a\nB\nc\nd' },
   MDashboardGrid: { modelValue: [{ id: 'a', x: 0, y: 0, w: 6, h: 2 }] },
+  MInventoryGrid: { modelValue: [{ id: 'a', slot: 0, name: 'A', quantity: 3 }, { id: 'b', slot: 5, w: 2, h: 2 }] },
+  MCooldown: { label: 'Fireball', icon: 'bolt', maxCharges: 2, charges: 1, hotkey: 'Q' },
   MFilterBuilder: { fields: [{ key: 'name', label: 'Name' }, { key: 'n', label: 'N', type: 'number' }], modelValue: { id: 'g', combinator: 'and', rules: [{ id: 'r', field: 'n', operator: 'between', value: [1, 2] }] } },
 }
 

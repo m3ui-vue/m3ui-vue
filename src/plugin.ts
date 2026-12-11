@@ -26,6 +26,7 @@ import { M3_DIR_KEY } from './composables/_rtl'
 import { M3_INITIAL_STATE_KEY, enableCookies, readCookie, trackViewport, writeCookie, type M3InitialState, type ResolvedInitialState } from './composables/_ssrState'
 import { THEME_KEY, setStoragePrefix, storageKey } from './composables/_storageKeys'
 import type { Theme } from './composables/useTheme'
+import { installFocusRingExit } from './composables/_focusRingExit'
 import { CONTRAST_KEY, PALETTE_KEY, SEED_PALETTE } from './composables/useColorPalette'
 
 export interface M3UIOptions {
@@ -205,6 +206,9 @@ export function createM3UI(options: M3UIOptions = {}) {
         if (options.colorScheme === 'expressive') root.m3ColorScheme = 'expressive'
         if (options.reducedMotion === 'always') root.m3Motion = 'reduce'
         if (options.focusRing === 'inset') root.m3Focus = 'inset'
+        // The inset ring's shrink on blur (CSS can't animate a rule that stops matching); also serves
+        // data-m3-focus="inset" set on part of the page
+        installFocusRingExit()
       }
       // First: the stored choices below (and those the modules read when they loaded) are this app's own
       if (typeof window !== 'undefined') setStoragePrefix(options.storagePrefix ?? '')

@@ -290,7 +290,8 @@ defineExpose({ showSnackbar, dismissSnackbar })
                   v-if="current.actionLabel"
                   v-ripple
                   type="button"
-                  class="relative shrink-0 rounded-full px-3 py-2.5 text-label-large text-inverse-primary hover:bg-inverse-primary/8 focus-visible:bg-inverse-primary/10 focus-visible:outline-none active:bg-inverse-primary/10"
+                  data-m3-inset-ring="self"
+                  class="relative shrink-0 rounded-full px-3 py-2.5 text-label-large text-inverse-primary hover:bg-inverse-primary/8 m3-focus-layer:bg-inverse-primary/10 focus-visible:outline-none active:bg-inverse-primary/10"
                   @click="close('action')"
                 >{{ current.actionLabel }}</button>
                 <MIconButton

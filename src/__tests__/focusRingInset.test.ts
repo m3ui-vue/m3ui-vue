@@ -52,6 +52,75 @@ describe('inset focus ring (Compose InsetFocusRingThemeConfiguration)', () => {
     for (const cls of used) expect(insetBlock, cls).toContain(`.${esc(cls)}`)
   })
 
+  it('no focus state layer is painted as a plain focus-visible tint (m3-focus-layer: drops it under the ring)', () => {
+    const dir = resolve(__dirname, '../components')
+    const tints: string[] = []
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.vue'))) {
+      const src = readFileSync(resolve(dir, f), 'utf8')
+      for (const m of src.match(/(?<![\w-])focus-visible:bg-[^\s'"`]+\/10\b/g) ?? []) tints.push(`${f}: ${m}`)
+      // a tint row converted to m3-focus-layer: needs the ring itself
+      if (/m3-focus-layer:bg-/.test(src)) expect(/data-m3-inset-ring="self"|focus-visible:outline-secondary/.test(src), f).toBe(true)
+    }
+    expect(tints).toEqual([])
+    expect(insetBlock).toContain("@custom-variant m3-focus-layer (&:focus-visible:not(:where([data-m3-focus='inset'] *)))")
+  })
+
+  it('every focus ring a component draws in its own <style> follows the mode', () => {
+    const dir = resolve(__dirname, '../components')
+    // SVG shapes (no outline/box-shadow on them: they restroke) and a signature field's border tint
+    const exempt = ['.m3-body-map__region:focus-visible', '.m3-odontogram__tooth:focus-visible .m3-odontogram__number-bg', '.m3-pdf-sign-filled:focus-visible']
+    const missing: string[] = []
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.vue'))) {
+      const style = readFileSync(resolve(dir, f), 'utf8').split(/<style[^>]*>/)[1] ?? ''
+      for (const rule of style.match(/[^{}]*:focus-visible[^{}]*\{/g) ?? []) {
+        for (const sel of rule.replace('{', '').split(',').map((s) => s.trim()).filter((s) => s.includes(':focus-visible'))) {
+          if (!exempt.includes(sel) && !insetBlock.includes(sel)) missing.push(`${f}: ${sel}`)
+        }
+      }
+    }
+    expect(missing).toEqual([])
+  })
+
+  it('subtracts the element\'s own border from the inner stroke (Compose draws both from the edge)', () => {
+    expect(insetBlock).toMatch(/@property --m3-inset-ring-border \{[^}]*inherits: false/)
+    for (const [cls, px] of [['border', 1], ['border-2', 2], ['border-3', 3], ['border-4', 4]] as const) {
+      expect(insetBlock).toContain(`:where(.${cls}) { --m3-inset-ring-border: ${px}px; }`)
+    }
+  })
+
+  it('shrinks the ring out with FastEffects on blur, from the colors and border it had', async () => {
+    const { installFocusRingExit } = await import('../composables/_focusRingExit')
+    installFocusRingExit()
+    document.documentElement.dataset.m3Focus = 'inset'
+    const btn = document.createElement('button')
+    btn.style.setProperty('--m3-inset-ring-border', '1px')
+    document.body.append(btn)
+    const calls: { frames: Keyframe[]; opts: KeyframeAnimationOptions }[] = []
+    btn.animate = ((frames: Keyframe[], opts: KeyframeAnimationOptions) => {
+      calls.push({ frames, opts })
+      return { finished: Promise.resolve(), cancel() {}, playState: 'running' } as unknown as Animation
+    }) as typeof btn.animate
+    const original = document.getAnimations
+    document.getAnimations = () => [{ animationName: 'm3-focus-ring-in', effect: { target: btn } }] as unknown as Animation[]
+    try {
+      btn.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      document.getAnimations = () => []
+      btn.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    } finally {
+      document.getAnimations = original
+      btn.remove()
+    }
+    expect(calls).toHaveLength(1)
+    const { frames, opts } = calls[0]!
+    expect(frames[0]).toMatchObject({ outlineStyle: 'solid', outlineWidth: '2px', outlineOffset: '-2px' })
+    expect(String(frames[0]!.boxShadow)).toMatch(/^inset 0 0 0 3px /)
+    expect(frames.at(-1)).toMatchObject({ outlineWidth: '0px' })
+    expect(String(frames.at(-1)!.boxShadow)).toMatch(/^inset 0 0 0 0px /)
+    const expected = sampleSpring(1, 0, 0, motionSprings.standard.fastEffects, 0.002)
+    expect(frames).toHaveLength(expected.length)
+    expect(opts.duration).toBeCloseTo(((expected.length - 1) * 1000) / 60)
+  })
+
   it('v-focus-ring takes the inner stroke color', () => {
     const w = mount(defineComponent({
       setup: () => () => withDirectives(h('div', { tabindex: 0 }), [[vFocusRing, { innerColor: 'white' }]]),

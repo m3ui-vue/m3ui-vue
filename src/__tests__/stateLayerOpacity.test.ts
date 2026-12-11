@@ -58,9 +58,9 @@ describe('state layer opacities', () => {
     w.unmount()
   })
 
-  it('MMenuItem: a plain item is tinted 8% hovered, 10% focused or pressed', () => {
+  it('MMenuItem: a plain item is tinted 8% hovered, 10% focused (m3-focus-layer: focus-visible unless the inset ring replaces it) or pressed', () => {
     const out = mount(MMenuItem, { slots: { default: 'Edit' } }).html()
-    expect(out).toContain('hover:bg-on-surface/8 focus-visible:bg-on-surface/10 active:bg-on-surface/10')
+    expect(out).toContain('hover:bg-on-surface/8 m3-focus-layer:bg-on-surface/10 active:bg-on-surface/10')
   })
 
   it('MListItem: 10% while focused from the keyboard', async () => {

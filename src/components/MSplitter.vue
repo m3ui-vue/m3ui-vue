@@ -109,10 +109,11 @@ onBeforeUnmount(() => {
       :aria-valuenow="Math.round(split)"
       :aria-valuemin="min"
       :aria-valuemax="max"
+      data-m3-inset-ring="self"
       class="group z-10 flex shrink-0 items-center justify-center outline-none transition-colors"
       :class="[
         isHorizontal ? 'w-2 cursor-col-resize' : 'h-2 cursor-row-resize',
-        dragging ? 'bg-primary/16' : 'bg-outline-variant/40 hover:bg-primary/8 focus-visible:bg-primary/10',
+        dragging ? 'bg-primary/16' : 'bg-outline-variant/40 hover:bg-primary/8 m3-focus-layer:bg-primary/10',
       ]"
       style="touch-action: none"
       @pointerdown="onPointerDown"

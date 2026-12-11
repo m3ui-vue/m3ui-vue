@@ -313,7 +313,7 @@ const alone = computed(() => !props.label && !props.description && !errorMessage
            focusRingShape = trackShape), not around the thumb -->
       <span
         data-m3-inset-ring="has"
-        class="relative inline-flex h-8 w-[52px] touch-pan-y [--m3-inset-ring-border:2px] items-center rounded-full border-2 transition-colors duration-200"
+        class="relative inline-flex h-8 w-[52px] touch-pan-y items-center rounded-full border-2 transition-colors duration-200"
         :class="modelValue ? trackClasses[color] : 'border-outline bg-surface-container-highest'"
         @pointerdown="onTrackPointerDown"
         @pointermove="onTrackPointerMove"

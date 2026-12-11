@@ -376,9 +376,9 @@ function onSubPointerLeave(e: PointerEvent) {
           expressive ? ['mx-1 w-[calc(100%-0.5rem)] rounded-xs px-3 py-3', supportingText ? 'my-0.5' : ''] : 'min-h-12 w-full px-3 py-2',
           'text-label-large font-medium',
           disabled ? ['cursor-not-allowed opacity-[0.38]', vibrant ? 'text-on-tertiary-container' : 'text-on-surface'] : 'cursor-pointer',
-          !disabled && danger ? 'text-error hover:bg-error/8 focus-visible:bg-error/10 active:bg-error/10' : '',
+          !disabled && danger ? 'text-error hover:bg-error/8 m3-focus-layer:bg-error/10 active:bg-error/10' : '',
           !disabled && !danger
-            ? (vibrant ? 'text-on-tertiary-container hover:bg-on-tertiary-container/8 focus-visible:bg-on-tertiary-container/10 active:bg-on-tertiary-container/10' : 'text-on-surface hover:bg-on-surface/8 focus-visible:bg-on-surface/10 active:bg-on-surface/10')
+            ? (vibrant ? 'text-on-tertiary-container hover:bg-on-tertiary-container/8 m3-focus-layer:bg-on-tertiary-container/10 active:bg-on-tertiary-container/10' : 'text-on-surface hover:bg-on-surface/8 m3-focus-layer:bg-on-surface/10 active:bg-on-surface/10')
             : '',
         ]]"
       :aria-haspopup="hasChildren ? 'menu' : undefined"

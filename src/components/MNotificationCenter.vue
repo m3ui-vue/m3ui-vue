@@ -219,7 +219,8 @@ const ROLE_BG = {
           <li
             v-for="n in g.items"
             :key="n.id"
-            class="group relative flex cursor-pointer touch-pan-y items-start gap-3 px-4 py-3 outline-none transition-colors hover:bg-on-surface/8 focus-visible:bg-on-surface/10"
+            data-m3-inset-ring="self"
+            class="group relative flex cursor-pointer touch-pan-y items-start gap-3 px-4 py-3 outline-none transition-colors hover:bg-on-surface/8 m3-focus-layer:bg-on-surface/10"
             :class="n.read ? '' : 'bg-secondary-container/40'"
             tabindex="0"
             :aria-label="`${n.title}${n.read ? '' : ` (${t.notifUnread})`}`"

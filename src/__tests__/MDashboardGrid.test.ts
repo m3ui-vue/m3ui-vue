@@ -77,6 +77,32 @@ describe('MDashboardGrid', () => {
     expect(layout.value.find((i) => i.id === 'c')).toMatchObject({ y: 3 })
   })
 
+  it('keeps a corner resize to at least one cell and inside the grid', async () => {
+    const layout = await mountGrid()
+    const resize = async (label: string, dx: number, dy: number) => {
+      const corner = item(label).find('[data-dashboard-resize]').element
+      corner.dispatchEvent(new PointerEvent('pointerdown', { clientX: 500, clientY: 200, button: 0, pointerType: 'mouse', bubbles: true }))
+      window.dispatchEvent(new PointerEvent('pointermove', { clientX: 500 + dx, clientY: 200 + dy, pointerType: 'mouse' }))
+      // The held box follows the pointer, clamped, on the next frame
+      await new Promise((r) => requestAnimationFrame(() => r(null)))
+      const el = item(label).element as HTMLElement
+      const box = { w: parseFloat(el.style.width), h: parseFloat(el.style.height) }
+      window.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'mouse' }))
+      await nextTick()
+      return box
+    }
+    // Shrunk past nothing: one column by one row
+    const small = await resize('Sales', -2000, -2000)
+    expect(small.w).toBeCloseTo(85.33, 1)
+    expect(small.h).toBe(96)
+    expect(layout.value.find((i) => i.id === 'a')).toMatchObject({ w: 1, h: 1 })
+    // Grown past the right edge: stops at it (Visitors starts at column 6, 608px in)
+    const wide = await resize('Visitors', 2000, 0)
+    expect(wide.w).toBeCloseTo(592, 0)
+    expect(wide.h).toBe(208)
+    expect(layout.value.find((i) => i.id === 'b')).toMatchObject({ x: 6, w: 6, h: 2 })
+  })
+
   it('needs a long press with a finger, and a moving finger is a scroll', async () => {
     const layout = await mountGrid()
     const a = item('Sales').element

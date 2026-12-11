@@ -1,7 +1,8 @@
 /**
- * Internal (not exported from index.ts): zoom and pan of a view onto some content, the primitive under `MZoomable`
- * and meant to carry MFlow, MFloorPlan, MDrawCanvas, MLightbox, MPdfViewer and MFunctionPlot later (each still has
- * its own copy today).
+ * Internal (not exported from index.ts): zoom and pan of a view onto some content, the primitive under `MZoomable`.
+ * MFlow, MFloorPlan, MDrawCanvas and MLightbox use its pure helpers (zoomAround, clampViewport, fitViewport) inside
+ * their own gesture machines. MPdfViewer (a native scroll container with unscaled gaps between pages) and
+ * MFunctionPlot (x / y ranges in math units, each axis on its own) don't fit the model and keep their own math.
  *
  * The model is the one MFlow and MDrawCanvas already use: a viewport `{ x, y, zoom }`, where a content point `p`
  * shows at `p * zoom + (x, y)` px from the view's top-left corner (CSS: `translate(x, y) scale(zoom)` with

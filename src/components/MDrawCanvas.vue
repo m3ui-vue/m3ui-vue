@@ -42,6 +42,8 @@ import {
 } from '../composables/drawGeometry'
 import { DRAW_KEY, type DrawExportOptions, type DrawTool } from '../composables/useDrawing'
 import { useLocale } from '../composables/useLocale'
+import { clampZoom as clampZoomTo, fitViewport, zoomAround } from '../composables/_useZoomPan'
+import { resolveSelection } from '../composables/_useMarquee'
 
 const props = withDefaults(defineProps<{
   /** An endless canvas, or pages of `pageSize` stacked one under another */
@@ -182,12 +184,8 @@ function pageAt(y: number) {
 }
 const local = (p: { x: number; y: number }, page: number | undefined) => ({ x: p.x, y: page === undefined ? p.y : p.y - pageTop(page) })
 const offsetOf = (it: DrawItem) => (isPages.value ? pageTop(it.page ?? 0) : 0)
-const clampZoom = (z: number) => Math.min(props.maxZoom, Math.max(props.minZoom, z))
-function zoomAt(z: number, sx: number, sy: number) {
-  const v = vp.value
-  const nz = clampZoom(z)
-  viewport.value = { zoom: nz, x: sx - ((sx - v.x) / v.zoom) * nz, y: sy - ((sy - v.y) / v.zoom) * nz }
-}
+const clampZoom = (z: number) => clampZoomTo(z, props.minZoom, props.maxZoom)
+const zoomAt = (z: number, sx: number, sy: number) => (viewport.value = zoomAround(vp.value, clampZoom(z), sx, sy))
 const zoomBy = (f: number) => zoomAt(vp.value.zoom * f, size2.value.width / 2, size2.value.height / 2)
 function fitView() {
   const { width, height } = size2.value
@@ -200,9 +198,13 @@ function fitView() {
     return
   }
   const pad = 24
-  // Pages fit their width (scrolling down through them); a drawing fits whole
-  const z = clampZoom(isPages.value ? Math.min((width - pad * 2) / b.width, 1.5) : Math.min((width - pad * 2) / b.width, (height - pad * 2) / b.height, 2))
-  viewport.value = { zoom: z, x: (width - b.width * z) / 2 - b.x * z, y: isPages.value ? pad : (height - b.height * z) / 2 - b.y * z }
+  // A drawing fits whole (at most ×2); pages fit their width (at most ×1.5), scrolling down through them from the top
+  if (!isPages.value) {
+    viewport.value = fitViewport(size2.value, b, pad, props.minZoom, Math.min(2, props.maxZoom))
+    return
+  }
+  const z = clampZoom(Math.min((width - pad * 2) / b.width, 1.5))
+  viewport.value = { zoom: z, x: (width - b.width * z) / 2 - b.x * z, y: pad }
 }
 
 // ── Pointer gestures ────────────────────────────────────────────────────────────────────────────────────
@@ -331,11 +333,9 @@ function onPointerMove(e: PointerEvent) {
     const d = Math.hypot(a.x - b.x, a.y - b.y)
     const mx = (a.x + b.x) / 2 - r.left
     const my = (a.y + b.y) / 2 - r.top
-    const z = clampZoom(pinch0.vp.zoom * (d / pinch0.d))
     // The content point under the fingers' first midpoint stays under their midpoint now
-    const cx = (pinch0.mx - pinch0.vp.x) / pinch0.vp.zoom
-    const cy = (pinch0.my - pinch0.vp.y) / pinch0.vp.zoom
-    viewport.value = { zoom: z, x: mx - cx * z, y: my - cy * z }
+    const z = zoomAround(pinch0.vp, clampZoom(pinch0.vp.zoom * (d / pinch0.d)), pinch0.mx, pinch0.my)
+    viewport.value = { zoom: z.zoom, x: z.x + mx - pinch0.mx, y: z.y + my - pinch0.my }
     return
   }
   if ('id' in g && g.id !== e.pointerId) return
@@ -432,7 +432,7 @@ function onPointerUp(e: PointerEvent) {
       return
     }
     const taken = shownItems.value.filter((i) => editable(i) && inLasso(i, poly.map(([x, y]) => [x, y - offsetOf(i)]))).map((i) => i.id)
-    selection.value = g.add ? [...new Set([...selection.value, ...taken])] : taken
+    selection.value = resolveSelection(selection.value, taken, g.add ? 'add' : 'replace')
   }
 }
 

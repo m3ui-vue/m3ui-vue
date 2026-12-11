@@ -36,6 +36,7 @@ import { useLocale, formatMessage } from '../composables/useLocale'
 import { containWheel, useScrollLock } from '../composables/_useScrollLock'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useModalLayer } from '../composables/_useModalLayer'
+import { clampViewport, clampZoom, zoomAround } from '../composables/_useZoomPan'
 
 export interface LightboxItem {
   src: string
@@ -435,17 +436,28 @@ watch(currentIndex, async () => {
 
 // ── Zoom ──────────────────────────────────────────────────────────────────────────────────────
 
-function panBounds(s: number) {
+// The zoom is a viewport ({ x: panX, y: panY, zoom: scale }) whose origin is the stage center, where the image
+// sits centered at rest: the shared zoom-pan math applies as is, shifted to the stage's corner for the clamp.
+
+/** Keeps the pan targets from showing empty space past a zoomed image's edges (centered on an axis it doesn't fill). */
+function clampPanTargets() {
   const img = currentImg()
   const w = img?.offsetWidth ?? 0
   const h = img?.offsetHeight ?? 0
-  return { x: Math.max(0, (w * s - stageW) / 2), y: Math.max(0, (h * s - stageH) / 2) }
-}
-
-function clampPanTargets() {
-  const b = panBounds(scale.target)
-  panX.target = Math.max(-b.x, Math.min(b.x, panX.target))
-  panY.target = Math.max(-b.y, Math.min(b.y, panY.target))
+  // Not laid out yet: nothing to pan over
+  if (!w || !h) {
+    panX.target = 0
+    panY.target = 0
+    return
+  }
+  const vp = clampViewport(
+    { x: panX.target + stageW / 2, y: panY.target + stageH / 2, zoom: scale.target },
+    { width: stageW, height: stageH },
+    { x: -w / 2, y: -h / 2, width: w, height: h },
+    'contain',
+  )
+  panX.target = vp.x - stageW / 2
+  panY.target = vp.y - stageH / 2
 }
 
 function resetZoom(now = false) {
@@ -458,13 +470,11 @@ function resetZoom(now = false) {
 
 /** Zooms to `factor` keeping the point (x, y), relative to the stage center, under the pointer. */
 function zoomTo(factor: number, x: number, y: number, now = false) {
-  const s = Math.max(1, Math.min(props.maxZoom, factor))
-  const ratio = s / scale.target
-  const tx = x - (x - panX.target) * ratio
-  const ty = y - (y - panY.target) * ratio
+  const s = clampZoom(factor, 1, props.maxZoom)
+  const vp = zoomAround({ x: panX.target, y: panY.target, zoom: scale.target }, s, x, y)
   scale.target = s
-  panX.target = tx
-  panY.target = ty
+  panX.target = vp.x
+  panY.target = vp.y
   clampPanTargets()
   if (now) [scale, panX, panY].forEach((sp) => setNow(sp, sp.target))
   zoomed.value = s > 1.01
@@ -529,13 +539,14 @@ function onPointerMove(e: PointerEvent) {
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
   if (mode === 'pinch' && pointers.size >= 2) {
     const [a, b] = [...pointers.values()] as [{ x: number; y: number }, { x: number; y: number }]
-    const s = Math.max(0.8, Math.min(props.maxZoom * 1.2, pinch.scale * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.dist)))
+    const s = clampZoom(pinch.scale * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.dist), 0.8, props.maxZoom * 1.2)
     const mid = stagePoint((a.x + b.x) / 2, (a.y + b.y) / 2)
     lastMid = mid
-    const ratio = s / pinch.scale
+    // Zoomed around where the fingers started, then carried along with their midpoint
+    const vp = zoomAround({ x: pinch.panX, y: pinch.panY, zoom: pinch.scale }, s, pinch.mid.x, pinch.mid.y)
     setNow(scale, s)
-    setNow(panX, mid.x - (pinch.mid.x - pinch.panX) * ratio)
-    setNow(panY, mid.y - (pinch.mid.y - pinch.panY) * ratio)
+    setNow(panX, vp.x + mid.x - pinch.mid.x)
+    setNow(panY, vp.y + mid.y - pinch.mid.y)
     zoomed.value = s > 1.01
     write()
     return

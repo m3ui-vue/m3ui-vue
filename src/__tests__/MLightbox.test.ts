@@ -365,6 +365,104 @@ describe('MLightbox', () => {
       spy.mockRestore()
     })
 
+    describe('zoom math', () => {
+      const zoomTransform = () => (document.body.querySelector('[data-lb-slide][data-offset="0"] [data-lb-zoom]') as HTMLElement).style.transform
+      const parse = () => {
+        const m = /translate3d\(([-\d.e]+)px, ([-\d.e]+)px, 0\) scale\(([\d.e]+)\)/.exec(zoomTransform())!
+        return { x: Number(m[1]), y: Number(m[2]), s: Number(m[3]) }
+      }
+      /** A 400×300 stage at the page's corner, and the current image laid out at w × h. */
+      const layout = (w: number, h: number) => {
+        const st = stage()
+        Object.defineProperty(st, 'clientWidth', { configurable: true, value: 400 })
+        Object.defineProperty(st, 'clientHeight', { configurable: true, value: 300 })
+        st.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 300, width: 400, height: 300, x: 0, y: 0, toJSON() {} }) as DOMRect
+        const img = document.body.querySelector('[data-lb-slide][data-offset="0"] img') as HTMLElement
+        Object.defineProperty(img, 'offsetWidth', { configurable: true, value: w })
+        Object.defineProperty(img, 'offsetHeight', { configurable: true, value: h })
+      }
+      const doubleTap = (x: number, y: number) => {
+        pointer('pointerdown', x, y); pointer('pointerup', x, y); vi.advanceTimersByTime(100)
+        pointer('pointerdown', x, y); pointer('pointerup', x, y)
+        settle()
+      }
+
+      it('a double tap zooms keeping the tapped point under the finger', async () => {
+        mount(MLightbox, { props: { modelValue: true, items }, attachTo: document.body })
+        await nextTick()
+        settle()
+        layout(400, 300)
+        doubleTap(300, 200)
+        const t = parse()
+        expect(t.s).toBeCloseTo(2.5, 5)
+        expect(t.x).toBeCloseTo(-150, 3)
+        expect(t.y).toBeCloseTo(-75, 3)
+      })
+
+      it('clamps the pan so a zoomed image never leaves empty space', async () => {
+        mount(MLightbox, { props: { modelValue: true, items }, attachTo: document.body })
+        await nextTick()
+        settle()
+        layout(200, 150)
+        doubleTap(400, 300)
+        let t = parse()
+        expect(t.x).toBeCloseTo(-50, 3)
+        expect(t.y).toBeCloseTo(-37.5, 3)
+        // Dragging far the other way stops at the opposite edge
+        pointer('pointerdown', 100, 100)
+        pointer('pointermove', 900, 900)
+        vi.advanceTimersByTime(200)
+        pointer('pointerup', 900, 900)
+        settle()
+        t = parse()
+        expect(t.x).toBeCloseTo(50, 3)
+        expect(t.y).toBeCloseTo(37.5, 3)
+      })
+
+      it('an image narrower than the stage stays centered on that axis', async () => {
+        mount(MLightbox, { props: { modelValue: true, items }, attachTo: document.body })
+        await nextTick()
+        settle()
+        layout(100, 300)
+        doubleTap(350, 250)
+        const t = parse()
+        expect(t.x).toBeCloseTo(0, 3)
+        expect(t.y).toBeCloseTo(100 - 100 * 2.5, 3)
+      })
+
+      it('ctrl+wheel zooms at the cursor', async () => {
+        mount(MLightbox, { props: { modelValue: true, items }, attachTo: document.body })
+        await nextTick()
+        settle()
+        layout(400, 300)
+        // happy-dom's WheelEvent drops the mouse fields of its init: set them on the event
+        const wheel = new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true })
+        for (const [k, v] of Object.entries({ ctrlKey: true, clientX: 300, clientY: 200 })) Object.defineProperty(wheel, k, { value: v })
+        stage().dispatchEvent(wheel)
+        const t = parse()
+        const s = Math.E
+        expect(t.s).toBeCloseTo(s, 4)
+        expect(t.x).toBeCloseTo(100 - 100 * s, 2)
+        expect(t.y).toBeCloseTo(50 - 50 * s, 2)
+      })
+
+      it('a pinch zooms around the fingers and follows their midpoint', async () => {
+        mount(MLightbox, { props: { modelValue: true, items }, attachTo: document.body })
+        await nextTick()
+        settle()
+        layout(400, 300)
+        pointer('pointerdown', 250, 150, 1)
+        pointer('pointerdown', 350, 150, 2)
+        pointer('pointermove', 210, 170, 1)
+        pointer('pointermove', 410, 170, 2)
+        // Midpoint (100, 0) from the center → (110, 20); scale ×2 around the first midpoint, then moved with it
+        const t = parse()
+        expect(t.s).toBeCloseTo(2, 5)
+        expect(t.x).toBeCloseTo(110 - 100 * 2, 3)
+        expect(t.y).toBeCloseTo(20, 3)
+      })
+    })
+
     describe('pinch', () => {
       const zoomTransform = () => (document.body.querySelector('[data-lb-slide][data-offset="0"] [data-lb-zoom]') as HTMLElement).style.transform
       const scaleOf = () => Number(/scale\(([\d.]+)\)/.exec(zoomTransform())![1])

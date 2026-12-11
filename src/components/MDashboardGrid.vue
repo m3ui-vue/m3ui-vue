@@ -14,6 +14,7 @@ import { shouldReduceMotion } from '../composables/motion'
 import MIcon from './MIcon.vue'
 import { useLocale } from '../composables/useLocale'
 import { moveItem, normalizeLayout, layoutRows, type DashboardItem } from '../composables/dashboardLayout'
+import { resizeRect } from '../composables/_useResize'
 
 const props = withDefaults(
   defineProps<{
@@ -204,8 +205,13 @@ function onPointerMove(e: PointerEvent) {
     const y = Math.round(held.y / unitY)
     preview.value = moveItem(snapshot, press.id, { x, y }, props.columns)
   } else {
-    held.w = Math.max(colWidth.value, Math.min(width.value - start.x, start.w + dx))
-    held.h = Math.max(props.rowHeight, start.h + dy)
+    // The corner is physical (bottom-right) in either direction, like the rest of the grid: at least one cell, never
+    // past the grid's right edge
+    const box = resizeRect({ x: start.x, y: start.y, width: start.w, height: start.h }, 'bottom-end', dx, dy, {
+      minWidth: colWidth.value, maxWidth: width.value - start.x, minHeight: props.rowHeight,
+    })
+    held.w = box.width
+    held.h = box.height
     const w = Math.round((held.w + props.gap) / unitX)
     const h = Math.round((held.h + props.gap) / unitY)
     preview.value = moveItem(snapshot, press.id, { w, h }, props.columns)

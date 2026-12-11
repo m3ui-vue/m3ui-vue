@@ -11,7 +11,7 @@
  * @event update:modelValue The range (`{ start, end }`) at each step
  * @event update:displayMode The mode the toggle switched to — powers v-model:display-mode
  */
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import MDatePickerContent, { type DatePickerDisplayMode } from './_MDatePickerContent.vue'
 import type { DateRange } from './MDateRangePicker.vue'
 import { useLocale } from '../composables/useLocale'
@@ -62,11 +62,20 @@ const resolvedLocale = computed(() => props.locale ?? t.lang)
 function change(start: string | null, end: string | null) {
   emit('update:modelValue', { start, end })
 }
+
+// The mode on view: the list of months needs a height to scroll in, the typed dates take what they need
+const mode = ref<DatePickerDisplayMode>(props.displayMode)
+watch(() => props.displayMode, (m) => { mode.value = m })
+function onMode(m: DatePickerDisplayMode) {
+  mode.value = m
+  emit('update:displayMode', m)
+}
 </script>
 
 <template>
-  <!-- DateEntryContainer: surface-container-high, at least 360dp wide (sizes on .m3-date-picker, so a class wins) -->
-  <div class="m3-date-picker" role="group" :aria-label="title || t.selectRange">
+  <!-- DateEntryContainer: surface-container-high, at least 360dp wide (sizes on .m3-date-picker, so a class wins); while
+       picking, 568dp tall (.m3-date-range-picker) for its list of months to scroll in -->
+  <div class="m3-date-picker m3-date-range-picker" :data-mode="mode" role="group" :aria-label="title || t.selectRange">
     <MDatePickerContent
       range
       :start="modelValue?.start ?? null"
@@ -84,10 +93,23 @@ function change(start: string | null, end: string | null) {
       :prev-label="prevMonthLabel"
       :next-label="nextMonthLabel"
       @change="change"
-      @update:display-mode="emit('update:displayMode', $event)"
+      @update:display-mode="onMode"
     >
       <template v-if="$slots.title" #title="s"><slot name="title" v-bind="s" /></template>
       <template v-if="$slots.headline" #headline="s"><slot name="headline" v-bind="s" /></template>
     </MDatePickerContent>
   </div>
 </template>
+
+<style>
+@layer base {
+  /* Compose's DateRangePicker fills the height it's given (its months scroll): ContainerHeight (568dp) by default */
+  .m3-date-range-picker {
+    display: flex;
+    flex-direction: column;
+  }
+  .m3-date-range-picker[data-mode='picker'] {
+    height: 568px;
+  }
+}
+</style>

@@ -162,7 +162,9 @@ describe('MDateRangePickerInline (Compose\'s DateRangePicker)', () => {
   it('a click starts the range, the next ends it, an earlier one starts it again', async () => {
     wrapper = mount(MDateRangePickerInline, { props: { modelValue: { start: null, end: null }, locale: 'en-US' } })
     expect(wrapper.find('[data-date-headline]').text()).toMatch(/^Start date\s*-\s*End date$/)
-    await wrapper.setProps({ modelValue: { start: '2026-06-10', end: null } })
+    wrapper.unmount()
+    // It opens on the start's month (rememberDateRangePickerState's initialDisplayedMonthMillis)
+    wrapper = mount(MDateRangePickerInline, { props: { modelValue: { start: '2026-06-10', end: null }, locale: 'en-US' } })
     await dayButton(wrapper.element, 'June 8, 2026').click()
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([{ start: '2026-06-08', end: null }])
     await dayButton(wrapper.element, 'June 12, 2026').click()

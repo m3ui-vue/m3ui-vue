@@ -93,11 +93,11 @@ const props = withDefaults(defineProps<PickerFieldProps & {
   displayMode?: 'picker' | 'input'
   /** Show the dialog's header toggle between picking and typing (`mode="modal"`, Compose's showModeToggle) */
   showModeToggle?: boolean
-  /** Fill the screen with the dialog (`mode="modal"`, Compose's DateRangePickerSample) instead of a centered 360px one */
+  /** The dialog (`mode="modal"`) fills the screen, as Compose's DateRangePickerSample; false: a centered 360px dialog */
   fullscreen?: boolean
   /** The dialog's confirm button text (`mode="modal"`) — defaults to the current locale's "Save" */
   confirmText?: string
-}>(), { displayMode: 'picker', showModeToggle: true })
+}>(), { displayMode: 'picker', showModeToggle: true, fullscreen: true })
 
 const localeStrings = useLocale()
 

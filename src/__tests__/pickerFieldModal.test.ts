@@ -31,7 +31,9 @@ const panel = () => document.body.querySelector<HTMLElement>('.fixed.z-500')
 const button = (text: string) =>
   [...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((b) => b.textContent!.trim() === text)!
 const day = (n: number) => {
-  const all = [...document.body.querySelectorAll<HTMLButtonElement>('.grid-cols-7 > button')]
+  // The range dialog's list of months (DateRangePicker): the days of March 2026, the month on view
+  const month = [...document.body.querySelectorAll<HTMLElement>('[data-month-item]')].find((m) => m.textContent!.startsWith('March 2026'))
+  const all = [...(month ?? document.body).querySelectorAll<HTMLButtonElement>('.grid-cols-7 > button')]
   return all.slice(all.findIndex((b) => b.textContent!.trim() === '1')).find((b) => b.textContent!.trim() === String(n))!
 }
 

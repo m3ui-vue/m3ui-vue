@@ -145,19 +145,13 @@ describe('useCalendarMonth (the date pickers\' shared month grid)', () => {
     w.unmount()
   })
 
-  it('MDateRangePickerModal jumps to a year from its month title, disabling the years past max', async () => {
+  it('MDateRangePickerModal has no month title, arrows or year grid: its months scroll (DateRangePicker)', async () => {
     const C = (await import('../components/MDateRangePickerModal.vue')).default
     const w = mount(C, { props: { modelValue: { start: '2026-03-12', end: null }, show: false, locale: 'en-US', max: '2026-12-31' }, attachTo: document.body })
     await w.setProps({ show: true })
     await nextTick()
-    document.querySelector<HTMLElement>('[aria-expanded]:not([aria-haspopup])')!.click()
-    await nextTick()
-    const later = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="radio"]')).find((b) => b.textContent!.trim() === '2027')!
-    expect(later.disabled).toBe(true)
-    document.querySelector<HTMLElement>('[aria-expanded]:not([aria-haspopup])')!.click()
-    await nextTick()
-    await openYearsAndPick('2001')
-    expect(document.body.textContent).toContain('March 2001')
+    expect(document.querySelector('[aria-expanded]:not([aria-haspopup])')).toBeNull()
+    expect(document.querySelector('[data-month-list]')).toBeTruthy()
     w.unmount()
   })
 })

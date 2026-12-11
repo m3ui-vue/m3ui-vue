@@ -13,6 +13,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import MIconButton from './MIconButton.vue'
 import MCalendarMonth from './_MCalendarMonth.vue'
+import MCalendarMonthList from './_MCalendarMonthList.vue'
 import MDateInputField from './_MDateInputField.vue'
 import { useLocale } from '../composables/useLocale'
 import { dateInputFormat, formatHeadlineDate } from '../composables/_dateInput'
@@ -63,10 +64,11 @@ function toggleMode() {
   if (mode.value === 'input') nextTick(() => startField.value?.focus())
 }
 
-// The month on view: the picked date's (or the range start's), today's without one; it follows the value
+// The month on view: the picked date's (or the range start's), today's without one. A single date's follows the
+// value; a range's stays where the list was scrolled, as DateRangePickerState's displayedMonth (a pick doesn't move it)
 const monthOf = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00`) : new Date())
 const viewDate = ref(monthOf(props.start))
-watch(() => props.start, (iso) => { if (iso) viewDate.value = monthOf(iso) })
+watch(() => props.start, (iso) => { if (iso && !props.range) viewDate.value = monthOf(iso) })
 
 // ── Picker mode ───────────────────────────────────────────────────
 // A range follows Compose's updateDateSelection: nothing or a whole range picked → the day starts a new one; a start
@@ -114,11 +116,11 @@ const endText = computed(() => fmt(props.end))
 </script>
 
 <template>
-  <div class="flex flex-col">
+  <div class="flex min-h-0 flex-col">
     <!-- Header (DatePickerHeader): at least 120dp with a title (a range's 128 − 60 for the buttons it doesn't draw) -->
     <div
       v-if="hasHeader"
-      class="flex flex-col justify-between"
+      class="flex shrink-0 flex-col justify-between"
       :class="hasTitle ? (range ? 'min-h-[68px]' : 'min-h-[120px]') : undefined"
     >
       <div
@@ -133,15 +135,18 @@ const endText = computed(() => fmt(props.end))
           <div
             v-if="showHeadline"
             data-date-headline
-            class="min-w-0 flex-1 truncate pe-3 pb-3 text-on-surface-variant"
-            :class="range ? 'ps-16 text-title-large' : 'ps-6 text-headline-large'"
+            class="min-w-0 flex-1 pe-3 pb-3 text-on-surface-variant"
+            :class="range ? 'ps-16 text-title-large' : 'overflow-hidden ps-6 text-headline-large whitespace-nowrap'"
             aria-live="polite"
           >
+            <!-- DateRangePickerHeadline: a Row (4dp apart, centered) of Texts with no maxLines, measured in order, so a
+                 date that doesn't fit wraps in the room the ones before it leave. DatePickerHeadline is one line,
+                 clipped (maxLines = 1) -->
             <slot name="headline" :display-mode="mode" :start="start" :end="end">
               <span v-if="range" class="flex items-center gap-1">
-                <span>{{ startText ?? t.dateRangeStart }}</span>
-                <span aria-hidden="true">-</span>
-                <span>{{ endText ?? t.dateRangeEnd }}</span>
+                <span data-headline-start class="max-w-full shrink-0">{{ startText ?? t.dateRangeStart }}</span>
+                <span aria-hidden="true" class="shrink-0">-</span>
+                <span data-headline-end class="min-w-0">{{ endText ?? t.dateRangeEnd }}</span>
               </span>
               <template v-else>{{ startText ?? placeholder }}</template>
             </slot>
@@ -160,8 +165,26 @@ const endText = computed(() => fmt(props.end))
       </div>
     </div>
 
+    <!-- DisplayMode.Picker, a range: DateRangePickerContent, 12dp at the sides (DatePickerHorizontalPadding), the
+         weekdays over the vertical list of months, filling the height it's given -->
+    <div v-if="mode === 'picker' && range" class="flex min-h-0 flex-1 flex-col px-3" data-date-mode="picker">
+      <MCalendarMonthList
+        v-model:view="viewDate"
+        :start="start"
+        :end="end"
+        :preview="!!start && !end"
+        :min="min"
+        :max="max"
+        :year-range="yearRange"
+        :selectable-dates="selectableDates"
+        :selectable-years="selectableYears"
+        :locale="locale"
+        @pick="pick"
+      />
+    </div>
+
     <!-- DisplayMode.Picker: DatePickerContent, 12dp at the sides -->
-    <div v-if="mode === 'picker'" class="px-3 pt-2 pb-2" data-date-mode="picker">
+    <div v-else-if="mode === 'picker'" class="px-3 pt-2 pb-2" data-date-mode="picker">
       <MCalendarMonth
         v-model:view="viewDate"
         :range="range"

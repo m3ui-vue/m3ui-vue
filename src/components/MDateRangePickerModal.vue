@@ -5,7 +5,8 @@
  * A modal date range picker, Compose's `DateRangePicker` in a dialog as its DateRangePickerSample lays it out: a row
  * with close and Save over the picker (the header leaves its 60dp to that row), then the month grid with the range
  * highlighted or, with the header's toggle (or `displayMode="input"`), the two dates typed in the locale's order.
- * Centered, 360px wide, or filling the screen with `fullscreen` (the sample's `fillMaxSize`). For a field that opens it, use MDateRangePicker; for the picker laid out in the page,
+ * Full screen by default, as the sample's `fillMaxSize` (M3's full-screen range picker); `:fullscreen="false"` makes
+ * it a centered dialog 360px wide and at most 568dp tall (DatePickerModalTokens.ContainerHeight) while picking. For a field that opens it, use MDateRangePicker; for the picker laid out in the page,
  * MDateRangePickerInline (the same insides).
  *
  * @event update:modelValue Emitted when the range is confirmed — powers v-model
@@ -60,13 +61,13 @@ const props = withDefaults(defineProps<{
   displayMode?: DatePickerDisplayMode
   /** Show the header's toggle between picking and typing (Compose's showModeToggle) */
   showModeToggle?: boolean
-  /** Fill the screen (Compose's DateRangePickerSample, `fillMaxSize`) instead of a centered 360px dialog */
+  /** Fill the screen (Compose's DateRangePickerSample, `fillMaxSize`); false: a centered 360px dialog */
   fullscreen?: boolean
   /** The confirm button's text — defaults to the current locale's "Save" */
   confirmText?: string
 }>(), {
   show: false,
-  fullscreen: false,
+  fullscreen: true,
   displayMode: 'picker',
   showModeToggle: true,
 })
@@ -110,6 +111,15 @@ function confirm() {
   }
 }
 
+// The mode on view: the picker's list fills a fixed height, the typed dates take what they need
+const mode = ref<DatePickerDisplayMode>(props.displayMode)
+watch(() => props.show, (open) => { if (open) mode.value = props.displayMode })
+watch(() => props.displayMode, (m) => { mode.value = m })
+function onMode(m: DatePickerDisplayMode) {
+  mode.value = m
+  emit('update:displayMode', m)
+}
+
 // Escape or the scrim (MDialog) cancel, like the close button
 function onDialog(open: boolean) {
   if (!open) cancel()
@@ -126,7 +136,11 @@ function onDialog(open: boolean) {
     :title="title || locale.selectRange"
     @update:model-value="onDialog"
   >
-    <div class="flex flex-col bg-surface-container-high" :class="fullscreen ? 'min-h-full pt-(--m3-safe-top) pb-(--m3-safe-bottom)' : undefined">
+    <!-- The months list fills the height: the screen, or a centered dialog at most ContainerHeight (568dp) + the row -->
+    <div
+      class="flex flex-col bg-surface-container-high"
+      :class="fullscreen ? 'h-full pt-(--m3-safe-top) pb-(--m3-safe-bottom)' : mode === 'picker' ? 'h-[min(616px,calc(100dvh-2rem))]' : undefined"
+    >
       <!-- DateRangePickerSample's row over the picker: 12dp at the sides, a close IconButton (in its 48dp box) and a
            Save TextButton enabled once the range has an end, space between them -->
       <div data-date-range-actions class="flex items-center justify-between px-3">
@@ -147,7 +161,7 @@ function onDialog(open: boolean) {
         :selectable-years="selectableYears"
         :locale="resolvedLocale"
         @change="change"
-        @update:display-mode="emit('update:displayMode', $event)"
+        @update:display-mode="onMode"
       />
     </div>
   </MDialog>

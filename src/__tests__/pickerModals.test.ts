@@ -44,7 +44,8 @@ describe.each([
   })
 
   it('a click on the scrim cancels', async () => {
-    const w = open()
+    // The range picker is full screen by default (no scrim): its centered dialog has one
+    const w = mount(Comp as any, { props: { modelValue: value, show: true, title, fullscreen: false }, attachTo: document.body })
     await nextTick()
     box()!.parentElement!.click()
     expect(w.emitted('update:show')?.[0]).toEqual([false])

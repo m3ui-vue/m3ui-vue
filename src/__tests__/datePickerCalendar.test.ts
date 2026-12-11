@@ -4,9 +4,8 @@ import { nextTick, type Component } from 'vue'
 import MDatePicker from '../components/MDatePicker.vue'
 import MDatePickerModal from '../components/MDatePickerModal.vue'
 import MDateRangePicker from '../components/MDateRangePicker.vue'
-import MDateRangePickerModal from '../components/MDateRangePickerModal.vue'
 
-// The month grid of the four date pickers (dropdown and dialog, single and range): what each day looks like, picking
+// The month grid of the date pickers (dropdown and dialog, single and range): what each day looks like, picking
 // days, moving between months and the year grid
 
 let wrapper: VueWrapper | undefined
@@ -50,7 +49,7 @@ const cases: Case[] = [
   { name: 'MDatePicker', comp: MDatePicker, range: false, modal: false },
   { name: 'MDatePickerModal', comp: MDatePickerModal, range: false, modal: true },
   { name: 'MDateRangePicker', comp: MDateRangePicker, range: true, modal: false },
-  { name: 'MDateRangePickerModal', comp: MDateRangePickerModal, range: true, modal: true },
+  // MDateRangePickerModal has no month grid: Compose's DateRangePicker scrolls its months (dateRangeMonthList.test.ts)
 ]
 
 async function open(c: Case, value: unknown, extra: Record<string, unknown> = {}) {

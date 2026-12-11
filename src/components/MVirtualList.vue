@@ -15,6 +15,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, watch } from 'vue'
 import MList from './MList.vue'
+import { useVirtualRange } from '../composables/_useVirtualRange'
 
 const props = withDefaults(defineProps<{
   /** All the items; only the visible ones are rendered */
@@ -65,9 +66,6 @@ const scroller = ref<HTMLElement | null>(null)
 const topSpacer = ref<HTMLElement | null>(null)
 const scrollTop = ref(0)
 const viewport = ref(0)
-// Measured heights by key; `version` makes the offsets recompute when one changes
-const heights = new Map<string | number, number>()
-const version = ref(0)
 let gap = 0
 
 function keyOf(item: T, index: number): string | number {
@@ -76,35 +74,18 @@ function keyOf(item: T, index: number): string | number {
   return typeof v === 'string' || typeof v === 'number' ? v : index
 }
 
+const rows = useVirtualRange({
+  count: () => props.items.length,
+  keyOf: (i) => keyOf(props.items[i]!, i),
+  estimate: () => props.itemHeight,
+  gap: () => gap,
+  overscan: () => props.overscan,
+  offset: () => scrollTop.value - (topSpacer.value?.offsetTop ?? 0),
+  viewport: () => viewport.value,
+})
 // tops[i] = where row i starts; tops[n] = the total height
-const tops = computed(() => {
-  void version.value
-  const n = props.items.length
-  const out = new Float64Array(n + 1)
-  for (let i = 0; i < n; i++) out[i + 1] = out[i]! + (heights.get(keyOf(props.items[i]!, i)) ?? props.itemHeight) + gap
-  return out
-})
-
-// The first row whose bottom is past `y`
-function rowAt(y: number) {
-  const t = tops.value
-  let lo = 0, hi = props.items.length
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1
-    if (t[mid + 1]! <= y) lo = mid + 1
-    else hi = mid
-  }
-  return lo
-}
-
-const range = computed(() => {
-  const n = props.items.length
-  const base = topSpacer.value?.offsetTop ?? 0
-  const y = Math.max(0, scrollTop.value - base)
-  const start = Math.max(0, rowAt(y) - props.overscan)
-  const end = Math.min(n, rowAt(y + (viewport.value || 600)) + 1 + props.overscan)
-  return { start, end }
-})
+const tops = rows.offsets
+const range = rows.range
 const slice = computed(() => props.items.slice(range.value.start, range.value.end))
 const padTop = computed(() => tops.value[range.value.start] ?? 0)
 const padBottom = computed(() => (tops.value[props.items.length] ?? 0) - (tops.value[range.value.end] ?? 0))
@@ -117,15 +98,10 @@ function measure() {
   let changed = false
   let el = top.nextElementSibling as HTMLElement | null
   for (let i = range.value.start; i < range.value.end && el && !el.hasAttribute('data-vl-spacer'); i++) {
-    const h = el.offsetHeight
-    const key = keyOf(props.items[i]!, i)
-    if (h > 0 && heights.get(key) !== h) {
-      heights.set(key, h)
-      changed = true
-    }
+    if (rows.setSize(keyOf(props.items[i]!, i), el.offsetHeight)) changed = true
     el = el.nextElementSibling as HTMLElement | null
   }
-  if (changed) version.value++
+  if (changed) rows.invalidate()
 }
 
 let reached = -1
@@ -149,8 +125,7 @@ onMounted(() => {
     observer = new ResizeObserver(() => {
       viewport.value = scroller.value?.clientHeight ?? 0
       // A new width can rewrap every row: measure again
-      heights.clear()
-      version.value++
+      rows.reset()
     })
     observer.observe(scroller.value)
   }
@@ -165,18 +140,8 @@ function scrollToIndex(index: number, align: 'start' | 'center' | 'end' | 'auto'
   const el = scroller.value
   if (!el) return
   const i = Math.min(Math.max(0, index), props.items.length - 1)
-  const base = topSpacer.value?.offsetTop ?? 0
-  const rowTop = base + (tops.value[i] ?? 0)
-  const rowBottom = base + (tops.value[i + 1] ?? rowTop)
-  const view = el.clientHeight
-  let to = rowTop
-  if (align === 'center') to = (rowTop + rowBottom) / 2 - view / 2
-  else if (align === 'end') to = rowBottom - view
-  else if (align === 'auto') {
-    if (rowTop >= el.scrollTop && rowBottom <= el.scrollTop + view) return
-    to = rowTop < el.scrollTop ? rowTop : rowBottom - view
-  }
-  el.scrollTo({ top: Math.max(0, to), behavior })
+  const to = rows.scrollTarget(i, align, el.scrollTop, el.clientHeight, topSpacer.value?.offsetTop ?? 0)
+  if (to !== null) el.scrollTo({ top: to, behavior })
 }
 
 defineExpose({ scrollToIndex })

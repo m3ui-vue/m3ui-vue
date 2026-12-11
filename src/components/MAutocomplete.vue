@@ -1,11 +1,14 @@
 <script setup lang="ts">
 /**
- * Like MSelect but with a text input for filtering. Type to search, arrow keys to navigate, Enter to select.
+ * Like MSelect but with a text input for filtering. Type to search, arrow keys to navigate, Enter to select. With
+ * `allow-custom` it's Compose's editable exposed dropdown menu instead: the typed text is the value, and the list only
+ * suggests.
  *
  * Your `class`, `style` and `data-*` go on the field's box; every other attribute (`id`, `aria-*`, native
  * listeners like `@keydown`) goes on the `<input>`.
  *
- * @event update:modelValue Emitted on selection — powers v-model (`null` when the clear button empties it)
+ * @event update:modelValue Emitted on selection — powers v-model (`null` when the clear button empties it); with
+ *   `allow-custom`, also with the text on every keystroke
  * @event debounced Emitted debounce ms after the user stops typing the search query (only when debounce > 0)
  * @slot leading Any content in the leading icon's place, instead of `leading-icon` (Compose's `leadingIcon` composable): an
  *   avatar, an icon button, a flag. A box at least 48dp wide where the icon sits; wider content moves the text past it
@@ -39,6 +42,13 @@ const props = withDefaults(
     options: SelectOption[]
     /** Delay (ms) before filtering and firing @debounced. Selection is always instant */
     debounce?: number
+    /**
+     * Free text (Compose's editable `ExposedDropdownMenuAnchorType.PrimaryEditable`, EditableExposedDropdownMenuSample):
+     * what the user types is the value (v-model gets the text on every keystroke), the list only suggests options
+     * matching it and hides when none does; picking one still gives its `value`. Enter without a highlighted option
+     * keeps the text. Always the docked list (`mode` is ignored)
+     */
+    allowCustom?: boolean
   }>(),
   {
     modelValue: undefined,
@@ -49,6 +59,7 @@ const props = withDefaults(
     required: false,
     clearable: false,
     debounce: 0,
+    allowCustom: false,
   },
 )
 
@@ -93,9 +104,15 @@ function updateModalSearch(v: string) {
 }
 
 const hasValue = computed(() => props.modelValue != null && props.modelValue !== '')
-const selectedLabel = computed(
-  () => props.options.find((o) => eq(o.value, props.modelValue))?.label ?? '',
-)
+const selectedLabel = computed(() => {
+  const label = props.options.find((o) => eq(o.value, props.modelValue))?.label
+  if (label !== undefined) return label
+  // allowCustom: a value that's no option is the text itself
+  const v = props.modelValue
+  return props.allowCustom && (typeof v === 'string' || typeof v === 'number') ? String(v) : ''
+})
+// allowCustom always lists docked, under the text being typed
+const listMode = computed(() => (props.allowCustom ? 'docked' : props.mode))
 
 const filteredOptions = computed(() => {
   if (!filterQuery.value) return props.options
@@ -113,7 +130,7 @@ const modalFilteredOptions = computed(() => {
 
 function openDropdown() {
   if (isDisabled.value || open.value) return
-  if (props.mode === 'modal') {
+  if (listMode.value === 'modal') {
     modalOpen.value = true
     modalSearch.value = ''
     return
@@ -144,7 +161,9 @@ const active = computed(() => open.value || focused.value)
 
 function onInputFocus() {
   focused.value = true
-  search.value = ''
+  // allowCustom: the text stays and filters the suggestions (Compose filters by the field's text)
+  if (props.allowCustom) updateSearch(selectedLabel.value)
+  else search.value = ''
   openDropdown()
 }
 
@@ -157,7 +176,9 @@ function onInputBlur(e: FocusEvent) {
 }
 
 function onInput(e: Event) {
-  updateSearch((e.target as HTMLInputElement).value)
+  const text = (e.target as HTMLInputElement).value
+  updateSearch(text)
+  if (props.allowCustom) emit('update:modelValue', text)
   if (!open.value) openDropdown()
   highlightIndex.value = -1
   nextTick(place)
@@ -193,6 +214,11 @@ function onKeydown(e: KeyboardEvent) {
     scrollToHighlighted()
   } else if (e.key === 'Enter') {
     e.preventDefault()
+    // allowCustom: nothing highlighted keeps the typed text
+    if (props.allowCustom && (highlightIndex.value < 0 || !opts.length)) {
+      closeDropdown()
+      return
+    }
     const idx = highlightIndex.value >= 0 ? highlightIndex.value : 0
     const target = opts[idx]
     if (target) {
@@ -214,6 +240,10 @@ function scrollToHighlighted() {
 function getEnabledIndex(opt: SelectOption): number {
   return filteredOptions.value.filter((o) => !o.disabled).indexOf(opt)
 }
+
+// Open, and with allowCustom only while something matches the text (Compose: expanded = allowExpanded &&
+// filteredOptions.isNotEmpty())
+const listShown = computed(() => open.value && (!props.allowCustom || filteredOptions.value.length > 0))
 
 // Recompute dropdown position when filtered options change while open
 watch(filteredOptions, () => {
@@ -296,8 +326,8 @@ watchEffect(() => {
         autocomplete="off"
         role="combobox"
         aria-autocomplete="list"
-        :aria-expanded="open || modalOpen"
-        :aria-controls="open || modalOpen ? listId : undefined"
+        :aria-expanded="listShown || modalOpen"
+        :aria-controls="listShown || modalOpen ? listId : undefined"
         :aria-activedescendant="activeOption"
         :aria-required="required || undefined"
         :aria-invalid="hasError || undefined"
@@ -340,7 +370,7 @@ watchEffect(() => {
             :size="24"
             class="transition-transform duration-200"
             :class="[
-              open || modalOpen ? 'rotate-180' : '',
+              listShown || modalOpen ? 'rotate-180' : '',
               isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
             ]"
           />
@@ -365,7 +395,7 @@ watchEffect(() => {
       leave-to-class="opacity-0 -translate-y-1 scale-[0.98]"
     >
       <div
-        v-if="open && mode === 'docked'"
+        v-if="listShown && listMode === 'docked'"
         :id="listId"
         ref="dropdownEl"
         role="listbox"
@@ -414,7 +444,7 @@ watchEffect(() => {
 
     <!-- Modal -->
     <MSelectModal
-      :open="modalOpen && mode === 'modal'"
+      :open="modalOpen && listMode === 'modal'"
       :title="label || placeholder"
       :layer="layer"
       :close-label="locale.close"

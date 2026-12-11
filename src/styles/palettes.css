@@ -4180,3 +4180,237 @@
   --color-info-container: #00468c;
   --color-on-info-container: #d6e3ff;
 }
+
+/* ─── Expressive light scheme: status roles ───────────────────────────── */
+/* theme.css's expressive light scheme (data-m3-color-scheme="expressive" on <html>) moves the on-*-container roles
+   to tone 30. The status extensions (success, warning, info: not in M3 or Compose) follow it too: their
+   on-*-container goes to tone 30 of the palette's own harmonized custom-color palette (the same tone as its dark
+   *-container). Light and standard contrast only; also on elements carrying the palette (MScheme with `palette`). */
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='indigo'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='indigo']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #693c00;
+  --color-on-info-container: #00468c;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='navy'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='navy']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #693c00;
+  --color-on-info-container: #00468b;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='blue'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='blue']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #693c00;
+  --color-on-info-container: #004882;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='cyan'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='cyan']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #564500;
+  --color-on-info-container: #004d67;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='teal'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='teal']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #564500;
+  --color-on-info-container: #004d67;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='green'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='green']:not(.dark) {
+  --color-on-success-container: #095304;
+  --color-on-warning-container: #564500;
+  --color-on-info-container: #004d67;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='lime'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='lime']:not(.dark) {
+  --color-on-success-container: #245100;
+  --color-on-warning-container: #564500;
+  --color-on-info-container: #004d67;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='olive'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='olive']:not(.dark) {
+  --color-on-success-container: #314f00;
+  --color-on-warning-container: #564500;
+  --color-on-info-container: #004d67;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='amber'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='amber']:not(.dark) {
+  --color-on-success-container: #314f00;
+  --color-on-warning-container: #5d4200;
+  --color-on-info-container: #004d67;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='sand'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='sand']:not(.dark) {
+  --color-on-success-container: #314f00;
+  --color-on-warning-container: #5d4200;
+  --color-on-info-container: #004d67;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='orange'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='orange']:not(.dark) {
+  --color-on-success-container: #314f00;
+  --color-on-warning-container: #653e00;
+  --color-on-info-container: #00468c;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='deep-orange'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='deep-orange']:not(.dark) {
+  --color-on-success-container: #314f00;
+  --color-on-warning-container: #693c00;
+  --color-on-info-container: #00468c;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='brown'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='brown']:not(.dark) {
+  --color-on-success-container: #314f00;
+  --color-on-warning-container: #673d00;
+  --color-on-info-container: #00468c;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='red'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='red']:not(.dark) {
+  --color-on-success-container: #314f00;
+  --color-on-warning-container: #693c00;
+  --color-on-info-container: #00468c;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='coral'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='coral']:not(.dark) {
+  --color-on-success-container: #314f00;
+  --color-on-warning-container: #693c00;
+  --color-on-info-container: #00468c;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='crimson'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='crimson']:not(.dark) {
+  --color-on-success-container: #314f00;
+  --color-on-warning-container: #693c00;
+  --color-on-info-container: #00468c;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='pink'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='pink']:not(.dark) {
+  --color-on-success-container: #314f00;
+  --color-on-warning-container: #693c00;
+  --color-on-info-container: #00468c;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='violet'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='violet']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #693c00;
+  --color-on-info-container: #00468c;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='slate'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='slate']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #564500;
+  --color-on-info-container: #004d67;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='graphite'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='graphite']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #564500;
+  --color-on-info-container: #004d67;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='charcoal'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='charcoal']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #564500;
+  --color-on-info-container: #004d67;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='steel'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='steel']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #564500;
+  --color-on-info-container: #004c6b;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='ash'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='ash']:not(.dark) {
+  --color-on-success-container: #314f00;
+  --color-on-warning-container: #633f00;
+  --color-on-info-container: #004d67;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='iron'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='iron']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #564500;
+  --color-on-info-container: #004a79;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='fog'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='fog']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #693c00;
+  --color-on-info-container: #00468c;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='pewter'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='pewter']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #564500;
+  --color-on-info-container: #004d67;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='smoke'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='smoke']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #564500;
+  --color-on-info-container: #004b6f;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='stone'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='stone']:not(.dark) {
+  --color-on-success-container: #314f00;
+  --color-on-warning-container: #5c4300;
+  --color-on-info-container: #004d67;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='zinc'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='zinc']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #564500;
+  --color-on-info-container: #004b70;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='rust'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='rust']:not(.dark) {
+  --color-on-success-container: #314f00;
+  --color-on-warning-container: #693c00;
+  --color-on-info-container: #00468c;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='gold'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='gold']:not(.dark) {
+  --color-on-success-container: #314f00;
+  --color-on-warning-container: #5b4300;
+  --color-on-info-container: #004d67;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='emerald'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='emerald']:not(.dark) {
+  --color-on-success-container: #005320;
+  --color-on-warning-container: #564500;
+  --color-on-info-container: #004d67;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='turquoise'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='turquoise']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #564500;
+  --color-on-info-container: #004d67;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='cobalt'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='cobalt']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #564500;
+  --color-on-info-container: #004c6c;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='sapphire'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='sapphire']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #564500;
+  --color-on-info-container: #004a75;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='amethyst'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='amethyst']:not(.dark) {
+  --color-on-success-container: #005231;
+  --color-on-warning-container: #693c00;
+  --color-on-info-container: #00468c;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='magenta'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='magenta']:not(.dark) {
+  --color-on-success-container: #314f00;
+  --color-on-warning-container: #693c00;
+  --color-on-info-container: #00468c;
+}
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])[data-palette='mauve'],
+:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette='mauve']:not(.dark) {
+  --color-on-success-container: #314f00;
+  --color-on-warning-container: #693c00;
+  --color-on-info-container: #00468c;
+}

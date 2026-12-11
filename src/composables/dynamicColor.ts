@@ -25,6 +25,12 @@ export interface SeedOptions {
 export interface GeneratedScheme {
   light: Record<string, string>
   dark: Record<string, string>
+  /**
+   * Light roles that change under the expressive light scheme (`data-m3-color-scheme="expressive"`, standard
+   * contrast): the status extensions' `on-*-container` at tone 30 instead of 10. M3's own roles need none, a
+   * generated scheme already has them at tone 30.
+   */
+  expressiveLight?: Record<string, string>
 }
 
 /**
@@ -79,6 +85,7 @@ export async function generateScheme(seed: string, options: SeedOptions = {}): P
   }
   const light = build(false)
   const dark = build(true)
+  const expressiveLight: Record<string, string> = {}
   // Status colors as M3 custom colors: the fixed green and amber nudged toward the seed's hue (Blend.harmonize,
   // what Android does with custom colors), so they sit with the palette instead of against it
   for (const [name, value] of Object.entries(statusColors)) {
@@ -89,8 +96,10 @@ export async function generateScheme(seed: string, options: SeedOptions = {}): P
       out[`${name}-container`] = mcu.hexFromArgb(group.colorContainer)
       out[`on-${name}-container`] = mcu.hexFromArgb(group.onColorContainer)
     }
+    // Expressive light scheme: tone 30 of the same palette (customColor's a1), which is its dark container
+    expressiveLight[`on-${name}-container`] = mcu.hexFromArgb(c.dark.colorContainer)
   }
-  return { light, dark }
+  return { light, dark, expressiveLight }
 }
 
 /** The base colors of the status extensions, before a seed harmonizes them */
@@ -107,9 +116,10 @@ export function schemeToCss(scheme: GeneratedScheme, id: string): string {
   // theme.css's expressive light scheme (`data-m3-color-scheme="expressive"`) moves the built-in palettes'
   // on-*-container roles from tone 10 to tone 30. A generated scheme follows the newer color spec of
   // material-color-utilities, already at tone 30 (or, in fidelity/content, a tone picked against its container):
-  // keep its own values there.
+  // keep its own values there. The status extensions follow the expressive scheme too (tone 30, expressiveLight).
   const keep: Record<string, string> = {}
   for (const r of EXPRESSIVE_ROLES) if (scheme.light[r]) keep[r] = scheme.light[r]
+  Object.assign(keep, scheme.expressiveLight)
   if (Object.keys(keep).length) {
     const on = `:root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast])`
     css += `${on}[data-palette='${id}'],\n${on} [data-palette='${id}']:not(.dark) {\n${block(keep)}\n}\n`

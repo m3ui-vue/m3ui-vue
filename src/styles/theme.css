@@ -375,13 +375,20 @@
    secondary and tertiary is each palette's on-*-fixed-variant, so this follows every palette; error has no fixed
    role and no palette overrides it, so it's PaletteTokens.Error30. Also on elements that carry a palette of their
    own (MScheme with `palette`). Generated schemes (seed) already use tone 30 (material-color-utilities' newer
-   spec): schemeToCss() keeps their own values here. */
+   spec): schemeToCss() keeps their own values here.
+   The status extensions (success, warning, info: a library plus, Compose has no such roles) follow it too: their
+   on-*-container goes to tone 30 of their custom-color palette (the dark *-container's tone). The baseline's
+   below; palettes.css has each palette's own (harmonized with its seed), and schemeToCss() a generated one's. */
 :root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]),
 :root[data-m3-color-scheme='expressive']:not(.dark):not([data-contrast]) [data-palette]:not(.dark) {
   --color-on-primary-container: var(--color-on-primary-fixed-variant);
   --color-on-secondary-container: var(--color-on-secondary-fixed-variant);
   --color-on-tertiary-container: var(--color-on-tertiary-fixed-variant);
   --color-on-error-container: #8c1d18;
+  /* Tone 30 of the M3 custom-color palettes of #2e7d32, #ffb300 and #0288d1 */
+  --color-on-success-container: #005312;
+  --color-on-warning-container: #604100;
+  --color-on-info-container: #004a75;
 }
 
 /* ---------------------------------------------------------------------- */

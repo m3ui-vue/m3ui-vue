@@ -5,14 +5,20 @@ import type { GeneratedScheme } from '../composables/dynamicColor'
 // Shared by every MScheme: the app's light/dark state (the `dark` class on <html>, whoever sets it), one observer
 // for all of them, and the schemes and image seeds already built.
 const isDark = ref(false)
+// theme.css's expressive light scheme (data-m3-color-scheme="expressive", standard contrast) on <html>
+const isExpressive = ref(false)
 let observer: MutationObserver | undefined
 let users = 0
 function watchDark() {
   if (users++ > 0) return
   const html = document.documentElement
-  isDark.value = html.classList.contains('dark')
-  observer = new MutationObserver(() => (isDark.value = html.classList.contains('dark')))
-  observer.observe(html, { attributes: true, attributeFilter: ['class'] })
+  const read = () => {
+    isDark.value = html.classList.contains('dark')
+    isExpressive.value = html.dataset.m3ColorScheme === 'expressive' && !html.hasAttribute('data-contrast')
+  }
+  read()
+  observer = new MutationObserver(read)
+  observer.observe(html, { attributes: true, attributeFilter: ['class', 'data-m3-color-scheme', 'data-contrast'] })
 }
 function unwatchDark() {
   if (--users > 0) return
@@ -136,6 +142,10 @@ const style = computed(() => {
   const dark = isDark.value
   const out: Record<string, string> = { colorScheme: dark ? 'dark' : 'light' }
   for (const [role, value] of Object.entries(dark ? scheme.value.dark : scheme.value.light)) out[`--color-${role}`] = value
+  // The expressive light scheme's status roles (tone 30), like schemeToCss() writes for a seed palette
+  if (!dark && isExpressive.value && props.contrast === 0) {
+    for (const [role, value] of Object.entries(scheme.value.expressiveLight ?? {})) out[`--color-${role}`] = value
+  }
   return out
 })
 

@@ -96,7 +96,8 @@ describe('palettes.css status colors', () => {
   it('every ready-made palette sets success, warning and info in light and dark, harmonized with its seed', async () => {
     const { readFileSync } = await import('node:fs')
     const css = readFileSync('src/styles/palettes.css', 'utf8')
-    const theme = readFileSync('src/styles/theme.css', 'utf8')
+    // Light and dark (the expressive light scheme's override of on-info-container aside)
+    const theme = readFileSync('src/styles/theme.css', 'utf8').replace(/:root\[data-m3-color-scheme='expressive'\][^{]*\{[^}]*\}/, '')
     for (const role of ['info', 'on-info', 'info-container', 'on-info-container']) expect(theme.match(new RegExp(`--color-${role}:`, 'g'))?.length).toBe(2)
     for (const p of palettes) {
       if (p.id === 'purple' || p.id === 'monochrome') continue

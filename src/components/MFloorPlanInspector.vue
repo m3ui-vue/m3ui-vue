@@ -23,6 +23,7 @@ import MNumberField from './MNumberField.vue'
 import MSegmentedButton from './MSegmentedButton.vue'
 import MSlider from './MSlider.vue'
 import MTextField from './MTextField.vue'
+import { TOUCH_TARGET } from '../composables/_touchTarget'
 
 const props = withDefaults(defineProps<{
   /** The plan: its template ref (or its `context`). Not needed inside the plan's slots */
@@ -122,13 +123,14 @@ const sizeMin = (v: number) => (unit.value ? v / unit.value.per : v)
       <MTextField :model-value="area.label ?? ''" :label="locale.floorLabel" variant="outlined" @update:model-value="upArea({ label: String($event) })" />
       <div>
         <div class="mb-1 text-label-medium text-on-surface-variant">{{ locale.floorColor }}</div>
-        <div class="flex flex-wrap gap-2">
+        <!-- With a finger, each swatch takes a 48px touch, and they spread out so those don't overlap -->
+        <div class="flex flex-wrap gap-2 pointer-coarse:gap-4">
           <button
             v-for="c in zoneColors"
             :key="c"
             type="button"
-            class="size-8 rounded-full border border-outline-variant outline-offset-2"
-            :class="(area.color ?? 'secondary') === c ? 'outline-2 outline-primary' : 'outline-2 outline-transparent'"
+            class="relative size-8 rounded-full border border-outline-variant outline-offset-2"
+            :class="[TOUCH_TARGET, (area.color ?? 'secondary') === c ? 'outline-2 outline-primary' : 'outline-2 outline-transparent']"
             :style="{ background: swatch(c) }"
             :aria-label="`${locale.floorColor} ${c}`"
             :aria-pressed="(area.color ?? 'secondary') === c"

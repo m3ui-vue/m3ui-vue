@@ -141,8 +141,10 @@ function add(p: FloorTablePreset) {
 
 <style>
 @layer base {
+  /* A pill on one row (28px is half its height or more, so the same as round), a rounded box when it wraps on a
+     phone, instead of a stadium its buttons stick out of */
   .m3-floor-plan-toolbar {
-    border-radius: 9999px;
+    border-radius: 28px;
     background-color: var(--color-surface-container);
     color: var(--color-on-surface);
   }

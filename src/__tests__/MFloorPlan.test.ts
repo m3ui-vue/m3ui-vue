@@ -946,3 +946,136 @@ describe('MFloorPlan editing: arrange, shortcuts, locks, guides', () => {
     expect(await run(false)).toEqual({ lines: 0, x: 105 })
   })
 })
+
+describe('MFloorPlan on a phone: minScale and touch targets', () => {
+  // A 300px-wide component: the 1000-unit plan would fit at 0.3 px per unit
+  async function phone(props: Record<string, unknown> = {}, width = 300) {
+    const cw = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList?.contains('m3-floor-plan') ? width : 0
+    })
+    const w: any = setup(props)
+    cw.mockRestore()
+    Object.defineProperty(w.element, 'clientWidth', { value: width, configurable: true })
+    await nextTick()
+    return w
+  }
+  const far = (): FloorTable[] => [...base(), { id: 3, label: 'T3', x: 900, y: 300, seats: 4 }]
+  const panOf = (w: any) => {
+    const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec((w.find('.m3-floor-view').element as HTMLElement).style.transform)
+    return m ? { x: Number(m[1]), y: Number(m[2]) } : { x: 0, y: 0 }
+  }
+  const drag = (el: Element, x0: number, x1: number, pointerType = 'mouse') => {
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: x0, clientY: 100, pointerId: 3, pointerType }))
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: (x0 + x1) / 2, clientY: 100, pointerId: 3, pointerType }))
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: x1, clientY: 100, pointerId: 3, pointerType }))
+    window.dispatchEvent(new PointerEvent('pointerup', { clientX: x1, clientY: 100, pointerId: 3, pointerType }))
+  }
+
+  it('without minScale the plan fits the width, however small', async () => {
+    const w = await phone()
+    expect((table(w, 'T1').element.parentElement as HTMLElement).style.left).toBe('30px')
+    expect((w.element as HTMLElement).style.aspectRatio).toBe('1000 / 600')
+  })
+  it('minScale: a narrow component draws the plan at minScale, as tall as the plan at that scale', async () => {
+    const w = await phone({ minScale: 0.6 })
+    expect((table(w, 'T1').element.parentElement as HTMLElement).style.left).toBe('60px')
+    expect((table(w, 'T1').element as HTMLElement).style.width).toBe('43.2px')
+    expect((w.element as HTMLElement).style.aspectRatio).toBe('300 / 360')
+    // Sideways drags pan the plan, upright ones scroll the page
+    expect((w.element as HTMLElement).style.touchAction).toBe('pan-y pinch-zoom')
+  })
+  it('minScale: a component wide enough fits the plan as before', async () => {
+    const w = await phone({ minScale: 0.6 }, 800)
+    expect((table(w, 'T1').element.parentElement as HTMLElement).style.left).toBe('80px')
+    expect((w.element as HTMLElement).style.aspectRatio).toBe('1000 / 600')
+    expect((w.element as HTMLElement).style.touchAction).toBe('')
+  })
+  it('minScale: a drag on empty floor pans the plan, kept within it', async () => {
+    const w = await phone({ minScale: 0.6 })
+    drag(w.element, 200, 100)
+    await nextTick()
+    expect(panOf(w)).toEqual({ x: -100, y: 0 })
+    // The plan is 600px wide in a 300px view: it stops at its right edge
+    drag(w.element, 250, -900)
+    await nextTick()
+    expect(panOf(w)).toEqual({ x: -300, y: 0 })
+    drag(w.element, 0, 2000)
+    await nextTick()
+    expect(panOf(w)).toEqual({ x: 0, y: 0 })
+  })
+  it('minScale: a finger swiping on a table pans too (service)', async () => {
+    const w = await phone({ minScale: 0.6 })
+    drag(table(w, 'T2').element, 200, 150, 'touch')
+    await nextTick()
+    expect(panOf(w).x).toBe(-50)
+    expect(w.emitted('table-click')).toBeUndefined()
+  })
+  it('minScale: a mouse drag from a table pans without opening it; a plain click still opens it', async () => {
+    const w = await phone({ minScale: 0.6 })
+    drag(table(w, 'T2').element, 200, 120)
+    table(w, 'T2').element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    expect(panOf(w).x).toBe(-80)
+    expect(w.emitted('table-click')).toBeUndefined()
+    await new Promise((r) => setTimeout(r))
+    await table(w, 'T2').trigger('click')
+    expect(w.emitted('table-click')).toHaveLength(1)
+  })
+  it('minScale: a sideways wheel pans; an upright one is left to the page', async () => {
+    const w = await phone({ minScale: 0.6 })
+    const side = new WheelEvent('wheel', { deltaX: 80, cancelable: true, bubbles: true })
+    w.element.dispatchEvent(side)
+    await nextTick()
+    expect(panOf(w).x).toBe(-80)
+    expect(side.defaultPrevented).toBe(true)
+    const up = new WheelEvent('wheel', { deltaY: 80, cancelable: true, bubbles: true })
+    w.element.dispatchEvent(up)
+    expect(up.defaultPrevented).toBe(false)
+  })
+  it('minScale: focusTable and the arrows bring a table out of view into it', async () => {
+    const w = await phone({ minScale: 0.6, tables: far() })
+    expect(panOf(w)).toEqual({ x: 0, y: 0 })
+    await w.vm.focusTable(3)
+    await nextTick()
+    // T3's middle is at 540px: centered (150 - 540) and kept within the plan
+    expect(panOf(w).x).toBe(-300)
+    // A table in view stays where it is
+    await w.vm.focusTable(3)
+    await nextTick()
+    expect(panOf(w).x).toBe(-300)
+    // Home goes back to the first table, off view to the left now
+    table(w, 'T3').element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+    await nextTick()
+    expect(panOf(w).x).toBe(0)
+  })
+  it('tables (and seats with seatNumbers) take at least 48px of touch', async () => {
+    const w = await phone({ seatNumbers: true })
+    expect(table(w, 'T1').classes()).toContain('pointer-coarse:after:min-w-12')
+    expect(w.find('.m3-floor-chair').classes()).toContain('pointer-coarse:after:min-h-12')
+    // Chairs that can't be tapped get none
+    expect((await phone()).find('.m3-floor-chair').classes()).not.toContain('pointer-coarse:after:min-h-12')
+  })
+  it('with a finger, the table nearest the touch takes it where two tables\' touch areas overlap', async () => {
+    const mm = vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({ matches: q.includes('coarse'), media: q, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList)
+    const tables: FloorTable[] = [
+      { id: 'a', label: 'A', x: 100, y: 100, width: 40, height: 40 },
+      { id: 'b', label: 'B', x: 160, y: 100, width: 40, height: 40 },
+    ]
+    const w: any = setup({ tables })
+    mm.mockRestore()
+    const tap = async (el: Element, x: number) => {
+      el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: x, clientY: 100, pointerId: 4, pointerType: 'touch' }))
+      window.dispatchEvent(new PointerEvent('pointerup', { clientX: x, clientY: 100, pointerId: 4, pointerType: 'touch' }))
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: 100 }))
+      await nextTick()
+    }
+    // A's touch area reaches 4px past it on each side; B, drawn later, would take a touch 5px off its edge
+    await tap(table(w, 'B').element, 135)
+    expect(w.emitted('table-click')!.at(-1)![0]).toMatchObject({ id: 'b' })
+    await tap(table(w, 'B').element, 124)
+    expect(w.emitted('table-click')!.at(-1)![0]).toMatchObject({ id: 'a' })
+    // On a table itself, that table
+    await tap(table(w, 'A').element, 110)
+    expect(w.emitted('table-click')!.at(-1)![0]).toMatchObject({ id: 'a' })
+  })
+})

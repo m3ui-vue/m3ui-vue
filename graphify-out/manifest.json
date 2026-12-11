@@ -210,10 +210,10 @@
     "semantic_hash": "c1cd577cb0de7273a8e67ced36dcadb0"
   },
   "src/__tests__/MLightbox.test.ts": {
-    "mtime": 1792457655.8167713,
-    "seen": 1793318638.6111255,
-    "ast_hash": "33579c8e57c3a32f1169bf33bea1ad3a",
-    "semantic_hash": "33579c8e57c3a32f1169bf33bea1ad3a"
+    "mtime": 1797008449.8540967,
+    "seen": 1797008642.8790565,
+    "ast_hash": "04eea9339a17ac11004298e9bcaf7c13",
+    "semantic_hash": ""
   },
   "src/__tests__/MListItemExpandable.test.ts": {
     "mtime": 1792621464.5861256,
@@ -1194,9 +1194,9 @@
     "semantic_hash": "a7d8542132665ca6a52a5cdfb72d2219"
   },
   "src/components/MLightbox.vue": {
-    "mtime": 1796585887.0491836,
-    "seen": 1796585992.370647,
-    "ast_hash": "a94df905efe2201f980a688161446b59",
+    "mtime": 1797008449.8540967,
+    "seen": 1797008642.8794773,
+    "ast_hash": "977a7df00eb2546a777ae32bd5f96982",
     "semantic_hash": ""
   },
   "src/components/MList.vue": {
@@ -2412,9 +2412,9 @@
     "semantic_hash": "c11c1004e9d7542f8fbaa5f1f8d58de2"
   },
   "CHANGELOG.md": {
-    "mtime": 1797006562.1630821,
-    "seen": 1797006572.368774,
-    "ast_hash": "8025d9454216fff4acfc4a177970a5e2",
+    "mtime": 1797008097.9962554,
+    "seen": 1797008107.9331899,
+    "ast_hash": "1aabd960bfbd6d5bddfb5c53c776e31e",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -2754,9 +2754,9 @@
     "semantic_hash": ""
   },
   "src/__tests__/MDrawCanvas.test.ts": {
-    "mtime": 1793487770.730803,
-    "seen": 1793487827.0678384,
-    "ast_hash": "c37d41e208179c6c164f42dbb5074595",
+    "mtime": 1797008459.2709882,
+    "seen": 1797008642.8790236,
+    "ast_hash": "42cbad3f416635f64b2f7f69ec83949f",
     "semantic_hash": ""
   },
   "src/__tests__/drawGeometry.test.ts": {
@@ -2766,9 +2766,9 @@
     "semantic_hash": ""
   },
   "src/components/MDrawCanvas.vue": {
-    "mtime": 1795981609.3871148,
-    "seen": 1795982883.299846,
-    "ast_hash": "ae5c371423eb238ac597dbc6b2d99e9b",
+    "mtime": 1797008459.2709882,
+    "seen": 1797008642.8794281,
+    "ast_hash": "1e43e195566155fedd471ded0ef11531",
     "semantic_hash": ""
   },
   "src/components/MDrawLayers.vue": {
@@ -2808,27 +2808,27 @@
     "semantic_hash": ""
   },
   "src/__tests__/MFloorPlan.test.ts": {
-    "mtime": 1797007601.5163171,
-    "seen": 1797007689.599092,
-    "ast_hash": "31fb4421814622ac91199f5ccf42afd1",
+    "mtime": 1797008788.6991413,
+    "seen": 1797008915.7556014,
+    "ast_hash": "fec0a2affc0df8fe2706e7fa2be8e267",
     "semantic_hash": ""
   },
   "src/components/MFloorPlan.vue": {
-    "mtime": 1797007601.516025,
-    "seen": 1797007689.5998657,
-    "ast_hash": "f14d917a178e1a74484de00b9452ae79",
+    "mtime": 1797008788.6991413,
+    "seen": 1797008915.7559934,
+    "ast_hash": "73413e9e940c34d20b467f5e87155cb5",
     "semantic_hash": ""
   },
   "src/components/MFloorPlanInspector.vue": {
-    "mtime": 1797007219.054411,
-    "seen": 1797007689.5998678,
-    "ast_hash": "eda33225c28a71dc2e7ef5038d9002df",
+    "mtime": 1797008788.699298,
+    "seen": 1797008915.7559943,
+    "ast_hash": "bf138604ec839355cbdb48b1934dc907",
     "semantic_hash": ""
   },
   "src/components/MFloorPlanToolbar.vue": {
-    "mtime": 1797007219.0543122,
-    "seen": 1797007689.5998724,
-    "ast_hash": "b2bc668f17f7650845820e79d7794389",
+    "mtime": 1797008788.69937,
+    "seen": 1797008915.7559962,
+    "ast_hash": "204b4cf10ff85865a2efa027a7e5fcdf",
     "semantic_hash": ""
   },
   "src/composables/useFloorPlan.ts": {
@@ -3390,15 +3390,15 @@
     "semantic_hash": ""
   },
   "src/__tests__/MDashboardGrid.test.ts": {
-    "mtime": 1795728006.7939537,
-    "seen": 1795728183.63316,
-    "ast_hash": "a63b9078b695955687830663572300bc",
+    "mtime": 1797008288.2675133,
+    "seen": 1797008642.8790138,
+    "ast_hash": "3a015c8abe3d490e5647e094e5d96497",
     "semantic_hash": ""
   },
   "src/components/MDashboardGrid.vue": {
-    "mtime": 1796496067.4147108,
-    "seen": 1796496173.2052727,
-    "ast_hash": "d95202d5a1a9ff2d6bd51dc46864849b",
+    "mtime": 1797008288.2675133,
+    "seen": 1797008642.879415,
+    "ast_hash": "38e382309abec3bd473231d862f40dfb",
     "semantic_hash": ""
   },
   "src/__tests__/MDiffViewer.test.ts": {
@@ -5466,9 +5466,9 @@
     "semantic_hash": ""
   },
   "src/composables/_useZoomPan.ts": {
-    "mtime": 1797002122.2362816,
-    "seen": 1797002221.928614,
-    "ast_hash": "93ce3e0be4343049571899442102450e",
+    "mtime": 1797008459.3369608,
+    "seen": 1797008642.8797526,
+    "ast_hash": "8aa71ef6e3aecc55dc297df19edd971d",
     "semantic_hash": ""
   },
   "src/__tests__/MCascader.test.ts": {
@@ -5586,9 +5586,9 @@
     "semantic_hash": ""
   },
   "src/components/MFloorPlanLegend.vue": {
-    "mtime": 1797007601.5162406,
-    "seen": 1797007689.5998702,
-    "ast_hash": "04894425a5790227dc253384a1bbbdf2",
+    "mtime": 1797008788.6993377,
+    "seen": 1797008915.755995,
+    "ast_hash": "4f84f231db968aa779cf1e8a1bcc1149",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

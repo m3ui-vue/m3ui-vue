@@ -13,6 +13,7 @@ import { FLOOR_PLAN_KEY, type FloorPlanContext } from '../composables/useFloorPl
 import { useLocale, formatMessage } from '../composables/useLocale'
 import type { FloorStatus } from './MFloorPlan.vue'
 import MIcon from './MIcon.vue'
+import { TOUCH_TARGET } from '../composables/_touchTarget'
 
 const props = withDefaults(defineProps<{
   /** The plan: its template ref (or its `context`). Not needed inside the plan's slots */
@@ -104,6 +105,7 @@ function pick(key: string) {
           :type="interactive ? 'button' : undefined"
           class="m3-floor-legend-item relative flex min-h-8 items-center gap-2 rounded-full pe-3 ps-1.5 text-label-large text-on-surface-variant outline-none"
           :class="[
+            interactive && TOUCH_TARGET,
             interactive && 'cursor-pointer focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:-outline-offset-3',
             activeKey === it.key && 'bg-secondary-container text-on-secondary-container',
           ]"

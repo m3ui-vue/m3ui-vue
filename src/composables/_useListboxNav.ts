@@ -178,5 +178,13 @@ export function useListboxNav(o: ListboxNavOptions) {
     return false
   }
 
-  return { active, activeId, fromKeyboard, onKeydown, setActive: (i: number) => { active.value = i; fromKeyboard.value = false } }
+  return {
+    active,
+    activeId,
+    fromKeyboard,
+    onKeydown,
+    setActive: (i: number) => { active.value = i; fromKeyboard.value = false },
+    /** Makes the option at this index active from the keyboard (its focus ring) and scrolls it into view: keys a component handles itself (MTreeSelect's Left/Right) */
+    moveTo,
+  }
 }

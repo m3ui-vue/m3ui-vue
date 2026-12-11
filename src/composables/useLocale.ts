@@ -716,6 +716,10 @@ export interface M3Locale {
   flowDeleted: string
   flowDeleteEdge: string
   flowDelete: string
+  connectionPicked: string
+  connectionInvalid: string
+  connectionCancelled: string
+  connectionRemoved: string
   ganttChart: string
   ganttTask: string
   ganttStart: string
@@ -1761,6 +1765,10 @@ export const defaultLocale: M3Locale = {
   flowDeleted: '{count} deleted',
   flowDeleteEdge: 'Delete connection',
   flowDelete: 'Delete',
+  connectionPicked: '{port} picked. Choose a port to connect it to, or press Escape to cancel',
+  connectionInvalid: "{source} can't connect to {target}",
+  connectionCancelled: 'Connection cancelled',
+  connectionRemoved: 'Disconnected {source} from {target}',
   ganttChart: 'Gantt chart',
   ganttTask: 'Task',
   ganttStart: 'Start',

@@ -5,6 +5,7 @@
 import { computed, inject, type Slot } from 'vue'
 import { FLOW_KEY, type FlowEdge, type FlowMarker } from '../composables/useFlow'
 import { arrowPath } from '../composables/flowPaths'
+import { wireColor } from '../composables/_ports'
 import { SlotOutlet } from '../composables/_flowSlot'
 import { useLocale } from '../composables/useLocale'
 
@@ -93,12 +94,10 @@ const label = computed(() => {
   const name = (id: string) => String((flow.getNode(id)?.data as { label?: unknown } | undefined)?.label ?? id)
   return locale.flowEdge.replace('{source}', name(props.edge.source)).replace('{target}', name(props.edge.target))
 })
-// Declarative look: an M3 role reads its token, anything else is a CSS color
-const ROLE = /^(primary|secondary|tertiary|error|outline|outline-variant|on-surface|on-surface-variant|inverse-surface|inverse-primary)(-container)?$/
 const stroke = computed(() => {
   if (selected.value || highlighted.value) return 'var(--color-primary)'
   const c = props.edge.color
-  return c ? (ROLE.test(c) ? `var(--color-${c})` : c) : 'var(--color-outline)'
+  return wireColor(c)
 })
 const width = computed(() => (props.edge.width ?? 2) + (highlighted.value ? 2 : 0))
 const scope = computed(() => ({ edge: props.edge, selected: selected.value, highlighted: highlighted.value, ...geo.value }))

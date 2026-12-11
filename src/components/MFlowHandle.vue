@@ -6,6 +6,7 @@
  */
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import { FLOW_KEY, FLOW_NODE_KEY, type FlowPosition } from '../composables/useFlow'
+import { PORT_PLACE, portDotClasses } from '../composables/_ports'
 
 const props = withDefaults(defineProps<{
   /** `source`: edges leave from it; `target`: they arrive */
@@ -29,13 +30,8 @@ const canConnect = computed(() => props.connectable && !!flow?.nodesConnectable.
 const key = computed(() => `${state?.id}:${props.id ?? ''}:${props.type}`)
 const candidate = computed(() => flow?.connectionTarget.value?.key === key.value ? flow.connectionTarget.value : null)
 
-const PLACE: Record<FlowPosition | 'auto', string> = {
-  auto: 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2',
-  top: 'top-0 left-1/2 -translate-x-1/2 -translate-y-1/2',
-  right: 'top-1/2 right-0 translate-x-1/2 -translate-y-1/2',
-  bottom: 'bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2',
-  left: 'top-1/2 left-0 -translate-x-1/2 -translate-y-1/2',
-}
+// The same port core as MConnectionPort: placement and the look of each state of a connection drag
+const look = computed(() => (candidate.value ? (candidate.value.valid ? 'valid' : 'invalid') : 'idle'))
 
 let unregister: (() => void) | undefined
 onMounted(() => {
@@ -48,12 +44,8 @@ onBeforeUnmount(() => unregister?.())
 <template>
   <div
     ref="el"
-    class="m3-flow-handle absolute z-10 size-2.5 rounded-full border-2 transition-[background-color,border-color,scale,opacity] duration-150 before:absolute before:-inset-2.5 before:rounded-full"
-    :class="[
-      PLACE[side],
-      candidate ? (candidate.valid ? 'scale-150 border-primary bg-primary' : 'scale-125 border-error bg-error-container') : 'border-outline bg-surface',
-      canConnect ? 'cursor-crosshair hover:scale-125 hover:border-primary' : 'opacity-0',
-    ]"
+    class="m3-flow-handle absolute z-10"
+    :class="[PORT_PLACE[side], ...portDotClasses(look, canConnect)]"
     :data-flow-handle="type"
     :data-handle-id="id"
     :data-flow-connectable="canConnect"

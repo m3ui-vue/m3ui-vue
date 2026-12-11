@@ -81,8 +81,9 @@ import {
   type FlowXY,
 } from '../composables/useFlow'
 import { layoutLayered, layoutTree, type FlowLayout, type FlowLayoutDirection, type FlowLayoutOptions } from '../composables/flowLayout'
-import { distanceToPoints, edgePathPoints, getBezierPath, getRoutedPath, getSmoothStepPath, getStepPath, getStraightPath, pointsToRoute, routePoints, smoothStepPoints, type FlowEdgePath, type FlowStepCenter } from '../composables/flowPaths'
+import { distanceToPoints, edgePathPoints, getRoutedPath, pointsToRoute, routePoints, smoothStepPoints, type FlowEdgePath, type FlowStepCenter } from '../composables/flowPaths'
 import { DEFAULT_SPATIAL } from '../composables/_useSpring'
+import { OPPOSITE_SIDE, PORT_RADIUS, portCenter, portPath, resolveSide, sideToward } from '../composables/_ports'
 import { zoomAround } from '../composables/_useZoomPan'
 import { marqueeHits, marqueeOp, rectFromPoints, resolveSelection, type MarqueeOp } from '../composables/_useMarquee'
 import { prefersReducedMotion } from '../composables/_springAnimation'
@@ -557,10 +558,7 @@ function measureNode(id: string) {
   const r = el.getBoundingClientRect()
   const z = vp.value.zoom || 1
   const list: FlowHandleBounds[] = []
-  for (const reg of regs) {
-    const hr = reg.el.getBoundingClientRect()
-    list.push({ ...reg.info(), x: (hr.left + hr.width / 2 - r.left) / z, y: (hr.top + hr.height / 2 - r.top) / z })
-  }
+  for (const reg of regs) list.push({ ...reg.info(), ...portCenter(reg.el, r, z) })
   handles.set(id, list)
 }
 let measureQueued = new Set<string>()
@@ -614,14 +612,6 @@ function sidePoint(id: string, pos: FlowPosition): FlowXY {
     default: return { x: a.x + s.width, y: a.y + s.height / 2 }
   }
 }
-// The side an 'auto' handle uses for an edge: the one facing its other end
-function sideToward(from: FlowXY, to: FlowXY): FlowPosition {
-  const dx = to.x - from.x
-  const dy = to.y - from.y
-  return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'right' : 'left') : dy >= 0 ? 'bottom' : 'top'
-}
-const resolveSide = (side: FlowPosition | 'auto', at: FlowXY, toward: FlowXY | null, type: 'source' | 'target'): FlowPosition =>
-  side !== 'auto' ? side : toward ? sideToward(at, toward) : type === 'source' ? 'right' : 'left'
 function handlePoint(nodeId: string, type: 'source' | 'target', handleId?: string | null, toward: FlowXY | null = null): { x: number; y: number; position: FlowPosition; inset: number } | null {
   const raw = rawHandlePoint(nodeId, type, handleId)
   return raw && { ...raw, position: resolveSide(raw.position, raw, toward, type) }
@@ -639,16 +629,8 @@ function rawHandlePoint(nodeId: string, type: 'source' | 'target', handleId?: st
   return { ...sidePoint(nodeId, position), position, inset: 0 }
 }
 // Arrowheads stop at a handle's rim instead of under it
-const HANDLE_RADIUS = 5
-
-function pathFor(type: string | undefined, p: Omit<EdgeGeometry, keyof FlowEdgePath | 'sourceInset' | 'targetInset'> & FlowStepCenter): FlowEdgePath {
-  switch (type) {
-    case 'smoothstep': return getSmoothStepPath(p)
-    case 'step': return getStepPath(p)
-    case 'straight': return getStraightPath(p)
-    default: return getBezierPath(p)
-  }
-}
+const HANDLE_RADIUS = PORT_RADIUS
+const pathFor = (type: string | undefined, p: Omit<EdgeGeometry, keyof FlowEdgePath | 'sourceInset' | 'targetInset'> & FlowStepCenter): FlowEdgePath => portPath(type, p)
 const edgeType = (e: FlowEdge) => e.type ?? props.defaultEdgeOptions?.type ?? 'bezier'
 // How it's routed: its own type, or for an `#edge-<type>` slot its `pathType` (default bezier)
 const edgeRoute = (e: Partial<FlowEdge>) => e.pathType ?? props.defaultEdgeOptions?.pathType ?? edgeType(e as FlowEdge)
@@ -2077,9 +2059,8 @@ const connectionPath = computed(() => {
   const c = connection.value
   if (!c) return ''
   const flip = c.type === 'target'
-  const opposite: Record<FlowPosition, FlowPosition> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }
   const fromPos = resolveSide(c.from.position, c.from, c.to, c.type)
-  const toPos = c.toPosition && c.toPosition !== 'auto' ? c.toPosition : c.toPosition === 'auto' ? sideToward(c.to, c.from) : opposite[fromPos]
+  const toPos = c.toPosition && c.toPosition !== 'auto' ? c.toPosition : c.toPosition === 'auto' ? sideToward(c.to, c.from) : OPPOSITE_SIDE[fromPos]
   const ends = flip
     ? { sourceX: c.to.x, sourceY: c.to.y, sourcePosition: toPos, targetX: c.from.x, targetY: c.from.y, targetPosition: fromPos }
     : { sourceX: c.from.x, sourceY: c.from.y, sourcePosition: fromPos, targetX: c.to.x, targetY: c.to.y, targetPosition: toPos }

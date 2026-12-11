@@ -9,8 +9,10 @@ export type { InventoryItem, InventoryDropKind } from '../composables/_inventory
  * them, or onto a stack of the same item to merge into it (up to `maxStack`). Works with a mouse, a finger (long
  * press, so a swipe still scrolls) and the keyboard (arrows move between slots, Space picks an item up, arrows choose
  * where, Space drops, Escape cancels), with screen reader announcements. `accept` keeps items out of slots they don't
- * belong in (equipment slots).
+ * belong in (equipment slots). `cellSize="fit"` sizes the slots to fill the container's width, and the `cell` slot draws
+ * in each slot under the items (an equipment slot's label or placeholder icon).
  *
+ * @slot cell Content of a slot, under any item on it (`{ slot, row, col, empty }`): a label or placeholder icon
  * @slot item Content of an item (`{ item, quantity, dragging }`), instead of its icon/image and quantity
  * @slot tooltip Details shown in a rich tooltip on hover, keyboard focus or a tap (`{ item }`); without it, the
  *   item's `name` shows as a plain tooltip
@@ -18,10 +20,11 @@ export type { InventoryItem, InventoryDropKind } from '../composables/_inventory
  * @event move Emitted with `{ item, from, to, kind, other }` after a drop (`kind`: move, swap or stack)
  * @event reject Emitted with `{ item, slot }` when an item is dropped where it can't go
  * @event item-click Emitted with `{ item, event }` when an item is clicked or tapped (not after a drag)
- * @event item-contextmenu Emitted with `{ item, event }` on right click, a context-menu key or Shift+F10 on its slot;
- *   call `event.preventDefault()` to open your own menu
+ * @event item-contextmenu Emitted with `{ item, event, rect }` on right click, a context-menu key or Shift+F10 on its
+ *   slot (`rect`: the item's box on screen, to place a menu opened from the keyboard); call `event.preventDefault()` to
+ *   open your own menu
  */
-import { computed, nextTick, onBeforeUnmount, ref, useSlots } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useSlots, watch } from 'vue'
 import MIcon from './MIcon.vue'
 import MTooltip from './MTooltip.vue'
 import { formatMessage, useLocale } from '../composables/useLocale'
@@ -42,8 +45,8 @@ const props = withDefaults(
     modelValue: T[]
     rows?: number
     cols?: number
-    /** Edge of a slot in px */
-    cellSize?: number
+    /** Edge of a slot in px, or 'fit' to fill the container's width (whole px, the grid then as wide as its container) */
+    cellSize?: number | 'fit'
     /** Space between slots in px */
     gap?: number
     /** Largest stack, for items without their own `maxStack` */
@@ -63,10 +66,11 @@ const emit = defineEmits<{
   move: [e: { item: T; from: number; to: number; kind: InventoryDropKind; other?: T }]
   reject: [e: { item: T; slot: number }]
   'item-click': [e: { item: T; event: MouseEvent }]
-  'item-contextmenu': [e: { item: T; event: MouseEvent }]
+  'item-contextmenu': [e: { item: T; event: MouseEvent; rect: DOMRect }]
 }>()
 
 defineSlots<{
+  cell?: (props: { slot: number; row: number; col: number; empty: boolean }) => unknown
   item?: (props: { item: T; quantity: number; dragging: boolean }) => unknown
   tooltip?: (props: { item: T }) => unknown
 }>()
@@ -75,9 +79,31 @@ const t = useLocale()
 const slotsFn = useSlots()
 const rootEl = ref<HTMLElement | null>(null)
 
-const pitch = computed(() => props.cellSize + props.gap)
-const width = computed(() => props.cols * props.cellSize + (props.cols - 1) * props.gap)
-const height = computed(() => props.rows * props.cellSize + (props.rows - 1) * props.gap)
+// ---------- Cell size: fixed, or fitted to the container's width ----------
+
+const fit = computed(() => props.cellSize === 'fit')
+/** Width the grid has to fill with `cellSize="fit"` (0 until measured) */
+const fitWidth = ref(0)
+const cell = computed(() => {
+  if (!fit.value) return props.cellSize as number
+  if (!fitWidth.value) return 56
+  return Math.max(1, Math.floor((fitWidth.value - (props.cols - 1) * props.gap) / props.cols))
+})
+let fitObserver: ResizeObserver | undefined
+function observeFit(on: boolean) {
+  fitObserver?.disconnect()
+  fitObserver = undefined
+  const el = rootEl.value
+  if (!on || !el || typeof ResizeObserver === 'undefined') return
+  fitWidth.value = el.clientWidth
+  fitObserver = new ResizeObserver(() => { fitWidth.value = el.clientWidth })
+  fitObserver.observe(el)
+}
+onMounted(() => watch(fit, observeFit, { immediate: true }))
+
+const pitch = computed(() => cell.value + props.gap)
+const width = computed(() => props.cols * cell.value + (props.cols - 1) * props.gap)
+const height = computed(() => props.rows * cell.value + (props.rows - 1) * props.gap)
 const slots = computed(() => Array.from({ length: props.rows * props.cols }, (_, i) => i))
 const occ = computed(() => occupancy(props.modelValue, props.rows, props.cols))
 const rules = computed(() => ({ rows: props.rows, cols: props.cols, maxStack: props.maxStack, accept: props.accept }))
@@ -92,8 +118,8 @@ function boxStyle(slot: number, w = 1, h = 1) {
   return {
     insetInlineStart: `${colOf(slot) * pitch.value}px`,
     top: `${rowOf(slot) * pitch.value}px`,
-    width: `${w * props.cellSize + (w - 1) * props.gap}px`,
-    height: `${h * props.cellSize + (h - 1) * props.gap}px`,
+    width: `${w * cell.value + (w - 1) * props.gap}px`,
+    height: `${h * cell.value + (h - 1) * props.gap}px`,
   }
 }
 
@@ -274,7 +300,7 @@ const press = useDragPress<DragData>(rootEl, {
     offsets.set(el, { x: dx, y: dy })
     el.style.transform = translate({ x: dx, y: dy })
     const r = p.data.rect
-    const half = props.cellSize / 2
+    const half = cell.value / 2
     if (p.x < r.left - half || p.x > r.right + half || p.y < r.top - half || p.y > r.bottom + half) {
       target.value = null
       return
@@ -338,7 +364,9 @@ function onContextMenu(e: MouseEvent) {
     const i = occ.value.get(Number(at.dataset.slot))
     item = i === undefined ? undefined : props.modelValue[i]
   }
-  if (item) emit('item-contextmenu', { item, event: e })
+  if (!item) return
+  const el = itemEls.get(keyOf(item))
+  emit('item-contextmenu', { item, event: e, rect: el ? el.getBoundingClientRect() : at.getBoundingClientRect() })
 }
 
 // ---------- Tooltips ----------
@@ -518,6 +546,7 @@ const focusBox = computed(() => {
 
 
 onBeforeUnmount(() => {
+  fitObserver?.disconnect()
   clearTimeout(tipTimer)
   for (const g of glides.values()) g.anim.cancel()
 })
@@ -533,7 +562,7 @@ onBeforeUnmount(() => {
     :aria-rowcount="rows"
     :aria-colcount="cols"
     :aria-disabled="disabled || undefined"
-    :style="{ width: `${width}px`, height: `${height}px` }"
+    :style="{ width: fit ? '100%' : `${width}px`, height: `${height}px` }"
     @keydown="onKeydown"
     @focusout="onFocusOut"
     @contextmenu="onContextMenu"
@@ -553,7 +582,16 @@ onBeforeUnmount(() => {
         :data-slot="s"
         @focus="onCellFocus($event, s)"
         @pointerdown="focusSlot = s"
-      />
+      >
+        <span
+          v-if="$slots.cell"
+          aria-hidden="true"
+          class="pointer-events-none flex size-full items-center justify-center overflow-hidden text-on-surface-variant"
+          data-inventory-cell
+        >
+          <slot name="cell" :slot="s" :row="rowOf(s)" :col="colOf(s)" :empty="!occ.has(s)" />
+        </span>
+      </div>
     </div>
 
     <!-- Where the item would land: primary to move or swap, tertiary to stack, error where it can't go -->
@@ -601,7 +639,7 @@ onBeforeUnmount(() => {
               draggable="false"
               class="pointer-events-none size-[78%] object-contain"
             />
-            <MIcon v-else-if="item.icon" :name="item.icon" :size="Math.round(cellSize * 0.55 * Math.min(itemW(item), itemH(item)))" />
+            <MIcon v-else-if="item.icon" :name="item.icon" :size="Math.round(cell * 0.55 * Math.min(itemW(item), itemH(item)))" />
             <span
               v-if="itemQty(item) > 1"
               class="absolute bottom-0.5 end-1 text-label-medium font-medium tabular-nums text-on-surface [text-shadow:0_0_3px_var(--color-surface)]"

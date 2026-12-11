@@ -128,7 +128,7 @@ export function resolveDrop<T extends InventoryItem>(items: T[], index: number, 
   }
 }
 
-/** Named rarities, in the colors games have settled on */
+/** Named rarities, in the colors games have settled on (public as `INVENTORY_RARITY_COLORS`, to color the rest of an app's UI the same) */
 export const RARITY_COLORS: Record<string, string> = {
   common: '#9e9e9e',
   uncommon: '#43a047',

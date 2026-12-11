@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { h, nextTick, ref } from 'vue'
 import MInventoryGrid from '../components/MInventoryGrid.vue'
+import { INVENTORY_RARITY_COLORS } from '../index'
 import { resolveDrop, cellsAt, type InventoryItem } from '../composables/_inventoryGrid'
 
 const RULES = { rows: 3, cols: 4, maxStack: 20 }
@@ -239,6 +240,65 @@ describe('MInventoryGrid', () => {
     expect((grid.emitted('item-contextmenu')![0]![0] as { item: InventoryItem }).item.id).toBe('scroll')
   })
 
+  it('item-contextmenu carries the item\'s box, to place a keyboard-opened menu', async () => {
+    const { w, grid } = host([{ id: 'scroll', slot: 3 }])
+    mounted = w
+    const box = { left: 180, top: 0, right: 228, bottom: 48, width: 48, height: 48, x: 180, y: 0, toJSON() {} } as DOMRect
+    ;(grid.get('[data-inventory-key="scroll@3"]').element as HTMLElement).getBoundingClientRect = () => box
+    // The context-menu key goes to the focused slot
+    await grid.findAll('[role="gridcell"]')[3]!.trigger('contextmenu')
+    expect((grid.emitted('item-contextmenu')![0]![0] as { rect: DOMRect }).rect).toBe(box)
+  })
+
+  it('cellSize="fit" fills the container\'s width with whole-pixel slots', async () => {
+    let fire: (() => void) | null = null
+    let observed: Element | null = null
+    class RO { constructor(cb: () => void) { fire = cb } observe(el: Element) { observed = el } disconnect() { observed = null } }
+    vi.stubGlobal('ResizeObserver', RO)
+    try {
+      const { w, grid } = host([{ id: 'gem', slot: 5 }], { cellSize: 'fit' })
+      mounted = w
+      await nextTick()
+      const root = grid.element as HTMLElement
+      expect(observed).toBe(root)
+      expect(root.style.width).toBe('100%')
+      Object.defineProperty(root, 'clientWidth', { configurable: true, value: 401 })
+      fire!()
+      await nextTick()
+      // (401 - 3 gaps of 4) / 4 = 97.25 → 97
+      const cells = grid.findAll('[role="gridcell"]')
+      expect(cells[1]!.attributes('style')).toContain('width: 97px')
+      expect(cells[1]!.attributes('style')).toContain(`inset-inline-start: ${97 + GAP}px`)
+      expect(root.style.height).toBe(`${3 * 97 + 2 * GAP}px`)
+      expect(grid.get('[data-inventory-key="gem@5"]').attributes('style')).toContain(`top: ${97 + GAP}px`)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('draws the #cell slot in every slot, telling which are empty', () => {
+    const items = ref<InventoryItem[]>([{ id: 'helm', slot: 0 }, { id: 'armor', slot: 2, w: 1, h: 2 }])
+    const w = mount(
+      {
+        setup: () => () =>
+          h(MInventoryGrid, { modelValue: items.value, rows: 2, cols: 3 }, {
+            cell: ({ slot, row, col, empty }: { slot: number; row: number; col: number; empty: boolean }) =>
+              h('i', { class: 'ph' }, `${slot}:${row},${col}:${empty ? 'empty' : 'full'}`),
+          }),
+      },
+      { attachTo: document.body },
+    )
+    mounted = w
+    const cells = w.findAll('[role="gridcell"]')
+    expect(cells[0]!.get('.ph').text()).toBe('0:0,0:full')
+    expect(cells[1]!.get('.ph').text()).toBe('1:0,1:empty')
+    // Under a two-cell item, both are taken
+    expect(cells[5]!.get('.ph').text()).toBe('5:1,2:full')
+    expect(cells[4]!.get('[data-inventory-cell]').attributes('aria-hidden')).toBe('true')
+    // The slot's accessible name still says what's on it
+    expect(cells[1]!.attributes('aria-label')).toBe('Row 1, column 2: Empty')
+  })
+
   it('renders the #item slot and the tooltip on keyboard focus', async () => {
     const items = ref<InventoryItem[]>([{ id: 'elixir', name: 'Elixir', slot: 0, quantity: 2 }])
     const w = mount(
@@ -288,5 +348,12 @@ describe('MInventoryGrid without a v-model listener', () => {
     // Inline end state is home; the spring plays over it
     expect(el.style.transform).toBe('')
     w.unmount()
+  })
+
+  it('exports the rarity colors it paints with', () => {
+    expect(INVENTORY_RARITY_COLORS.legendary).toBe('#fb8c00')
+    const { w, grid } = host([{ id: 'crown', slot: 0, rarity: 'legendary' }])
+    mounted = w
+    expect(grid.get('[data-inventory-face]').attributes('style')).toContain(INVENTORY_RARITY_COLORS.legendary)
   })
 })

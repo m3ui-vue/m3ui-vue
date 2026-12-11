@@ -90,8 +90,8 @@ const positionStyle = computed(() => {
       class="absolute flex items-center justify-center rounded-full font-medium leading-none"
       :class="[
         colorMap[color],
-        // BadgeTokens: 6dp dot; 16dp large badge, 4dp side padding once its content is wider than a circle
-        hasContent || (text && !dot) ? 'h-4 min-w-4 px-1 text-label-small whitespace-nowrap' : !label || dot ? 'h-1.5 w-1.5' : label.length > 2 ? 'h-4 min-w-4 px-1 text-label-small' : 'h-4 w-4 text-label-small',
+        // BadgeTokens: 6dp dot; a badge with content at least 16dp, always with 4dp side padding (Badge.kt's BadgeWithContentHorizontalPadding)
+        !label && !hasContent || dot ? 'h-1.5 w-1.5' : 'h-4 min-w-4 px-1 text-label-small whitespace-nowrap',
       ]"
       :style="positionStyle"
     >

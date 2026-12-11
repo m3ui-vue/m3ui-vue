@@ -31,4 +31,13 @@ describe('MBadge content', () => {
     expect(dot.classes()).toContain('h-1.5')
     expect(dot.text()).toBe('')
   })
+
+  // Badge.kt: defaultMinSize(16dp) + padding(horizontal = 4dp) for any content, one digit included
+  it('gives a count of one or two digits the 16px minimum and 4px side padding too', () => {
+    for (const count of [5, 12]) {
+      const cls = badge(mount(MBadge, { props: { count } })).classes()
+      expect(cls).toEqual(expect.arrayContaining(['h-4', 'min-w-4', 'px-1']))
+      expect(cls).not.toContain('w-4')
+    }
+  })
 })

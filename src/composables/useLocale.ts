@@ -403,6 +403,16 @@ export interface M3Locale {
   codeCopied: string
   /** Pane resize handle of MListDetail / MSupportingPane */
   paneResize: string
+  /** Pane resize handle: its state, the anchor it settled to, `{anchor}` (Compose's default drag handle semantics) */
+  paneSplitState: string
+  /** Pane resize handle: its click action, the next anchor, `{anchor}` */
+  paneSplitAction: string
+  /** A pane resize anchor at a proportion of the layout, `{n}` percent */
+  paneAnchorPercent: string
+  /** A pane resize anchor `{n}` px from the start of the layout */
+  paneAnchorFromStart: string
+  /** A pane resize anchor `{n}` px from the end of the layout */
+  paneAnchorFromEnd: string
   /** Resizable levitated pane of MListDetail / MSupportingPane: the handle's action toward its preferred size (with `expand`, `collapse`) */
   panePartiallyExpand: string
   /** Resizable levitated pane: its state at its largest size (DragToResizeState) */
@@ -1441,7 +1451,12 @@ export const defaultLocale: M3Locale = {
   formBuilderCopied: 'Copied',
   codeCopy: 'Copy code',
   codeCopied: 'Copied',
-  paneResize: 'Resize panes',
+  paneResize: 'Pane expansion drag handle',
+  paneSplitState: 'Current pane split, {anchor}',
+  paneSplitAction: 'Change pane split to {anchor}',
+  paneAnchorPercent: '{n} percent',
+  paneAnchorFromStart: '{n} pixels from start',
+  paneAnchorFromEnd: '{n} pixels from end',
   panePartiallyExpand: 'Partially expand',
   paneExpanded: 'Expanded',
   paneCollapsed: 'Collapsed',

@@ -1,6 +1,7 @@
 import { computed, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 import { shouldReduceMotion } from './motion'
 import { isRtl, logicalKey } from './_rtl'
+import { useLocale } from './useLocale'
 
 /**
  * Pane resizing for the two-pane adaptive layouts (MListDetail, MSupportingPane), after androidx
@@ -10,7 +11,7 @@ import { isRtl, logicalKey } from './_rtl'
  * the closest anchor in its direction (`getPositionOfTheClosestAnchor`). Compose's default anchoring spring
  * (dampingRatio 0.8, stiffness 380). The fling is an exponential decay (like MCarousel's), approximating
  * Android's spline-based one, and it isn't played on its own: the spring starts at the release with its velocity.
- * A tap or Enter on the handle goes to the next wider anchor (the first one after the widest).
+ * A tap or Enter on the handle goes to the next anchor along the layout (PaneExpansionState.nextAnchor).
  *
  * Anchors come in two kinds. Numbers and `'NN%'` are the width of the side pane (the list, the supporting pane), so
  * 360/412 mean the same in both layouts: 0 collapses that pane, '100%' the other one (a departure, kept as the
@@ -30,6 +31,25 @@ export type PaneAnchor =
 
 export const DEFAULT_PANE_ANCHORS: PaneAnchor[] = [0, 360, 412, '50%', '100%']
 export const PANE_SPACER = 24
+
+/** How an anchor is spoken (PaneExpansionAnchor.description): a percentage, or px from the start or the end */
+export type PaneAnchorDescription = { kind: 'percent' | 'start' | 'end'; n: number }
+
+/**
+ * An anchor's description as Compose words it, as a position of the handle: `Proportion` is "N percent",
+ * `Offset.fromStart`/`fromEnd` "N from start/end". Side-pane widths say the same of the handle they put: a
+ * percentage of the space for 'NN%' (and 0, which is a collapsed pane), px from that pane's edge for other numbers.
+ */
+export function describePaneAnchor(a: PaneAnchor, side: 'start' | 'end'): PaneAnchorDescription {
+  if (typeof a === 'object') {
+    if ('proportion' in a) return { kind: 'percent', n: Math.trunc(a.proportion * 100) }
+    if ('fromStart' in a) return { kind: 'start', n: Math.trunc(a.fromStart) }
+    return { kind: 'end', n: Math.trunc(a.fromEnd) }
+  }
+  const pct = typeof a === 'string' ? parseFloat(a) : a === 0 ? 0 : null
+  if (pct !== null) return { kind: 'percent', n: Math.trunc(side === 'start' ? pct : 100 - pct) }
+  return { kind: side, n: Math.trunc((a as number) + PANE_SPACER / 2) }
+}
 
 const STIFFNESS = 380
 const DAMPING = 0.8
@@ -63,6 +83,8 @@ export function usePaneResize(o: {
   const collapsed = ref<'pane' | 'other' | null>(null)
   /** The handle's position along the layout, 0–100, for aria-valuenow */
   const position = ref(0)
+  /** Where a tap would take the handle (PaneExpansionState.nextAnchor), for the handle's action description */
+  const next = ref<PaneAnchor | null>(null)
 
   const anchors = () => {
     const list = o.anchors()
@@ -101,6 +123,7 @@ export function usePaneResize(o: {
     collapsed.value = px <= 0.5 ? 'pane' : px >= max - 0.5 && max > 0 ? 'other' : null
     const handlePos = o.side === 'start' ? px : max - px
     position.value = max ? Math.round((handlePos / max) * 100) : 0
+    next.value = nextAnchor()
   }
 
   // Lays the pane out from the settled anchor (or the initial width) whenever the layout changes
@@ -211,10 +234,25 @@ export function usePaneResize(o: {
     return list.reduce((best, a) => (cost(a) < cost(best) ? a : best), list[0]!)
   }
 
-  /** The next wider anchor, or the narrowest after the widest (tap / Enter on the handle) */
+  /**
+   * PaneExpansionState.nextAnchor (tap / Enter on the handle): the first anchor whose handle position lies past the
+   * current one along the layout, left to right on screen (positions are mirrored right to left), or after the last
+   * one the first position. Departure: Compose wraps to the first anchor of the list as given, here to the first
+   * position, so a list not in position order can't get stuck.
+   */
   function nextAnchor(): PaneAnchor {
-    const sorted = [...anchors()].sort((a, b) => resolve(a) - resolve(b))
-    return sorted.find((a) => resolve(a) > px + 0.5) ?? sorted[0]!
+    const half = PANE_SPACER / 2
+    const total = o.width.value
+    const rtl = isRtl(o.handle.value ?? o.pane.value)
+    const physical = (w: number) => {
+      const p = o.side === 'start' ? w + half : total - w - half
+      return rtl ? total - p : p
+    }
+    const current = physical(px)
+    const sorted = anchors()
+      .map((a) => ({ a, x: physical(resolve(a)) }))
+      .sort((m, n) => m.x - n.x)
+    return (sorted.find((m) => m.x > current + 0.5) ?? sorted[0]!).a
   }
   function stepAnchor(dir: 1 | -1): PaneAnchor {
     const sorted = [...anchors()].sort((a, b) => resolve(a) - resolve(b))
@@ -302,5 +340,15 @@ export function usePaneResize(o: {
     pointercancel: onPointerCancel,
     keydown: onKeydown,
   }
-  return { dragging, collapsed, position, anchor: computed(() => anchor.value), handlers }
+    // PaneExpansionState.defaultDragHandleSemantics: "Current pane split, <anchor>" once settled on an anchor (the
+  // state, aria-valuetext here) and "Change pane split to <next anchor>" (the click's label, aria-description)
+  const t = useLocale()
+  const spoken = (a: PaneAnchor) => {
+    const d = describePaneAnchor(a, o.side)
+    const tpl = d.kind === 'percent' ? t.paneAnchorPercent : d.kind === 'start' ? t.paneAnchorFromStart : t.paneAnchorFromEnd
+    return tpl.replace('{n}', String(d.n))
+  }
+  const valueText = computed(() => (anchor.value === null ? undefined : t.paneSplitState.replace('{anchor}', spoken(anchor.value))))
+  const actionText = computed(() => (next.value === null ? undefined : t.paneSplitAction.replace('{anchor}', spoken(next.value))))
+  return { dragging, collapsed, position, anchor: computed(() => anchor.value), handlers, valueText, actionText }
 }

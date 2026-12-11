@@ -197,7 +197,7 @@ describe('drag to resize a levitated pane (DragToResizeState)', () => {
 
 describe("levitating with two panes (levitateWhen 'always')", () => {
   it('MListDetail: the detail only levitates, the list fills the row', async () => {
-    const w = listDetail({ levitateWhen: 'always', resizable: true })
+    const w = listDetail({ detailLevitateWhen: 'always', resizable: true })
     await settle()
     const list = paneOf(w, 'list')
     const detail = paneOf(w, 'detail')
@@ -232,7 +232,7 @@ describe("levitating with two panes (levitateWhen 'always')", () => {
 
   it('MSupportingPane: the supporting pane floats over the whole layout while open', async () => {
     const w = mount(MSupportingPane, {
-      props: { singlePane: 'levitate', levitateWhen: 'always' },
+      props: { singlePane: 'levitate', supportingLevitateWhen: 'always' },
       slots: {
         main: '<p class="main">main</p>',
         supporting: `<template #supporting="{ levitated }"><p class="sup">{{ levitated }}</p></template>`,
@@ -263,9 +263,87 @@ describe("levitating with two panes (levitateWhen 'always')", () => {
     await resize(700)
     await settle()
     expect(paneOf(w, 'detail').getAttribute('aria-label')).toBe('Message')
+    // Beside the list: Compose's pane title again
     await resize(1000)
     await settle()
-    expect(paneOf(w, 'detail').hasAttribute('role')).toBe(false)
+    expect(paneOf(w, 'detail').getAttribute('aria-label')).toBe('Primary pane')
+    w.unmount()
+  })
+
+  it('each levitate pane has its own levitate-when', async () => {
+    // The extra pane always levitates, the detail only alone
+    const w = listDetail({ extraAdapt: 'levitate', extraLevitateWhen: 'always', showDetail: true, showExtra: true })
+    await settle()
+    const extra = paneOf(w, 'ex')
+    const detail = paneOf(w, 'detail')
+    // Two panes: the extra pane floats over list and detail, which stay side by side
+    expect(Number(extra.style.zIndex)).toBeGreaterThan(200)
+    expect(detail.className).toContain('flex-1')
+    expect(detail.style.zIndex).toBe('')
+    // And the other way round: the detail always levitates, the extra pane sits in the row
+    const v = listDetail({ detailLevitateWhen: 'always', extraAdapt: 'levitate', showExtra: true })
+    await settle()
+    expect(paneOf(v, 'ex').style.zIndex).toBe('')
+    expect(paneOf(v, 'ex').style.width).toBe('360px')
+    w.unmount()
+    v.unmount()
+  })
+
+  it('MListDetail: the partition a levitating detail leaves goes to the extra pane, the list fills the rest', async () => {
+    const w = listDetail({ detailLevitateWhen: 'always' })
+    await settle()
+    const extra = paneOf(w, 'ex')
+    expect(extra.classList.contains('hidden')).toBe(false)
+    expect(extra.hasAttribute('inert')).toBe(false)
+    expect(extra.style.width).toBe('360px')
+    expect(paneOf(w, 'list').className).toContain('flex-1')
+    // Opening the detail floats it over both
+    await w.setProps({ showDetail: true })
+    await settle()
+    expect(w.find('.detail').text()).toBe('true')
+    expect(extra.hasAttribute('inert')).toBe(true)
+    w.unmount()
+  })
+
+  it('MSupportingPane: the partition a levitating supporting pane leaves goes to the extra pane', async () => {
+    const w = mount(MSupportingPane, {
+      props: { singlePane: 'levitate', supportingLevitateWhen: 'always' },
+      slots: { main: '<p class="main">main</p>', supporting: '<p class="sup">sup</p>', extra: '<p class="ex">extra</p>' },
+      attachTo: document.body,
+    })
+    await settle()
+    const extra = paneOf(w, 'ex')
+    expect(extra.style.display).not.toBe('none')
+    expect(extra.style.width).toBe('360px')
+    expect(extra.getAttribute('aria-label')).toBe('Tertiary pane')
+    w.unmount()
+  })
+})
+
+describe('pane titles (AnimatedPane paneTitle) on every interactable pane', () => {
+  it('MListDetail: Secondary for the list, Primary for the detail; none on a hidden pane', async () => {
+    const w = mount(MListDetail, { props: { showDetail: true }, slots, attachTo: document.body })
+    await settle()
+    expect(paneOf(w, 'list').getAttribute('role')).toBe('region')
+    expect(paneOf(w, 'list').getAttribute('aria-label')).toBe('Secondary pane')
+    expect(paneOf(w, 'detail').getAttribute('aria-label')).toBe('Primary pane')
+    expect(paneOf(w, 'ex').hasAttribute('role')).toBe(false)
+    await resize(700)
+    await settle()
+    expect(paneOf(w, 'list').hasAttribute('role')).toBe(false)
+    expect(paneOf(w, 'detail').getAttribute('role')).toBe('region')
+    w.unmount()
+  })
+
+  it('MSupportingPane: Primary for the main pane, Secondary for the supporting one', async () => {
+    const w = mount(MSupportingPane, {
+      slots: { main: '<p class="main">main</p>', supporting: '<p class="sup">sup</p>' },
+      attachTo: document.body,
+    })
+    await settle()
+    expect(paneOf(w, 'main').getAttribute('aria-label')).toBe('Primary pane')
+    expect(paneOf(w, 'sup').getAttribute('role')).toBe('region')
+    expect(paneOf(w, 'sup').getAttribute('aria-label')).toBe('Secondary pane')
     w.unmount()
   })
 })
@@ -289,8 +367,12 @@ describe("Compose's pane expansion anchors", () => {
     const w = mount(MListDetail, { props: { resizable: true, anchors, resizeKey: 'ld' }, slots, attachTo: document.body })
     await nextTick()
     const [list, handle] = Array.from(w.element.children) as HTMLElement[]
+    // Compose's drag handle semantics: no state before an anchor is reached, the next anchor as the action
+    expect(handle!.hasAttribute('aria-valuetext')).toBe(false)
+    expect(handle!.getAttribute('aria-description')).toBe('Change pane split to 50 percent')
     // 360 - 100 = 260: closest to fromStart(240), the list ending 12px before it
     await dragX(handle!, -100)
+    expect(handle!.getAttribute('aria-valuetext')).toBe('Current pane split, 240 pixels from start')
     expect(list!.style.width).toBe('228px')
     expect(w.emitted('resize')![0]).toEqual([{ fromStart: 240 }])
     await dragX(handle!, 280)
@@ -318,12 +400,15 @@ describe("Compose's pane expansion anchors", () => {
       handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
       await nextTick()
     }
-    // The next wider anchor after 360: proportion 0.25, the main pane 238px, the supporting pane 1000 - 250 - 12
-    await enter()
-    expect(sup.style.width).toBe('738px')
-    // Then the narrowest: fromEnd(300), the supporting pane 300 - 12
+    // PaneExpansionState.nextAnchor: the next handle position along the layout. From 628 (1000 - 360 - 12) that's
+    // fromEnd(300) at 700, the supporting pane 300 - 12
     await enter()
     expect(sup.style.width).toBe('288px')
+    expect(handle.getAttribute('aria-valuetext')).toBe('Current pane split, 300 pixels from end')
+    expect(handle.getAttribute('aria-description')).toBe('Change pane split to 25 percent')
+    // After the last position, the first: proportion 0.25 at 250, the supporting pane 1000 - 250 - 12
+    await enter()
+    expect(sup.style.width).toBe('738px')
     w.unmount()
   })
 })

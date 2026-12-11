@@ -5,7 +5,7 @@
  * up) the supporting pane sits beside the main one; on smaller screens it moves under it, or into a bottom
  * sheet with `single-pane="sheet"`, or floats over the main one with `single-pane="levitate"`. It measures its own width, not the window's. With `resizable`, a drag handle
  * between the panes resizes the supporting pane, settling to the closest anchor (M3's pane expansion).
- * `levitate-when="always"` floats a levitating pane with two panes too, and `levitate-resize` lets the user resize
+ * `supporting-levitate-when` / `extra-levitate-when="always"` float a levitating pane with two panes too, and `levitate-resize` lets the user resize
  * it by dragging, docked to an edge (M3's drag to resize).
  *
  * @slot main The main content
@@ -67,8 +67,10 @@ const props = withDefaults(defineProps<{
   levitateWidth?: string
   /** Levitated pane height, capped to the layout. Defaults to M3's 420px. */
   levitateHeight?: string
-  /** When a `'levitate'` pane (`singlePane`, `extraAdapt`) floats: only with one pane (`'single-pane'`, Compose's `.onlyIfSinglePane()`), or with two panes too (`'always'`, a bare `AdaptStrategy.Levitate`: it's hidden until opened, and the others fill the layout). */
-  levitateWhen?: 'single-pane' | 'always'
+  /** With `singlePane="levitate"`: when the supporting pane floats. Only with one pane (`'single-pane'`, Compose's `.onlyIfSinglePane()`), or with two panes too (`'always'`, a bare `AdaptStrategy.Levitate`: hidden until opened; the main pane, and the extra pane in the partition it leaves, fill the layout). */
+  supportingLevitateWhen?: 'single-pane' | 'always'
+  /** With `extraAdapt="levitate"`: when the extra pane floats, only with one pane (`'single-pane'`) or with two panes too (`'always'`). */
+  extraLevitateWhen?: 'single-pane' | 'always'
   /** A levitated pane can be resized by dragging (Compose's `DragToResizeState`): the edge that stays put. `top`/`bottom` resize its height, `start`/`end` its width. */
   levitateResize?: DockedEdge
   /** Smallest size of a resized levitated pane, in px. Defaults to M3's 48px (`MinPaneWidth`/`MinPaneHeight`). */
@@ -79,7 +81,7 @@ const props = withDefaults(defineProps<{
   levitateHandle?: boolean
   /** Accessible name of the levitated pane. Defaults to Compose's pane titles: 'Secondary pane' (supporting), 'Tertiary pane' (extra). */
   levitateLabel?: string
-}>(), { singlePane: 'below', open: false, showExtra: false, resizable: false, extraAdapt: 'hide', levitateAlign: 'center', levitateScrim: true, levitateWhen: 'single-pane', levitateHandle: true })
+}>(), { singlePane: 'below', open: false, showExtra: false, resizable: false, extraAdapt: 'hide', levitateAlign: 'center', levitateScrim: true, supportingLevitateWhen: 'single-pane', extraLevitateWhen: 'single-pane', levitateHandle: true })
 
 const emit = defineEmits<{ 'update:open': [boolean]; 'update:showExtra': [boolean]; resize: [PaneAnchor] }>()
 
@@ -102,18 +104,23 @@ const preferred = computed(() => (partitions.value === 3 ? '412px' : '360px'))
 const width = computed(() => props.supportingWidth ?? preferred.value)
 const closeExtra = () => emit('update:showExtra', false)
 
-// Levitate strategies apply to one-pane layouts only (`.onlyIfSinglePane()`), or to any with levitateWhen 'always'
-// (a bare AdaptStrategy.Levitate: the pane is hidden until it's the current destination, then floats)
-const canLevitate = computed(() => !twoPane.value || props.levitateWhen === 'always')
+// Each pane's Levitate strategy applies to one-pane layouts only (`.onlyIfSinglePane()`), or to any with its
+// levitate-when 'always' (a bare AdaptStrategy.Levitate: hidden until it's the current destination, then floats)
+const supCan = computed(() => !twoPane.value || props.supportingLevitateWhen === 'always')
+const extraCan = computed(() => !twoPane.value || props.extraLevitateWhen === 'always')
 // Levitated panes: the supporting pane while open, the extra pane while shown
-const inLayer = computed(() => canLevitate.value && props.singlePane === 'levitate')
-const extraInLayer = computed(() => canLevitate.value && props.extraAdapt === 'levitate')
+const inLayer = computed(() => supCan.value && props.singlePane === 'levitate')
+const extraInLayer = computed(() => extraCan.value && props.extraAdapt === 'levitate')
 
 // The extra pane is shown while it's the current destination. Where it doesn't fit beside both
 // others the supporting pane gives way (SupportingPaneScaffold's Hide adapt strategy); with one
 // pane it takes the whole space.
 const extraOpen = computed(() => props.showExtra && !!slots.extra)
-const extraInRow = computed(() => extraOpen.value && partitions.value > 1 && !extraInLayer.value)
+// A supporting pane that can only levitate leaves its partition to the extra pane (calculateThreePaneScaffoldValue
+// expands panes by priority while partitions remain); the main pane takes the room left
+const extraInRow = computed(() =>
+  !!slots.extra && partitions.value > 1 && !extraInLayer.value && (props.showExtra || inLayer.value),
+)
 const supportingOut = computed(() => extraInRow.value && partitions.value === 2)
 const extraW = computed(() => props.extraWidth ?? preferred.value)
 const rowWidth = computed(() => {
@@ -156,7 +163,7 @@ const supFloats = computed(() => inLayer.value && props.open)
 const extraFloats = computed(() => extraInLayer.value && extraOpen.value)
 const supLev = useLevitatedPane({
   active: () => supFloats.value,
-  snap: () => !canLevitate.value,
+  snap: () => !supCan.value,
   pane: supFloatEl,
   scrim: supScrimEl,
   modal: () => props.levitateScrim,
@@ -164,19 +171,25 @@ const supLev = useLevitatedPane({
 })
 const extraLev = useLevitatedPane({
   active: () => extraFloats.value,
-  snap: () => !canLevitate.value,
+  snap: () => !extraCan.value,
   pane: extraFloatEl,
   scrim: extraScrimEl,
   modal: () => props.levitateScrim,
   dismiss: closeExtra,
 })
-const supShown = computed(() => supLev.shown.value && canLevitate.value)
-const extraShown = computed(() => extraLev.shown.value && canLevitate.value)
+const supShown = computed(() => supLev.shown.value && supCan.value)
+const extraShown = computed(() => extraLev.shown.value && extraCan.value)
 // A modal levitated pane: the column under it doesn't scroll, and the other panes take no focus and leave the
 // accessibility tree (ThreePaneScaffoldValue.isInteractable)
 const scrollLocked = computed(() => props.levitateScrim && (supFloats.value || extraFloats.value))
 // In the one-pane column the extra pane replaces the others, unless it levitates
 const extraReplaces = computed(() => extraOpen.value && !extraInLayer.value)
+// Pane titles (AnimatedPane's paneTitle) go on every interactable pane: shown, and not under a levitated pane's scrim
+const mainInert = computed(() => mainCollapsed.value || scrollLocked.value || (!twoPane.value && extraReplaces.value))
+const supInert = computed(() =>
+  supportingCollapsed.value || supportingOut.value || scrollLocked.value || (!twoPane.value && extraReplaces.value),
+)
+const extraRowInert = computed(() => scrollLocked.value || !(twoPane.value ? extraInRow.value : extraOpen.value))
 
 // Drag to resize (DragToResizeState), one state per levitated pane like one per AdaptStrategy.Levitate
 const resizeOptions = (pane: typeof supFloatEl, active: () => boolean) => ({
@@ -213,6 +226,8 @@ watch(twoPane, (two) => {
     <div
       class="min-w-0"
       :class="twoPane ? ['min-h-0 flex-1 overflow-auto', mainCollapsed && 'invisible'] : ['shrink-0', extraReplaces && 'hidden']"
+      :role="mainInert ? undefined : 'region'"
+      :aria-label="mainInert ? undefined : t.panePrimary"
       :inert="mainCollapsed || scrollLocked || undefined"
       :aria-hidden="mainCollapsed || scrollLocked || undefined"
     >
@@ -226,6 +241,8 @@ watch(twoPane, (two) => {
       aria-orientation="vertical"
       :aria-label="t.paneResize"
       :aria-valuenow="resize.position.value"
+      :aria-valuetext="resize.valueText.value"
+      :aria-description="resize.actionText.value"
       aria-valuemin="0"
       aria-valuemax="100"
       class="group relative z-1 flex w-6 shrink-0 cursor-col-resize items-center justify-center outline-none"
@@ -245,6 +262,8 @@ watch(twoPane, (two) => {
       ref="supportingEl"
       :class="twoPane ? ['min-h-0 shrink-0 overflow-auto', supportingCollapsed && 'invisible', supportingOut && 'hidden'] : ['shrink-0', extraReplaces && 'hidden']"
       :style="twoPane && !resizing ? { width } : undefined"
+      :role="supInert ? undefined : 'region'"
+      :aria-label="supInert ? undefined : t.paneSecondary"
       :inert="supportingCollapsed || supportingOut || scrollLocked || undefined"
       :aria-hidden="supportingCollapsed || supportingOut || scrollLocked || undefined"
     >
@@ -263,9 +282,11 @@ watch(twoPane, (two) => {
       <div v-if="extraInRow && resizing" class="w-6 shrink-0" aria-hidden="true" />
       <div
         v-if="!extraInLayer"
-        v-show="extraOpen"
+        v-show="twoPane ? extraInRow : extraOpen"
         :class="twoPane ? 'min-h-0 shrink-0 overflow-auto' : 'shrink-0'"
         :style="extraInRow ? { width: extraW } : undefined"
+        :role="extraRowInert ? undefined : 'region'"
+        :aria-label="extraRowInert ? undefined : t.paneTertiary"
         :inert="scrollLocked || undefined"
         :aria-hidden="scrollLocked || undefined"
       >
@@ -275,7 +296,7 @@ watch(twoPane, (two) => {
     <!--
       Levitated panes: a zero-height layer stuck to the top of the scrolling column (shown first, its gap taken
       back), as tall as the component, so they float over what's visible whatever the scroll. With two panes
-      (levitateWhen 'always') the layer covers the layout.
+      (levitate-when 'always') the layer covers the layout.
     -->
     <div v-if="supShown || extraShown" :class="twoPane ? 'absolute inset-0' : 'sticky top-0 order-first -mb-6 h-0 shrink-0'">
       <div class="absolute inset-x-0 top-0" :style="{ height: `${rootHeight}px` }">
@@ -293,8 +314,8 @@ watch(twoPane, (two) => {
             ref="supFloatEl"
             :class="levitateClass"
             :style="levitateStyle(supLev.layer.value)"
-            role="region"
-            :aria-label="levitateLabel ?? t.paneSecondary"
+            :role="supFloats ? 'region' : undefined"
+            :aria-label="supFloats ? levitateLabel ?? t.paneSecondary : undefined"
             :inert="!supFloats || undefined"
             v-on="paneDrag(supResize)"
           >
@@ -320,8 +341,8 @@ watch(twoPane, (two) => {
             ref="extraFloatEl"
             :class="levitateClass"
             :style="levitateStyle(extraLev.layer.value)"
-            role="region"
-            :aria-label="levitateLabel ?? t.paneTertiary"
+            :role="extraFloats ? 'region' : undefined"
+            :aria-label="extraFloats ? levitateLabel ?? t.paneTertiary : undefined"
             :inert="!extraFloats || undefined"
             v-on="paneDrag(extraResize)"
           >

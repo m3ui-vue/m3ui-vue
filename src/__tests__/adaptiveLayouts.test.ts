@@ -223,7 +223,8 @@ describe('pane resizing', () => {
     await nextTick()
     const [list, handle] = Array.from(w.element.children) as HTMLElement[]
     expect(handle!.getAttribute('role')).toBe('separator')
-    expect(handle!.getAttribute('aria-label')).toBe('Resize panes')
+    // Compose's default drag handle content description
+    expect(handle!.getAttribute('aria-label')).toBe('Pane expansion drag handle')
     expect(list!.style.width).toBe('360px')
     // 1000px wide, 976px for the panes: 360 + 100 = 460 is closest to '50%' (488)
     await drag(handle!, 100)

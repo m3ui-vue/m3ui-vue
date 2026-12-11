@@ -61,7 +61,7 @@ import { vTooltip } from '../directives/vTooltip'
 import MIconButton from './MIconButton.vue'
 import MMenu from './MMenu.vue'
 import MMenuItem from './MMenuItem.vue'
-import { buttonColorClasses, toggleColorClasses, toggleDisabledClasses, type ButtonStyleVariant } from '../composables/_toggleColors'
+import { toggleColorClasses, toggleDisabledClasses, type ButtonStyleVariant } from '../composables/_toggleColors'
 
 const props = withDefaults(defineProps<{
   /**
@@ -107,6 +107,13 @@ const props = withDefaults(defineProps<{
   overflow?: boolean
   /** Accessible name and tooltip of the ⋮ button — defaults to the locale's `moreOptions` */
   overflowLabel?: string
+  /**
+   * Overflow menu rows of select and toggleable options show their state (a ✓ for multi select and toggles, the
+   * selected highlight for single select), as before 2.0.0. Off by default: Compose's toggleableItem MenuContent is a
+   * plain DropdownMenuItem with the label and icon that flips the item and dismisses the menu, with no state shown.
+   * Not M3
+   */
+  overflowItemState?: boolean
   /**
    * How much a pressed button grows, as a fraction of its width, taken from its neighbors (Compose's
    * `expandedRatio`, `ButtonGroupDefaults.ExpandedRatio` = 0.15). `0` turns it off; each neighbor still gives at
@@ -215,8 +222,9 @@ const FILLED_SELECTED = {
   tertiary: 'bg-tertiary text-on-tertiary',
 }
 function colorsFor(opt: ButtonGroupOption<T>) {
-  // clickableItem is a Button, not a ToggleButton: MButton's colors
-  if (kindOf(opt) === 'clickable') return `${buttonColorClasses(props.buttonVariant)} ${toggleDisabledClasses(props.buttonVariant, false)}`
+  // clickableItem draws Button() with its default colors (ButtonDefaults.buttonColors(): FilledButtonTokens), whatever
+  // style the group's toggle buttons take
+  if (kindOf(opt) === 'clickable') return `bg-primary text-on-primary ${toggleDisabledClasses('filled', false)}`
   const selected = checkedOf(opt)
   const look = props.buttonVariant === 'filled' && selected
     ? FILLED_SELECTED[props.color] ?? FILLED_SELECTED.primary
@@ -243,11 +251,22 @@ function fit() {
   const root = rootEl.value
   if (!overflowOn.value || !root) return
   const gap = parseFloat(getComputedStyle(root).columnGap) || 0
+  // ButtonGroupMeasurePolicy: unweighted items at their intrinsic width; weighted ones at their share of what the
+  // unweighted ones (each with the gap after it) leave of the room, which is what decides the overflow (a laid-out
+  // weighted button is as wide as flex made it, so its offsetWidth can't be used)
+  const room = root.clientWidth
+  const intrinsic = props.options.map((o, i) => (isWeighted(o) ? 0 : buttons[i] && !widthsActive ? buttons[i]!.offsetWidth : natural[i] ?? 0))
+  const weights = props.options.map((o) => (isWeighted(o) ? o.weight! : 0))
+  const totalWeight = weights.reduce((a, b) => a + b, 0)
+  const fixed = intrinsic.reduce((a, w, i) => a + (weights[i] ? 0 : w + gap), 0)
+  const nWeighted = weights.filter((w) => w > 0).length
+  const unit = totalWeight > 0 ? Math.max(0, room - fixed - gap * (nWeighted - 1)) / totalWeight : 0
   // Each button with the gap after it; the room gets one gap back (n buttons have n - 1 gaps between them)
-  const sizes = props.options.map((_, i) => (buttons[i] && !widthsActive ? buttons[i]!.offsetWidth : natural[i] ?? 0) + gap)
+  const sizes = intrinsic.map((w, i) => (weights[i] ? Math.round(unit * weights[i]!) : w) + gap)
   fullSize.value = sizes.reduce((a, b) => a + b, 0) - gap
   const indicator = indicatorEl.value ? indicatorEl.value.offsetWidth + gap : 0
-  visibleCount.value = overflowFit(sizes, root.clientWidth + gap, indicator)
+  // Everything fits (desiredWidth <= mainAxisMax): no indicator; else its room is reserved and items go in order
+  visibleCount.value = fullSize.value <= room ? sizes.length : overflowFit(sizes, room + gap, indicator)
 }
 
 let observer: ResizeObserver | null = null
@@ -308,14 +327,39 @@ function onKeydown(e: KeyboardEvent) {
   }
 }
 const pressedIndex = ref(-1)
+// The item whose width is grown: the pressed one, kept after its release until its grow passes 0.75
+// (EnlargeOnPressNode: `waitUntil { pressedAnimatable.value > 0.75f }` before animating back to 0)
+const grownIndex = ref(-1)
+let widthProgress: readonly number[] = []
+const SHRINK_AFTER = 0.75
 
-function onPointerDown(e: PointerEvent, i: number) {
-  if (e.button !== 0 || props.options[i]?.disabled) return
+function press(i: number) {
+  if (props.options[i]?.disabled) return
   measureWidths()
   pressedIndex.value = i
+  grownIndex.value = i
+}
+function release() {
+  pressedIndex.value = -1
+  const g = grownIndex.value
+  if (g >= 0 && (!grows(g) || (widthProgress[g] ?? 0) > SHRINK_AFTER)) grownIndex.value = -1
+}
+function onPointerDown(e: PointerEvent, i: number) {
+  if (e.button !== 0) return
+  press(i)
 }
 function onPointerUp() {
-  pressedIndex.value = -1
+  if (pressedIndex.value >= 0) release()
+}
+// Compose's clickable turns Enter / Space key down into a PressInteraction.Press and key up into its Release, so
+// a key press morphs and grows the button as a pointer press does
+const isPressKey = (e: KeyboardEvent) => e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar'
+function onItemKeydown(e: KeyboardEvent, i: number) {
+  if (!isPressKey(e) || e.repeat || pressedIndex.value === i) return
+  press(i)
+}
+function onItemKeyup(e: KeyboardEvent) {
+  if (isPressKey(e) && pressedIndex.value >= 0) release()
 }
 
 // ── Shapes ──────────────────────────────────────────────────────────────────────────────────
@@ -374,6 +418,8 @@ const animates = (i: number) => {
   const o = props.options[i]
   return !!o && (kindOf(o) !== 'custom' || !!o.animateWidth)
 }
+// Only a standard row with more than one button shown animates widths
+const grows = (i: number) => props.variant === 'standard' && !vertical.value && shown.value > 1 && animates(i)
 const limit = (i: number) => (animates(i) ? s.value.pad : 0)
 let natural: number[] = []
 let widthsActive = false
@@ -413,8 +459,12 @@ function widthsFor(progress: readonly number[]): number[] {
 }
 
 useSpring(
-  () => props.options.map((_, i) => (props.variant === 'standard' && !vertical.value && shown.value > 1 && pressedIndex.value === i && animates(i) ? 1 : 0)),
+  () => props.options.map((_, i) => (grownIndex.value === i && grows(i) ? 1 : 0)),
   (progress) => {
+    widthProgress = progress
+    // A released item shrinks back once its grow has passed 0.75
+    const g = grownIndex.value
+    if (g >= 0 && pressedIndex.value !== g && (progress[g] ?? 0) > SHRINK_AFTER) grownIndex.value = -1
     widthsActive = progress.some((p) => p !== 0)
     const w = widthsActive && natural.length === props.options.length ? widthsFor(progress) : null
     buttons.forEach((el, i) => {
@@ -453,6 +503,9 @@ useSpring(
         @pointerup="onPointerUp"
         @pointerleave="onPointerUp"
         @pointercancel="onPointerUp"
+        @keydown="onItemKeydown($event, i)"
+        @keyup="onItemKeyup"
+        @focusout="onPointerUp"
       >
         <slot name="custom-item" :option="opt" :index="i" :pressed="pressedIndex === i" />
       </div>
@@ -484,6 +537,9 @@ useSpring(
         @pointerup="onPointerUp"
         @pointerleave="onPointerUp"
         @pointercancel="onPointerUp"
+        @keydown="onItemKeydown($event, i)"
+        @keyup="onItemKeyup"
+        @focusout="onPointerUp"
         @click="activate(opt)"
       >
         <MIcon v-if="checkmark && checkedOf(opt)" name="check" :size="s.check" />
@@ -515,7 +571,7 @@ useSpring(
           <template v-for="{ opt, i } in hiddenOptions" :key="String(opt.value)">
             <slot v-if="kindOf(opt) === 'custom'" name="custom-menu-item" :option="opt" :index="i" :close="close" />
             <MMenuItem
-              v-else-if="kindOf(opt) === 'clickable'"
+              v-else-if="kindOf(opt) === 'clickable' || !overflowItemState"
               :icon="opt.icon"
               :disabled="opt.disabled"
               :data-index="i"

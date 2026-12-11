@@ -38,21 +38,3 @@ export function toggleDisabledClasses(variant: ButtonStyleVariant, checked: bool
     : variant === 'text' && !checked ? '' : 'disabled:bg-on-surface/10'
   return `${container} disabled:text-on-surface/38 disabled:shadow-none disabled:cursor-not-allowed`
 }
-
-// Plain (non-toggle) button colors per style, as MButton's: MButtonGroup's action items (Compose's
-// ButtonGroupScope.clickableItem draws a Button, which is filled; the other styles follow the group's buttonVariant).
-// Filled/Tonal/Elevated/OutlinedButtonTokens and TextButtonTokens container + label colors.
-export function buttonColorClasses(variant: ButtonStyleVariant): string {
-  switch (variant) {
-    case 'text':
-      return 'bg-transparent text-primary'
-    case 'tonal':
-      return 'bg-secondary-container text-on-secondary-container'
-    case 'elevated':
-      return 'bg-surface-container-low text-primary shadow-elevation-1 enabled:hover:shadow-elevation-2'
-    case 'outlined':
-      return 'border border-outline-variant text-primary'
-    default:
-      return 'bg-primary text-on-primary'
-  }
-}

@@ -498,9 +498,9 @@
     "semantic_hash": ""
   },
   "src/__tests__/MWindow.test.ts": {
-    "mtime": 1795998438.4080632,
-    "seen": 1795998444.3773124,
-    "ast_hash": "abd697b9cb9364f0fa77033300507834",
+    "mtime": 1797005199.5491395,
+    "seen": 1797005330.050261,
+    "ast_hash": "79ccf71742bdfebc85576529715b27bc",
     "semantic_hash": ""
   },
   "src/__tests__/_fakeMaplibre.ts": {
@@ -1824,9 +1824,9 @@
     "semantic_hash": ""
   },
   "src/components/MWindow.vue": {
-    "mtime": 1796496181.6548805,
-    "seen": 1796496227.3402095,
-    "ast_hash": "20a3c2425fabc55cf1f0bb5daf6d398b",
+    "mtime": 1797005203.9518137,
+    "seen": 1797005330.0506907,
+    "ast_hash": "08dcb46c3b599f2d8f0d8405c281adf9",
     "semantic_hash": ""
   },
   "src/components/_MColorPanel.vue": {
@@ -2412,9 +2412,9 @@
     "semantic_hash": "c11c1004e9d7542f8fbaa5f1f8d58de2"
   },
   "CHANGELOG.md": {
-    "mtime": 1797003140.4981148,
-    "seen": 1797004349.4793909,
-    "ast_hash": "5e0a179188993ac13cbe718d140ab5fc",
+    "mtime": 1797004668.8750064,
+    "seen": 1797004689.889337,
+    "ast_hash": "04113ada31789b3f8923342954d4ba1c",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -3516,9 +3516,9 @@
     "semantic_hash": ""
   },
   "src/__tests__/MFormRenderer.test.ts": {
-    "mtime": 1795848171.292182,
-    "seen": 1795849062.2783237,
-    "ast_hash": "dce0e4aac6f5cd782cbc8e0bd8f92867",
+    "mtime": 1797004773.375052,
+    "seen": 1797005330.050142,
+    "ast_hash": "74988488844221a1cd4640be5d679a6b",
     "semantic_hash": ""
   },
   "src/__tests__/MPdfSigner.test.ts": {
@@ -3546,9 +3546,9 @@
     "semantic_hash": ""
   },
   "src/components/MFormRenderer.vue": {
-    "mtime": 1797004164.2426708,
-    "seen": 1797004349.478957,
-    "ast_hash": "096d3779fa53a1cd8c7a43cd51715800",
+    "mtime": 1797004754.1908402,
+    "seen": 1797005330.0505412,
+    "ast_hash": "4ae180803aa493dab44989004e7d041b",
     "semantic_hash": ""
   },
   "src/components/MPdfSigner.vue": {
@@ -5460,9 +5460,9 @@
     "semantic_hash": ""
   },
   "src/composables/_useResize.ts": {
-    "mtime": 1797002122.1742928,
-    "seen": 1797002221.928607,
-    "ast_hash": "657a4c2e9f5158a05cf5548ecc7c3fd2",
+    "mtime": 1797005189.064687,
+    "seen": 1797005330.050806,
+    "ast_hash": "9a1f240af3016a502397ad464f82dd5e",
     "semantic_hash": ""
   },
   "src/composables/_useZoomPan.ts": {
@@ -5478,9 +5478,9 @@
     "semantic_hash": ""
   },
   "src/__tests__/MPropertyGrid.test.ts": {
-    "mtime": 1797004147.2604754,
-    "seen": 1797004349.4786215,
-    "ast_hash": "7b31e831d3c5c9b9a71061130a9fb5bf",
+    "mtime": 1797004773.371052,
+    "seen": 1797005330.0502055,
+    "ast_hash": "ce323f02d3ae0e1c98c274af38ce7dce",
     "semantic_hash": ""
   },
   "src/__tests__/MScrollSpy.test.ts": {
@@ -5514,9 +5514,9 @@
     "semantic_hash": ""
   },
   "src/components/MPropertyGrid.vue": {
-    "mtime": 1797004147.263038,
-    "seen": 1797004349.4790273,
-    "ast_hash": "ffa8ff026b3fd1cf33a0f479296f26b2",
+    "mtime": 1797004754.1910143,
+    "seen": 1797005330.050611,
+    "ast_hash": "46877a81b84b19db80cf7732cec8c835",
     "semantic_hash": ""
   },
   "src/components/MScrollSpy.vue": {
@@ -5544,9 +5544,9 @@
     "semantic_hash": ""
   },
   "src/components/_MPropertyEditor.vue": {
-    "mtime": 1797004147.265529,
-    "seen": 1797004349.4791358,
-    "ast_hash": "ae143c4d99a0231b45a3cb5f8efaf10a",
+    "mtime": 1797005043.8391879,
+    "seen": 1797005330.0507157,
+    "ast_hash": "33b7a9c93bc390cf391ef395143f8b8e",
     "semantic_hash": ""
   },
   "src/components/_MPropertyRows.vue": {
@@ -5556,15 +5556,15 @@
     "semantic_hash": ""
   },
   "src/composables/_fieldRegistry.ts": {
-    "mtime": 1797004147.2706933,
-    "seen": 1797004349.4791625,
-    "ast_hash": "f9fc67760924a41656099ac49ce712cf",
+    "mtime": 1797004745.593262,
+    "seen": 1797005330.0507405,
+    "ast_hash": "bbf326e9938d1f545892749af96078e8",
     "semantic_hash": ""
   },
   "src/composables/_propertyGrid.ts": {
-    "mtime": 1797004147.2732158,
-    "seen": 1797004349.4791818,
-    "ast_hash": "efa3c267c31a971114a76c3c63afcee8",
+    "mtime": 1797004754.191077,
+    "seen": 1797005330.0507584,
+    "ast_hash": "f03b17f9bc8c3fde8568c176828ba754",
     "semantic_hash": ""
   },
   "src/composables/_treeCheck.ts": {

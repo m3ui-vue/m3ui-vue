@@ -204,6 +204,11 @@ export interface UseResizeConstraints extends Omit<ResizeConstraints, 'aspectRat
 export interface UseResizeOptions {
   /** The box being resized: its direction (`dir`) decides which side `start` and `end` are on */
   target: MaybeRefOrGetter<HTMLElement | null | undefined>
+  /**
+   * `start` is always the left edge and `end` the right one, whatever the direction: for boxes that stay physical
+   * in a right-to-left page (a desktop window, a dashboard grid)
+   */
+  physical?: boolean
   /** The box's geometry when a resize starts */
   rect: () => ResizeRect
   constraints?: MaybeRefOrGetter<UseResizeConstraints>
@@ -262,7 +267,7 @@ export function useResize(options: UseResizeOptions) {
     e.preventDefault()
     e.stopPropagation()
     handle = h
-    rtl = isRtl(toValue(options.target) ?? null)
+    rtl = !options.physical && isRtl(toValue(options.target) ?? null)
     startRect = options.rect()
     last = startRect
     originX = e.clientX
@@ -361,7 +366,7 @@ export function useResize(options: UseResizeOptions) {
     const c = constraintsAt(start, false)
     const step = toValue(options.keyStep) ?? (c.step && c.step > 0 ? c.step : 10)
     const largeStep = toValue(options.keyStepLarge) ?? step * 5
-    const next = keyboardResize(start, h, e, c, { step, largeStep, rtl: isRtl(toValue(options.target) ?? null) })
+    const next = keyboardResize(start, h, e, c, { step, largeStep, rtl: !options.physical && isRtl(toValue(options.target) ?? null) })
     if (!next) return
     e.preventDefault()
     if (sameRect(next, start)) return

@@ -101,6 +101,37 @@ describe('MWindow', () => {
     w.unmount()
   })
 
+  it('resizing stops at the parent edge; Escape puts the window back (shared useResize gesture)', async () => {
+    const { win, w } = setup()
+    const end = win().findAll('.cursor-ew-resize').find((h) => h.classes().includes('right-0'))!
+    const style = (win().element as HTMLElement).style
+    pointer('pointerdown', 500, 250, end.element)
+    pointer('pointermove', 1200, 250)
+    await nextTick()
+    // x 100 in a 1000-wide parent: at most 900 wide
+    expect(style.width).toBe('900px')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+    expect([style.left, style.width]).toEqual(['100px', '400px'])
+    w.unmount()
+  })
+
+  it('stays physical on a right-to-left page: the left handle moves the left edge', async () => {
+    document.documentElement.setAttribute('dir', 'rtl')
+    try {
+      const { win, w } = setup()
+      const left = win().findAll('.cursor-ew-resize').find((h) => h.classes().includes('left-0'))!
+      const style = (win().element as HTMLElement).style
+      pointer('pointerdown', 100, 250, left.element)
+      pointer('pointermove', 60, 250)
+      await nextTick()
+      expect([style.left, style.width]).toEqual(['60px', '440px'])
+      pointer('pointerup', 60, 250)
+      w.unmount()
+    }
+    finally { document.documentElement.removeAttribute('dir') }
+  })
+
   it('double-clicking the title bar maximizes to the parent and restores', async () => {
     const { win, bar, w } = setup()
     await bar().trigger('dblclick')

@@ -34,6 +34,7 @@ import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import MIcon from './MIcon.vue'
 import { useLocale } from '../composables/useLocale'
 import { vTooltip } from '../directives/vTooltip'
+import { useResize, type ResizeHandle, type ResizeRect } from '../composables/_useResize'
 
 const locale = useLocale()
 const id = ++nextId
@@ -161,16 +162,6 @@ let dragStartY = 0
 let dragStartPosX = 0
 let dragStartPosY = 0
 
-// ---- Resize state ----
-type ResizeDirection = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
-let isResizing = false
-let resizeDir: ResizeDirection = 'se'
-let resizeStartX = 0
-let resizeStartY = 0
-let resizeStartW = 0
-let resizeStartH = 0
-let resizeStartPosX = 0
-let resizeStartPosY = 0
 
 // ---- Computed ----
 const windowStyle = computed(() => ({
@@ -298,22 +289,41 @@ function snapAt(e: PointerEvent): 'top' | 'left' | 'right' | null {
   return null
 }
 
-// ---- Resize ----
-function onResizeStart(e: PointerEvent, direction: ResizeDirection) {
-  if (!props.resizable || e.button !== 0) return
-  e.preventDefault()
-  e.stopPropagation()
-  isResizing = true
-  resizeDir = direction
-  resizeStartX = e.clientX
-  resizeStartY = e.clientY
-  resizeStartW = winWidth.value
-  resizeStartH = winHeight.value
-  resizeStartPosX = posX.value
-  resizeStartPosY = posY.value
-  bringToFront()
-  addListeners()
-}
+// ---- Resize (the shared gesture: pointer capture, Escape puts the window back, Shift keeps its ratio) ----
+let resizeFrom: { rect: ResizeRect; handle: ResizeHandle } | null = null
+const { onPointerDown: onResizeStart } = useResize({
+  target: windowRef,
+  // A window stays physical in a right-to-left page: `start` is its left edge
+  physical: true,
+  disabled: () => !props.resizable,
+  rect: () => ({ x: posX.value, y: posY.value, width: winWidth.value, height: winHeight.value }),
+  // Within the parent: the edge being dragged stops at the parent's (with `offscreen` only the top one does, so the
+  // title bar stays reachable)
+  constraints: () => {
+    const c = { minWidth: props.minWidth, maxWidth: props.maxWidth ?? Infinity, minHeight: props.minHeight, maxHeight: props.maxHeight ?? Infinity }
+    if (!resizeFrom) return c
+    const { rect, handle } = resizeFrom
+    const parent = windowRef.value?.parentElement
+    const parentW = parent && !props.offscreen ? parent.clientWidth : Infinity
+    const parentH = parent && !props.offscreen ? parent.clientHeight : Infinity
+    if (handle === 'end' || handle.endsWith('-end')) c.maxWidth = Math.min(c.maxWidth, parentW - rect.x)
+    if ((handle === 'start' || handle.endsWith('-start')) && !props.offscreen) c.maxWidth = Math.min(c.maxWidth, rect.x + rect.width)
+    if (handle.startsWith('bottom')) c.maxHeight = Math.min(c.maxHeight, parentH - rect.y)
+    if (handle.startsWith('top')) c.maxHeight = Math.min(c.maxHeight, rect.y + rect.height)
+    return c
+  },
+  onStart: (rect, handle) => {
+    resizeFrom = { rect, handle }
+    bringToFront()
+  },
+  onResize: (r) => {
+    posX.value = r.x
+    posY.value = r.y
+    winWidth.value = r.width
+    winHeight.value = r.height
+  },
+  onEnd: () => { resizeFrom = null },
+})
 
 function onPointerMove(e: PointerEvent) {
   const x = e.clientX
@@ -330,45 +340,11 @@ function onPointerMove(e: PointerEvent) {
     posX.value = clampLeft(dragStartPosX + x - dragStartX, winWidth.value)
     posY.value = clampTop(dragStartPosY + y - dragStartY, minimized.value ? BAR : winHeight.value)
   }
-
-  if (isResizing) {
-    const dx = x - resizeStartX
-    const dy = y - resizeStartY
-    const dir = resizeDir
-    const parent = windowRef.value?.parentElement
-    // With `offscreen` the right/bottom/left edges may grow past the parent too.
-    const parentW = parent && !props.offscreen ? parent.clientWidth : Infinity
-    const parentH = parent && !props.offscreen ? parent.clientHeight : Infinity
-
-    const clampW = (w: number) => Math.min(props.maxWidth ?? Infinity, Math.max(props.minWidth, w))
-    const clampH = (h: number) => Math.min(props.maxHeight ?? Infinity, Math.max(props.minHeight, h))
-
-    if (dir.includes('e')) {
-      winWidth.value = Math.min(parentW - resizeStartPosX, clampW(resizeStartW + dx))
-    }
-    if (dir.includes('w')) {
-      const newW = props.offscreen
-        ? clampW(resizeStartW - dx)
-        : Math.min(resizeStartPosX + resizeStartW, clampW(resizeStartW - dx))
-      posX.value = props.offscreen ? resizeStartPosX + (resizeStartW - newW) : Math.max(0, resizeStartPosX + (resizeStartW - newW))
-      winWidth.value = newW
-    }
-    if (dir.includes('s')) {
-      winHeight.value = Math.min(parentH - resizeStartPosY, clampH(resizeStartH + dy))
-    }
-    if (dir.includes('n')) {
-      // The bottom edge stays put: grow upward, never past the parent's top.
-      const newH = Math.min(resizeStartPosY + resizeStartH, clampH(resizeStartH - dy))
-      posY.value = Math.max(0, resizeStartPosY + (resizeStartH - newH))
-      winHeight.value = newH
-    }
-  }
 }
 
 function onPointerUp() {
   const target = isDragging ? snapTarget.value : null
   isDragging = false
-  isResizing = false
   dragging.value = false
   restoreOnMove = false
   snapTarget.value = null
@@ -561,16 +537,16 @@ defineExpose({
   toggleMinimize,
 })
 
-// Resize handle definitions
-const resizeHandles: { dir: ResizeDirection; class: string; cursor: string }[] = [
-  { dir: 'n', class: 'top-0 left-[20px] right-[20px] h-[6px]', cursor: 'cursor-ns-resize' },
-  { dir: 'ne', class: 'top-0 right-0 w-[16px] h-[16px]', cursor: 'cursor-nesw-resize' },
-  { dir: 'nw', class: 'top-0 left-0 w-[16px] h-[16px]', cursor: 'cursor-nwse-resize' },
-  { dir: 's', class: 'bottom-0 left-[20px] right-[20px] h-[8px]', cursor: 'cursor-ns-resize' },
-  { dir: 'e', class: 'top-[20px] right-0 bottom-[20px] w-[8px]', cursor: 'cursor-ew-resize' },
-  { dir: 'w', class: 'top-[20px] left-0 bottom-[20px] w-[8px]', cursor: 'cursor-ew-resize' },
-  { dir: 'se', class: 'bottom-0 right-0 w-[20px] h-[20px]', cursor: 'cursor-nwse-resize' },
-  { dir: 'sw', class: 'bottom-0 left-0 w-[20px] h-[20px]', cursor: 'cursor-nesw-resize' },
+// Resize handles (useResize's names; the window is physical, so `start` is the left edge)
+const resizeHandles: { dir: ResizeHandle; class: string; cursor: string }[] = [
+  { dir: 'top', class: 'top-0 left-[20px] right-[20px] h-[6px]', cursor: 'cursor-ns-resize' },
+  { dir: 'top-end', class: 'top-0 right-0 w-[16px] h-[16px]', cursor: 'cursor-nesw-resize' },
+  { dir: 'top-start', class: 'top-0 left-0 w-[16px] h-[16px]', cursor: 'cursor-nwse-resize' },
+  { dir: 'bottom', class: 'bottom-0 left-[20px] right-[20px] h-[8px]', cursor: 'cursor-ns-resize' },
+  { dir: 'end', class: 'top-[20px] right-0 bottom-[20px] w-[8px]', cursor: 'cursor-ew-resize' },
+  { dir: 'start', class: 'top-[20px] left-0 bottom-[20px] w-[8px]', cursor: 'cursor-ew-resize' },
+  { dir: 'bottom-end', class: 'bottom-0 right-0 w-[20px] h-[20px]', cursor: 'cursor-nwse-resize' },
+  { dir: 'bottom-start', class: 'bottom-0 left-0 w-[20px] h-[20px]', cursor: 'cursor-nesw-resize' },
 ]
 </script>
 

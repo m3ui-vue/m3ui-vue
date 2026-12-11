@@ -7,7 +7,27 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [2.0.3] - Unreleased
 
+### Added
+- MHealthBar: a game health bar (HP, shield, mana, stamina): damage drops it at once and leaves a trail that drains after `trailDelay`, a heal lights up the gained chunk, `segments` ticks, a `shield`, low / critical colors at `lowAt` / `criticalAt` (with a pulse), or one color with `:thresholds="false"`. Not an M3 component
+- MExperienceBar: XP toward the next level with a level badge that bursts on every level-up (several at once included), an XP curve, `v-model:level` / `v-model:xp` so rolled-over XP reaches the parent. Not an M3 component
+- MCooldown: an ability button with a radial cooldown sweep run by the compositor, the time left, `charges` (`v-model:charges`), a `hotkey` caption that `listenHotkey` also listens for (not while typing), and `beforeTrigger` to refuse a press (no mana) with a shake and an announcement, still in the tab order. Not an M3 component
+- MInventoryGrid: an RPG inventory: drag items between slots (long press on touch), swap, stack up to `maxStack`, multi-cell items, rarities (`INVENTORY_RARITY_COLORS`), equipment rules with `accept`, a `#cell` slot for slot labels and placeholders, `cellSize="fit"`, keyboard moves, a context menu event with the item's rect. Not an M3 component
+- MLogViewer: a virtualized log viewer: levels with filter chips, search (plain or regex) with highlights, ANSI colors, follow tail, timestamps, expandable structured data, `append()` / `clear()` for streams. Not an M3 component
+- MInfiniteCanvas: an endless surface to pan and zoom with positioned items (`v-model:items`), dot or line grid, snap, marquee selection, dragging several items, culling off-screen items, a minimap, `v-model:view`, `fit` / `zoomTo` / `panTo` / `screenToWorld`. Not an M3 component
+- MConnectionLayer and MConnectionPort: wires between ports on any element (drag, tap one then the other, or keyboard), with direction / type / max rules, `v-model` of the connections, a `#wire` slot, curved / straight / step paths. MFlow's handles now share the same core. Not an M3 component
+- MContextualToolbar: a floating M3 toolbar next to a text selection, an element or a rect (an editor's formatting bubble), flipping to stay on screen, Alt+F10 to move the focus in, `items` with overflow. Not an M3 spec component: built on the M3 floating toolbar
+- MPropertyGrid as an object inspector: `meta` tunes inferred properties by path, `objects` (`v-model:objects`) edits several objects at once with mixed values, `drillable` opens nested objects and arrays with breadcrumbs (`v-model:path`, `rootLabel`), `drill()`
+- MTabs `reorderable`: drag tabs (long press on touch) or press Ctrl / ⌘ + Shift + arrows on a focused tab to reorder them (`v-model:tabs`, `reorder` event), with springs and announcements. Not part of M3
+- MGauge `size="fill"` (a circular or linear gauge takes its container's width, a vertical bar its height), `amplitude` (the wavy swing, for concentric rings) and `hideLabel` (the label only names it for assistive technology)
+- MCircleProgressBar `hideLabel`
+- MToolbar is a `role="toolbar"`: the arrow keys move between its controls (Home / End to the ends), leaving sliders and other arrow-key controls their own keys
+
+### Changed
+- MContextualToolbar and the new components above share their internals with the existing ones: press → drag (MDragDropList, MKanban, MDashboardGrid, MTabs, MInventoryGrid), hotkey parsing (MHotkeys, MCooldown), ports (MFlow)
+
 ### Fixed
+- MCircleProgressBar's progress bar had no accessible name: `label` now names it
+- MSparkline drew past its padding
 - MNavigationRail: its item list hung 8px below the rail, so a rail as tall as the page made the page scroll too (two scrollbars). The items at the bottom now sit 8px higher
 - MShape, MLoadingIndicator, `useConfetti`, `useFireworks` and `v-sparkle` crashed on a shape name they didn't know; they now draw a Circle and warn once per name
 - MSlider left a dotted row of stray pixels above the track while dragging in Chrome (most visible with page zoom): the pieces of the track, the handle and the value indicator are now on their own layers, and the track is centered without a transform

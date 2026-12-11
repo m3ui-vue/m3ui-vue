@@ -12,6 +12,7 @@
  * @event update:modelValue Emitted on every input change — powers v-model
  * @event search Emitted when Enter is pressed in the input, with the current query
  * @event update:expanded Emitted when the expanded state changes — powers v-model:expanded
+ * @event click With `trigger`: the collapsed bar was clicked, or Enter/Space pressed on it (open your own search)
  */
 import MPortal from './_MPortal.vue'
 import { computed, inject, ref, watch, onMounted, onUnmounted, nextTick, useId } from 'vue'
@@ -70,9 +71,17 @@ const props = withDefaults(
      * `windowInsets` does, when the page draws under them (viewport-fit=cover, Capacitor)
      */
     safeArea?: boolean
+    /**
+     * The collapsed bar only opens a search you draw yourself (a command palette, a spotlight): it's a button with
+     * the bar's look, a state layer and a keyboard focus ring, emitting `click` on a click, Enter or Space; it never
+     * expands or takes typing. It shows `modelValue` when there is one, else the placeholder. A plus: Compose's
+     * SearchBar has no such mode (its InputField can only be `readOnly`, still focusable and expanding on focus)
+     */
+    trigger?: boolean
   }>(),
   {
     safeArea: true,
+    trigger: false,
     modelValue: '',
     variant: 'docked',
     leadingIcon: 'search',
@@ -88,6 +97,7 @@ const emit = defineEmits<{
   'update:modelValue': [string]
   'update:expanded': [boolean]
   search: [string]
+  click: [MouseEvent]
 }>()
 
 const locale = useLocale()
@@ -131,7 +141,7 @@ watch(
 )
 
 function open() {
-  if (props.disabled || expanded.value) return
+  if (props.disabled || props.trigger || expanded.value) return
   expanded.value = true
 }
 
@@ -379,8 +389,9 @@ const headerClass = computed(() =>
          LeadingLeadingIconIconLabelSpace, LabelTrailingTrailingIconIconSpace, TrailingSpace) -->
     <div
       ref="pillEl"
-      class="flex h-14 items-center gap-4 rounded-full px-4 transition-[background-color] duration-150 focus-within:outline focus-within:outline-2 focus-within:outline-secondary focus-within:-outline-offset-2"
+      class="relative flex h-14 items-center gap-4 rounded-full px-4 transition-[background-color] duration-150"
       :class="[
+        trigger ? '' : 'focus-within:outline focus-within:outline-2 focus-within:outline-secondary focus-within:-outline-offset-2',
         disabled ? 'pointer-events-none opacity-[0.38]' : '',
         appBar?.scrolled.value ? 'bg-surface-container-highest' : 'bg-surface-container-high',
         expanded ? 'invisible' : '',
@@ -392,7 +403,28 @@ const headerClass = computed(() =>
           <MIcon :name="leadingIcon" :size="24" class="text-on-surface" />
         </slot>
       </span>
+      <!-- trigger: one button over the whole pill (the click target, state layer and focus ring); the text under it
+           is only drawn. The trailing slot sits above it, so its own controls still work -->
+      <button
+        v-if="trigger"
+        type="button"
+        data-search-trigger
+        class="group absolute inset-0 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-secondary focus-visible:outline-solid"
+        :aria-label="modelValue || (placeholder ?? locale.search)"
+        aria-haspopup="dialog"
+        :disabled="disabled"
+        @click="emit('click', $event)"
+      >
+        <span class="pointer-events-none absolute inset-0 rounded-full bg-on-surface opacity-0 transition-opacity group-hover:opacity-8 group-focus-visible:opacity-10 group-active:opacity-10" />
+      </button>
+      <span
+        v-if="trigger"
+        aria-hidden="true"
+        class="pointer-events-none w-full min-w-0 truncate text-body-large"
+        :class="[modelValue ? 'text-on-surface' : 'text-on-surface-variant', textAlign === 'center' ? 'text-center' : '']"
+      >{{ modelValue || (placeholder ?? locale.search) }}</span>
       <input
+        v-else
         :id="id"
         type="text"
         role="searchbox"
@@ -408,14 +440,15 @@ const headerClass = computed(() =>
       />
       <button
         :aria-label="locale.clearSearch"
-        v-if="clearable && modelValue && !disabled"
+        v-if="clearable && modelValue && !disabled && !trigger"
         type="button"
         class="-mx-2 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-on-surface/8 hover:text-on-surface"
         @mousedown.prevent="onClear"
       >
         <MIcon name="close" :size="24" />
       </button>
-      <slot name="trailing" />
+      <span v-if="trigger && $slots.trailing" class="relative inline-flex shrink-0 items-center"><slot name="trailing" /></span>
+      <slot v-else name="trailing" />
     </div>
   </div>
 

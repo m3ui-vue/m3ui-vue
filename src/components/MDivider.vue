@@ -79,7 +79,7 @@ const lineClass = computed(() => (wave.value && props.animated ? 'm3-divider-wav
   <div
     v-else
     data-line
-    class="self-stretch"
+    class="m3-divider-vertical"
     :class="lineClass"
     :style="lineStyle"
     role="separator"
@@ -88,6 +88,11 @@ const lineClass = computed(() => (wave.value && props.animated ? 'm3-divider-wav
 </template>
 
 <style>
+/* The vertical divider fills its flex line by default (Compose's VerticalDivider: fillMaxHeight), but from
+   @layer base so a consumer's `self-center h-6` wins: a utility on the root would beat it by stylesheet order. */
+@layer base {
+  .m3-divider-vertical { align-self: stretch; }
+}
 @keyframes m3-divider-wave {
   to { mask-position: var(--m3-divider-wave-to); -webkit-mask-position: var(--m3-divider-wave-to); }
 }

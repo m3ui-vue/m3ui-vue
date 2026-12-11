@@ -45,4 +45,10 @@ describe('MDivider', () => {
     expect(line({ wavy: true, animated: true }).classList.contains('m3-divider-wave-animated')).toBe(true)
     expect(line({ animated: true }).classList.contains('m3-divider-wave-animated')).toBe(false)
   })
+
+  it('vertical: no self-stretch utility on the root, so a consumer self-center wins', () => {
+    const el = mount(MDivider, { props: { vertical: true }, attrs: { class: 'h-6 self-center' } }).element as HTMLElement
+    expect(el.classList.contains('self-stretch')).toBe(false)
+    expect(el.classList.contains('m3-divider-vertical')).toBe(true)
+  })
 })

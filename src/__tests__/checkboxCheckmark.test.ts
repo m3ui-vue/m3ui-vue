@@ -43,3 +43,18 @@ describe('MCheckbox checkmark', () => {
     expect(p.getAttribute('stroke-linejoin')).toBe('round')
   })
 })
+
+// Checkbox.kt: Checkbox(checkmarkStroke, outlineStroke); drawBox strokes the rounded box with outlineStroke's width
+// (CheckboxDefaults.StrokeWidth, 2dp, without one)
+describe('MCheckbox outlineWidth', () => {
+  const box = (w: ReturnType<typeof mount>) => w.find('svg').element.parentElement as HTMLElement
+  it('draws a 2px outline by default', () => {
+    const w = mount(MCheckbox, { props: { modelValue: false } })
+    expect(box(w).style.borderWidth).toBe('2px')
+  })
+  it('takes the outline width, keeping the checkmark on the whole box', () => {
+    const w = mount(MCheckbox, { props: { modelValue: true, outlineWidth: 3 } })
+    expect(box(w).style.borderWidth).toBe('3px')
+    expect((w.find('svg').element as SVGElement).style.inset).toBe('-3px')
+  })
+})

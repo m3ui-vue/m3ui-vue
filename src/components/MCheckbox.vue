@@ -54,8 +54,13 @@ const props = withDefaults(
      * (Compose's `checkmarkStroke = Stroke(cap = StrokeCap.Round, join = StrokeJoin.Round)`, CheckboxRoundedStrokesSample)
      */
     strokeCap?: "square" | "round";
+    /**
+     * Width of the box's outline in px (Compose's `outlineStroke`, `CheckboxDefaults.StrokeWidth` = 2dp by default;
+     * like Compose, only its width applies to the rounded box)
+     */
+    outlineWidth?: number;
   }>(),
-  { indeterminate: false, disabled: false, color: "primary" },
+  { indeterminate: false, disabled: false, color: "primary", outlineWidth: 2 },
 );
 
 const emit = defineEmits<{ "update:modelValue": [boolean]; blur: [FocusEvent] }>();
@@ -245,7 +250,8 @@ const alone = computed(() => !props.label && !slots.default && !props.descriptio
       <span v-if="!isDisabled" data-m3-inset-ring="peer" class="pointer-events-none absolute inset-0 rounded-[25%]" />
 
       <span
-        class="relative inline-flex h-4.5 w-4.5 items-center justify-center rounded-[2px] border-2 transition-colors"
+        class="relative inline-flex h-4.5 w-4.5 items-center justify-center rounded-[2px] border-solid transition-colors"
+        :style="{ borderWidth: `${outlineWidth}px` }"
         :class="
           isDisabled
             ? (modelValue || indeterminate ? 'border-on-surface/38 bg-on-surface/38 text-surface' : 'border-on-surface/38 text-transparent')
@@ -254,9 +260,10 @@ const alone = computed(() => !props.label && !slots.default && !props.descriptio
               : (modelValue || indeterminate ? checkedClasses[color] : 'border-on-surface-variant text-transparent group-hover:border-on-surface group-active:border-on-surface')
         "
       >
-        <!-- The 18px box, border included: -inset-0.5 reaches past the 2px border the span draws -->
+        <!-- The 18px box, border included: the negative inset reaches past the border the span draws -->
         <svg
-          class="pointer-events-none absolute -inset-0.5"
+          class="pointer-events-none absolute"
+          :style="{ inset: `-${outlineWidth}px` }"
           :viewBox="`0 0 ${BOX} ${BOX}`"
           fill="none"
           aria-hidden="true"

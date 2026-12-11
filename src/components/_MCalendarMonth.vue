@@ -35,7 +35,7 @@ const props = withDefaults(defineProps<{
   navClass?: string
   /** A range picker's: its days say whether they're the start, the end or in between */
   range?: boolean
-}>(), { end: null, navClass: 'mb-2', range: false })
+}>(), { end: null, navClass: undefined, range: false })
 
 const emit = defineEmits<{ pick: [iso: string] }>()
 
@@ -74,7 +74,8 @@ function pickYear(year: number) {
 </script>
 
 <template>
-  <div :class="navClass" class="flex h-10 items-center justify-between">
+  <!-- MonthsNavigation: a 56dp row (MonthYearHeight) -->
+  <div :class="navClass" class="flex h-14 items-center justify-between">
     <MMonthYearButton
       ref="yearToggle"
       :label="monthLabel"

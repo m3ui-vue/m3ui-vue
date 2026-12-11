@@ -204,12 +204,15 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
         leave-active-class="transition-[opacity,transform] duration-100"
         leave-to-class="opacity-0 -translate-y-1 scale-[0.98]"
       >
+        <!-- The docked picker as Compose's DatePickerDocked: a 360dp surface-container-high Surface, shapes.large
+             (16dp), shadowElevation 6dp (level 3), holding DatePicker(title = null, headline = null,
+             showModeToggle = false), i.e. DatePickerContent with its 12dp sides and no other padding -->
         <div
           v-if="open && mode !== 'modal'"
           ref="panelEl"
           role="dialog"
           :aria-label="label || localeStrings.selectDate"
-          class="fixed z-500 w-[360px] rounded-[28px] bg-surface-container-high p-4 shadow-elevation-3"
+          class="fixed z-500 w-[360px] rounded-lg bg-surface-container-high px-3 shadow-elevation-3"
           :style="dropPos"
         >
           <MCalendarMonth
@@ -223,7 +226,6 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
             :locale="resolvedLocale"
             :prev-label="prevMonthLabel"
             :next-label="nextMonthLabel"
-            nav-class="mb-3"
             @pick="selectDay"
           />
         </div>

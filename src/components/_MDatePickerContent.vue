@@ -183,8 +183,8 @@ const endText = computed(() => fmt(props.end))
       />
     </div>
 
-    <!-- DisplayMode.Picker: DatePickerContent, 12dp at the sides -->
-    <div v-else-if="mode === 'picker'" class="px-3 pt-2 pb-2" data-date-mode="picker">
+    <!-- DisplayMode.Picker: DatePickerContent, 12dp at the sides and nothing over or under it -->
+    <div v-else-if="mode === 'picker'" class="px-3" data-date-mode="picker">
       <MCalendarMonth
         v-model:view="viewDate"
         :range="range"

@@ -236,10 +236,11 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
           ref="panelEl"
           role="dialog"
           :aria-label="label || localeStrings.selectRange"
-          class="fixed z-500 w-[360px] rounded-[28px] bg-surface-container-high p-4 shadow-elevation-3"
+          class="fixed z-500 w-[360px] rounded-lg bg-surface-container-high px-3 shadow-elevation-3"
           :style="dropPos"
         >
-          <p class="mb-2 text-center text-label-large text-on-surface-variant">
+          <!-- A plus (Compose has no docked range picker): which end is being picked, over the single picker's insides -->
+          <p class="pt-3 text-center text-label-large text-on-surface-variant">
             {{ picking === 'start' ? (pickStartText ?? localeStrings.pickStart) : (pickEndText ?? localeStrings.pickEnd) }}
           </p>
 
@@ -257,7 +258,6 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
             :locale="resolvedLocale"
             :prev-label="prevMonthLabel"
             :next-label="nextMonthLabel"
-            nav-class="mb-3"
             @pick="selectDay"
           />
         </div>

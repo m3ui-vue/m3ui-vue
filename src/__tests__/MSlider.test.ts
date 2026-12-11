@@ -320,3 +320,88 @@ describe('MSlider M3 details', () => {
     window.dispatchEvent(new PointerEvent('pointerup', { clientX: 440 }))
   })
 })
+
+// Compose's Slider.kt: onValueChangeFinished, VerticalSlider(topToBottom = true), the thumb/track lambdas
+describe('MSlider Compose parity (round 2)', () => {
+  const rect = (w: VueWrapper, r: { width: number; height: number }) => {
+    ;(track(w).element as HTMLElement).getBoundingClientRect = () => ({ left: 0, top: 0, right: r.width, bottom: r.height, x: 0, y: 0, toJSON() {}, ...r })
+  }
+  const mountModel = (props: Record<string, unknown>) => {
+    const w: VueWrapper = mount(MSlider, {
+      props: { modelValue: 50, ...props, 'onUpdate:modelValue': (v: unknown) => w.setProps({ modelValue: v as number }) },
+      attachTo: document.body,
+    })
+    return w
+  }
+
+  it('emits change once when a drag is released, with the final value (onValueChangeFinished)', async () => {
+    wrapper = mountModel({})
+    rect(wrapper, { width: 100, height: 46 })
+    track(wrapper).element.dispatchEvent(new PointerEvent('pointerdown', { clientX: 20, bubbles: true }))
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 30 }))
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 42 }))
+    expect(wrapper.emitted('change')).toBeUndefined()
+    window.dispatchEvent(new PointerEvent('pointerup', { clientX: 42 }))
+    expect(wrapper.emitted('change')).toEqual([[42]])
+  })
+
+  it('emits change on key up after each key step', async () => {
+    wrapper = mountModel({})
+    await track(wrapper).trigger('keydown', { key: 'ArrowRight' })
+    await track(wrapper).trigger('keyup', { key: 'ArrowRight' })
+    expect(wrapper.emitted('change')).toEqual([[51]])
+    await track(wrapper).trigger('keyup', { key: 'a' })
+    expect(wrapper.emitted('change')).toHaveLength(1)
+  })
+
+  it('puts a vertical slider\'s minimum at the top by default, like VerticalSlider(topToBottom = true)', async () => {
+    wrapper = mountModel({ orientation: 'vertical' })
+    rect(wrapper, { width: 48, height: 200 })
+    track(wrapper).element.dispatchEvent(new PointerEvent('pointerdown', { clientY: 50, bubbles: true }))
+    window.dispatchEvent(new PointerEvent('pointerup', { clientY: 50 }))
+    expect(wrapper.emitted('update:modelValue')![0]).toEqual([25])
+    // Drawn flipped, and up moves the thumb up: toward the minimum
+    expect(track(wrapper).classes()).toContain('-scale-y-100')
+    await nextTick()
+    await track(wrapper).trigger('keydown', { key: 'ArrowUp' })
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([24])
+  })
+
+  it('keeps the minimum at the bottom with topToBottom false', async () => {
+    wrapper = mountModel({ orientation: 'vertical', topToBottom: false })
+    rect(wrapper, { width: 48, height: 200 })
+    track(wrapper).element.dispatchEvent(new PointerEvent('pointerdown', { clientY: 50, bubbles: true }))
+    window.dispatchEvent(new PointerEvent('pointerup', { clientY: 50 }))
+    expect(wrapper.emitted('update:modelValue')![0]).toEqual([75])
+    expect(track(wrapper).classes()).not.toContain('-scale-y-100')
+    await nextTick()
+    await track(wrapper).trigger('keydown', { key: 'ArrowUp' })
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([76])
+  })
+
+  it('renders a #thumb slot in place of the bar, with its state', () => {
+    wrapper = mount(MSlider, {
+      props: { modelValue: 30 },
+      slots: { thumb: '<template #thumb="{ value, index }"><b class="my-thumb">{{ value }}/{{ index }}</b></template>' },
+    })
+    expect(wrapper.find('.my-thumb').text()).toBe('30/0')
+    expect(wrapper.find('[data-slider-thumb]').exists()).toBe(true)
+  })
+
+  it('renders a #thumb slot in each thumb of a range', () => {
+    wrapper = mount(MSlider, {
+      props: { modelValue: [20, 70], variant: 'range' },
+      slots: { thumb: '<template #thumb="{ value, index }"><b class="my-thumb">{{ value }}/{{ index }}</b></template>' },
+    })
+    expect(wrapper.findAll('.my-thumb').map((x) => x.text())).toEqual(['20/0', '70/1'])
+  })
+
+  it('renders a #track slot instead of the pieces, dots and ticks', () => {
+    wrapper = mount(MSlider, {
+      props: { modelValue: [20, 70], variant: 'range', stops: true, step: 10 },
+      slots: { track: '<template #track="{ startPercent, endPercent }"><i class="my-track">{{ startPercent }}-{{ endPercent }}</i></template>' },
+    })
+    expect(wrapper.find('.my-track').text()).toBe('20-70')
+    expect(bar(wrapper).children).toHaveLength(1)
+  })
+})

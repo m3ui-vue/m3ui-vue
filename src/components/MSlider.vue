@@ -5,7 +5,18 @@
  *
  * @event update:modelValue Emitted while dragging and on key presses, with the new value (a `[low, high]` pair
  *   for the range variant).
+ * @event change Emitted once the user finishes changing the value, with it: on releasing a drag or a tap, and after
+ *   each key press (on key up), like Compose's `onValueChangeFinished`. Use it to save or seek once instead of on
+ *   every step.
  * @event blur Emitted when focus leaves the slider (both thumbs, for a range)
+ * @slot thumb Replaces the thumb (each of the two for a range), centered on the thumb's position, like Compose's
+ *   `thumb` lambda. Scope: `{ value, index, dragging, focused, disabled }` (`index` 0/1 for a range's start/end
+ *   thumb, 0 otherwise).
+ * @slot track Replaces what is drawn in the track (pieces, stop indicators, ticks, inset icons), like Compose's
+ *   `track` lambda. It fills the track's box (the tier's thickness, full length), drawn from the minimum's end
+ *   (mirrored right to left, and top to bottom for a vertical `topToBottom` slider). Scope: `{ value, percent,
+ *   startPercent, endPercent, vertical, dragging, disabled }` (`percent` = where the thumb is, 0–100;
+ *   `startPercent`/`endPercent` = the active piece's ends).
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
@@ -48,6 +59,8 @@ const props = withDefaults(
     showTooltip?: boolean
     /** Slider orientation */
     orientation?: 'horizontal' | 'vertical'
+    /** Vertical only: the minimum at the top, growing downward (Compose's `VerticalSlider(topToBottom = true)` default). `false` puts the minimum at the bottom */
+    topToBottom?: boolean
     /** M3 size tier: track height, corner and handle height (xs 16/44, sm 24/44, md 40/44, lg 56/68, xl 96/108) */
     size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
     /** Standard, centered (from middle), or range (two thumbs) */
@@ -75,6 +88,7 @@ const props = withDefaults(
     showValue: false,
     showTooltip: false,
     orientation: 'horizontal',
+    topToBottom: true,
     size: 'xs',
     variant: 'standard',
     stops: false,
@@ -82,7 +96,19 @@ const props = withDefaults(
   },
 )
 
-const emit = defineEmits<{ 'update:modelValue': [number | [number, number]]; blur: [] }>()
+const emit = defineEmits<{ 'update:modelValue': [number | [number, number]]; change: [number | [number, number]]; blur: [] }>()
+
+// The last value emitted, for `change` (the parent's v-model may not have come back yet)
+let lastValue: number | [number, number] | undefined
+function setValue(v: number | [number, number]) {
+  lastValue = v
+  emit('update:modelValue', v)
+}
+/** Compose's onValueChangeFinished: after a drag or tap ends, and on each key up */
+function finishChange() {
+  emit('change', lastValue ?? props.modelValue)
+  lastValue = undefined
+}
 
 const t = useLocale()
 const trackEl = ref<HTMLElement>()
@@ -132,6 +158,10 @@ function onThumbBlur() {
   keyboardThumb.value = null
 }
 const isVertical = computed(() => props.orientation === 'vertical')
+// Top to bottom, the vertical track is drawn flipped (like Compose's track canvas, scale(1, -1)), so its minimum is
+// at the top; text and icons inside it are flipped back upright.
+const flipY = computed(() => isVertical.value && props.topToBottom)
+const upright = computed(() => (flipY.value ? ' scaleY(-1)' : ''))
 const isRange = computed(() => props.variant === 'range')
 const isCentered = computed(() => props.variant === 'centered')
 
@@ -393,6 +423,7 @@ function iconStyle(ic: TrackIcon) {
   const across = `${(s.value.track - s.value.iconSize) / 2}px`
   return {
     color: tickColor(ic.onActive),
+    ...(flipY.value ? { transform: 'scaleY(-1)' } : {}),
     ...(isVertical.value ? { left: across, bottom: ic.at } : { top: across, left: ic.at }),
   }
 }
@@ -405,7 +436,10 @@ function clamp(v: number) {
 function ratioFromEvent(e: PointerEvent) {
   if (!trackEl.value) return 0
   const rect = trackEl.value.getBoundingClientRect()
-  if (isVertical.value) return 1 - Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+  if (isVertical.value) {
+    const fromTop = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+    return flipY.value ? fromTop : 1 - fromTop
+  }
   // Right to left, the horizontal track is drawn mirrored (m3-rtl:-scale-x-100), so its minimum is at the right
   const x = isRtl(trackEl.value) ? rect.right - e.clientX : e.clientX - rect.left
   return Math.max(0, Math.min(1, x / rect.width))
@@ -427,6 +461,7 @@ function rangeValue(idx: 0 | 1, v: number): [number, number] {
 function onPointerDown(e: PointerEvent) {
   if (isDisabled.value) return
   e.preventDefault()
+  lastValue = undefined
   const v = valueFromEvent(e)
   if (isRange.value) {
     const { lo, hi } = val.value
@@ -441,10 +476,10 @@ function onPointerDown(e: PointerEvent) {
     } else idx = Math.abs(v - lo) <= Math.abs(v - hi) ? 0 : 1
     dragging.value = idx
     focusThumb(idx)
-    if (!overlapPress) emit('update:modelValue', rangeValue(idx, v))
+    if (!overlapPress) setValue(rangeValue(idx, v))
   } else {
     dragging.value = 'single'
-    emit('update:modelValue', v)
+    setValue(v)
   }
   // Two overlapping thumbs follow the pointer only once its direction has picked one
   pointerRatio.value = overlapPress ? null : ratioFromEvent(e)
@@ -464,29 +499,40 @@ function onPointerMove(e: PointerEvent) {
       focusThumb(dragging.value)
     }
     pointerRatio.value = ratioFromEvent(e)
-    emit('update:modelValue', rangeValue(dragging.value as 0 | 1, v))
+    setValue(rangeValue(dragging.value as 0 | 1, v))
   } else {
     pointerRatio.value = ratioFromEvent(e)
-    emit('update:modelValue', v)
+    setValue(v)
   }
 }
 
 function onPointerUp() {
+  const wasDragging = dragging.value !== false
   dragging.value = false
   pointerRatio.value = null
   overlapPress = false
   window.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('pointerup', onPointerUp)
   window.removeEventListener('pointercancel', onPointerUp)
+  if (wasDragging) finishChange()
 }
 
 const KEY_DELTA: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }
 
-/** Step for a key: left and right swap on a mirrored (right-to-left) horizontal track, as in Compose's Slider */
+/**
+ * Step for a key: left and right swap on a mirrored (right-to-left) horizontal track, and up and down on a
+ * top-to-bottom vertical one (up moves the thumb up, toward the minimum), as in Compose's Slider
+ */
 function keyDelta(e: KeyboardEvent): number | undefined {
   const d = KEY_DELTA[e.key]
   if (d === undefined) return undefined
-  return (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !isVertical.value && isRtl(trackEl.value) ? -d : d
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') return !isVertical.value && isRtl(trackEl.value) ? -d : d
+  return flipY.value ? -d : d
+}
+const FINISH_KEYS = new Set(['ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'Home', 'End'])
+function onKeyUp(e: KeyboardEvent) {
+  if (isDisabled.value || !FINISH_KEYS.has(e.key)) return
+  finishChange()
 }
 
 function onKeyDown(e: KeyboardEvent) {
@@ -494,10 +540,10 @@ function onKeyDown(e: KeyboardEvent) {
   const delta = keyDelta(e)
   if (delta !== undefined) {
     e.preventDefault()
-    emit('update:modelValue', clamp((props.modelValue as number) + delta * props.step))
+    setValue(clamp((props.modelValue as number) + delta * props.step))
   }
-  if (e.key === 'Home') { e.preventDefault(); emit('update:modelValue', props.min) }
-  if (e.key === 'End') { e.preventDefault(); emit('update:modelValue', props.max) }
+  if (e.key === 'Home') { e.preventDefault(); setValue(props.min) }
+  if (e.key === 'End') { e.preventDefault(); setValue(props.max) }
 }
 
 // Range: each thumb is a slider of its own, moved by its keys within the other thumb
@@ -513,7 +559,7 @@ function onThumbKeyDown(idx: 0 | 1, e: KeyboardEvent) {
   if (next === undefined) return
   e.preventDefault()
   keyboardThumb.value = idx
-  emit('update:modelValue', rangeValue(idx, next))
+  setValue(rangeValue(idx, next))
 }
 
 onBeforeUnmount(() => {
@@ -674,7 +720,7 @@ function thumbIconPos(pct: number) {
   if (isVertical.value) {
     base.left = '50%'
     base.bottom = clampedPos(pct)
-    base.transform = `translateX(-50%) translateY(50%) scale(${scale})`
+    base.transform = `translateX(-50%) translateY(50%) scale(${scale})${upright.value}`
   } else {
     base.left = clampedPos(pct)
     base.top = '50%'
@@ -682,6 +728,46 @@ function thumbIconPos(pct: number) {
   }
   return base
 }
+
+// A `#thumb` slot: centered on the thumb's position, its own size; upright inside a flipped track
+function slotThumbPos(pct: number) {
+  const base: Record<string, string> = {
+    position: 'absolute',
+    '--tw-ring-color': thumbCt.value.active,
+    zIndex: '2',
+    transition: nd.value ? 'left 75ms ease, bottom 75ms ease' : 'none',
+  }
+  if (isVertical.value) {
+    base.left = '50%'
+    base.bottom = clampedPos(pct)
+    base.transform = `translateX(-50%) translateY(50%)${upright.value}`
+  } else {
+    base.left = clampedPos(pct)
+    base.top = '50%'
+    base.transform = 'translateX(-50%) translateY(-50%)'
+  }
+  return base
+}
+const slotThumbScope = (idx: 0 | 1) => ({
+  value: isRange.value ? (idx === 0 ? val.value.lo : val.value.hi) : (props.modelValue as number),
+  index: idx,
+  dragging: isRange.value ? dragging.value === idx : dragging.value !== false,
+  focused: isRange.value ? focusedThumb.value === idx : focused.value,
+  disabled: isDisabled.value,
+})
+const trackScope = computed(() => {
+  const start = isRange.value ? pctLo.value : isCentered.value ? Math.min(pctLo.value, centerPct.value) : 0
+  const end = isRange.value ? pctHi.value : isCentered.value ? Math.max(pctLo.value, centerPct.value) : pctLo.value
+  return {
+    value: props.modelValue,
+    percent: pctLo.value,
+    startPercent: start,
+    endPercent: end,
+    vertical: isVertical.value,
+    dragging: dragging.value !== false,
+    disabled: isDisabled.value,
+  }
+})
 
 // The value indicator sits 12dp (ValueIndicatorActiveBottomSpace) beyond the handle's end: above it, or for a
 // vertical slider, before it.
@@ -741,13 +827,14 @@ defineExpose({
         :aria-describedby="errorMessage ? messageId : undefined"
         :aria-orientation="isRange ? undefined : orientation"
         class="group relative touch-none cursor-pointer outline-none"
-        :class="[isDisabled && 'cursor-not-allowed', !isVertical && 'm3-rtl:-scale-x-100']"
+        :class="[isDisabled && 'cursor-not-allowed', !isVertical && 'm3-rtl:-scale-x-100', flipY && '-scale-y-100']"
         :style="isVertical
           ? { width: `${hitArea}px`, flex: '1 1 160px', minHeight: '0' }
           : { height: `${hitArea}px`, width: '100%' }
         "
         @pointerdown="onPointerDown"
         @keydown="!isRange && onKeyDown($event)"
+        @keyup="!isRange && onKeyUp($event)"
         @focus="focused = !isRange"
         @blur="focused = false"
       >
@@ -759,8 +846,9 @@ defineExpose({
             : { top: '50%', left: '0', right: '0', height: `${s.track}px`, transform: 'translateY(-50%)', borderRadius: `${s.corner}px` }
           "
         >
+          <slot v-if="$slots.track" name="track" v-bind="trackScope" />
           <!-- Standard: active from left/bottom -->
-          <template v-if="variant === 'standard'">
+          <template v-else-if="variant === 'standard'">
             <div class="absolute" :style="{
               ...(isVertical
                 ? { left: 0, right: 0, bottom: 0, height: fillActiveSize(pctLo) }
@@ -830,6 +918,7 @@ defineExpose({
             }" />
           </template>
 
+          <template v-if="!$slots.track">
           <!-- Inset icons (the glyph un-mirrored again inside the mirrored right-to-left track) -->
           <span
             v-for="ic in trackIcons"
@@ -884,12 +973,16 @@ defineExpose({
               ),
             }"
           />
+          </template>
         </div>
 
         <!-- Thumb(s). Standard/centered: the track is the slider and its focus rings the thumb. Range: each thumb
              is a slider of its own (Compose's two semantics nodes), focusable, with its own keys and ring. -->
         <template v-if="!isRange">
-          <MIcon v-if="thumbIcon" :name="thumbIcon" :size="s.thumbIconSize" class="pointer-events-none rounded-full group-focus-visible:outline-3 group-focus-visible:outline-solid group-focus-visible:outline-secondary group-focus-visible:outline-offset-2" :style="thumbIconPos(pctLo)" />
+          <div v-if="$slots.thumb" data-slider-thumb class="pointer-events-none flex items-center justify-center group-focus-visible:outline-3 group-focus-visible:outline-solid group-focus-visible:outline-secondary group-focus-visible:outline-offset-2" :style="slotThumbPos(pctLo)">
+            <div class="flex" :class="!isVertical && 'm3-rtl:-scale-x-100'"><slot name="thumb" v-bind="slotThumbScope(0)" /></div>
+          </div>
+          <MIcon v-else-if="thumbIcon" :name="thumbIcon" :size="s.thumbIconSize" class="pointer-events-none rounded-full group-focus-visible:outline-3 group-focus-visible:outline-solid group-focus-visible:outline-secondary group-focus-visible:outline-offset-2" :style="thumbIconPos(pctLo)" />
           <div v-else class="pointer-events-none group-focus-visible:outline-3 group-focus-visible:outline-solid group-focus-visible:outline-secondary group-focus-visible:outline-offset-2" :style="thumbPos(pctLo)" />
         </template>
         <template v-else>
@@ -907,12 +1000,14 @@ defineExpose({
             :aria-orientation="orientation"
             class="pointer-events-none flex items-center justify-center rounded-full outline-none"
             :class="keyboardThumb === idx && 'ring-2 ring-offset-2 ring-offset-surface'"
-            :style="thumbIcon ? thumbIconPos(idx === 0 ? pctLo : pctHi) : thumbPos(idx === 0 ? pctLo : pctHi, idx)"
+            :style="$slots.thumb ? slotThumbPos(idx === 0 ? pctLo : pctHi) : thumbIcon ? thumbIconPos(idx === 0 ? pctLo : pctHi) : thumbPos(idx === 0 ? pctLo : pctHi, idx)"
             @keydown="onThumbKeyDown(idx, $event)"
+            @keyup="onKeyUp"
             @focus="onThumbFocus(idx)"
             @blur="onThumbBlur"
           >
-            <MIcon v-if="thumbIcon" :name="thumbIcon" :size="s.thumbIconSize" />
+            <div v-if="$slots.thumb" class="flex" :class="!isVertical && 'm3-rtl:-scale-x-100'"><slot name="thumb" v-bind="slotThumbScope(idx)" /></div>
+            <MIcon v-else-if="thumbIcon" :name="thumbIcon" :size="s.thumbIconSize" />
           </div>
         </template>
 
@@ -929,7 +1024,7 @@ defineExpose({
             class="pointer-events-none absolute z-10 flex items-center justify-center whitespace-nowrap rounded-full bg-inverse-surface px-2.5 py-3 text-label-large tabular-nums text-inverse-on-surface"
             :style="tooltipPos(tooltipPct)"
           >
-            <span class="inline-block" :class="!isVertical && 'm3-rtl:-scale-x-100'">{{ tooltipValue }}</span>
+            <span class="inline-block" :class="!isVertical && 'm3-rtl:-scale-x-100'" :style="flipY ? { transform: 'scaleY(-1)' } : undefined">{{ tooltipValue }}</span>
           </div>
         </Transition>
       </div>

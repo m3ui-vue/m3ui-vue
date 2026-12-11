@@ -13,11 +13,15 @@
  * @event update:trailingValue Fires when a trailing switch/checkbox is toggled (trailing='switch' | 'checkbox'), or when a
  *   `toggleable` row is clicked
  * @event update:expanded Fires when an expandable item is toggled open/closed
+ * @event longpress Fires when the row is pressed and held (500ms, touch, pen or mouse), like Compose's
+ *   `ListItem(onLongClick)`; the click the press ends in is swallowed. From the keyboard: the context-menu key or
+ *   Shift+F10. Not in a multi-select MList, where a long press starts selecting
  */
 import { vRipple } from '../directives/vRipple'
+import { vLongPress, type LongPressOptions, type LongPressValue } from '../directives/vLongPress'
 import { computed, getCurrentInstance, h, inject, ref, useId, watch, type FunctionalComponent } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
-import type { ComputedRef } from 'vue'
+import type { ComputedRef, DirectiveBinding, ObjectDirective } from 'vue'
 import MIcon from './MIcon.vue'
 import MAvatar from './MAvatar.vue'
 import MCheckbox from './MCheckbox.vue'
@@ -94,6 +98,8 @@ const props = withDefaults(
     expanded?: boolean
     /** Indent of the expanded #children: px, or any CSS length. Narrow it on small screens */
     indent?: number | string
+    /** What a long press does, for assistive technology (Compose's `onLongClickLabel`), e.g. "Show options"; read as the row's description */
+    longPressLabel?: string
   }>(),
   { active: false, disabled: false, expandable: false, toggleable: false, dragged: false },
 )
@@ -102,6 +108,7 @@ const emit = defineEmits<{
   click: [e: MouseEvent]
   'update:trailingValue': [value: boolean]
   'update:expanded': [value: boolean]
+  longpress: [e: PointerEvent | KeyboardEvent]
 }>()
 
 // Root attrs go on the row (the element that looks like the item), which is wrapped in an <li> for links and buttons
@@ -109,6 +116,7 @@ defineOptions({ inheritAttrs: false })
 // `click` is a declared emit, so a listener for it never shows up in attrs: read it off the vnode
 const instance = getCurrentInstance()
 const hasClickListener = () => !!instance?.vnode.props?.onClick
+const hasLongPressListener = () => !!instance?.vnode.props?.onLongpress
 
 const internalExpanded = ref(props.expanded ?? false)
 watch(() => props.expanded, (v) => { if (v !== undefined) internalExpanded.value = v })
@@ -147,7 +155,7 @@ const resolvedLines = computed(() => {
 })
 
 const isClickable = computed(() =>
-  props.clickable || props.href || props.to || hasClickListener() || list?.selectable.value || props.expandable || multi.value || isToggle.value,
+  props.clickable || props.href || props.to || hasClickListener() || hasLongPressListener() || list?.selectable.value || props.expandable || multi.value || isToggle.value,
 )
 
 // What the row is for assistive technology and the keyboard. In a selectable list, an option of its listbox
@@ -157,7 +165,7 @@ const isClickable = computed(() =>
 const isToggle = computed(() => props.toggleable && !props.href && !props.to && !props.expandable)
 const isOption = computed(() => !isToggle.value && (!!list?.selectable.value || multi.value) && props.value != null && !props.href && !props.to && !props.expandable)
 const isLink = computed(() => !!(props.href || props.to))
-const isButton = computed(() => !isOption.value && !isLink.value && !props.expandable && (isToggle.value || props.clickable || hasClickListener()))
+const isButton = computed(() => !isOption.value && !isLink.value && !props.expandable && (isToggle.value || props.clickable || hasClickListener() || hasLongPressListener()))
 const wrapped = computed(() => isLink.value || isButton.value)
 const rowRole = computed(() =>
   isToggle.value ? (resolvedTrailing.value === 'switch' ? 'switch' : 'checkbox')
@@ -171,6 +179,7 @@ const rowTabindex = computed(() => {
   return undefined
 })
 function onRowKeyDown(e: KeyboardEvent) {
+  if (onLongPressKey(e)) return
   if (!isOption.value && !isButton.value) return
   if ((e.key !== 'Enter' && e.key !== ' ') || e.target !== e.currentTarget) return
   e.preventDefault()
@@ -322,6 +331,29 @@ const { snap } = useSpring(() => expressiveRadii.value, (v) => {
 // A change of place in the list (or of list style) isn't an interaction: jump there
 watch([segmentPosition, isNav], () => snap())
 
+// Long press (Compose's onLongClick), through v-long-press's behavior, attached only while someone listens, so a
+// plain row keeps the browser's own long-press menu
+const longPressEnabled = () => hasLongPressListener() && !props.disabled && !multi.value
+const longPressOptions: LongPressOptions = {
+  handler: (e) => emit('longpress', e),
+  get disabled() { return !longPressEnabled() },
+}
+watch(() => (hasLongPressListener() ? (shapeEl.value ?? (el(rootEl.value) as HTMLElement | null)) : null), (target, _, onCleanup) => {
+  if (!target) return
+  const dir = vLongPress as ObjectDirective<HTMLElement, LongPressValue>
+  const binding = { value: longPressOptions } as DirectiveBinding<LongPressValue>
+  dir.mounted!(target as HTMLElement, binding, null!, null)
+  onCleanup(() => dir.beforeUnmount!(target as HTMLElement, binding, null!, null))
+}, { flush: 'post', immediate: true })
+/** The keyboard's long press: the context-menu key or Shift+F10 */
+function onLongPressKey(e: KeyboardEvent) {
+  if (!longPressEnabled() || e.target !== e.currentTarget) return false
+  if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return false
+  e.preventDefault()
+  emit('longpress', e)
+  return true
+}
+
 // A control inside the row (a button or switch in #trailing, a checkbox in #leading) has its own interaction
 // surface, as in M3: hovering or pressing it leaves the row alone. The row's own built-in leading checkbox is
 // part of the row (data-mli-part), so it still presses it.
@@ -372,6 +404,7 @@ const linkProps = computed(() => {
 // keyboard, telling assistive technology whether its children are shown
 const childrenId = useId()
 function onHeaderKeyDown(e: KeyboardEvent) {
+  if (onLongPressKey(e)) return
   if (e.key !== 'Enter' && e.key !== ' ') return
   if (e.target !== e.currentTarget) return
   e.preventDefault()
@@ -435,6 +468,7 @@ function handleTrailingToggle() {
       :aria-expanded="isExpanded"
       :aria-controls="childrenId"
       :aria-disabled="disabled || undefined"
+      :aria-description="longPressLabel"
       :class="containerClasses"
       @click="handleClick"
       @keydown="onHeaderKeyDown"
@@ -506,6 +540,7 @@ function handleTrailingToggle() {
       :aria-selected="isOption ? isActive : undefined"
       :aria-checked="isToggle ? !!trailingValue : undefined"
       :aria-disabled="(isOption || isButton) && disabled ? 'true' : undefined"
+      :aria-description="longPressLabel"
       @click="handleClick"
       @keydown="onRowKeyDown"
       @pointerenter="onPointerMove"

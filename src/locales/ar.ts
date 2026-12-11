@@ -983,4 +983,8 @@ export const arLocale: M3Locale = {
   propertyAddItem: 'إضافة عنصر',
   propertyMoveUp: 'نقل لأعلى',
   propertyMoveDown: 'نقل لأسفل',
+  propertyMixed: 'مختلط',
+  propertyOpen: 'فتح {name}',
+  propertyPath: 'مسار الخاصية',
+  propertyRoot: 'الخصائص',
 }

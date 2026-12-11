@@ -969,4 +969,8 @@ export const plLocale: M3Locale = {
   propertyAddItem: 'Dodaj element',
   propertyMoveUp: 'Przenieś wyżej',
   propertyMoveDown: 'Przenieś niżej',
+  propertyMixed: 'Mieszane',
+  propertyOpen: 'Otwórz {name}',
+  propertyPath: 'Ścieżka właściwości',
+  propertyRoot: 'Właściwości',
 }

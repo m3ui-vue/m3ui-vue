@@ -978,4 +978,8 @@ export const jaLocale: M3Locale = {
   propertyAddItem: '項目を追加',
   propertyMoveUp: '上へ移動',
   propertyMoveDown: '下へ移動',
+  propertyMixed: '混在',
+  propertyOpen: '{name}を開く',
+  propertyPath: 'プロパティのパス',
+  propertyRoot: 'プロパティ',
 }

@@ -12,8 +12,8 @@ import PropertyEditor from './_MPropertyEditor.vue'
 import SelfComponent from './_MPropertyRows.vue'
 import { vFocusRing } from '../directives/vFocusRing'
 import { vRipple } from '../directives/vRipple'
-import { useLocale } from '../composables/useLocale'
-import { PROPERTY_GRID_KEY, flag, getPath, newArrayItem, pathId, valuesEqual, type PropertyNode } from '../composables/_propertyGrid'
+import { formatMessage, useLocale } from '../composables/useLocale'
+import { MIXED, PROPERTY_GRID_KEY, flag, mixedInPlaceholder, getPath, newArrayItem, pathId, valuesEqual, type PropertyNode } from '../composables/_propertyGrid'
 
 // Typed loosely: a recursive component's own slot types can't be inferred from itself
 const Self: Component = SelfComponent
@@ -98,6 +98,7 @@ const fieldScope = (node: Extract<PropertyNode, { kind: 'field' }>) => ({
   readonly: ctx.readonly(),
   error: ctx.error(node.path, node.field),
   density: ctx.density(),
+  mixed: ctx.mixed(node.path),
 })
 </script>
 
@@ -145,6 +146,14 @@ const fieldScope = (node: Extract<PropertyNode, { kind: 'field' }>) => ({
             </template>
           </button>
         </component>
+        <MIconButton
+          v-if="node.kind !== 'group' && ctx.drillable()"
+          icon="arrow_forward"
+          size="xs"
+          :label="formatMessage(t.propertyOpen, { name: node.label }, t.lang)"
+          data-property-action="open"
+          @click="ctx.drill(node.path)"
+        />
         <template v-if="node.kind !== 'group' && !ctx.readonly()">
           <MIconButton
             v-if="canReset(node.path)"
@@ -211,6 +220,7 @@ const fieldScope = (node: Extract<PropertyNode, { kind: 'field' }>) => ({
           :disabled="isDisabled(node)"
           :readonly="isReadonly(node)"
           :invalid="!!ctx.error(node.path, node.field)"
+          :mixed="ctx.mixed(node.path)"
           :density="ctx.density()"
           :input-id="sid(node, 'input')"
           :label-id="sid(node, 'label')"
@@ -219,6 +229,12 @@ const fieldScope = (node: Extract<PropertyNode, { kind: 'field' }>) => ({
         />
       </div>
       <div class="flex shrink-0 items-center">
+        <span
+          v-if="ctx.mixed(node.path) && !ctx.readonly() && !mixedInPlaceholder(node.type, compact)"
+          class="m3-property-grid__mixed px-1 text-body-medium text-on-surface-variant"
+          aria-hidden="true"
+          :title="t.propertyMixed"
+        >{{ MIXED }}</span>
         <MIconButton
           v-if="canReset(node.path)"
           icon="restart_alt"

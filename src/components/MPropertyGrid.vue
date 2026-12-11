@@ -74,6 +74,8 @@ export interface PropertyFieldScope {
   /** The validation message, if `validate` fails */
   error: string | undefined
   density: 'comfortable' | 'compact'
+  /** Editing several objects (`objects`) and this value differs across them (`value` is then undefined) */
+  mixed: boolean
 }
 </script>
 
@@ -86,28 +88,48 @@ export interface PropertyFieldScope {
  * groups as collapsible sections, search, per-property reset to `defaults`, and a `readonly` inspector mode. Updates
  * are immutable: the object you pass is never changed, every edit emits a copy with only the changed path copied.
  * Comfortable density uses the lib's fields (the same ones MFormRenderer renders); compact density draws
- * design-tool sized 32px boxes. Not an M3 spec component: a plus built from M3 fields, color roles and type scale.
+ * design-tool sized 32px boxes. As an object inspector: `meta` tunes inferred properties by path (an enum's options,
+ * units, limits) without writing a schema, `objects` (v-model:objects) edits several objects at once (values that
+ * differ show as mixed, an edit sets them all), and `drillable` lets nested objects and arrays open on their own,
+ * with breadcrumbs back (v-model:path). Not an M3 spec component: a plus built from M3 fields, color roles and type scale.
  *
  * @slot field-{path} Replaces the editor of one property (by its full dot path; use `#[\`field-a.b\`]` for nested
- *   ones). Scope: `{ field, path, value, update, id, labelId, disabled, readonly, error, density }`: give your
+ *   ones). Scope: `{ field, path, value, update, id, labelId, disabled, readonly, error, density, mixed }`: give your
  *   control `id` (or `aria-labelledby="labelId"`) and call `update(value)`
  * @slot field The editor of every `type: 'custom'` property. Same scope
  * @slot group-header A group's header content (inside its toggle button). Scope: `{ group, open, count }`
  * @slot empty Shown when no property is (the search matched nothing, or the schema is empty)
  * @event update:modelValue The new object after an edit (a copy) — powers v-model
- * @event change A property changed: its path, the new value and the old one
+ * @event update:objects With `objects`: the new array after an edit (only the objects that changed are copies)
+ * @event update:path With `drillable`: the nested object or array on show (`''` is the root) — powers v-model:path
+ * @event change A property changed: its path, the new value and the old one (with `objects`, undefined when it was mixed)
  */
 import { computed, onBeforeUnmount, onMounted, provide, reactive, ref, toRaw, useId, useSlots, watch } from 'vue'
 import MSearchField from './MSearchField.vue'
 import Rows from './_MPropertyRows.vue'
 import { useLocale } from '../composables/useLocale'
-import { PROPERTY_GRID_KEY, buildNodes, getPath, inferSchema, setPath, valuesEqual } from '../composables/_propertyGrid'
+import MIcon from './MIcon.vue'
+import { vFocusRing } from '../directives/vFocusRing'
+import { TOUCH_TARGET } from '../composables/_touchTarget'
+import { PROPERTY_GRID_KEY, buildNode, buildNodes, diffPaths, fieldAt, getPath, inferSchema, mergeObjects, sampleObjects, setPath, valuesEqual, type PropertyNode } from '../composables/_propertyGrid'
+
+type Obj = Record<string, unknown>
 
 const props = withDefaults(defineProps<{
-  /** The object being edited (v-model). Never mutated */
-  modelValue: Record<string, unknown>
-  /** The properties. Left out, it's inferred from `modelValue` */
+  /** The object being edited (v-model). Never mutated. Not needed with `objects` */
+  modelValue?: Record<string, unknown>
+  /** Several objects edited at once (v-model:objects): values they share show, the rest read as mixed; an edit sets every one. Takes over from `modelValue` */
+  objects?: Record<string, unknown>[]
+  /** The properties. Left out, it's inferred from `modelValue` (or from all of `objects`) */
   schema?: PropertyField[]
+  /** Overrides for single properties by full dot path (array indexes as `*`), merged into the schema or the inferred one: `{ kind: { type: 'select', options: [...] }, size: { unit: 'px', min: 0 } }` */
+  meta?: Record<string, Partial<PropertyField>>
+  /** Nested objects and arrays get an "open" button that shows only them, with breadcrumbs back to the root */
+  drillable?: boolean
+  /** With `drillable`: the dot path of the nested object or array on show (v-model:path); `''` is the root */
+  path?: string
+  /** With `drillable`: the root's breadcrumb. Defaults to the locale's `propertyRoot` */
+  rootLabel?: string
   /** Values to reset to: a property whose value differs from its default shows a reset button */
   defaults?: Record<string, unknown>
   /** `comfortable`: the lib's full fields. `compact`: 32px design-tool boxes and smaller rows (for tool panels) */
@@ -136,7 +158,13 @@ const props = withDefaults(defineProps<{
   /** The heading level of group headers (nested sections go one deeper each) */
   headingLevel?: 2 | 3 | 4 | 5 | 6
 }>(), {
+  modelValue: undefined,
+  objects: undefined,
   schema: undefined,
+  meta: undefined,
+  drillable: false,
+  path: undefined,
+  rootLabel: undefined,
   defaults: undefined,
   density: 'comfortable',
   variant: 'outlined',
@@ -168,6 +196,8 @@ const slotNames = () => Object.keys(slots)
 
 const emit = defineEmits<{
   'update:modelValue': [value: Record<string, unknown>]
+  'update:objects': [value: Record<string, unknown>[]]
+  'update:path': [path: string]
   change: [path: string, value: unknown, oldValue: unknown]
 }>()
 
@@ -176,11 +206,51 @@ const uid = `m3pg-${useId() ?? Math.random().toString(36).slice(2)}`
 const query = ref('')
 const root = ref<HTMLElement>()
 
-// The latest model, so two edits in one tick (before the parent passes the first back) build on each other
-let latest = props.modelValue
-watch(() => props.modelValue, (v) => { latest = v })
+const multi = computed(() => !!props.objects)
+const EMPTY: Obj = {}
+
+// The latest model(s), so two edits in one tick (before the parent passes the first back) build on each other
+let latest: Obj = props.modelValue ?? EMPTY
+let latestObjects: Obj[] = props.objects ?? []
+watch(() => props.modelValue, (v) => { latest = v ?? EMPTY })
+watch(() => props.objects, (v) => { latestObjects = v ?? [] })
+
+/** With `objects`: what they share, and the paths where they differ */
+const merged = computed(() => {
+  const mixed = new Set<string>()
+  const objs = props.objects ?? []
+  const model = objs.length ? mergeObjects(objs.map((o) => toRaw(o)), mixed) : {}
+  return { model, mixed }
+})
+/** The model the rows show and edit */
+const model = computed<Obj>(() => (multi.value ? merged.value.model : props.modelValue ?? EMPTY))
+const isMixed = (path: string) => {
+  if (!multi.value) return false
+  // The path, a path inside it (a vector's component) or one it's inside
+  for (const m of merged.value.mixed) if (path === m || path.startsWith(`${m}.`) || m.startsWith(`${path}.`)) return true
+  return false
+}
 
 function set(path: string, value: unknown) {
+  if (multi.value) {
+    const old = getPath(mergeObjects(latestObjects.map((o) => toRaw(o))), path)
+    const wasMixed = latestObjects.some((o) => !valuesEqual(getPath(o, path), getPath(latestObjects[0], path)))
+    if (!wasMixed && valuesEqual(old, value)) return
+    // Only what the edit changed, leaf by leaf, so a mixed component of a vector or a nested object stays each one's own
+    const isPlain = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v)
+    const changes: [string, unknown][] = wasMixed && isPlain(old) && isPlain(value) ? diffPaths(old, value, path) : [[path, value]]
+    let changed = false
+    latestObjects = latestObjects.map((o) => {
+      let next = toRaw(o)
+      for (const [p, v] of changes) if (!valuesEqual(getPath(next, p), v)) next = setPath(next, p, v)
+      if (next !== toRaw(o)) changed = true
+      return next === toRaw(o) ? o : next
+    })
+    if (!changed) return
+    emit('update:objects', latestObjects)
+    emit('change', path, value, wasMixed ? undefined : old)
+    return
+  }
   const old = getPath(latest, path)
   if (valuesEqual(old, value)) return
   // On the raw object, so the copy shares the untouched branches themselves, not reactive proxies of them
@@ -201,8 +271,36 @@ const clone = <T,>(v: T): T => {
   try { return structuredClone(v) } catch { return v }
 }
 
-const fields = computed(() => props.schema ?? inferSchema(props.modelValue))
-const nodes = computed(() => buildNodes(fields.value, props.modelValue, '', props.searchable ? query.value : ''))
+const fields = computed(() => props.schema ?? inferSchema(multi.value ? sampleObjects((props.objects ?? []).map((o) => toRaw(o))) : model.value))
+const buildOpts = computed(() => ({ meta: props.meta, isMixed: multi.value ? isMixed : undefined }))
+
+// ── Drilling into a nested object or array ───────────────────────────────────────────────────────────
+const innerPath = ref(props.path ?? '')
+watch(() => props.path, (p) => { if (p !== undefined) innerPath.value = p })
+function drill(path: string) {
+  if (path === innerPath.value) return
+  innerPath.value = path
+  emit('update:path', path)
+}
+/** The nested object or array on show, if the path still leads to one */
+const drilled = computed(() => {
+  if (!props.drillable || !innerPath.value) return null
+  const hit = fieldAt(fields.value, model.value, innerPath.value, props.meta)
+  if (!hit) return null
+  const node = buildNode(hit.field, model.value, innerPath.value, '', undefined, buildOpts.value)
+  return node && (node.kind === 'object' || node.kind === 'array') ? { ...hit, node } : null
+})
+const crumbs = computed(() => [{ path: '', label: props.rootLabel ?? t.propertyRoot }, ...(drilled.value?.trail ?? [])])
+
+const nodes = computed<PropertyNode[]>(() => {
+  const q = props.searchable ? query.value : ''
+  const d = drilled.value
+  if (!d) return buildNodes(fields.value, model.value, '', q, true, buildOpts.value)
+  // An object shows its properties; an array keeps its section (it holds the add button)
+  const node = buildNode(d.field, model.value, innerPath.value, q, undefined, buildOpts.value)
+  if (!node) return []
+  return node.kind === 'object' ? node.children : [node]
+})
 
 // Open sections: what the user toggled, else open unless `collapsed` (or the field) says so
 const toggled = reactive(new Map<string, boolean>())
@@ -227,7 +325,7 @@ const isOpen = (id: string) => toggled.get(id) ?? startsOpen(id)
 
 function error(path: string, field: PropertyField): string | undefined {
   if (!field.validate) return undefined
-  const r = field.validate(getPath(props.modelValue, path), props.modelValue)
+  const r = field.validate(getPath(model.value, path), model.value)
   return typeof r === 'string' && r ? r : undefined
 }
 
@@ -247,7 +345,7 @@ const stacked = computed(() =>
   props.layout === 'stacked' || (props.layout === 'auto' && width.value > 0 && width.value < props.stackBelow))
 
 provide(PROPERTY_GRID_KEY, {
-  model: () => props.modelValue,
+  model: () => model.value,
   defaults: () => props.defaults,
   set,
   reset,
@@ -262,6 +360,9 @@ provide(PROPERTY_GRID_KEY, {
   uid,
   headingLevel: () => props.headingLevel,
   error,
+  mixed: isMixed,
+  drillable: () => props.drillable,
+  drill,
 })
 
 const labelWidthCss = computed(() => (typeof props.labelWidth === 'number' ? `${props.labelWidth}px` : props.labelWidth))
@@ -277,7 +378,7 @@ const errors = computed(() => {
       } else walk(n.kind === 'array' ? n.items : n.children)
     }
   }
-  walk(buildNodes(fields.value, props.modelValue))
+  walk(buildNodes(fields.value, model.value, '', '', true, buildOpts.value))
   return out
 })
 
@@ -288,6 +389,8 @@ defineExpose({
   errors,
   /** Sets a property by path (an immutable update, emitted like an edit) */
   set,
+  /** With `drillable`: shows the nested object or array at a path (`''` for the root) */
+  drill,
 })
 </script>
 
@@ -310,6 +413,25 @@ defineExpose({
       :placeholder="searchPlaceholder ?? t.propertySearch"
       :aria-controls="`${uid}-rows`"
     />
+    <nav
+      v-if="drillable && drilled"
+      class="m3-property-grid__breadcrumbs mb-1 flex min-w-0 flex-wrap items-center gap-0.5"
+      :aria-label="t.propertyPath"
+    >
+      <template v-for="(c, i) in crumbs" :key="c.path">
+        <MIcon v-if="i > 0" name="chevron_right" :size="16" class="shrink-0 text-on-surface-variant" />
+        <button
+          v-if="i < crumbs.length - 1"
+          v-focus-ring
+          type="button"
+          class="relative min-h-8 min-w-0 rounded-xs px-1 text-label-large text-primary outline-none hover:underline"
+          :class="TOUCH_TARGET"
+          :data-property-crumb="c.path"
+          @click="drill(c.path)"
+        ><span class="block max-w-48 truncate">{{ c.label }}</span></button>
+        <span v-else class="min-w-0 max-w-48 truncate px-1 text-label-large text-on-surface" aria-current="location" :data-property-crumb="c.path">{{ c.label }}</span>
+      </template>
+    </nav>
     <div :id="`${uid}-rows`" class="flex flex-col" :class="density === 'compact' ? 'gap-0.5' : 'gap-1'">
       <Rows v-if="nodes.length" :nodes="nodes">
         <template v-for="name in slotNames()" #[name]="scope"><slot :name="(name as `field-${string}`)" v-bind="(scope as PropertyFieldScope)" /></template>

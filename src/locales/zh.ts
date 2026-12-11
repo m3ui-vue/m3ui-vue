@@ -978,4 +978,8 @@ export const zhLocale: M3Locale = {
   propertyAddItem: '添加项',
   propertyMoveUp: '上移',
   propertyMoveDown: '下移',
+  propertyMixed: '混合',
+  propertyOpen: '打开 {name}',
+  propertyPath: '属性路径',
+  propertyRoot: '属性',
 }

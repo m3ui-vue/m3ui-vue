@@ -978,4 +978,8 @@ export const koLocale: M3Locale = {
   propertyAddItem: '항목 추가',
   propertyMoveUp: '위로 이동',
   propertyMoveDown: '아래로 이동',
+  propertyMixed: '혼합',
+  propertyOpen: '{name} 열기',
+  propertyPath: '속성 경로',
+  propertyRoot: '속성',
 }

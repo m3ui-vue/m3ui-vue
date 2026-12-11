@@ -978,4 +978,8 @@ export const esLocale: M3Locale = {
   propertyAddItem: 'Añadir elemento',
   propertyMoveUp: 'Subir',
   propertyMoveDown: 'Bajar',
+  propertyMixed: 'Mixto',
+  propertyOpen: 'Abrir {name}',
+  propertyPath: 'Ruta de la propiedad',
+  propertyRoot: 'Propiedades',
 }

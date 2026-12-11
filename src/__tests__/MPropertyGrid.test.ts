@@ -294,3 +294,158 @@ describe('MPropertyGrid expressive fields', () => {
     expect(wrapper.findComponent(MTextField).props('tonal')).toBe(false)
   })
 })
+
+describe('MPropertyGrid as an object inspector', () => {
+  function setupMany(initial: Obj[], extra: Record<string, unknown> = {}) {
+    const objects = ref<Obj[]>(initial)
+    const changes: [string, unknown, unknown][] = []
+    const wrapper = mount(() => h(MPropertyGrid, {
+      objects: objects.value,
+      'onUpdate:objects': (v: Obj[]) => (objects.value = v),
+      onChange: (k: string, v: unknown, o: unknown) => changes.push([k, v, o]),
+      ...extra,
+    }), { attachTo: document.body })
+    return { wrapper, objects, changes }
+  }
+
+  it('meta tunes inferred properties by path: an enum, units and limits, array items by *', async () => {
+    const { wrapper, model } = setup({ kind: 'b', size: 12, stops: [{ color: '#ff0000' }, { color: '#00ff00' }] }, {
+      density: 'compact',
+      meta: {
+        kind: { type: 'select', options: ['a', 'b', 'c'], label: 'Kind of thing' },
+        size: { unit: 'px', min: 4, max: 20 },
+        'stops.*.color': { label: 'Stop color' },
+      },
+    })
+    expect(row(wrapper, 'kind').find('label').text()).toBe('Kind of thing')
+    await row(wrapper, 'kind').find('select').setValue('2')
+    expect(model.value.kind).toBe('c')
+    expect(row(wrapper, 'size').text()).toContain('px')
+    await row(wrapper, 'size').find('input').setValue('99')
+    expect(model.value.size).toBe(20)
+    expect(row(wrapper, 'stops.1.color').find('label').text()).toBe('Stop color')
+  })
+
+  it('edits several objects: shared values show, differing ones read as mixed', async () => {
+    const a = { name: 'A', w: 10, visible: true, pos: { x: 1, y: 2 }, note: 'same' }
+    const b = { name: 'B', w: 10, visible: false, pos: { x: 1, y: 5 }, note: 'same' }
+    const { wrapper, objects, changes } = setupMany([a, b], { density: 'compact' })
+    const name = row(wrapper, 'name').find('input')
+    expect((name.element as HTMLInputElement).value).toBe('')
+    expect(name.attributes('placeholder')).toBe('—')
+    expect(wrapper.find(`#${name.attributes('aria-describedby')!.split(' ').pop()}`).text()).toBe('Mixed')
+    expect((row(wrapper, 'w').find('input').element as HTMLInputElement).value).toBe('10')
+    expect(row(wrapper, 'w').find('.sr-only').exists()).toBe(false)
+    // A switch has no placeholder: the row draws the dash
+    expect(row(wrapper, 'visible').find('.m3-property-grid__mixed').text()).toBe('—')
+    expect(row(wrapper, 'note').find('.m3-property-grid__mixed').exists()).toBe(false)
+    // A vector: the shared component shows, the other is mixed
+    expect((row(wrapper, 'pos').find('input[data-component="x"]').element as HTMLInputElement).value).toBe('1')
+    expect(row(wrapper, 'pos').find('input[data-component="y"]').attributes('placeholder')).toBe('—')
+
+    await name.setValue('Both')
+    expect(objects.value.map((o) => o.name)).toEqual(['Both', 'Both'])
+    expect(changes.at(-1)).toEqual(['name', 'Both', undefined])
+    expect(a.name).toBe('A') // never mutated
+    // Changing x leaves each object's own y
+    await row(wrapper, 'pos').find('input[data-component="x"]').setValue('9')
+    expect(objects.value.map((o) => o.pos)).toEqual([{ x: 9, y: 2 }, { x: 9, y: 5 }])
+    await row(wrapper, 'w').find('input').setValue('12')
+    expect(objects.value.map((o) => o.w)).toEqual([12, 12])
+    expect(changes.at(-1)).toEqual(['w', 12, 10])
+  })
+
+  it('several objects: an object unchanged by an edit keeps its identity; differing arrays are one mixed row', () => {
+    const a = { on: true, tags: ['x'] }
+    const b = { on: false, tags: ['x', 'y'] }
+    const c = { on: true, tags: ['x'] }
+    const { wrapper, objects } = setupMany([a, b, c], { density: 'compact' })
+    expect(row(wrapper, 'tags').find('output').text()).toContain('—')
+    expect(row(wrapper, 'tags.0').exists()).toBe(false)
+    const grid = wrapper.findComponent(MPropertyGrid)
+    ;(grid.vm as unknown as { set: (p: string, v: unknown) => void }).set('on', true)
+    expect(toRaw(objects.value[0])).toBe(a)
+    expect(toRaw(objects.value[2])).toBe(c)
+    expect(objects.value[1]).toEqual({ on: true, tags: ['x', 'y'] })
+  })
+
+  it('several objects in comfortable density: text fields take the mixed placeholder, the rest a dash beside them', () => {
+    const { wrapper } = setupMany([{ name: 'A', size: 1 }, { name: 'B', size: 2 }])
+    expect(row(wrapper, 'name').findComponent(MTextField).props('placeholder')).toBe('—')
+    expect(row(wrapper, 'name').find('.m3-property-grid__mixed').exists()).toBe(false)
+    expect(row(wrapper, 'size').find('.m3-property-grid__mixed').text()).toBe('—')
+  })
+
+  it('readonly inspector of several objects shows mixed values as a dash', () => {
+    const { wrapper } = setupMany([{ id: 1, kind: 'a' }, { id: 2, kind: 'a' }], { readonly: true })
+    const out = row(wrapper, 'id').find('output')
+    expect(out.text()).toBe('—')
+    expect(wrapper.find(`#${out.attributes('aria-describedby')}`).text()).toBe('Mixed')
+    expect(row(wrapper, 'kind').find('output').text()).toBe('a')
+  })
+
+  it('drillable opens a nested object or array on its own, with breadcrumbs back', async () => {
+    const path = ref('')
+    const model = ref<Obj>({ name: 'Doc', style: { fill: '#ff0000', stroke: { width: 2 } }, layers: [{ title: 'Bg' }, { title: 'Text' }] })
+    const wrapper = mount(() => h(MPropertyGrid, {
+      modelValue: model.value,
+      'onUpdate:modelValue': (v: Obj) => (model.value = v),
+      drillable: true,
+      path: path.value,
+      'onUpdate:path': (p: string) => (path.value = p),
+      density: 'compact',
+    }), { attachTo: document.body })
+    expect(wrapper.find('nav').exists()).toBe(false)
+    const open = row(wrapper, 'style').find('[data-property-action="open"]')
+    expect(open.attributes('aria-label')).toBe('Open Style')
+    await open.trigger('click')
+    expect(path.value).toBe('style')
+    expect(row(wrapper, 'name').exists()).toBe(false)
+    expect(row(wrapper, 'style.fill').exists()).toBe(true)
+    const nav = wrapper.find('nav')
+    expect(nav.attributes('aria-label')).toBe('Property path')
+    expect(nav.findAll('[data-property-crumb]').map((c) => c.text())).toEqual(['Properties', 'Style'])
+    expect(nav.find('[aria-current="location"]').text()).toBe('Style')
+
+    await row(wrapper, 'style.stroke').find('[data-property-action="open"]').trigger('click')
+    expect(path.value).toBe('style.stroke')
+    await row(wrapper, 'style.stroke.width').find('input').setValue('5')
+    expect(getPath(model.value, 'style.stroke.width')).toBe(5)
+    expect(wrapper.find('nav').findAll('[data-property-crumb]').map((c) => c.text())).toEqual(['Properties', 'Style', 'Stroke'])
+
+    await wrapper.find('nav [data-property-crumb="style"]').trigger('click')
+    expect(path.value).toBe('style')
+    await wrapper.find('nav [data-property-crumb=""]').trigger('click')
+    expect(path.value).toBe('')
+    expect(wrapper.find('nav').exists()).toBe(false)
+
+    // An array keeps its section (with add); an item of it opens too
+    path.value = 'layers.1'
+    await nextTick()
+    expect(wrapper.find('nav').findAll('[data-property-crumb]').map((c) => c.text())).toEqual(['Properties', 'Layers', '2'])
+    expect(row(wrapper, 'layers.1.title').exists()).toBe(true)
+    expect(row(wrapper, 'layers.0.title').exists()).toBe(false)
+    path.value = 'layers'
+    await nextTick()
+    expect(row(wrapper, 'layers').find('[data-property-action="add"]').exists()).toBe(true)
+    // A path that leads nowhere falls back to the root
+    path.value = 'nope.deep'
+    await nextTick()
+    expect(wrapper.find('nav').exists()).toBe(false)
+    expect(row(wrapper, 'name').exists()).toBe(true)
+  })
+
+  it('drillable follows schema keys that are dot paths, and rootLabel names the root', async () => {
+    const schema: PropertyField[] = [{ key: 'a.b', type: 'object', label: 'Deep', fields: [{ key: 'c', type: 'number' }] }]
+    const { wrapper } = setup({ a: { b: { c: 1 } } }, { schema, drillable: true, path: 'a.b', rootLabel: 'Layer' })
+    expect(wrapper.find('nav').findAll('[data-property-crumb]').map((c) => c.text())).toEqual(['Layer', 'Deep'])
+    expect(row(wrapper, 'a.b.c').exists()).toBe(true)
+  })
+
+  it('without the new props nothing changes: no breadcrumbs, no open buttons, no mixed marks', () => {
+    const { wrapper } = setup({ style: { fill: '#000000' }, on: true })
+    expect(wrapper.find('nav').exists()).toBe(false)
+    expect(wrapper.find('[data-property-action="open"]').exists()).toBe(false)
+    expect(wrapper.find('.m3-property-grid__mixed').exists()).toBe(false)
+  })
+})

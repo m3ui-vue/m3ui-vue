@@ -1191,6 +1191,14 @@ export interface M3Locale {
   propertyAddItem: string
   propertyMoveUp: string
   propertyMoveDown: string
+  /** MPropertyGrid (several objects): a value that differs across them */
+  propertyMixed: string
+  /** MPropertyGrid (drillable): the button that shows only a nested object or array. `{name}`: its label */
+  propertyOpen: string
+  /** MPropertyGrid (drillable): the breadcrumbs' name */
+  propertyPath: string
+  /** MPropertyGrid (drillable): the root's breadcrumb */
+  propertyRoot: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2159,6 +2167,10 @@ export const defaultLocale: M3Locale = {
   propertyAddItem: 'Add item',
   propertyMoveUp: 'Move up',
   propertyMoveDown: 'Move down',
+  propertyMixed: 'Mixed',
+  propertyOpen: 'Open {name}',
+  propertyPath: 'Property path',
+  propertyRoot: 'Properties',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

@@ -978,4 +978,8 @@ export const deLocale: M3Locale = {
   propertyAddItem: 'Element hinzufügen',
   propertyMoveUp: 'Nach oben',
   propertyMoveDown: 'Nach unten',
+  propertyMixed: 'Gemischt',
+  propertyOpen: '{name} öffnen',
+  propertyPath: 'Eigenschaftspfad',
+  propertyRoot: 'Eigenschaften',
 }

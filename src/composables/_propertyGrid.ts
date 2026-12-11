@@ -131,11 +131,26 @@ export type PropertyNode =
 
 const matches = (q: string, ...texts: (string | undefined)[]) => texts.some((t) => t?.toLowerCase().includes(q))
 
+/** Per-path field overrides (`meta`), and the paths whose value differs across the edited objects */
+export interface BuildOptions {
+  /** By full dot path; array indexes may be written `*` (`stops.*.color`) */
+  meta?: Record<string, Partial<PropertyField>>
+  /** A path whose value isn't the same in every edited object */
+  isMixed?: (path: string) => boolean
+}
+
+/** A field with its `meta` override for a path (exact path first, then with indexes as `*`) */
+export function withMeta(f: PropertyField, path: string, meta?: BuildOptions['meta']): PropertyField {
+  if (!meta) return f
+  const m = meta[path] ?? meta[splitPath(path).map((s) => (/^\d+$/.test(s) ? '*' : s)).join('.')]
+  return m ? { ...f, ...m, key: f.key } : f
+}
+
 /**
  * The rows for `fields` under `base` (the model's root for ''), skipping hidden fields, and, with a `query`, the
  * ones whose label or key doesn't contain it (a section whose own label matches keeps all it holds)
  */
-export function buildNodes(fields: PropertyField[], model: Obj, base = '', query = '', root = true): PropertyNode[] {
+export function buildNodes(fields: PropertyField[], model: Obj, base = '', query = '', root = true, opts: BuildOptions = {}): PropertyNode[] {
   const q = query.trim().toLowerCase()
   const out: PropertyNode[] = []
   const groups = new Map<string, Extract<PropertyNode, { kind: 'group' }>>()
@@ -143,7 +158,7 @@ export function buildNodes(fields: PropertyField[], model: Obj, base = '', query
     if (flag(f.hidden, model)) continue
     // A group whose name matches the search shows all its fields
     const groupMatch = root && !!f.group && !!q && matches(q, f.group)
-    const node = buildNode(f, model, joinPath(base, f.key), groupMatch ? '' : q)
+    const node = buildNode(f, model, joinPath(base, f.key), groupMatch ? '' : q, undefined, opts)
     if (!node) continue
     if (root && f.group) {
       let g = groups.get(f.group)
@@ -158,13 +173,17 @@ export function buildNodes(fields: PropertyField[], model: Obj, base = '', query
   return out
 }
 
-function buildNode(f: PropertyField, model: Obj, path: string, q: string, extra?: { index: number; arrayPath: string; arrayLength: number }): PropertyNode | null {
+/** The row (or section) of one field at its absolute path */
+export function buildNode(field: PropertyField, model: Obj, path: string, q: string, extra?: { index: number; arrayPath: string; arrayLength: number }, opts: BuildOptions = {}): PropertyNode | null {
+  const f = withMeta(field, path, opts.meta)
   const value = getPath(model, path)
-  const type = f.type ?? inferType(value)
+  let type = f.type ?? inferType(value)
   const label = f.label ?? humanize(f.key)
   const selfMatch = !q || matches(q, label, f.key, path)
+  // An array that differs across the edited objects can't be shown item by item: one mixed row
+  if (type === 'array' && opts.isMixed?.(path)) type = 'readonly'
   if (type === 'object') {
-    const children = buildNodes(f.fields ?? inferSchema(value), model, path, selfMatch ? '' : q, false)
+    const children = buildNodes(f.fields ?? inferSchema(value), model, path, selfMatch ? '' : q, false, opts)
     if (!selfMatch && !children.length) return null
     return { kind: 'object', id: `object:${path}`, path, field: f, label, children, ...extra }
   }
@@ -177,7 +196,7 @@ function buildNode(f: PropertyField, model: Obj, path: string, q: string, extra?
       const itemField: PropertyField = f.fields || (isObject(item) && !vectorKeys(item) && !f.item?.type)
         ? { key: String(i), label: `${i + 1}`, type: 'object', fields: f.fields }
         : { ...(f.item ?? {}), key: String(i), label: `${i + 1}` }
-      const node = buildNode(itemField, model, itemPath, selfMatch ? '' : q, pos)
+      const node = buildNode(itemField, model, itemPath, selfMatch ? '' : q, pos, opts)
       if (node) items.push(node)
     })
     if (!selfMatch && !items.length) return null
@@ -185,6 +204,89 @@ function buildNode(f: PropertyField, model: Obj, path: string, q: string, extra?
   }
   if (!selfMatch) return null
   return { kind: 'field', id: `field:${path}`, path, field: f, type, label, ...extra }
+}
+
+/** The field at a dot path of the schema (or inferred from the model), with the labels of each step down to it */
+export function fieldAt(fields: PropertyField[], model: Obj, path: string, meta?: BuildOptions['meta']): { field: PropertyField; trail: { path: string; label: string }[] } | null {
+  const segs = splitPath(path)
+  let list: PropertyField[] = fields
+  let field: PropertyField | null = null
+  let cur = ''
+  const trail: { path: string; label: string }[] = []
+  let i = 0
+  while (i < segs.length) {
+    const value = field ? getPath(model, cur) : model
+    const type = field ? (field.type ?? inferType(value)) : 'object'
+    if (type === 'array') {
+      const idx = segs[i]!
+      if (!/^\d+$/.test(idx) || !Array.isArray(value) || Number(idx) >= value.length) return null
+      const item = value[Number(idx)]
+      field = field!.fields || (isObject(item) && !vectorKeys(item) && !field!.item?.type)
+        ? { key: idx, label: `${Number(idx) + 1}`, type: 'object', fields: field!.fields }
+        : { ...(field!.item ?? {}), key: idx, label: `${Number(idx) + 1}` }
+      i++
+    } else if (type === 'object') {
+      if (field) list = field.fields ?? inferSchema(value)
+      // A schema key can itself be a dot path (`style.fill`): the longest one that matches
+      let hit: PropertyField | undefined
+      let n = 0
+      for (let k = segs.length - i; k > 0 && !hit; k--) {
+        const key = segs.slice(i, i + k).join('.')
+        hit = list.find((x) => x.key === key)
+        if (hit) n = k
+      }
+      if (!hit) return null
+      field = hit
+      i += n
+    } else return null
+    cur = segs.slice(0, i).join('.')
+    field = withMeta(field, cur, meta)
+    trail.push({ path: cur, label: field.label ?? humanize(field.key) })
+  }
+  return field ? { field, trail } : null
+}
+
+/**
+ * The model several objects share: a value that's the same in all of them, nested plain objects merged key by key,
+ * and `undefined` where they differ (those paths go in `mixed`)
+ */
+export function mergeObjects(objects: Obj[], mixed: Set<string> = new Set(), base = ''): Obj {
+  const out: Obj = {}
+  const keys: string[] = []
+  for (const o of objects) for (const k of Object.keys(o)) if (!keys.includes(k)) keys.push(k)
+  for (const k of keys) {
+    const path = joinPath(base, k)
+    const values = objects.map((o) => o[k])
+    if (values.every((v) => valuesEqual(v, values[0]))) out[k] = values[0]
+    else if (values.every((v) => isObject(v))) out[k] = mergeObjects(values as Obj[], mixed, path)
+    else {
+      out[k] = undefined
+      mixed.add(path)
+    }
+  }
+  return out
+}
+
+/** One object shaped like all of them, to infer a schema from: per key, the first value set (plain objects merged) */
+export function sampleObjects(objects: Obj[]): Obj {
+  const out: Obj = {}
+  const keys: string[] = []
+  for (const o of objects) for (const k of Object.keys(o)) if (!keys.includes(k)) keys.push(k)
+  for (const k of keys) {
+    const set = objects.map((o) => o[k]).filter((v) => v !== undefined && v !== null)
+    out[k] = set.length > 1 && set.every((v) => isObject(v)) ? sampleObjects(set as Obj[]) : set[0] ?? objects.find((o) => k in o)![k]
+  }
+  return out
+}
+
+/** The leaf changes from `before` to `after` as [path, value] pairs: plain objects are compared key by key */
+export function diffPaths(before: unknown, after: unknown, base = ''): [string, unknown][] {
+  if (isObject(before) && isObject(after)) {
+    const out: [string, unknown][] = []
+    for (const k of Object.keys(after)) out.push(...diffPaths(before[k], after[k], joinPath(base, k)))
+    return out
+  }
+  return valuesEqual(before, after) ? [] : [[base, after]]
 }
 
 /** What a new row of an array field starts as */
@@ -213,6 +315,13 @@ function structuredCloneSafe<T>(v: T): T {
   try { return structuredClone(v) } catch { return v }
 }
 
+/** How a value that differs across the edited objects reads */
+export const MIXED = '—'
+
+/** Whether a type's editor shows the mixed state as its placeholder (else the row draws a dash beside it) */
+export const mixedInPlaceholder = (type: PropertyType, compact: boolean) =>
+  ['text', 'readonly', 'custom'].includes(type) || (compact && ['number', 'select', 'vector', 'color', 'date'].includes(type))
+
 /** A value as the readonly inspector shows it */
 export function formatValue(v: unknown): string {
   if (v === null) return 'null'
@@ -239,6 +348,11 @@ export interface PropertyGridContext {
   searching: () => boolean
   uid: string
   headingLevel: () => number
+  /** The value differs across the edited objects */
+  mixed: (path: string) => boolean
+  /** Nested sections get a button that shows only them (with breadcrumbs back) */
+  drillable: () => boolean
+  drill: (path: string) => void
   /** The validation message of a path, if its `validate` fails */
   error: (path: string, field: PropertyField) => string | undefined
 }

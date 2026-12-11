@@ -3,7 +3,8 @@
  * Internal (MPropertyGrid): the built-in editor of one property. Comfortable density uses the lib's fields through
  * the shared field registry (the same inputs MFormRenderer renders); compact density draws design-tool sized boxes
  * (32px, a native control inside) for text, numbers, vectors, selects, dates and colors, and keeps the lib's
- * switch, slider and segmented button. With `readonly` it shows the value as text.
+ * switch, slider and segmented button. With `readonly` it shows the value as text. With `mixed` (several objects
+ * whose value differs) the fields show a `—` placeholder (the row draws one beside the rest) and screen readers hear "Mixed".
  */
 import { computed, inject } from 'vue'
 import MSwitch from './MSwitch.vue'
@@ -12,7 +13,8 @@ import MSegmentedButton from './MSegmentedButton.vue'
 import MNumberField from './MNumberField.vue'
 import MIcon from './MIcon.vue'
 import { fieldControl, toNumber } from '../composables/_fieldRegistry'
-import { PROPERTY_GRID_KEY, formatValue, propertyOptions } from '../composables/_propertyGrid'
+import { MIXED, PROPERTY_GRID_KEY, formatValue, propertyOptions } from '../composables/_propertyGrid'
+import { useLocale } from '../composables/useLocale'
 import type { PropertyField, PropertyType } from './MPropertyGrid.vue'
 
 const props = defineProps<{
@@ -27,11 +29,17 @@ const props = defineProps<{
   inputId: string
   labelId: string
   describedBy?: string
+  /** The value differs across the edited objects */
+  mixed?: boolean
 }>()
 
 const emit = defineEmits<{ update: [value: unknown] }>()
 
 const compact = computed(() => props.density === 'compact')
+const t = useLocale()
+const mixedId = computed(() => `${props.inputId}-mixed`)
+const described = computed(() => [props.describedBy, props.mixed ? mixedId.value : ''].filter(Boolean).join(' ') || undefined)
+const placeholder = computed(() => (props.mixed ? MIXED : props.field.placeholder))
 const grid = inject(PROPERTY_GRID_KEY, null)
 const variant = computed(() => grid?.variant() ?? 'outlined')
 const tonal = computed(() => grid?.tonal() ?? false)
@@ -122,6 +130,7 @@ const control = computed(() => {
     extra.error = props.invalid
   }
   if (kind === 'number') extra.label = ''
+  if (props.mixed && kind === 'text') extra.placeholder = MIXED
   if (kind === 'select') extra.clearable = false
   if (kind === 'date') extra.clearable = false
   return { is: c.is, props: { ...c.props, ...extra } }
@@ -136,7 +145,7 @@ const readonlyClass = computed(() => {
   if (typeof v === 'boolean') return 'font-mono text-tertiary'
   return 'text-on-surface'
 })
-const shown = computed(() => (props.field.format ? props.field.format(props.value) : formatValue(props.value)))
+const shown = computed(() => (props.mixed ? MIXED : props.field.format ? props.field.format(props.value) : formatValue(props.value)))
 const isColor = computed(() => typeof props.value === 'string' && HEX.test(props.value))
 
 const box = computed(() => [
@@ -155,7 +164,7 @@ const inputClass = 'min-w-0 flex-1 bg-transparent text-body-small text-on-surfac
     v-if="readonly"
     :id="inputId"
     :aria-labelledby="labelId"
-    :aria-describedby="describedBy"
+    :aria-describedby="described"
     class="m3-property-grid__value flex min-w-0 items-center gap-2 break-all"
     :class="[compact ? 'min-h-8 text-body-small' : 'min-h-10 text-body-medium', readonlyClass]"
   >
@@ -173,7 +182,7 @@ const inputClass = 'min-w-0 flex-1 bg-transparent text-body-small text-on-surfac
     :model-value="!!value"
     :disabled="disabled"
     :aria-labelledby="labelId"
-    :aria-describedby="describedBy"
+    :aria-describedby="described"
     @update:model-value="emit('update', $event)"
   />
   <div v-else-if="type === 'slider'" role="group" :aria-labelledby="labelId" class="flex min-w-0 items-center gap-2">
@@ -200,14 +209,14 @@ const inputClass = 'min-w-0 flex-1 bg-transparent text-body-small text-on-surfac
         :step="field.step ?? 1"
         :disabled="disabled"
         :aria-labelledby="labelId"
-        :aria-describedby="describedBy"
+        :aria-describedby="described"
         @input="onNumberInput"
         @change="onNumberChange"
       >
       <span v-if="field.unit" class="shrink-0 text-on-surface-variant">{{ field.unit }}</span>
     </span>
   </div>
-  <div v-else-if="type === 'segmented'" role="group" :aria-labelledby="labelId" :aria-describedby="describedBy" class="min-w-0">
+  <div v-else-if="type === 'segmented'" role="group" :aria-labelledby="labelId" :aria-describedby="described" class="min-w-0">
     <MSegmentedButton
       :model-value="value as string | number"
       :options="options.map((o) => ({ value: o.value as string | number, label: o.label, icon: o.icon, disabled: disabled || o.disabled }))"
@@ -217,7 +226,7 @@ const inputClass = 'min-w-0 flex-1 bg-transparent text-body-small text-on-surfac
   </div>
 
   <!-- Vector: a number per component -->
-  <div v-else-if="type === 'vector'" role="group" :aria-labelledby="labelId" :aria-describedby="describedBy" class="flex min-w-0 gap-2">
+  <div v-else-if="type === 'vector'" role="group" :aria-labelledby="labelId" :aria-describedby="described" class="flex min-w-0 gap-2">
     <template v-if="compact">
       <span v-for="(c, i) in components" :key="c" :class="box" class="flex-1">
         <span :id="componentId(i) + '-l'" class="shrink-0 text-label-small uppercase text-on-surface-variant" aria-hidden="false">{{ c }}</span>
@@ -233,6 +242,7 @@ const inputClass = 'min-w-0 flex-1 bg-transparent text-body-small text-on-surfac
           :disabled="disabled"
           :aria-labelledby="`${labelId} ${componentId(i)}-l`"
           :data-component="c"
+          :placeholder="mixed && component(i) === null ? MIXED : undefined"
           @input="(e) => { const n = parseNumber((e.target as HTMLInputElement).value); if (n !== undefined) setComponent(i, n) }"
           @change="onNumberChange"
         >
@@ -273,10 +283,10 @@ const inputClass = 'min-w-0 flex-1 bg-transparent text-body-small text-on-surfac
         :min="min"
         :max="max"
         :step="field.step ?? 1"
-        :placeholder="field.placeholder"
+        :placeholder="placeholder"
         :disabled="disabled"
         :aria-invalid="invalid || undefined"
-        :aria-describedby="describedBy"
+        :aria-describedby="described"
         @input="onNumberInput"
         @change="onNumberChange"
       >
@@ -290,10 +300,10 @@ const inputClass = 'min-w-0 flex-1 bg-transparent text-body-small text-on-surfac
         :value="selectedIndex"
         :disabled="disabled"
         :aria-invalid="invalid || undefined"
-        :aria-describedby="describedBy"
+        :aria-describedby="described"
         @change="onSelect"
       >
-        <option v-if="selectedIndex === '-1'" value="-1" disabled>{{ field.placeholder ?? '' }}</option>
+        <option v-if="selectedIndex === '-1'" value="-1" disabled>{{ placeholder ?? '' }}</option>
         <option v-for="(o, i) in options" :key="i" :value="String(i)" :disabled="o.disabled">{{ o.label }}</option>
       </select>
       <MIcon name="arrow_drop_down" :size="18" class="pointer-events-none absolute end-1 text-on-surface-variant" />
@@ -308,7 +318,7 @@ const inputClass = 'min-w-0 flex-1 bg-transparent text-body-small text-on-surfac
         :max="typeof field.max === 'string' ? field.max : undefined"
         :disabled="disabled"
         :aria-invalid="invalid || undefined"
-        :aria-describedby="describedBy"
+        :aria-describedby="described"
         @change="emit('update', ($event.target as HTMLInputElement).value || null)"
       >
     </span>
@@ -329,11 +339,12 @@ const inputClass = 'min-w-0 flex-1 bg-transparent text-body-small text-on-surfac
         class="font-mono uppercase"
         type="text"
         spellcheck="false"
+        :placeholder="mixed ? MIXED : undefined"
         :value="value ?? ''"
         :disabled="disabled"
         :aria-labelledby="labelId"
         :aria-invalid="invalid || undefined"
-        :aria-describedby="describedBy"
+        :aria-describedby="described"
         @change="onHex"
         @keydown.enter="onHex"
       >
@@ -344,10 +355,10 @@ const inputClass = 'min-w-0 flex-1 bg-transparent text-body-small text-on-surfac
         :class="inputClass"
         type="text"
         :value="value ?? ''"
-        :placeholder="field.placeholder"
+        :placeholder="placeholder"
         :disabled="disabled"
         :aria-invalid="invalid || undefined"
-        :aria-describedby="describedBy"
+        :aria-describedby="described"
         @input="emit('update', ($event.target as HTMLInputElement).value)"
       >
       <span v-if="field.unit" class="shrink-0 text-on-surface-variant">{{ field.unit }}</span>
@@ -363,11 +374,14 @@ const inputClass = 'min-w-0 flex-1 bg-transparent text-body-small text-on-surfac
       class="w-full"
       :model-value="type === 'text' ? (value ?? '') : value"
       :aria-labelledby="labelId"
-      :aria-describedby="describedBy"
+      :aria-describedby="described"
       @update:model-value="emit('update', $event)"
     />
   </div>
   <output v-else :id="inputId" :aria-labelledby="labelId" class="text-body-medium text-on-surface">{{ shown }}</output>
+
+  <!-- Mixed: what screen readers hear (the row draws a dash beside controls that have no placeholder) -->
+  <span v-if="mixed" :id="mixedId" class="sr-only">{{ t.propertyMixed }}</span>
 </template>
 
 <style>

@@ -58,7 +58,7 @@ describe('MScaffold snackbar (Snackbar.kt / SnackbarHost.kt)', () => {
     const s = wrapper.vm as unknown as Scaffold
     s.showSnackbar('Saved')
     await nextTick()
-    const el = wrapper.find('.m3-scaffold-snackbar').element as HTMLElement
+    const el = wrapper.find('.m3-snackbar-host-item').element as HTMLElement
     const frames = el.getAnimations().map((a) => (a.effect as KeyframeEffect).getKeyframes())
     expect(frames.some((k) => k[0]!.transform === 'scale(0.8)' && k.at(-1)!.transform === 'scale(1)')).toBe(true)
     expect(frames.some((k) => Number(k[0]!.opacity) === 0 && Number(k.at(-1)!.opacity) === 1)).toBe(true)
@@ -98,7 +98,7 @@ describe('MScaffold snackbar (Snackbar.kt / SnackbarHost.kt)', () => {
     let result = ''
     ;(wrapper.vm as unknown as Scaffold).showSnackbar('Saved').then((r) => (result = r))
     await nextTick()
-    const el = wrapper.find('.m3-scaffold-snackbar')
+    const el = wrapper.find('.m3-snackbar-host-item')
     vi.advanceTimersByTime(3000)
     await el.trigger('mouseenter')
     vi.advanceTimersByTime(10000)

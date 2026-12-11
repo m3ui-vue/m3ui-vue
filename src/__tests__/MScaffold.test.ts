@@ -19,7 +19,7 @@ function mockHeights() {
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
     if (this.querySelector(':scope > nav')) return 80
     if (this.querySelector(':scope > .fab')) return 56
-    if (this.classList.contains('m3-scaffold-snackbar')) return 48
+    if (this.classList.contains('m3-snackbar-host-item')) return 48
     return 0
   })
 }
@@ -42,7 +42,7 @@ async function setup(props: Record<string, unknown> = {}, opts: { bar?: boolean;
   await nextTick()
   await nextTick()
   // The host is the snackbar's parent (found that way so the test also runs against older markup)
-  const host = wrapper.find('.m3-scaffold-snackbar').element.parentElement as HTMLElement
+  const host = wrapper.find('.m3-snackbar-host-item').element.parentElement as HTMLElement
   const fab = wrapper.find('.fab').exists() ? wrapper.find('.fab').element.parentElement as HTMLElement : null
   return { host, fab }
 }

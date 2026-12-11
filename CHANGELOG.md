@@ -5,6 +5,27 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.0.1] - Unreleased
+
+### Added
+- MTable and MDataTable `mobileLayout`, for tables narrower than `mobileBreakpoint` (600px of their own width, the M3 compact class): `'priority'` keeps the columns ranked by the new column `priority` (`mobileColumns` of them, 2 by default) and a tap opens each row in place with the rest of its fields as label / value pairs and its actions (MDataTable: on `v-model:expanded`, with `#row-expand`); `'list'` turns the rows into an M3 list (the top three columns as headline, supporting and trailing text) whose tap shows every field in a bottom sheet. A row-click listener keeps the tap for itself. Default `'table'`, as before. Not an M3 pattern: a plus built from M3 lists and sheets
+- MSideSheet `modal` false: the standard side sheet (MDC's), part of the layout instead of over it, on `surface` without a scrim, its width opening and closing on a DefaultSpatial spring; and `closable`
+- MScrollField `maxFlingItems` and `snapSpring` (Compose's `ScrollFieldDefaults.flingBehavior`): a fling travels up to that many items on Android's spline decay, then snaps
+- MZoomable: a zoom / pan container (Ctrl or ⌘ + wheel and trackpad pinch at the cursor, two-finger pinch, drag and fling, double tap, keyboard, `bounds`, `fitContent`, built-in or custom controls, `v-model:viewport` / `v-model:zoom`, programmatic `zoomTo` / `panTo` / `fit` animated on DefaultSpatial). Not an M3 component
+- MSelectionBox: rubber-band selection over any items (`data-selection-key`): `intersect` or `contain`, Shift adds, Ctrl / ⌘ toggles, click and Shift-click ranges, auto-scroll near the edges, Escape restores, long press to start on touch, Ctrl / ⌘ + A. Not an M3 component
+- MResizable: a box resized from any of its 8 edges and corners (logical start / end), with min / max, `aspectRatio` (or Shift held), `step`, keyboard resizing on a focused handle and the window-splitter pattern for assistive technology. Not an M3 component
+- MTreeSelect: a select of the select family over a tree (every field variant, docked or modal, validation, MForm): single or `multiple` with tri-state checkboxes and `checkStrategy`, `searchable` keeping the ancestors of matches, lazy `loadChildren`, the tree keyboard pattern, branches unfolding as MExpansionPanel's body. Not an M3 component
+- MGauge: a meter for dashboards on the progress indicators' tokens: `arc`, `semicircle`, `full`, `linear` (a thermometer with `orientation="vertical"` and `bulb`) and `signal` bars; colored `ranges`, a needle, ticks, wavy, Intl formatting, the value springing to each reading, `role="meter"`. Not an M3 component
+
+### Changed
+- **MSideSheet's close button is a standard 40dp MIconButton with a 24dp icon**
+- Time input fields (MTimePickerModal / MTimePicker / MTimePickerInline input mode): typing over a full hour or minute replaces it with the new digit, and the hour moves on to the minute once it can't take another digit (Compose's `TimeInputTransformation`)
+
+### Fixed
+- MScaffold `safeArea` padded the content by every inset, also those its top or bottom bar already cover (Compose's `contentWindowInsets`); the centered FAB now stays centered between unequal side insets
+
+---
+
 ## [2.0.0] - 2026-12-11
 
 ### Added

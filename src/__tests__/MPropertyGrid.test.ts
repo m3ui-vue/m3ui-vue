@@ -269,6 +269,29 @@ describe('MPropertyGrid', () => {
   })
 })
 
+describe('MPropertyGrid slider units', () => {
+  it('a comfortable slider with a unit shows its value with the unit beside the track', async () => {
+    const { wrapper, model } = setup({ angle: 90, opacity: 5 }, { schema: [
+      { key: 'angle', type: 'slider', min: 0, max: 345, step: 15, unit: '°' },
+      { key: 'opacity', type: 'slider', min: 0, max: 10, unit: 'px' },
+    ] })
+    expect(row(wrapper, 'angle').find('.m3-property-grid__slider-value').text()).toBe('90°')
+    expect(row(wrapper, 'opacity').find('.m3-property-grid__slider-value').text()).toBe('5 px')
+    // The slider's own readout (no unit) is off, so the value shows once
+    expect(row(wrapper, 'angle').findComponent(MSlider).props('showValue')).toBe(false)
+    row(wrapper, 'angle').findComponent(MSlider).vm.$emit('update:modelValue', 180)
+    await nextTick()
+    expect(model.value.angle).toBe(180)
+    expect(row(wrapper, 'angle').find('.m3-property-grid__slider-value').text()).toBe('180°')
+  })
+
+  it('without a unit the slider keeps its own readout', () => {
+    const { wrapper } = setup({ v: 3 }, { schema: [{ key: 'v', type: 'slider' }] })
+    expect(row(wrapper, 'v').findComponent(MSlider).props('showValue')).toBe(true)
+    expect(row(wrapper, 'v').find('.m3-property-grid__slider-value').exists()).toBe(false)
+  })
+})
+
 describe('MPropertyGrid expressive fields', () => {
   it('passes variant and tonal to its fields (vector ones too); compact boxes take 12dp corners', () => {
     const schema: PropertyField[] = [

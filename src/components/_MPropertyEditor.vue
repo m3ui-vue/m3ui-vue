@@ -66,6 +66,9 @@ function onNumberChange(e: Event) {
   else input.value = String(n)
 }
 
+/** A slider's value with its unit: `90°`, `50%`, `12 px` */
+const withUnit = (v: unknown) => `${typeof v === 'number' ? v : (min.value ?? 0)}${/^[°%]/.test(props.field.unit ?? '') ? '' : ' '}${props.field.unit}`
+
 // ── Vectors: an object ({ x, y }) or an array ([x, y]) ───────────────────────────────────────────────
 const components = computed<string[]>(() => {
   if (props.field.components?.length) return props.field.components
@@ -194,9 +197,11 @@ const inputClass = 'min-w-0 flex-1 bg-transparent text-body-small text-on-surfac
       :step="field.step ?? 1"
       :disabled="disabled"
       :aria-labelledby="labelId"
-      :show-value="!compact"
+      :show-value="!compact && !field.unit"
       @update:model-value="emit('update', $event)"
     />
+    <!-- Comfortable with a unit: the value and its unit beside the track (the slider's own readout has no unit) -->
+    <span v-if="!compact && field.unit" class="m3-property-grid__slider-value shrink-0 tabular-nums text-label-large text-on-surface-variant">{{ withUnit(value) }}</span>
     <span v-if="compact" :class="box" class="w-16 shrink-0">
       <input
         :id="inputId"

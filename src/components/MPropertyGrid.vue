@@ -34,7 +34,7 @@ export interface PropertyField {
   min?: number | string
   max?: number | string
   step?: number
-  /** number, slider, vector, text: a unit shown after the value (`px`, `%`, `°`) */
+  /** number, slider, vector, text: a unit shown after the value (`px`, `%`, `°`); a comfortable slider shows its value with it beside the track */
   unit?: string
   placeholder?: string
   /** Can't be edited (true, or a function of the model) */

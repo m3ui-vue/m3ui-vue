@@ -155,3 +155,27 @@ describe('MFormBuilder', () => {
     expect(wrapper.find('pre').text()).toContain('"name": "city"')
   })
 })
+
+describe('MFormRenderer expressive fields', () => {
+  it('variant and tonal reach the text-like fields, tonal the picker triggers', async () => {
+    const { default: MTextField } = await import('../components/MTextField.vue')
+    const { default: MSelect } = await import('../components/MSelect.vue')
+    const { default: MDatePicker } = await import('../components/MDatePicker.vue')
+    const schema: FormSchema = { fields: [
+      { name: 'name', type: 'text', label: 'Name' },
+      { name: 'kind', type: 'select', label: 'Kind', options: ['a', 'b'] },
+      { name: 'day', type: 'date', label: 'Day' },
+    ] }
+    const w = mount(MFormRenderer, { props: { schema, variant: 'outlined', tonal: true }, attachTo: document.body })
+    expect(w.findComponent(MTextField).props('variant')).toBe('outlined')
+    expect(w.findComponent(MTextField).props('tonal')).toBe(true)
+    expect(w.findComponent(MSelect).props('tonal')).toBe(true)
+    expect(w.findComponent(MDatePicker).props('tonal')).toBe(true)
+    w.unmount()
+    // Left out: each field's own default
+    const d = mount(MFormRenderer, { props: { schema }, attachTo: document.body })
+    expect(d.findComponent(MTextField).props('tonal')).toBe(false)
+    expect(d.findComponent(MTextField).props('variant')).toBe('filled')
+    d.unmount()
+  })
+})

@@ -5,14 +5,14 @@
  * (32px, a native control inside) for text, numbers, vectors, selects, dates and colors, and keeps the lib's
  * switch, slider and segmented button. With `readonly` it shows the value as text.
  */
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import MSwitch from './MSwitch.vue'
 import MSlider from './MSlider.vue'
 import MSegmentedButton from './MSegmentedButton.vue'
 import MNumberField from './MNumberField.vue'
 import MIcon from './MIcon.vue'
 import { fieldControl, toNumber } from '../composables/_fieldRegistry'
-import { formatValue, propertyOptions } from '../composables/_propertyGrid'
+import { PROPERTY_GRID_KEY, formatValue, propertyOptions } from '../composables/_propertyGrid'
 import type { PropertyField, PropertyType } from './MPropertyGrid.vue'
 
 const props = defineProps<{
@@ -32,6 +32,9 @@ const props = defineProps<{
 const emit = defineEmits<{ update: [value: unknown] }>()
 
 const compact = computed(() => props.density === 'compact')
+const grid = inject(PROPERTY_GRID_KEY, null)
+const variant = computed(() => grid?.variant() ?? 'outlined')
+const tonal = computed(() => grid?.tonal() ?? false)
 const options = computed(() => propertyOptions(props.field.options))
 const min = computed(() => toNumber(props.field.min))
 const max = computed(() => toNumber(props.field.max))
@@ -111,10 +114,10 @@ const control = computed(() => {
   const kind = REGISTRY[props.type]
   if (!kind) return null
   const f = props.field
-  const c = fieldControl({ type: kind, disabled: props.disabled, placeholder: f.placeholder, options: propertyOptions(f.options), min: f.min, max: f.max, step: f.step })
+  const c = fieldControl({ type: kind, disabled: props.disabled, placeholder: f.placeholder, options: propertyOptions(f.options), min: f.min, max: f.max, step: f.step, variant: variant.value, tonal: tonal.value })
   const extra: Record<string, unknown> = { label: undefined }
   if (kind === 'text' || kind === 'number' || kind === 'select') {
-    extra.variant = 'outlined'
+    extra.variant = variant.value
     extra.suffix = f.unit
     extra.error = props.invalid
   }
@@ -137,7 +140,8 @@ const shown = computed(() => (props.field.format ? props.field.format(props.valu
 const isColor = computed(() => typeof props.value === 'string' && HEX.test(props.value))
 
 const box = computed(() => [
-  'm3-property-grid__box flex h-8 min-w-0 items-center gap-1 rounded-xs bg-surface-container-highest px-2 text-body-small text-on-surface',
+  'm3-property-grid__box flex h-8 min-w-0 items-center gap-1 bg-surface-container-highest px-2 text-body-small text-on-surface',
+  tonal.value ? 'rounded-md' : 'rounded-xs',
   'outline-offset-0 focus-within:outline-2 focus-within:outline-primary',
   props.invalid ? 'outline-2 outline-error' : '',
   props.disabled ? 'opacity-38 pointer-events-none' : '',
@@ -235,13 +239,16 @@ const inputClass = 'min-w-0 flex-1 bg-transparent text-body-small text-on-surfac
       </span>
     </template>
     <template v-else>
+      <!-- No +/- buttons: two or three of them share one editor column, the value needs the room -->
       <MNumberField
         v-for="(c, i) in components"
         :id="i === 0 ? inputId : componentId(i)"
         :key="c"
         class="min-w-0 flex-1"
-        variant="outlined"
+        :variant="variant"
+        :tonal="tonal"
         :label="c.toUpperCase()"
+        :stepper="false"
         :model-value="component(i)"
         :min="min"
         :max="max"

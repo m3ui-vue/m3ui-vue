@@ -232,6 +232,8 @@ export interface PropertyGridContext {
   isOpen: (id: string) => boolean
   toggle: (id: string) => void
   density: () => 'comfortable' | 'compact'
+  variant: () => 'filled' | 'outlined'
+  tonal: () => boolean
   readonly: () => boolean
   stacked: Ref<boolean>
   searching: () => boolean

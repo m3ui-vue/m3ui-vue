@@ -47,6 +47,10 @@ export interface RegistryField {
   step?: number
   rows?: number
   icon?: string
+  /** The text-like fields' variant (left out: each field's default) */
+  variant?: 'filled' | 'outlined'
+  /** M3 Expressive's tonal fields (Compose's roundedShape + tonalColors()); the picker triggers take only this */
+  tonal?: boolean
 }
 
 /** A field's options as `{ label, value }` (a plain string is its own label and value) */
@@ -67,7 +71,9 @@ export function fieldControl(f: RegistryField): { is: Component; props: Record<s
     rules: f.rules ?? [],
     hint: f.hint,
   }
-  const text = { ...common, placeholder: f.placeholder, leadingIcon: f.icon }
+  const text = { ...common, placeholder: f.placeholder, leadingIcon: f.icon, variant: f.variant, tonal: f.tonal }
+  // The picker triggers are outlined only: they take tonal, not a variant
+  const picker = { ...common, placeholder: f.placeholder, tonal: f.tonal }
   switch (f.type) {
     case 'textarea': return { is: MTextField, props: { ...text, multiline: true, rows: f.rows ?? 3, autoGrow: true } }
     case 'number': return { is: MNumberField, props: { ...text, min: toNumber(f.min), max: toNumber(f.max), step: f.step } }
@@ -76,11 +82,11 @@ export function fieldControl(f: RegistryField): { is: Component; props: Record<s
     case 'radio': return { is: MRadioGroup, props: { ...common, hint: undefined, options: normalizeOptions(f.options) } }
     case 'checkbox': return { is: MCheckbox, props: { ...common, hint: undefined } }
     case 'switch': return { is: MSwitch, props: { ...common, hint: undefined } }
-    case 'date': return { is: MDatePicker, props: { ...text, leadingIcon: undefined, min: toStr(f.min), max: toStr(f.max) } }
-    case 'time': return { is: MTimePicker, props: { ...text, leadingIcon: undefined } }
+    case 'date': return { is: MDatePicker, props: { ...picker, min: toStr(f.min), max: toStr(f.max) } }
+    case 'time': return { is: MTimePicker, props: { ...picker } }
     case 'slider': return { is: MSlider, props: { ...common, hint: undefined, min: toNumber(f.min) ?? 0, max: toNumber(f.max) ?? 100, step: f.step ?? 1, showValue: true } }
     case 'rating': return { is: MRating, props: { ...common, label: undefined, hint: undefined, max: toNumber(f.max) ?? 5 } }
-    case 'color': return { is: MColorPicker, props: { ...text, leadingIcon: undefined, placeholder: undefined } }
+    case 'color': return { is: MColorPicker, props: { ...picker, placeholder: undefined } }
     case 'segmented': return { is: MSegmentedButton, props: { ...common, label: undefined, hint: undefined, options: normalizeOptions(f.options) } }
     case 'phone': return { is: MPhoneInput, props: { ...text, leadingIcon: undefined } }
     default: return { is: MTextField, props: { ...text, type: f.type === 'text' ? undefined : f.type } }

@@ -154,6 +154,10 @@ const props = withDefaults(
     actions?: boolean
     /** The submit button shows a spinner and can't be pressed */
     loading?: boolean
+    /** The text-like fields' variant (left out: each field's own default, filled) */
+    variant?: 'filled' | 'outlined'
+    /** M3 Expressive's tonal fields on every field that has them (the picker triggers included) */
+    tonal?: boolean
   }>(),
   { modelValue: undefined, actions: true },
 )
@@ -213,7 +217,7 @@ function rulesFor(f: FormFieldSchema): ValidationRule[] {
 
 /** The component and props for each kind of field (the registry MPropertyGrid shares) */
 function control(f: FormFieldSchema): { is: unknown; props: Record<string, unknown> } {
-  return fieldControl({ ...f, rules: rulesFor(f) })
+  return fieldControl({ ...f, rules: rulesFor(f), variant: props.variant, tonal: props.tonal })
 }
 
 function onSubmit() {

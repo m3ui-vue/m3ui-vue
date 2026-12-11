@@ -112,6 +112,13 @@ const props = withDefaults(defineProps<{
   defaults?: Record<string, unknown>
   /** `comfortable`: the lib's full fields. `compact`: 32px design-tool boxes and smaller rows (for tool panels) */
   density?: 'comfortable' | 'compact'
+  /** Comfortable density's fields: their variant (default outlined) */
+  variant?: 'filled' | 'outlined'
+  /**
+   * M3 Expressive's tonal fields (Compose's roundedShape + tonalColors()) in comfortable density; in compact density
+   * the boxes take the same 12dp corners
+   */
+  tonal?: boolean
   /** The label column's width (any CSS length, or px as a number) */
   labelWidth?: string | number
   /** `auto` stacks labels over editors when the grid is narrower than `stackBelow`; `columns` and `stacked` fix it */
@@ -132,6 +139,8 @@ const props = withDefaults(defineProps<{
   schema: undefined,
   defaults: undefined,
   density: 'comfortable',
+  variant: 'outlined',
+  tonal: false,
   labelWidth: '40%',
   layout: 'auto',
   stackBelow: 240,
@@ -245,6 +254,8 @@ provide(PROPERTY_GRID_KEY, {
   isOpen,
   toggle: (id: string) => toggled.set(id, !isOpen(id)),
   density: () => props.density,
+  variant: () => props.variant,
+  tonal: () => props.tonal,
   readonly: () => props.readonly,
   stacked,
   searching: () => props.searchable && query.value.trim() !== '',

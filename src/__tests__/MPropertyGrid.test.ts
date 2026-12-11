@@ -268,3 +268,29 @@ describe('MPropertyGrid', () => {
     expect(nodes.map((n) => n.id)).toEqual(['group:G', 'field:b'])
   })
 })
+
+describe('MPropertyGrid expressive fields', () => {
+  it('passes variant and tonal to its fields (vector ones too); compact boxes take 12dp corners', () => {
+    const schema: PropertyField[] = [
+      { key: 'name', type: 'text' },
+      { key: 'size', type: 'number' },
+      { key: 'when', type: 'date' },
+      { key: 'pos', type: 'vector', components: ['x', 'y'] },
+    ]
+    const { wrapper } = setup({ name: 'a', size: 1, when: '2026-01-01', pos: { x: 1, y: 2 } }, { schema, variant: 'filled', tonal: true })
+    const text = wrapper.findComponent(MTextField)
+    expect(text.props('variant')).toBe('filled')
+    expect(text.props('tonal')).toBe(true)
+    for (const n of wrapper.findAllComponents(MNumberField)) expect(n.props('tonal')).toBe(true)
+    expect(wrapper.findComponent(MDatePicker).props('tonal')).toBe(true)
+    wrapper.unmount()
+    const compact = setup({ name: 'a' }, { schema: [{ key: 'name', type: 'text' }], density: 'compact', tonal: true })
+    expect(compact.wrapper.find('.m3-property-grid__box').classes()).toContain('rounded-md')
+  })
+
+  it('defaults to outlined, not tonal', () => {
+    const { wrapper } = setup({ name: 'a' }, { schema: [{ key: 'name', type: 'text' }] })
+    expect(wrapper.findComponent(MTextField).props('variant')).toBe('outlined')
+    expect(wrapper.findComponent(MTextField).props('tonal')).toBe(false)
+  })
+})

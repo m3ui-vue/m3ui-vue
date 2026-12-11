@@ -433,3 +433,39 @@ describe('MSlider Compose parity (round 2)', () => {
     expect(bar(wrapper).children).toHaveLength(1)
   })
 })
+
+// Chrome left stray pixels of the handle's end (it reaches past a large track) and of the value indicator along
+// their path while dragging: both moved at fractional pixels inside the slider's own layer. On a layer of their own,
+// moving them never repaints the slider's
+describe('MSlider moving parts on their own layer', () => {
+  it('gives the handle and the value indicator will-change: transform', async () => {
+    const w = mount(MSlider, { props: { modelValue: 40, size: 'lg', showTooltip: true }, attachTo: document.body })
+    const handle = w.findAll('div').find((d) => (d.attributes('style') ?? '').includes('translateY(-50%) scaleX('))!
+    expect(handle.attributes('style')).toContain('will-change: transform')
+    track(w).element.dispatchEvent(new PointerEvent('pointerdown', { clientX: 10, bubbles: true }))
+    await nextTick()
+    expect(w.find('[data-slider-value-indicator]').attributes('style')).toContain('will-change: transform')
+    window.dispatchEvent(new PointerEvent('pointerup', { clientX: 10 }))
+    w.unmount()
+  })
+
+  it('puts each piece of the track on its own layer (their antialiased edge was left behind while they resized)', () => {
+    for (const props of [{ modelValue: 40 }, { modelValue: 40, variant: 'centered', min: -50, max: 50 }, { modelValue: [20, 60] }]) {
+      const w = mount(MSlider, { props: { size: 'md', ...props } as never })
+      const pieces = w.findAll('div').filter((d) => /width: calc\(/.test(d.attributes('style') ?? '') && (d.attributes('style') ?? '').includes('background-color'))
+      expect(pieces.length).toBeGreaterThanOrEqual(2)
+      for (const piece of pieces) expect(piece.attributes('style')).toContain('will-change: transform')
+      w.unmount()
+    }
+  })
+
+  it('centers the track without a transform (the fill repainted inside it left stray pixels at its edge)', () => {
+    for (const orientation of ['horizontal', 'vertical'] as const) {
+      const w = mount(MSlider, { props: { modelValue: 40, size: 'md', orientation } })
+      const box = w.findAll('div').find((d) => /(top|left): calc\(50% - 20px\)/.test(d.attributes('style') ?? ''))
+      expect(box, orientation).toBeTruthy()
+      expect(box!.attributes('style')).not.toContain('transform')
+      w.unmount()
+    }
+  })
+})

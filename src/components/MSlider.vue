@@ -727,6 +727,9 @@ function thumbPos(pct: number, idx: 0 | 1 = 0) {
     // The keyboard focus ring takes the thumb's color (color, thumbColor), not a fixed primary
     '--tw-ring-color': thumbCt.value.active,
     zIndex: '2',
+    // Its own compositor layer: moving it (left/bottom at fractional pixels, narrowed with a scale) then never
+    // repaints the slider's layer, where Chrome left stray pixels of the handle's end behind it during a drag
+    willChange: 'transform',
     transition: nd.value ? 'left 75ms ease, bottom 75ms ease, transform 80ms ease' : 'transform 80ms ease',
   }
   // Pressed, dragged or focused, the handle is half as wide along the track (ThumbContent: thumbSize.width / 2,
@@ -755,6 +758,7 @@ function thumbIconPos(pct: number) {
     color: thumbCt.value.active,
     '--tw-ring-color': thumbCt.value.active,
     zIndex: '2',
+    willChange: 'transform',
     transition: nd.value ? 'left 75ms ease, bottom 75ms ease, transform 80ms ease' : 'transform 80ms ease',
   }
   if (isVertical.value) {
@@ -775,6 +779,7 @@ function slotThumbPos(pct: number) {
     position: 'absolute',
     '--tw-ring-color': thumbCt.value.active,
     zIndex: '2',
+    willChange: 'transform',
     transition: nd.value ? 'left 75ms ease, bottom 75ms ease' : 'none',
   }
   if (isVertical.value) {
@@ -815,9 +820,9 @@ function tooltipPos(pct: number) {
   const handle = props.thumbIcon ? s.value.thumbIconSize : s.value.thumbH
   const away = `calc(50% + ${handle / 2 + LABEL_SPACE}px)`
   if (isVertical.value) {
-    return fv({ right: away, bottom: clampedPos(pct), transform: 'translateY(50%)', transition: nd.value ? 'bottom ' + tr.value : 'none' })
+    return fv({ right: away, bottom: clampedPos(pct), transform: 'translateY(50%)', willChange: 'transform', transition: nd.value ? 'bottom ' + tr.value : 'none' })
   }
-  return { left: clampedPos(pct), bottom: away, transform: 'translateX(-50%)', transition: nd.value ? 'left ' + tr.value : 'none' }
+  return { left: clampedPos(pct), bottom: away, transform: 'translateX(-50%)', willChange: 'transform', transition: nd.value ? 'left ' + tr.value : 'none' }
 }
 
 const displayValue = computed(() => {
@@ -882,12 +887,15 @@ defineExpose({
         <div
           class="absolute"
           :style="isVertical
-            ? { left: '50%', top: '0', bottom: '0', width: `${s.track}px`, transform: 'translateX(-50%)', borderRadius: `${s.corner}px` }
-            : { top: '50%', left: '0', right: '0', height: `${s.track}px`, transform: 'translateY(-50%)', borderRadius: `${s.corner}px` }
+            ? { left: `calc(50% - ${s.track / 2}px)`, top: '0', bottom: '0', width: `${s.track}px`, borderRadius: `${s.corner}px` }
+            : { top: `calc(50% - ${s.track / 2}px)`, left: '0', right: '0', height: `${s.track}px`, borderRadius: `${s.corner}px` }
           "
         >
           <!-- A custom track gets bottom-up percentages; top to bottom it is mirrored, as Compose's canvas -->
           <div v-if="$slots.track" class="absolute inset-0" :style="flipY ? { transform: 'scaleY(-1)' } : undefined"><slot name="track" v-bind="trackScope" /></div>
+          <!-- Each piece of the track is its own layer (willChange): they change size at fractional pixels while
+               dragging, and repainted in the slider's layer, Chrome left their antialiased top edge behind along
+               the path (a dotted row of pixels above the track, worst with page zoom) -->
           <!-- Standard: active from left/bottom -->
           <template v-else-if="variant === 'standard'">
             <div class="absolute" :style="{
@@ -895,14 +903,14 @@ defineExpose({
                 ? fv({ left: 0, right: 0, bottom: 0, height: fillActiveSize(pctLo) })
                 : { top: 0, bottom: 0, left: 0, width: fillActiveSize(pctLo) }
               ),
-              borderRadius: pillRadiusOuterStart(), backgroundColor: ct.active, transition: `all ${tr}`,
+              borderRadius: pillRadiusOuterStart(), backgroundColor: ct.active, transition: `all ${tr}`, willChange: 'transform',
             }" />
             <div class="absolute" :style="{
               ...(isVertical
                 ? fv({ left: 0, right: 0, top: 0, height: fillInactiveSize(pctLo) })
                 : { top: 0, bottom: 0, right: 0, width: fillInactiveSize(pctLo) }
               ),
-              borderRadius: pillRadiusOuterEnd(), backgroundColor: ct.inactive, transition: `all ${tr}`,
+              borderRadius: pillRadiusOuterEnd(), backgroundColor: ct.inactive, transition: `all ${tr}`, willChange: 'transform',
             }" />
           </template>
 
@@ -914,7 +922,7 @@ defineExpose({
                 ? fv({ left: 0, right: 0, bottom: centeredActiveStart(), height: centeredActiveSize() })
                 : { top: 0, bottom: 0, left: centeredActiveStart(), width: centeredActiveSize() }
               ),
-              borderRadius: pillRadiusSquareBoth(), backgroundColor: ct.active, transition: `all ${tr}`,
+              borderRadius: pillRadiusSquareBoth(), backgroundColor: ct.active, transition: `all ${tr}`, willChange: 'transform',
             }" />
             <!-- Inactive: above/right of thumb -->
             <div class="absolute" :style="{
@@ -922,7 +930,7 @@ defineExpose({
                 ? fv({ left: 0, right: 0, top: 0, height: centeredFarInactiveSize() })
                 : { top: 0, bottom: 0, right: 0, width: centeredFarInactiveSize() }
               ),
-              borderRadius: pillRadiusOuterEnd(), backgroundColor: ct.inactive, transition: `all ${tr}`,
+              borderRadius: pillRadiusOuterEnd(), backgroundColor: ct.inactive, transition: `all ${tr}`, willChange: 'transform',
             }" />
             <!-- Inactive: below/left of thumb -->
             <div class="absolute" :style="{
@@ -930,7 +938,7 @@ defineExpose({
                 ? fv({ left: 0, right: 0, bottom: 0, height: centeredNearInactiveSize() })
                 : { top: 0, bottom: 0, left: 0, width: centeredNearInactiveSize() }
               ),
-              borderRadius: pillRadiusOuterStart(), backgroundColor: ct.inactive, transition: `all ${tr}`,
+              borderRadius: pillRadiusOuterStart(), backgroundColor: ct.inactive, transition: `all ${tr}`, willChange: 'transform',
             }" />
           </template>
 
@@ -941,21 +949,21 @@ defineExpose({
                 ? fv({ left: 0, right: 0, bottom: 0, height: rangeInactiveBeforeSize() })
                 : { top: 0, bottom: 0, left: 0, width: rangeInactiveBeforeSize() }
               ),
-              borderRadius: pillRadiusOuterStart(), backgroundColor: ct.inactive, transition: `all ${tr}`,
+              borderRadius: pillRadiusOuterStart(), backgroundColor: ct.inactive, transition: `all ${tr}`, willChange: 'transform',
             }" />
             <div class="absolute" :style="{
               ...(isVertical
                 ? fv({ left: 0, right: 0, bottom: rangeActiveStart(), height: rangeActiveSize() })
                 : { top: 0, bottom: 0, left: rangeActiveStart(), width: rangeActiveSize() }
               ),
-              borderRadius: pillRadiusSquareBoth(), backgroundColor: ct.active, transition: `all ${tr}`,
+              borderRadius: pillRadiusSquareBoth(), backgroundColor: ct.active, transition: `all ${tr}`, willChange: 'transform',
             }" />
             <div class="absolute" :style="{
               ...(isVertical
                 ? fv({ left: 0, right: 0, top: 0, height: rangeInactiveAfterSize() })
                 : { top: 0, bottom: 0, right: 0, width: rangeInactiveAfterSize() }
               ),
-              borderRadius: pillRadiusOuterEnd(), backgroundColor: ct.inactive, transition: `all ${tr}`,
+              borderRadius: pillRadiusOuterEnd(), backgroundColor: ct.inactive, transition: `all ${tr}`, willChange: 'transform',
             }" />
           </template>
 

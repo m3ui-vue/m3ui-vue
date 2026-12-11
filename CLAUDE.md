@@ -216,7 +216,7 @@ Extractions are refactors with visual risk: one at a time, tests first, and the 
 
 ## Cross-repo note
 
-The docs repo's full-screen example apps (`../m3ui-vue-docs/src/examples/<id>/`, ~24 of them, registered in `registry.ts`: desktop, chat, dashboard, store, music, mail, forge, feed (Plaza), travel (the `MCarousel` showcase), photo, flick, orvian, recipes, clock, casino, circuits, floor, sketchbook, files, automations, maxflow, org, roadmap, shifts; see that repo's CLAUDE.md) are the most complete real consumers of the library: when changing a component's behavior, check whether an example uses it (`grep -r MWindow ../m3ui-vue-docs/src/examples`).
+The docs repo's full-screen example apps (`../m3ui-vue-docs/src/examples/<id>/`, 21 of them, registered in `registry.ts`: desktop, habits (Pulse), chat, dashboard, store, music, mail, forge, feed (Plaza), travel (the `MCarousel` showcase), photo, flick, orvian, recipes, clock, casino, circuits, floor, sketchbook, automations, roadmap; see that repo's CLAUDE.md) are the most complete real consumers of the library: when changing a component's behavior, check whether an example uses it (`grep -r MWindow ../m3ui-vue-docs/src/examples`).
 
 The sibling frontend repo `../newfadelresto-front` is the real-world consumer/proving ground for this library (installed via npm/pnpm as a normal dependency, not a workspace link, per its `package.json`). If a change here is meant to fix a bug reported from that repo, check `newfadelresto-front/src/main.ts` for how `createM3UI`/`esLocale` are wired, and the pinned version there for what's actually deployed — bumping this package's `version` here does not automatically update the consumer's lockfile.
 

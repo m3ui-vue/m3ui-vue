@@ -1158,6 +1158,8 @@ export interface M3Locale {
   zoomReset: string
   /** MZoomable: the zoom level announced after a change ({pct}: a percentage, no sign) */
   zoomLevel: string
+  /** MScrollSpy: the navigation's accessible name */
+  scrollSpyLabel: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2101,6 +2103,7 @@ export const defaultLocale: M3Locale = {
   zoomOut: 'Zoom out',
   zoomReset: 'Reset zoom',
   zoomLevel: 'Zoom {pct}%',
+  scrollSpyLabel: 'On this page',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

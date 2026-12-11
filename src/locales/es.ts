@@ -953,4 +953,5 @@ export const esLocale: M3Locale = {
   zoomOut: 'Alejar',
   zoomReset: 'Restablecer zoom',
   zoomLevel: 'Zoom {pct} %',
+  scrollSpyLabel: 'En esta página',
 }

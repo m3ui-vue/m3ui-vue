@@ -953,4 +953,5 @@ export const jaLocale: M3Locale = {
   zoomOut: '縮小',
   zoomReset: 'ズームをリセット',
   zoomLevel: 'ズーム {pct}%',
+  scrollSpyLabel: 'このページの内容',
 }

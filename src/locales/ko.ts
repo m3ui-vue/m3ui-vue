@@ -953,4 +953,5 @@ export const koLocale: M3Locale = {
   zoomOut: '축소',
   zoomReset: '확대/축소 초기화',
   zoomLevel: '확대/축소 {pct}%',
+  scrollSpyLabel: '이 페이지의 내용',
 }

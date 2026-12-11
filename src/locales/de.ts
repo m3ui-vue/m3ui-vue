@@ -953,4 +953,5 @@ export const deLocale: M3Locale = {
   zoomOut: 'Verkleinern',
   zoomReset: 'Zoom zurücksetzen',
   zoomLevel: 'Zoom {pct} %',
+  scrollSpyLabel: 'Auf dieser Seite',
 }

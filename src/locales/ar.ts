@@ -958,4 +958,5 @@ export const arLocale: M3Locale = {
   zoomOut: 'تصغير',
   zoomReset: 'إعادة ضبط التكبير',
   zoomLevel: 'التكبير {pct}٪',
+  scrollSpyLabel: 'في هذه الصفحة',
 }

@@ -3,6 +3,7 @@
  * An inline, dropdown-anchored calendar date picker with locale support and min/max range clamping.
  *
  * @event update:modelValue Emitted with the picked date.
+ * @event update:displayMode The mode the dialog's toggle switched to (`mode="modal"`) — powers v-model:display-mode
  */
 import MPortal from './_MPortal.vue'
 import MDatePickerModal from './MDatePickerModal.vue'
@@ -15,7 +16,7 @@ import MCalendarMonth from './_MCalendarMonth.vue'
 import { useLocale } from '../composables/useLocale'
 import { useDropdownPopup } from '../composables/_useDropdownPopup'
 
-const props = defineProps<PickerFieldProps & {
+const props = withDefaults(defineProps<PickerFieldProps & {
   /** Selected date (YYYY-MM-DD, v-model) */
   modelValue: string | null
   /** Field label */
@@ -74,7 +75,16 @@ const props = defineProps<PickerFieldProps & {
   nextMonthLabel?: string
   /** How it opens: a panel under the field (`docked`), or the same picker as a dialog (`modal`, its `MDatePickerModal`) */
   mode?: 'docked' | 'modal'
-}>()
+  /** The dialog's title (`mode="modal"`); defaults to the label, then the locale's "Select date" */
+  dialogTitle?: string
+  /**
+   * What the dialog (`mode="modal"`) opens on: the month grid (`picker`) or the typed date (`input`, Compose's
+   * `initialDisplayMode = DisplayMode.Input`); v-model:display-mode keeps the toggle's choice for the next time
+   */
+  displayMode?: 'picker' | 'input'
+  /** Show the dialog's header toggle between picking and typing (`mode="modal"`, Compose's showModeToggle) */
+  showModeToggle?: boolean
+}>(), { displayMode: 'picker', showModeToggle: true })
 
 const localeStrings = useLocale()
 
@@ -83,7 +93,7 @@ const localeStrings = useLocale()
 // to a hardcoded 'es-ES' regardless of what locale the app actually provided.
 const resolvedLocale = computed(() => props.locale ?? localeStrings.lang)
 
-const emit = defineEmits<{ blur: []; 'update:modelValue': [string | null] }>()
+const emit = defineEmits<{ blur: []; 'update:modelValue': [string | null]; 'update:displayMode': ['picker' | 'input'] }>()
 
 const rootEl = ref<HTMLElement | null>(null)
 const validation = useFieldValidation({
@@ -230,9 +240,12 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
       :selectable-dates="selectableDates"
       :selectable-years="selectableYears"
       :locale="resolvedLocale"
-      :title="label || undefined"
+      :title="dialogTitle || label || undefined"
+      :display-mode="displayMode"
+      :show-mode-toggle="showModeToggle"
       @update:show="open = $event"
       @update:model-value="emit('update:modelValue', $event)"
+      @update:display-mode="emit('update:displayMode', $event)"
     />
   </div>
 </template>

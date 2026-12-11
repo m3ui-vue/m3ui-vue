@@ -88,6 +88,7 @@ export const arLocale: M3Locale = {
   pickEnd: 'اختر النهاية',
   dateRangeStart: 'تاريخ البدء',
   dateRangeEnd: 'تاريخ الانتهاء',
+  dateRangeSave: 'حفظ',
   dateInRange: 'ضمن النطاق',
   datePickerHeadline: 'التاريخ المحدد',
   dateInputHeadline: 'التاريخ المُدخل',

@@ -84,6 +84,7 @@ export const koLocale: M3Locale = {
   pickEnd: '종료 선택',
   dateRangeStart: '시작일',
   dateRangeEnd: '종료일',
+  dateRangeSave: '저장',
   dateInRange: '범위 내',
   datePickerHeadline: '선택한 날짜',
   dateInputHeadline: '입력한 날짜',

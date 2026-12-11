@@ -84,6 +84,7 @@ export const frLocale: M3Locale = {
   pickEnd: 'Sélectionner la fin',
   dateRangeStart: 'Date de début',
   dateRangeEnd: 'Date de fin',
+  dateRangeSave: 'Enregistrer',
   dateInRange: 'Dans la plage',
   datePickerHeadline: 'Date sélectionnée',
   dateInputHeadline: 'Date saisie',

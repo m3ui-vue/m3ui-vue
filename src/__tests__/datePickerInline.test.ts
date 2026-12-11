@@ -220,7 +220,7 @@ describe('the dialogs share the inline pickers\' insides', () => {
     const [start, end] = Array.from(document.querySelectorAll<HTMLInputElement>('input'))
     await type(start!, '06102026')
     await type(end!, '06122026')
-    Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'OK')!.click()
+    Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Save')!.click()
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([{ start: '2026-06-10', end: '2026-06-12' }])
   })
 

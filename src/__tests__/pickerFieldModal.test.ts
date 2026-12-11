@@ -52,7 +52,7 @@ const cases: Case[] = [
   },
   {
     name: 'MDateRangePicker', comp: MDateRangePicker, value: { start: null, end: null },
-    pick: async () => { day(5).click(); await settle(); day(9).click(); await settle(); button('OK').click() },
+    pick: async () => { day(5).click(); await settle(); day(9).click(); await settle(); button('Save').click() },
     picked: { start: '2026-03-05', end: '2026-03-09' },
   },
   {

@@ -84,6 +84,7 @@ export const jaLocale: M3Locale = {
   pickEnd: '終了を選択',
   dateRangeStart: '開始日',
   dateRangeEnd: '終了日',
+  dateRangeSave: '保存',
   dateInRange: '範囲内',
   datePickerHeadline: '選択した日付',
   dateInputHeadline: '入力した日付',

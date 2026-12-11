@@ -117,8 +117,8 @@ function onDialog(open: boolean) {
       @update:display-mode="emit('update:displayMode', $event)"
     />
 
-    <!-- Footer -->
-    <div class="flex justify-end gap-2 px-6 pb-4">
+    <!-- DatePickerDialog's buttons: DialogButtonsPadding (6dp end, 8dp under their 48dp boxes), 8dp apart -->
+    <div class="flex justify-end gap-2 pe-1.5 pb-2">
       <MButton variant="text" @click="cancel">{{ locale.cancel }}</MButton>
       <MButton variant="text" :disabled="!selected" @click="confirm">{{ locale.ok }}</MButton>
     </div>

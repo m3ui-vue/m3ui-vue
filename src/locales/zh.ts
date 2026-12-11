@@ -84,6 +84,7 @@ export const zhLocale: M3Locale = {
   pickEnd: '选择结束',
   dateRangeStart: '开始日期',
   dateRangeEnd: '结束日期',
+  dateRangeSave: '保存',
   dateInRange: '在范围内',
   datePickerHeadline: '所选日期',
   dateInputHeadline: '输入的日期',

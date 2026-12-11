@@ -5,6 +5,7 @@
  * instead.
  *
  * @event update:modelValue Emitted with the picked time.
+ * @event update:displayMode The mode the toggle switched to (the picker or the keyboard input) — powers v-model:display-mode
  */
 import MPortal from './_MPortal.vue'
 import MTimePickerModal from './MTimePickerModal.vue'
@@ -63,11 +64,13 @@ const props = withDefaults(defineProps<PickerFieldProps & {
   displayMode?: 'picker' | 'input'
   /** The dial's layout in the dialog (`mode="modal"`): `vertical`, `horizontal` (dial beside the fields) or `auto` (by the viewport's orientation) */
   layout?: 'vertical' | 'horizontal' | 'auto'
+  /** The dialog's title (`mode="modal"`); defaults to the label, then the locale's "Select time" ("Enter time" when typing) */
+  dialogTitle?: string
 }>(), { minuteStep: 5, use24h: true, picker: 'dial', displayMode: 'picker', layout: 'vertical' })
 
 const locale = useLocale()
 
-const emit = defineEmits<{ blur: []; 'update:modelValue': [string | null] }>()
+const emit = defineEmits<{ blur: []; 'update:modelValue': [string | null]; 'update:displayMode': ['picker' | 'input'] }>()
 
 const rootEl = ref<HTMLElement | null>(null)
 const validation = useFieldValidation({
@@ -201,6 +204,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
             :display-mode="displayMode"
             @confirm="pick"
             @cancel="open = false"
+            @update:display-mode="emit('update:displayMode', $event)"
           />
         </div>
       </Transition>
@@ -212,13 +216,14 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
       :model-value="modelValue"
       :use24h="use24h"
       :minute-step="minuteStep"
-      :title="label || undefined"
+      :title="dialogTitle || label || undefined"
       :vibrant="vibrant"
       :mode="picker"
       :display-mode="displayMode"
       :layout="layout"
       @update:show="open = $event"
       @update:model-value="emit('update:modelValue', $event)"
+      @update:display-mode="emit('update:displayMode', $event)"
     />
   </div>
 </template>

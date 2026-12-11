@@ -2,9 +2,10 @@
 /**
  * **Deprecated since 2.0.0: use MDateRangePicker with `mode="modal"`, or MDateRangePickerInline inside an MDialog. Kept working until it is removed in a later major.**
  *
- * A modal, centered date range picker, Compose's `DateRangePicker` in a dialog: the month grid with the range
- * highlighted or, with the header's toggle (or `displayMode="input"`), the two dates typed in the locale's order,
- * then Cancel / OK. For a field that opens it, use MDateRangePicker; for the picker laid out in the page,
+ * A modal date range picker, Compose's `DateRangePicker` in a dialog as its DateRangePickerSample lays it out: a row
+ * with close and Save over the picker (the header leaves its 60dp to that row), then the month grid with the range
+ * highlighted or, with the header's toggle (or `displayMode="input"`), the two dates typed in the locale's order.
+ * Centered, 360px wide, or filling the screen with `fullscreen` (the sample's `fillMaxSize`). For a field that opens it, use MDateRangePicker; for the picker laid out in the page,
  * MDateRangePickerInline (the same insides).
  *
  * @event update:modelValue Emitted when the range is confirmed — powers v-model
@@ -13,6 +14,7 @@
  */
 import { computed, ref, watch, onBeforeMount } from 'vue'
 import MButton from './MButton.vue'
+import MIconButton from './MIconButton.vue'
 import MDialog from './MDialog.vue'
 import MDatePickerContent, { type DatePickerDisplayMode } from './_MDatePickerContent.vue'
 import { useLocale } from '../composables/useLocale'
@@ -58,8 +60,13 @@ const props = withDefaults(defineProps<{
   displayMode?: DatePickerDisplayMode
   /** Show the header's toggle between picking and typing (Compose's showModeToggle) */
   showModeToggle?: boolean
+  /** Fill the screen (Compose's DateRangePickerSample, `fillMaxSize`) instead of a centered 360px dialog */
+  fullscreen?: boolean
+  /** The confirm button's text — defaults to the current locale's "Save" */
+  confirmText?: string
 }>(), {
   show: false,
+  fullscreen: false,
   displayMode: 'picker',
   showModeToggle: true,
 })
@@ -103,7 +110,7 @@ function confirm() {
   }
 }
 
-// Escape or the scrim (MDialog) cancel, like the Cancel button
+// Escape or the scrim (MDialog) cancel, like the close button
 function onDialog(open: boolean) {
   if (!open) cancel()
 }
@@ -111,28 +118,37 @@ function onDialog(open: boolean) {
 
 <template>
   <!-- MDialog's bare box: scrim, Escape, scroll lock, the open/close animation and dialog semantics -->
-  <MDialog :model-value="show" bare max-width="360px" :title="title || locale.selectRange" @update:model-value="onDialog">
-    <MDatePickerContent
-      range
-      :start="start"
-      :end="end"
-      :title="title || undefined"
-      :display-mode="displayMode"
-      :show-mode-toggle="showModeToggle"
-      :min="min"
-      :max="max"
-      :year-range="yearRange"
-      :selectable-dates="selectableDates"
-      :selectable-years="selectableYears"
-      :locale="resolvedLocale"
-      @change="change"
-      @update:display-mode="emit('update:displayMode', $event)"
-    />
-
-    <!-- Footer -->
-    <div class="flex justify-end gap-2 px-6 pb-4">
-      <MButton variant="text" @click="cancel">{{ locale.cancel }}</MButton>
-      <MButton variant="text" :disabled="!start || !end" @click="confirm">{{ locale.ok }}</MButton>
+  <MDialog
+    :model-value="show"
+    bare
+    :fullscreen="fullscreen"
+    max-width="360px"
+    :title="title || locale.selectRange"
+    @update:model-value="onDialog"
+  >
+    <div class="flex flex-col bg-surface-container-high" :class="fullscreen ? 'min-h-full pt-(--m3-safe-top) pb-(--m3-safe-bottom)' : undefined">
+      <!-- DateRangePickerSample's row over the picker: 12dp at the sides, a close IconButton (in its 48dp box) and a
+           Save TextButton enabled once the range has an end, space between them -->
+      <div data-date-range-actions class="flex items-center justify-between px-3">
+        <MIconButton icon="close" :label="locale.close" @click="cancel" />
+        <MButton variant="text" :disabled="!start || !end" @click="confirm">{{ confirmText ?? locale.dateRangeSave }}</MButton>
+      </div>
+      <MDatePickerContent
+        range
+        :start="start"
+        :end="end"
+        :title="title || undefined"
+        :display-mode="displayMode"
+        :show-mode-toggle="showModeToggle"
+        :min="min"
+        :max="max"
+        :year-range="yearRange"
+        :selectable-dates="selectableDates"
+        :selectable-years="selectableYears"
+        :locale="resolvedLocale"
+        @change="change"
+        @update:display-mode="emit('update:displayMode', $event)"
+      />
     </div>
   </MDialog>
 </template>

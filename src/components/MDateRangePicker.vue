@@ -3,6 +3,7 @@
  * An inline, dropdown-anchored calendar for selecting a start and end date, with range highlighting.
  *
  * @event update:modelValue Emitted with the picked range.
+ * @event update:displayMode The mode the dialog's toggle switched to (`mode="modal"`) — powers v-model:display-mode
  */
 import MPortal from './_MPortal.vue'
 import MDateRangePickerModal from './MDateRangePickerModal.vue'
@@ -20,7 +21,7 @@ export interface DateRange {
   end: string | null
 }
 
-const props = defineProps<PickerFieldProps & {
+const props = withDefaults(defineProps<PickerFieldProps & {
   /** Selected date range (v-model); see `DateRange` */
   modelValue: DateRange
   /** Field label */
@@ -83,7 +84,20 @@ const props = defineProps<PickerFieldProps & {
   pickEndText?: string
   /** How it opens: a panel under the field (`docked`), or the same picker as a dialog (`modal`, its `MDateRangePickerModal`) */
   mode?: 'docked' | 'modal'
-}>()
+  /** The dialog's title (`mode="modal"`); defaults to the label, then the locale's "Select range" */
+  dialogTitle?: string
+  /**
+   * What the dialog (`mode="modal"`) opens on: the month grid (`picker`) or the two typed dates (`input`, Compose's
+   * `initialDisplayMode = DisplayMode.Input`); v-model:display-mode keeps the toggle's choice for the next time
+   */
+  displayMode?: 'picker' | 'input'
+  /** Show the dialog's header toggle between picking and typing (`mode="modal"`, Compose's showModeToggle) */
+  showModeToggle?: boolean
+  /** Fill the screen with the dialog (`mode="modal"`, Compose's DateRangePickerSample) instead of a centered 360px one */
+  fullscreen?: boolean
+  /** The dialog's confirm button text (`mode="modal"`) — defaults to the current locale's "Save" */
+  confirmText?: string
+}>(), { displayMode: 'picker', showModeToggle: true })
 
 const localeStrings = useLocale()
 
@@ -92,7 +106,7 @@ const localeStrings = useLocale()
 // to a hardcoded 'es-ES' regardless of what locale the app actually provided.
 const resolvedLocale = computed(() => props.locale ?? localeStrings.lang)
 
-const emit = defineEmits<{ blur: []; 'update:modelValue': [DateRange] }>()
+const emit = defineEmits<{ blur: []; 'update:modelValue': [DateRange]; 'update:displayMode': ['picker' | 'input'] }>()
 
 const rootEl = ref<HTMLElement | null>(null)
 const validation = useFieldValidation({
@@ -260,9 +274,14 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
       :selectable-dates="selectableDates"
       :selectable-years="selectableYears"
       :locale="resolvedLocale"
-      :title="label || undefined"
+      :title="dialogTitle || label || undefined"
+      :display-mode="displayMode"
+      :show-mode-toggle="showModeToggle"
+      :fullscreen="fullscreen"
+      :confirm-text="confirmText"
       @update:show="open = $event"
       @update:model-value="emit('update:modelValue', $event)"
+      @update:display-mode="emit('update:displayMode', $event)"
     />
   </div>
 </template>

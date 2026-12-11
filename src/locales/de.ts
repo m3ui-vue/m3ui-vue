@@ -84,6 +84,7 @@ export const deLocale: M3Locale = {
   pickEnd: 'Ende auswählen',
   dateRangeStart: 'Startdatum',
   dateRangeEnd: 'Enddatum',
+  dateRangeSave: 'Speichern',
   dateInRange: 'Im Zeitraum',
   datePickerHeadline: 'Ausgewähltes Datum',
   dateInputHeadline: 'Eingegebenes Datum',

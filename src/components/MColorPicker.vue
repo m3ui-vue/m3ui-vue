@@ -61,6 +61,8 @@ const props = withDefaults(defineProps<PickerFieldProps & {
   fieldBg?: string
   /** How it opens: a panel under the field (`docked`), or the same picker as a dialog (`modal`, its `MColorPickerModal`) */
   mode?: 'docked' | 'modal'
+  /** The dialog's title (`mode="modal"`); defaults to the label, then the locale's "Select color" */
+  dialogTitle?: string
 }>(), {
   presets: () => defaultColorPresets,
   alpha: false,
@@ -240,7 +242,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
       :recent="recent"
       :recent-limit="recentLimit"
       :eyedropper="eyedropper"
-      :title="label || undefined"
+      :title="dialogTitle || label || undefined"
       @update:show="open = $event"
       @update:model-value="emit('update:modelValue', $event)"
     />

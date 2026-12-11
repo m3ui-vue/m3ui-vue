@@ -104,6 +104,8 @@ export interface M3Locale {
   dateRangeStart: string
   /** Announced on a range picker's end day */
   dateRangeEnd: string
+  /** The range dialog's confirm button (DateRangePickerSample's "Save", over the picker) */
+  dateRangeSave: string
   /** Announced on the days between a range's start and end */
   dateInRange: string
   /** Headline of a date picker with no date picked yet (Compose's DatePickerHeadline) */
@@ -1197,6 +1199,7 @@ export const defaultLocale: M3Locale = {
   pickEnd: 'Select end',
   dateRangeStart: 'Start date',
   dateRangeEnd: 'End date',
+  dateRangeSave: 'Save',
   dateInRange: 'In range',
   datePickerHeadline: 'Selected date',
   dateInputHeadline: 'Entered date',

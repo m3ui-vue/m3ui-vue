@@ -137,7 +137,7 @@ describe.each(cases)('$name month grid', (c) => {
     day(9).click()
     await settle()
     if (c.modal) {
-      button(/^OK$/).click()
+      button(/^Save$/).click()
       await settle()
     }
     expect(wrapper!.emitted('update:modelValue')?.at(-1)).toEqual([{ start: '2026-03-05', end: '2026-03-09' }])

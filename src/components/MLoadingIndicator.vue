@@ -1,3 +1,62 @@
+<script lang="ts">
+import type { Morph, RoundedPolygon, ShapeName } from 'shape-morph';
+
+type ShapeMorph = typeof import('shape-morph');
+// shape-morph (a port of androidx.graphics.shapes, with the MaterialShapes polygons: ~25 KB minified, ~7.6 KB
+// gzipped) comes in its own chunk, loaded by the first indicator that mounts, so the indicator doesn't weigh it on
+// whoever imports the library. Until it arrives (a moment, once) the shapes are drawn from the sampled outlines below.
+let shapeMorph: ShapeMorph | null = null;
+let shapeMorphLoad: Promise<ShapeMorph> | null = null;
+function loadShapeMorph() {
+  return (shapeMorphLoad ??= import('shape-morph').then((m) => (shapeMorph = m)));
+}
+
+/** LoadingIndicatorDefaults.IndeterminateIndicatorPolygons */
+const INDETERMINATE_SHAPES: ShapeName[] = ['SoftBurst', 'Cookie9Sided', 'Pentagon', 'Pill', 'Sunny', 'Cookie4Sided', 'Oval'];
+/** LoadingIndicatorDefaults.DeterminateIndicatorPolygons: Circle turned 360°/20 (to meet the soft burst's lobes), SoftBurst */
+const DETERMINATE_SHAPES = 'determinate';
+
+interface MorphSequence { morphs: Morph[]; scale: number }
+// Building morphs is expensive: shared by every indicator with the same shapes, as Compose's morphSequenceCache
+const sequenceCache = new Map<string, MorphSequence>();
+
+/** calculateScaleFactor: the shapes keep clear of the box as they turn */
+function scaleFactor(polygons: RoundedPolygon[]) {
+  let k = 1;
+  for (const p of polygons) {
+    const [l, t, r, b] = p.calculateBounds();
+    const [ml, mt, mr, mb] = p.calculateMaxBounds();
+    k = Math.min(k, Math.max((r - l) / (mr - ml), (b - t) / (mb - mt)));
+  }
+  return k;
+}
+
+/** buildMorphSequence: each normalized shape to the next, and for a loop the last back to the first */
+function morphSequence(sm: ShapeMorph, shapes: ShapeName[] | typeof DETERMINATE_SHAPES, circular: boolean): MorphSequence {
+  const key = `${shapes === DETERMINATE_SHAPES ? shapes : shapes.join(',')}|${circular}`;
+  const cached = sequenceCache.get(key);
+  if (cached) return cached;
+  let polygons: RoundedPolygon[];
+  if (shapes === DETERMINATE_SHAPES) {
+    const a = Math.PI / 10;
+    const cos = Math.cos(a), sin = Math.sin(a);
+    polygons = [sm.getShape('Circle').transformed((x, y) => ({ x: x * cos - y * sin, y: x * sin + y * cos })), sm.getShape('SoftBurst')];
+  } else {
+    polygons = shapes.map((n) => sm.getShape(n));
+  }
+  const scale = scaleFactor(polygons);
+  const normalized = polygons.map((p) => p.normalized());
+  const morphs: Morph[] = [];
+  for (let i = 0; i < normalized.length; i++) {
+    if (i + 1 < normalized.length) morphs.push(new sm.Morph(normalized[i]!, normalized[i + 1]!));
+    else if (circular) morphs.push(new sm.Morph(normalized[i]!, normalized[0]!));
+  }
+  const seq = { morphs, scale };
+  sequenceCache.set(key, seq);
+  return seq;
+}
+</script>
+
 <script setup lang="ts">
 /**
  * The M3 Expressive loading indicator — continuously morphs between rounded shapes (soft burst, cookie,
@@ -6,7 +65,7 @@
  * that grows into the soft burst as the value goes from 0 to 1, turning half a turn counterclockwise.
  */
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
-import type { Cubic, Morph, RoundedPolygon, ShapeName } from 'shape-morph';
+import type { Cubic } from 'shape-morph';
 import { useSpring } from '../composables/_useSpring';
 import { shouldReduceMotion } from '../composables/motion';
 import { useLocale } from '../composables/useLocale';
@@ -43,8 +102,7 @@ const props = withDefaults(
     /**
      * Your own sequence of M3 shapes (MaterialShapes names, as `MShape` takes, at least two) to morph through
      * instead of the default seven, like Compose's `LoadingIndicator(polygons)`: in a loop (the last back to the
-     * first), or for a `progress`, from the first to the last across the range. Drawn from the real shapes
-     * (loaded on first use)
+     * first), or for a `progress`, from the first to the last across the range
      */
     shapes?: ShapeName[];
   }>(),
@@ -95,8 +153,8 @@ for (let i = 0; i < K; i++) {
 // Same seven-shape sequence (and rough proportions) as Google's own
 // androidx.compose.material3.LoadingIndicator: SoftBurst → Cookie9Sided →
 // Pentagon → Pill → Sunny → Cookie4Sided → Oval → (loops back to SoftBurst).
-// Exact vertex data isn't public outside the Kotlin source, so each is
-// approximated as a radius multiplier at the same K angles as the rest.
+// Only the stand-in while shape-morph loads (see above): the real polygons replace these at the next morph.
+// Each is approximated as a radius multiplier at the same K angles as the rest.
 type ShapeFn = (theta: number) => number;
 function ellipse(a: number, b: number): ShapeFn {
   return (t) => (a * b) / Math.sqrt((b * Math.cos(t)) ** 2 + (a * Math.sin(t)) ** 2);
@@ -166,21 +224,9 @@ function buildPath(from: number[], to: number[], f: number): string {
   return d + "Z";
 }
 
-// ── Custom shapes (Compose's `polygons`) ───────────────────────────────────
-// The real MaterialShapes polygons, morphed by shape-morph's Morph (a port of androidx.graphics.shapes) like
-// Compose's buildMorphSequence: each to the next, plus the last back to the first for the loop. Scaled by
-// calculateScaleFactor (so a shape never clips as it turns) and re-centered on every frame, like processPath.
-interface CustomSequence { loop: Morph[]; steps: Morph[]; scale: number }
-const custom = shallowRef<CustomSequence | null>(null);
-function scaleFactor(polygons: RoundedPolygon[]) {
-  let k = 1;
-  for (const p of polygons) {
-    const [l, t, r, b] = p.calculateBounds();
-    const [ml, mt, mr, mb] = p.calculateMaxBounds();
-    k = Math.min(k, Math.max((r - l) / (mr - ml), (b - t) / (mb - mt)));
-  }
-  return k;
-}
+// ── The real shapes ────────────────────────────────────────────────────────
+// The MaterialShapes polygons morphed by shape-morph's Morph, as Compose draws them: Compose's default sequences,
+// or `shapes`. Scaled by calculateScaleFactor and re-centered on every frame, like processPath.
 function cubicsPath(cubics: Cubic[], k: number): string {
   const s = 100 * k;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -205,28 +251,20 @@ function cubicsPath(cubics: Cubic[], k: number): string {
   }
   return d + "Z";
 }
-const shapesKey = computed(() => (props.shapes && props.shapes.length >= 2 ? props.shapes.join(",") : ""));
-watch(shapesKey, async (key) => {
-  if (!key) {
-    custom.value = null;
-    return;
-  }
-  const names = [...props.shapes!];
-  // Loaded only when asked for: the default indicator doesn't pull the shape library in
-  const sm = await import("shape-morph");
-  if (shapesKey.value !== key) return;
-  const polygons = names.map((n) => sm.getShape(n).normalized());
-  custom.value = {
-    loop: polygons.map((p, i) => new sm.Morph(p, polygons[(i + 1) % polygons.length]!)),
-    steps: polygons.slice(0, -1).map((p, i) => new sm.Morph(p, polygons[i + 1]!)),
-    scale: scaleFactor(polygons),
-  };
-  // Not mounted yet (onMounted draws it) or gone already
-  if (!svgEl.value) return;
-  if (determinate.value) progressSpring.snap();
-  else startLoop();
-}, { immediate: true });
-const shapeCount = () => custom.value?.loop.length ?? SHAPE_COUNT;
+const shapesReady = ref(!!shapeMorph);
+if (!shapeMorph && typeof window !== "undefined") loadShapeMorph().then(() => { shapesReady.value = true; }, () => {});
+const customShapes = computed(() => (props.shapes && props.shapes.length >= 2 ? props.shapes : null));
+const loopSeq = computed(() => (shapesReady.value && shapeMorph ? morphSequence(shapeMorph, customShapes.value ?? INDETERMINATE_SHAPES, true) : null));
+const detSeq = computed(() => (shapesReady.value && shapeMorph ? morphSequence(shapeMorph, customShapes.value ?? DETERMINATE_SHAPES, false) : null));
+// The loop takes the real shapes at its next morph (no jump mid-morph), or right away for your own shapes
+let activeLoop: MorphSequence | null = null;
+watch(loopSeq, (seq, old) => {
+  if (!svgEl.value || determinate.value) return;
+  if (old || customShapes.value) startLoop();
+});
+let lastProgress = 0;
+watch(detSeq, () => { if (svgEl.value && determinate.value) drawDeterminate(lastProgress); });
+const shapeCount = () => activeLoop?.morphs.length ?? SHAPE_COUNT;
 
 const pathEl = ref<SVGPathElement | null>(null);
 const svgEl = ref<SVGSVGElement | null>(null);
@@ -246,6 +284,7 @@ function tick(now: number) {
   const interval = reduced ? MORPH_INTERVAL_MS * 1.8 : MORPH_INTERVAL_MS;
   let elapsed = now - segStart;
   if (elapsed >= interval) {
+    if (!activeLoop && loopSeq.value) activeLoop = loopSeq.value;
     shapeIndex = (shapeIndex + 1) % shapeCount();
     morphRotationTarget = (morphRotationTarget + 90) % 360;
     segStart = now;
@@ -253,9 +292,9 @@ function tick(now: number) {
   }
 
   const p = reduced ? easeInOut(elapsed / interval) : springProgress(elapsed / 1000);
-  const seq = custom.value;
+  const seq = activeLoop;
   if (seq) {
-    pathEl.value?.setAttribute("d", cubicsPath(seq.loop[shapeIndex % seq.loop.length]!.asCubics(p), seq.scale));
+    pathEl.value?.setAttribute("d", cubicsPath(seq.morphs[shapeIndex % seq.morphs.length]!.asCubics(p), seq.scale));
   } else {
     const from = shapes[shapeIndex]!;
     const to = shapes[(shapeIndex + 1) % SHAPE_COUNT]!;
@@ -280,13 +319,14 @@ const coerced = computed(() => {
 // recommends for animating a progress (its sample does so). Sprung in percent so the settle threshold is fine
 const PROGRESS_SPRING = { dampingRatio: 1, stiffness: 50 };
 function drawDeterminate(p: number) {
-  const seq = custom.value;
+  lastProgress = p;
+  const seq = detSeq.value;
   if (seq) {
     // Compose: the morph for this part of the range, at the progress within it (1 at the very end)
-    const n = seq.steps.length;
+    const n = seq.morphs.length;
     const i = Math.min(Math.floor(n * p), n - 1);
     const local = p === 1 && i === n - 1 ? 1 : (p * n) % 1;
-    pathEl.value?.setAttribute("d", cubicsPath(seq.steps[i]!.asCubics(local), seq.scale));
+    pathEl.value?.setAttribute("d", cubicsPath(seq.morphs[i]!.asCubics(local), seq.scale));
   } else {
     pathEl.value?.setAttribute("d", buildPath(CIRCLE, shapes[0]!, p));
   }
@@ -305,8 +345,8 @@ function startLoop() {
   segStart = -1;
   shapeIndex = 0;
   morphRotationTarget = 90;
-  const seq = custom.value;
-  pathEl.value?.setAttribute("d", seq ? cubicsPath(seq.loop[0]!.asCubics(0), seq.scale) : buildPath(shapes[0]!, shapes[0]!, 0));
+  const seq = (activeLoop = loopSeq.value);
+  pathEl.value?.setAttribute("d", seq ? cubicsPath(seq.morphs[0]!.asCubics(0), seq.scale) : buildPath(shapes[0]!, shapes[0]!, 0));
   rafId = requestAnimationFrame(tick);
 }
 

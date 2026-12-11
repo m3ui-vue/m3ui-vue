@@ -55,16 +55,31 @@ describe('MLoadingIndicator shapes', () => {
     w.unmount()
   })
 
+  // The sampled stand-in outlines are 120 points (one curve each); the real polygons are their own cubics
+  const curves = (w: ReturnType<typeof mount>) => (pathD(w) ?? '').split('C').length - 1
+
   it('loops through its own shapes without a progress', async () => {
-    // The default seven are drawn as 120 sampled points (one curve each); the real polygons are their own cubics
-    const curves = (w: ReturnType<typeof mount>) => (pathD(w) ?? '').split('C').length - 1
-    const plain = mount(MLoadingIndicator, { attachTo: document.body })
-    await nextTick()
-    expect(curves(plain)).toBe(120)
-    plain.unmount()
     const w = mount(MLoadingIndicator, { props: { shapes: ['Triangle', 'Diamond', 'Flower'] }, attachTo: document.body })
     await vi.waitFor(() => expect(curves(w)).toBeGreaterThan(0))
     await vi.waitFor(() => expect(curves(w)).not.toBe(120))
+    w.unmount()
+  })
+
+  // LoadingIndicatorDefaults.IndeterminateIndicatorPolygons / DeterminateIndicatorPolygons are MaterialShapes
+  it('draws its default loop from the real MaterialShapes polygons', async () => {
+    const w = mount(MLoadingIndicator, { attachTo: document.body })
+    await vi.waitFor(() => expect(curves(w)).toBeGreaterThan(0))
+    await vi.waitFor(() => expect(curves(w)).not.toBe(120), { timeout: 2000 })
+    w.unmount()
+  })
+
+  it('draws its default determinate circle-to-soft-burst from the real polygons', async () => {
+    const w = mountDet({ progress: 0 })
+    await vi.waitFor(() => expect(curves(w)).not.toBe(120))
+    const circle = pathD(w)
+    await w.setProps({ progress: 1 })
+    expect(curves(w)).not.toBe(120)
+    expect(pathD(w)).not.toBe(circle)
     w.unmount()
   })
 })

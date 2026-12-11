@@ -1,10 +1,12 @@
 <script setup lang="ts">
 /**
- * A small numeric or dot indicator overlaid on another element, such as an icon button or avatar.
+ * A small numeric, text or dot indicator overlaid on another element, such as an icon button or avatar.
  *
  * @slot default The element the badge sits on.
+ * @slot content Short custom content for a large badge (an icon, styled text), like Compose's `Badge(content)`;
+ *   shows the badge on its own, in place of `text`/`count`
  */
-import { computed } from 'vue'
+import { computed, useSlots } from 'vue'
 
 export type BadgePosition =
   | 'top-end' | 'top-start' | 'bottom-end' | 'bottom-start'
@@ -15,6 +17,8 @@ const props = withDefaults(
   defineProps<{
     /** Numeric badge value */
     count?: number
+    /** Short text for a large badge, such as "New" or "!" (Compose's `Badge(content)`); takes the place of `count` */
+    text?: string
     /** Show a small dot instead of a number */
     dot?: boolean
     /** Badge color */
@@ -34,10 +38,14 @@ const props = withDefaults(
   },
 )
 
-const show = computed(() => props.dot || (props.count !== undefined && props.count > 0))
+const slots = useSlots()
+const hasContent = computed(() => !props.dot && !!slots.content)
+const show = computed(() => props.dot || hasContent.value || !!props.text || (props.count !== undefined && props.count > 0))
 
 const label = computed(() => {
-  if (props.dot || props.count === undefined) return ''
+  if (props.dot) return ''
+  if (props.text) return props.text
+  if (props.count === undefined) return ''
   return props.count > props.max ? `${props.max}+` : String(props.count)
 })
 
@@ -82,11 +90,13 @@ const positionStyle = computed(() => {
       class="absolute flex items-center justify-center rounded-full font-medium leading-none"
       :class="[
         colorMap[color],
-        !label || dot ? 'h-1.5 w-1.5' : label.length > 2 ? 'h-4 min-w-4 px-1 text-label-small' : 'h-4 w-4 text-label-small',
+        // BadgeTokens: 6dp dot; 16dp large badge, 4dp side padding once its content is wider than a circle
+        hasContent || (text && !dot) ? 'h-4 min-w-4 px-1 text-label-small whitespace-nowrap' : !label || dot ? 'h-1.5 w-1.5' : label.length > 2 ? 'h-4 min-w-4 px-1 text-label-small' : 'h-4 w-4 text-label-small',
       ]"
       :style="positionStyle"
     >
-      <span v-if="!dot">{{ label }}</span>
+      <span v-if="hasContent" class="inline-flex items-center"><slot name="content" /></span>
+      <span v-else-if="!dot">{{ label }}</span>
     </span>
   </span>
 </template>

@@ -5,6 +5,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.0.3] - Unreleased
+
+### Fixed
+- MNavigationRail: its item list hung 8px below the rail, so a rail as tall as the page made the page scroll too (two scrollbars). The items at the bottom now sit 8px higher
+- MShape, MLoadingIndicator, `useConfetti`, `useFireworks` and `v-sparkle` crashed on a shape name they didn't know; they now draw a Circle and warn once per name
+- MSlider left a dotted row of stray pixels above the track while dragging in Chrome (most visible with page zoom): the pieces of the track, the handle and the value indicator are now on their own layers, and the track is centered without a transform
+
 ## [2.0.2] - 2026-12-11
 
 ### Fixed

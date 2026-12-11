@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.0.2] - 2026-12-11
+
+### Fixed
+- MDatePickerModal and MDateRangePickerModal mounted already open (SSR, Nuxt) rendered today's month and no date on the server, then their value in the browser: a hydration mismatch. They now load the value before the first render
+
 ## [2.0.1] - 2026-12-11
 
 ### Added

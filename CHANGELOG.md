@@ -21,10 +21,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MVirtualGrid: a virtualized grid for very large collections: fixed or responsive columns (`minItemWidth`), fixed, aspect-ratio or measured rows, `scrollToIndex`, `endReached` for infinite loading, an ARIA grid with full keyboard navigation (also into rows not rendered yet) and optional selection. Not an M3 component
 - MScrollSpy and `useScrollSpy`: an "on this page" table of contents that marks the section in view and scrolls to the one picked (`line` or `pill` indicator on a DefaultSpatial spring, vertical or horizontal chips, items or auto-collected headings, optional hash updates); the composable for custom markup. Not an M3 component
 - MPropertyGrid: a property editor / inspector for an object, from a `schema` or inferred from the values (text, number, boolean, select, color, slider, date, segmented, vector, nested objects, arrays), with collapsible groups, search, per-property reset to `defaults`, `readonly`, `compact` density for design tools, custom editor slots, immutable updates. Not an M3 component
+- MFormRenderer and MPropertyGrid `variant` and `tonal`: the fields' look, M3 Expressive's tonal fields included (the date, time and color triggers take `tonal`); MPropertyGrid stays outlined by default and its compact boxes take 12dp corners when tonal
 
 ### Changed
 - **MSideSheet's close button is a standard 40dp MIconButton with a 24dp icon**
 - Time input fields (MTimePickerModal / MTimePicker / MTimePickerInline input mode): typing over a full hour or minute replaces it with the new digit, and the hour moves on to the minute once it can't take another digit (Compose's `TimeInputTransformation`)
+- MWindow resizes through the library's shared resize gesture: Escape while dragging puts the window back, Shift keeps its proportions; it still stops at the parent's edges and stays physical in right-to-left pages
 
 ### Fixed
 - MScaffold `safeArea` padded the content by every inset, also those its top or bottom bar already cover (Compose's `contentWindowInsets`); the centered FAB now stays centered between unequal side insets

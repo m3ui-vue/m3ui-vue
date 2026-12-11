@@ -93,6 +93,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - Picker fields: `dialogTitle`, `displayMode` / `showModeToggle` (date pickers), `fullscreen` / `confirmText` (date range)
 - MListDetail / MSupportingPane: drag-to-resize levitated pane (`levitate-resize`, min/max, `#levitate-handle`), per-pane levitate-when, Compose anchor kinds (`proportion`, `fromStart`, `fromEnd`), pane titles and handle announcements
 - MSlider `change` (on release), `topToBottom`, `#thumb` / `#track`; MMenu `offset`; MTabs `minTabWidth`; MBadge `text` / `#content`; MLoadingIndicator `shapes`; MCheckbox `outlineWidth`; MListItem `longpress` / `longPressLabel`
+- MCheckbox `checkmarkWidth` (Compose's checkmarkStroke)
 
 ### Changed
 - **MCircleProgressBar draws `thickness` in real px** (4px by default, as M3's 4dp), with the ring spanning `size − thickness`: it used to come out at size/100 of the value (1.6px at 40px), so every circular indicator is now thicker. Fixes MPullToRefresh's arrow-variant spinner looking thinner and lighter than its arrow
@@ -171,6 +172,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **MNavigationDrawer inline: no border and no rounded end corners (RectangleShape)**
 - **MListDetail / MSupportingPane: panes are labelled regions; panes under a levitated pane's scrim are inert; the resize handle is "Pane expansion drag handle" with Compose's split announcements, and tap/Enter follows nextAnchor**
 - **Interactive scrollbar: a track press no longer shows the pressed thumb until it drags**
+- **MBadge: counts are at least 16px wide with 4px side padding (Badge.kt), so two digits grow wider**
+- **MLoadingIndicator: the default shapes are the real MaterialShapes polygons (loaded on first use), as LoadingIndicatorDefaults**
+- **MSlider: Page Up/Down move by a tenth of the steps (1–10), as Compose's slideOnKeyEvents**
 
 ### Fixed
 - MFab: a large extended FAB that started collapsed kept its collapsed start padding after expanding, and in right-to-left the padding animated on the wrong side

@@ -94,3 +94,20 @@ describe('MSparkline', () => {
     expect(wrapper.emitted('hover')).toEqual([[4], [0], [null]])
   })
 })
+
+describe('MSparkline padding', () => {
+  it('draws inside a padded root (its content box), not past the padding', async () => {
+    const w = mount(MSparkline, { props: { data: [1, 3, 2] }, attachTo: document.body })
+    w.unmount()
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get() { return 200 } })
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get() { return 40 } })
+    const p = mount(MSparkline, { props: { data: [1, 3, 2] }, attrs: { style: 'padding: 0 20px' }, attachTo: el })
+    await p.vm.$nextTick()
+    expect(p.find('svg').attributes('width')).toBe('160')
+    p.unmount()
+    // @ts-expect-error restore happy-dom's own getters
+    delete HTMLElement.prototype.clientWidth; delete HTMLElement.prototype.clientHeight
+  })
+})

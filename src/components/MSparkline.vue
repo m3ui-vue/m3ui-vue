@@ -54,9 +54,14 @@ const height = ref(28)
 let observer: ResizeObserver | undefined
 onMounted(() => {
   if (!root.value) return
+  // The content box: a padded root (`px-5`) drew past its padding before
   const measure = () => {
-    width.value = Math.max(1, root.value!.clientWidth)
-    height.value = Math.max(1, root.value!.clientHeight)
+    const el = root.value!
+    const cs = getComputedStyle(el)
+    const px = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)
+    const py = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
+    width.value = Math.max(1, el.clientWidth - px)
+    height.value = Math.max(1, el.clientHeight - py)
   }
   measure()
   observer = new ResizeObserver(measure)

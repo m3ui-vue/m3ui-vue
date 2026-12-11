@@ -59,8 +59,10 @@ const props = withDefaults(
      * like Compose, only its width applies to the rounded box)
      */
     outlineWidth?: number;
+    /** Width of the checkmark (and the indeterminate dash) in px (Compose's `checkmarkStroke` width, `CheckboxDefaults.StrokeWidth` = 2dp by default) */
+    checkmarkWidth?: number;
   }>(),
-  { indeterminate: false, disabled: false, color: "primary", outlineWidth: 2 },
+  { indeterminate: false, disabled: false, color: "primary", outlineWidth: 2, checkmarkWidth: 2 },
 );
 
 const emit = defineEmits<{ "update:modelValue": [boolean]; blur: [FocusEvent] }>();
@@ -271,7 +273,7 @@ const alone = computed(() => !props.label && !slots.default && !props.descriptio
           <path
             ref="checkPath"
             stroke="currentColor"
-            stroke-width="2"
+            :stroke-width="checkmarkWidth"
             :stroke-linecap="strokeCap === 'round' ? 'round' : 'square'"
             :stroke-linejoin="strokeCap === 'round' ? 'round' : 'miter'"
             pathLength="1"

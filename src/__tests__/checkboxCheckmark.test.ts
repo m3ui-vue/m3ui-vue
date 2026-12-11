@@ -58,3 +58,11 @@ describe('MCheckbox outlineWidth', () => {
     expect((w.find('svg').element as SVGElement).style.inset).toBe('-3px')
   })
 })
+
+// Checkbox.kt: checkmarkStroke's width (CheckboxDefaults.StrokeWidth, 2dp, without one)
+describe('MCheckbox checkmarkWidth', () => {
+  it('draws a 2px checkmark by default and takes its width', () => {
+    expect(path(mount(MCheckbox, { props: { modelValue: true } })).getAttribute('stroke-width')).toBe('2')
+    expect(path(mount(MCheckbox, { props: { modelValue: true, checkmarkWidth: 3 } })).getAttribute('stroke-width')).toBe('3')
+  })
+})

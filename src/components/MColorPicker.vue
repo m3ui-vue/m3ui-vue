@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * An outlined field that opens a color picker in a dropdown: saturation/brightness area, hue (and optional
  * opacity) slider, eyedropper, HEX/RGB/HSL fields, recent colors and preset swatches. Updates the value live
@@ -64,6 +65,7 @@ const props = withDefaults(defineProps<PickerFieldProps & {
   /** The dialog's title (`mode="modal"`); defaults to the label, then the locale's "Select color" */
   dialogTitle?: string
 }>(), {
+  tonal: () => globalDefault('MColorPicker', 'tonal', false),
   presets: () => defaultColorPresets,
   alpha: false,
   recent: true,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * **Deprecated since 2.0.0: use MTimePicker with `mode="modal"`, or MTimePickerInline inside an MDialog. Kept working until it is removed in a later major.**
  *
@@ -49,7 +50,7 @@ const props = withDefaults(defineProps<{
    */
   layout?: TimePickerLayout
 }>(), {
-  vibrant: false,
+  vibrant: () => globalDefault('MTimePickerModal', 'vibrant', false),
   displayMode: 'picker',
   layout: 'vertical',
   modelValue: null,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * M3's time picker inline, on the page: Compose's `TimePicker` (the clock dial), `TimeInput` (typed hour and minute)
  * and `TimeScroll` (wheels) as composables, without a dialog, a headline or OK / Cancel. The value follows every
@@ -38,7 +39,7 @@ withDefaults(defineProps<{
   mode: 'dial',
   displayMode: 'picker',
   layout: 'vertical',
-  vibrant: false,
+  vibrant: () => globalDefault('MTimePickerInline', 'vibrant', false),
   toggle: false,
 })
 

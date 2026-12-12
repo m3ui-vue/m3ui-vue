@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * A cascading select: nested options picked level by level, one column per level side by side (country, then
  * province, then city), like Ant Design's or Element's Cascader. Not an M3 component (M3 has no cascader): a plus built
@@ -131,10 +132,11 @@ const props = withDefaults(
     levels?: 'auto' | 'columns' | 'single'
   }>(),
   {
+    tonal: () => globalDefault('MCascader', 'tonal', false),
     modelValue: undefined,
     variant: 'filled',
     mode: 'docked',
-    expressiveMenu: true,
+    expressiveMenu: () => globalDefault('MCascader', 'expressiveMenu', true),
     disabled: false,
     required: false,
     clearable: false,

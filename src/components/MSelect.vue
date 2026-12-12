@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * A single-value dropdown select, docked or as a modal dialog on smaller screens.
  *
@@ -43,10 +44,11 @@ const props = withDefaults(
     options: SelectOption[]
   }>(),
   {
+    tonal: () => globalDefault('MSelect', 'tonal', false),
     modelValue: undefined,
     variant: 'filled',
     mode: 'docked',
-    expressiveMenu: true,
+    expressiveMenu: () => globalDefault('MSelect', 'expressiveMenu', true),
     disabled: false,
     required: false,
     clearable: false,

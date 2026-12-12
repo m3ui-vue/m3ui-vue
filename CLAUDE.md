@@ -178,6 +178,8 @@ Returned as a Vue plugin object with an `install(app)`. It does two things:
 
 `customPalettes` (0.8.9; before that it was declared but never read) is merged into the exported `palettes` array in place at install time (same id replaces the built-in entry), so any picker built from `useColorPalette().palettes` lists them. It only registers id/label/seed: the consumer still writes the `[data-palette='<id>']` CSS, and nothing generates tokens from `seed`.
 
+**Global defaults (2.1.0):** `createM3UI({ expressive, defaults })` sets props app-wide. A wired prop's `withDefaults` entry is a factory, `morph: () => globalDefault('MButton', 'morph', false)` (`src/composables/_useDefaults.ts`): Vue calls it only when the prop wasn't passed (so an explicit prop always wins), with the component as current instance (so it can `inject`). Order: the component's entry in `defaults`, its group's (`fields`, `DEFAULT_GROUPS`), `EXPRESSIVE_DEFAULTS` when `expressive` is on, the fallback. Vue caches a factory's result per instance, so for refs the helper watches and writes the cache (`propsDefaults`) and the props. To make another prop configurable: add it to `M3ComponentDefaults` (and to `EXPRESSIVE_DEFAULTS`/`DEFAULT_GROUPS` if it applies), use `globalDefault` in its `withDefaults`, and update the Setup page's "Global defaults" tables in the docs. `generate-api.mjs` shows the fallback as the default.
+
 The plugin is optional — components work without `app.use(createM3UI(...))`; you just get the default `purple` palette and English strings.
 
 ### Theming / design tokens

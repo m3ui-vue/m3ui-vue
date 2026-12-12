@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * A select field whose options are a tree: pick one node, or check several with tri-state parents. Not an M3
  * component (M3 has no tree select): a plus built from M3 pieces, the select family's field and dropdown (the
@@ -102,10 +103,11 @@ const props = withDefaults(
     loadChildren?: (item: TreeSelectItem) => Promise<TreeSelectItem[]>
   }>(),
   {
+    tonal: () => globalDefault('MTreeSelect', 'tonal', false),
     modelValue: undefined,
     variant: 'filled',
     mode: 'docked',
-    expressiveMenu: true,
+    expressiveMenu: () => globalDefault('MTreeSelect', 'expressiveMenu', true),
     disabled: false,
     required: false,
     clearable: false,

@@ -80,6 +80,7 @@ export interface PropertyFieldScope {
 </script>
 
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * A property editor / inspector, like the property panels of design tools and devtools: edits an object (v-model)
  * through a schema of properties, or one inferred from the object itself (text, numbers, booleans, `#rrggbb`
@@ -168,7 +169,7 @@ const props = withDefaults(defineProps<{
   defaults: undefined,
   density: 'comfortable',
   variant: 'outlined',
-  tonal: false,
+  tonal: () => globalDefault('MPropertyGrid', 'tonal', false),
   labelWidth: '40%',
   layout: 'auto',
   stackBelow: 240,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * A text field with a formatting mask — built-in presets or a custom pattern where `#` stands for a digit.
  *
@@ -93,6 +94,7 @@ const props = withDefaults(
     debounce?: number
   }>(),
   {
+    tonal: () => globalDefault('MMaskField', 'tonal', false),
     variant: 'filled',
     clearable: false,
     debounce: 0,

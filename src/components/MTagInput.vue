@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * Type and press Enter or comma to add a free-form tag. Backspace on an empty input removes the last tag.
  *
@@ -81,6 +82,7 @@ const props = withDefaults(
     debounce?: number
   }>(),
   {
+    tonal: () => globalDefault('MTagInput', 'tonal', false),
     modelValue: () => [],
     variant: 'filled',
     disabled: false,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * MPhoneInput — a phone number field with a country selector: flag, calling code and a searchable list of every
  * country (names from `Intl` in the app's language). The number is formatted as it's typed with the country's
@@ -90,7 +91,7 @@ const props = withDefaults(
     /** BCP-47 language for country names; defaults to the app's locale */
     locale?: string
   }>(),
-  { modelValue: null, variant: 'filled', validate: true, flags: true },
+  { tonal: () => globalDefault('MPhoneInput', 'tonal', false), modelValue: null, variant: 'filled', validate: true, flags: true },
 )
 
 const emit = defineEmits<{

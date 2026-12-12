@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * An inline, dropdown-anchored calendar date picker with locale support and min/max range clamping.
  *
@@ -84,7 +85,7 @@ const props = withDefaults(defineProps<PickerFieldProps & {
   displayMode?: 'picker' | 'input'
   /** Show the dialog's header toggle between picking and typing (`mode="modal"`, Compose's showModeToggle) */
   showModeToggle?: boolean
-}>(), { displayMode: 'picker', showModeToggle: true })
+}>(), { tonal: () => globalDefault('MDatePicker', 'tonal', false), displayMode: 'picker', showModeToggle: true })
 
 const localeStrings = useLocale()
 

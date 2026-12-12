@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * Like MSelect but with a text input for filtering. Type to search, arrow keys to navigate, Enter to select. With
  * `allow-custom` it's Compose's editable exposed dropdown menu instead: the typed text is the value, and the list only
@@ -51,10 +52,11 @@ const props = withDefaults(
     allowCustom?: boolean
   }>(),
   {
+    tonal: () => globalDefault('MAutocomplete', 'tonal', false),
     modelValue: undefined,
     variant: 'filled',
     mode: 'docked',
-    expressiveMenu: true,
+    expressiveMenu: () => globalDefault('MAutocomplete', 'expressiveMenu', true),
     disabled: false,
     required: false,
     clearable: false,

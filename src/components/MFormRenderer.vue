@@ -115,6 +115,7 @@ export function fieldVisible(f: FormFieldSchema, values: Record<string, unknown>
 </script>
 
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * Renders a form from a JSON schema (`FormSchema`): text, number, select, radio, checkbox, switch, date, time,
  * slider, rating and phone fields, headings and dividers, laid out in rows (`width`), with their rules
@@ -159,7 +160,7 @@ const props = withDefaults(
     /** M3 Expressive's tonal fields on every field that has them (the picker triggers included) */
     tonal?: boolean
   }>(),
-  { modelValue: undefined, actions: true },
+  { tonal: () => globalDefault('MFormRenderer', 'tonal', false), modelValue: undefined, actions: true },
 )
 
 const emit = defineEmits<{

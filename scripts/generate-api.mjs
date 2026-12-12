@@ -172,6 +172,10 @@ function fullDescription(m) {
   return text
 }
 
+// `() => globalDefault('MButton', 'morph', false)` (createM3UI's `defaults`/`expressive`): show the component's own
+// default, the one it has without the plugin
+const appDefault = (d) => d.match(/globalDefault\(\s*(['"])[^'"]+\1,\s*(['"])[^'"]+\2,\s*([\s\S]+?)\s*\)$/)?.[3] ?? d
+
 function componentApi(name, { file, from }) {
   const meta = checker.getComponentMeta(path.join(root, file))
   const header = componentHeader(file)
@@ -181,7 +185,7 @@ function componentApi(name, { file, from }) {
       name: p.name,
       type: stripUndefined(p.type),
       required: p.required,
-      default: p.default == null || p.default === 'undefined' ? null : p.default,
+      default: p.default == null || p.default === 'undefined' ? null : appDefault(p.default),
       description: mdText(fullDescription(p)),
     }))
   const models = new Set(meta.events.filter((e) => e.name.startsWith('update:')).map((e) => e.name.slice(7)))

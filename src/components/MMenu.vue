@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * A trigger-based dropdown menu, composed with `MMenuItem` and `MMenuDivider`. Items support unlimited-depth
  * nested submenus via the `#children` slot.
@@ -83,7 +84,7 @@ const props = withDefaults(
     /** The trigger doesn't open it (and it closes if open); disable the trigger's own button too for its look */
     disabled?: boolean
   }>(),
-  { align: 'end', submenuMode: 'flyout', variant: 'standard', color: 'standard', maxHeight: 400, speed: 1, modelValue: undefined, disabled: false },
+  { align: 'end', submenuMode: 'flyout', variant: () => globalDefault('MMenu', 'variant', 'standard'), color: 'standard', maxHeight: 400, speed: 1, modelValue: undefined, disabled: false },
 )
 
 const emit = defineEmits<{

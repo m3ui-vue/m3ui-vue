@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * M3 Expressive's time scroll picker (a port of Compose's `TimeScroll`): an hour wheel and a minute wheel
  * side by side, plus an AM/PM toggle in 12-hour mode. It updates as the wheels turn; put it in a dialog or a
@@ -32,7 +33,7 @@ const props = withDefaults(defineProps<{
   use24h: false,
   minuteStep: 1,
   disabled: false,
-  vibrant: false,
+  vibrant: () => globalDefault('MTimeScroll', 'vibrant', false),
 })
 
 const slots = useSlots()

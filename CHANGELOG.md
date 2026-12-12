@@ -5,6 +5,32 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.0.4] - 2026-12-12
+
+### Added
+- Tables `variant` (`'standard'` default, `'expressive'`, `'expressive-contained'`) on MTable, MDataTable, MVirtualTable and MTreeTable: M3 Expressive rows (2dp apart, corners that round on hover, press and selection on springs, a rounded sort label), optionally inside a `surface-container` box. Not an M3 spec component (M3 has no data table): built from the Expressive list vocabulary
+- MTable and MDataTable `pagination` (`true`, `'auto'`: only when there is more than one page, `false`); the pager turns compact when the table is narrower than `mobileBreakpoint`
+- MPagination `compact`
+- MDataTable's column menu is an MMenu (checked items, expressive with the table); expanded and priority detail tiles get their own tone (`--m3-table-detail`, `surface-container-low`)
+- MCalendar expressive: `variant`, views through MScheduler (`view` / `views`, `'auto'`, agenda), `date` / `selectedDate`, `maxEvents` with a "+N" chip, `density="count"`, `loadTone`, day detail as a side pane or a sheet (`detail`), `range-change` and `more-click` events, `#event` / `#count` slots, dots on compact widths and an MShape day mark; more event colors (`warning`, `info`, `neutral`)
+- MScheduler `toolbar`, `maxColumns` (overlapping events grouped into a "+N" block, `group-click`, `#group`), `variant` and event `color`
+- MFloorPlan `fit` (`'width'` default, `'contain'`, `'none'`), `maxScale`, `viewHeight`, `align`: the plan fits a box, centered with the floor around it, and the user zoom multiplies that base scale
+- MFloorPlan `mergeLabelPlacement` (`'border'` default, `'outside'`, `'inside'`), `#merge-label` and `#merge-actions` (a contextual toolbar on the merge's label: hover or click with a mouse, tap on touch); `#merge` is drawn above the tables
+- MFloorPlanInspector `tonal`
+- MAnimatedNumber `from`
+- MStatCard `animated`, `format`, `locale` and a `#value` slot
+- MProgressBar `hideLabel` (the label still names it for assistive technology)
+
+### Changed
+- **MStatCard shows `trendLabel` only when there is a trend**
+- **MFloorPlan draws its grid over the whole box, with a subtle edge at the plan's real limit**
+
+### Fixed
+- MTopAppBar `exit-until-collapsed` bounced when the content couldn't scroll the whole collapse travel; it now stays expanded
+- MFloorPlan's grid had disappeared from the plan
+
+---
+
 ## [2.0.3] - 2026-12-11
 
 ### Added

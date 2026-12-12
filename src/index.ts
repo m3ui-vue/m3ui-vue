@@ -301,6 +301,8 @@ export type { ReceiptItem, ReceiptAdjustment, ReceiptPayment } from './component
 export { default as MProductConfigurator } from './components/MProductConfigurator.vue'
 export type { ProductOption, ProductOptionGroup, ProductSelection } from './components/MProductConfigurator.vue'
 export { default as MAvailabilityCalendar } from './components/MAvailabilityCalendar.vue'
+export { default as MSlotPicker } from './components/MSlotPicker.vue'
+export type { SlotValue, SlotInfo, SlotRange, SlotEntry, SlotAvailability } from './components/MSlotPicker.vue'
 export { default as MTicket } from './components/MTicket.vue'
 export type { TicketStop, TicketField } from './components/MTicket.vue'
 export { default as MCandlestickChart } from './components/MCandlestickChart.vue'

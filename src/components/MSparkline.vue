@@ -7,10 +7,12 @@
  *
  * @event hover With `interactive`: the index of the point under the pointer, or null when it leaves
  */
-import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { shouldReduceMotion } from '../composables/motion'
 import { useLocale } from '../composables/useLocale'
 import { useSpring, DEFAULT_SPATIAL } from '../composables/_useSpring'
+import { useContentBox } from '../composables/_useContentBox'
+import { colorOf } from '../composables/_colorRole'
 
 const props = withDefaults(
   defineProps<{
@@ -44,30 +46,13 @@ const props = withDefaults(
 
 const emit = defineEmits<{ hover: [index: number | null] }>()
 
-const ROLES = new Set(['primary', 'secondary', 'tertiary', 'error', 'success', 'on-surface', 'on-surface-variant', 'outline', 'inverse-primary'])
-const stroke = computed(() => (ROLES.has(props.color) ? `var(--color-${props.color})` : props.color))
+// Any M3 role (on-primary-container on a tonal card, info, warning...) or a CSS color
+const stroke = computed(() => colorOf(props.color) ?? 'var(--color-primary)')
 
 // Drawn at the box's real size (measured), so circles and bar corners stay round
 const root = ref<HTMLElement>()
-const width = ref(96)
-const height = ref(28)
-let observer: ResizeObserver | undefined
-onMounted(() => {
-  if (!root.value) return
-  // The content box: a padded root (`px-5`) drew past its padding before
-  const measure = () => {
-    const el = root.value!
-    const cs = getComputedStyle(el)
-    const px = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)
-    const py = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
-    width.value = Math.max(1, el.clientWidth - px)
-    height.value = Math.max(1, el.clientHeight - py)
-  }
-  measure()
-  observer = new ResizeObserver(measure)
-  observer.observe(root.value)
-})
-onUnmounted(() => observer?.disconnect())
+// The content box: a padded root (`px-5`) drew past its padding before
+const { width, height } = useContentBox(root, { width: 96, height: 28 })
 
 const domain = computed(() => {
   const values = props.baseline === undefined ? props.data : [...props.data, props.baseline]

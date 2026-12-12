@@ -8,6 +8,7 @@
  */
 import { computed } from 'vue'
 import { useLocale } from '../composables/useLocale'
+import { formatStatValue, trendDirection, TREND_ICON } from '../composables/_statValue'
 import MIcon from './MIcon.vue'
 import MAnimatedNumber from './MAnimatedNumber.vue'
 
@@ -49,18 +50,12 @@ const iconBg: Record<string, string> = {
 
 const t = useLocale()
 /** A number with `format`, as text (when it isn't animated) */
-const formatted = computed(() =>
-  typeof props.value === 'number' && props.format ? new Intl.NumberFormat(props.locale ?? t.lang, props.format).format(props.value) : String(props.value),
-)
+const formatted = computed(() => formatStatValue(props.value, props.format, props.locale ?? t.lang))
 
-const trendColor = computed(() => {
-  if (props.trend == null) return ''
-  return props.trend > 0 ? 'text-success' : props.trend < 0 ? 'text-error' : 'text-on-surface-variant'
-})
-const trendIcon = computed(() => {
-  if (props.trend == null) return ''
-  return props.trend > 0 ? 'trending_up' : props.trend < 0 ? 'trending_down' : 'trending_flat'
-})
+const TREND_COLOR = { up: 'text-success', down: 'text-error', flat: 'text-on-surface-variant' }
+const direction = computed(() => trendDirection(props.trend))
+const trendColor = computed(() => (direction.value ? TREND_COLOR[direction.value] : ''))
+const trendIcon = computed(() => (direction.value ? TREND_ICON[direction.value] : ''))
 </script>
 
 <template>

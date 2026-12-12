@@ -61,6 +61,7 @@ import { vTooltip } from '../directives/vTooltip'
 import MIconButton from './MIconButton.vue'
 import MMenu from './MMenu.vue'
 import MMenuItem from './MMenuItem.vue'
+import { useWindowSizeClass } from '../composables/useWindowSizeClass'
 import { toggleColorClasses, toggleDisabledClasses, type ButtonStyleVariant } from '../composables/_toggleColors'
 
 const props = withDefaults(defineProps<{
@@ -120,7 +121,17 @@ const props = withDefaults(defineProps<{
    * most its content padding. Standard horizontal groups only
    */
   expandedRatio?: number
+  /**
+   * Full width: the group takes its container's whole width and the buttons without a `weight` share it equally
+   * (every item at Compose's `Modifier.weight(1f)`, so a weighted item keeps its own share). `true` always;
+   * `'compact'` only while the group's container is narrower than M3's compact width class (600px), e.g. full width
+   * on a phone and at its natural width beside other content on a wide screen; a number, while the container is
+   * narrower than that many px. In a column the buttons stretch to the full width. Like weights, a filled row never
+   * overflows: its buttons shrink to their share. Default `false`
+   */
+  fill?: boolean | 'compact' | number
 }>(), {
+  fill: false,
   expandedRatio: 0.15,
   variant: 'standard',
   size: 'sm',
@@ -256,7 +267,7 @@ function fit() {
   // weighted button is as wide as flex made it, so its offsetWidth can't be used)
   const room = root.clientWidth
   const intrinsic = props.options.map((o, i) => (isWeighted(o) ? 0 : buttons[i] && !widthsActive ? buttons[i]!.offsetWidth : natural[i] ?? 0))
-  const weights = props.options.map((o) => (isWeighted(o) ? o.weight! : 0))
+  const weights = props.options.map((o) => weightOf(o))
   const totalWeight = weights.reduce((a, b) => a + b, 0)
   const fixed = intrinsic.reduce((a, w, i) => a + (weights[i] ? 0 : w + gap), 0)
   const nWeighted = weights.filter((w) => w > 0).length
@@ -290,9 +301,15 @@ watch(() => [props.options.length, props.options.map((o) => String(o.value)).joi
 })
 // Modifier.weight: with any weighted item the group takes its container's whole width (ButtonGroupMeasurePolicy
 // targets mainAxisMax) and the weighted items split what's left after the others, in proportion. A row only.
-const isWeighted = (o: ButtonGroupOption<T>) => !vertical.value && (o.weight ?? 0) > 0
+// `fill`: every item without a weight at weight 1. Responsive values watch the group's container (its parent), not
+// the window, so a group in a narrow column fills there too
+const fillBreakpoint = computed(() => (props.fill === 'compact' ? 600 : typeof props.fill === 'number' ? props.fill : 0))
+const container = useWindowSizeClass(() => (fillBreakpoint.value ? rootEl.value?.parentElement : null))
+const filling = computed(() => props.fill === true || (fillBreakpoint.value > 0 && container.width.value < fillBreakpoint.value))
+const weightOf = (o: ButtonGroupOption<T>) => (vertical.value ? 0 : (o.weight ?? 0) > 0 ? o.weight! : filling.value ? 1 : 0)
+const isWeighted = (o: ButtonGroupOption<T>) => weightOf(o) > 0
 const weighted = computed(() => props.options.some(isWeighted))
-const weightVars = (o: ButtonGroupOption<T>) => (isWeighted(o) ? { '--m3-btn-group-weight': String(o.weight) } : undefined)
+const weightVars = (o: ButtonGroupOption<T>) => (isWeighted(o) ? { '--m3-btn-group-weight': String(weightOf(o)) } : undefined)
 const rootStyle = computed(() => (overflowOn.value && !weighted.value && fullSize.value != null ? { width: `${fullSize.value}px`, maxWidth: '100%' } : undefined))
 const isHidden = (i: number) => i >= shown.value
 
@@ -482,7 +499,7 @@ useSpring(
   <div
     ref="rootEl"
     :class="[
-      weighted ? 'flex w-full' : 'inline-flex',
+      weighted || filling ? 'flex w-full' : 'inline-flex',
       variant === 'standard' ? 'gap-3' : 'gap-0.5', vertical ? 'flex-col' : '', overflowOn ? 'relative min-w-0 max-w-full' : '',
     ]"
     :style="rootStyle"

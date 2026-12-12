@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { describeCron, isValidCron, nextCronRuns, parseCron } from '../composables/cron'
 import { defaultLocale } from '../composables/useLocale'
-import { esLocale } from '../locales'
+import { esLocale, ptLocale, frLocale } from '../locales'
 
 const en = { ...defaultLocale, lang: 'en-US' }
 const es = { ...defaultLocale, ...esLocale, lang: 'es' }
@@ -64,5 +64,19 @@ describe('describeCron', () => {
     expect(describeCron('0 9 * * 1-5', es)).toBe('A las 9:00, lunes a viernes')
     expect(describeCron('*/10 * * * *', es)).toBe('Cada 10 minutos')
     expect(describeCron('0 8 15 * *', es)).toBe('A las 8:00, el día 15 del mes')
+  })
+
+  it('says one o\'clock in the singular where the language does', () => {
+    expect(describeCron('0 1 * * *', es)).toBe('A la 1:00')
+    expect(describeCron('30 1 * * 1', es)).toBe('A la 1:30, lunes')
+    expect(describeCron('0 13 * * *', es)).toBe('A las 13:00')
+    expect(describeCron('0 1,13 * * *', es)).toBe('A las 1:00 y 13:00')
+    // A 12-hour clock reads 13:00 as 1
+    expect(describeCron('0 13 * * *', { ...es, lang: 'es-US' })).toMatch(/^A la 1:00/)
+    const pt = { ...defaultLocale, ...ptLocale, lang: 'pt' }
+    expect(describeCron('0 1 * * *', pt)).toBe('À 1:00')
+    expect(describeCron('0 2 * * *', pt)).toBe('Às 2:00')
+    expect(describeCron('0 1 * * *', { ...defaultLocale, ...frLocale, lang: 'fr' })).toBe('À 1:00')
+    expect(describeCron('0 1 * * *', en)).toBe('At 1:00 AM')
   })
 })

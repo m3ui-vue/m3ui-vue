@@ -26,6 +26,7 @@ import type { TooltipPlacement } from '../composables/_tooltipTrigger'
 import MBadge from "./MBadge.vue";
 import MDrawerItemList from "./_MDrawerItemList.vue";
 import { vStateLayer } from '../directives/vStateLayer'
+import { vRipple } from '../directives/vRipple'
 import { useItemLink } from '../composables/_useItemLink'
 import { useLocale } from '../composables/useLocale'
 import { type SpringSpec } from "../composables/motion";
@@ -142,6 +143,12 @@ const emit = defineEmits<{
 const locale = useLocale();
 const itemLink = useItemLink();
 // The selected item swaps to its selectedIcon, when it has one, or is drawn filled with fillSelected
+// Rail look: the ripple stays in the item's 56x32 pill, like its hover tint (Compose's rail items); otherwise it
+// fills the whole rounded item, as NavigationDrawerItem's Surface does
+function railPill(host: HTMLElement) {
+  return host.querySelector<HTMLElement>(':scope > [data-nd-pill]')
+}
+
 function iconOf(item: DrawerItem) {
   return navIcon(item, item.value === props.selected, props.fillSelected);
 }
@@ -666,6 +673,7 @@ function onPanelClickCapture(e: MouseEvent) {
                         :is="itemLink(item).tag"
                         v-bind="itemLink(item).attrs"
                         v-state-layer
+                        v-ripple="{ disabled: item.disabled }"
                         :aria-current="item.value === selected ? 'page' : undefined"
                         class="relative flex w-full items-center gap-3 rounded-full py-4 text-start transition-colors focus-visible:outline-none"
                         :class="[
@@ -820,6 +828,7 @@ function onPanelClickCapture(e: MouseEvent) {
                     :is="itemLink(item).tag"
                     v-bind="itemLink(item).attrs"
                     v-state-layer="!rail"
+                    v-ripple="{ disabled: item.disabled, layer: rail ? railPill : undefined }"
                     :aria-current="item.value === selected ? 'page' : undefined"
                     v-tooltip="{ text: item.label, disabled: !collapsed || rail, placement: tooltipPlacement }"
                     class="relative flex w-full shrink-0 items-center gap-3 overflow-hidden whitespace-nowrap text-start focus-visible:outline-none"
@@ -841,6 +850,7 @@ function onPanelClickCapture(e: MouseEvent) {
                     <span
                       v-if="rail"
                       aria-hidden="true"
+                      data-nd-pill
                       class="pointer-events-none absolute start-0 top-1 h-8 w-14 rounded-full transition-colors"
                       :class="item.value === selected && !item.disabled ? 'bg-secondary-container' : 'group-hover:bg-on-surface/8'"
                     />

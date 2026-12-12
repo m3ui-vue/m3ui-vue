@@ -445,6 +445,7 @@ export const koLocale: M3Locale = {
   cronEveryNMinutes: '{n}분마다',
   cronHourlyAt: '매시 {m}분',
   cronAt: '{time}에',
+  cronAtOne: '{time}에',
   cronEveryNHoursAt: '{n}시간마다 {m}분',
   cronMinutesOfHours: '{hours}시 {minutes}분',
   cronOnDaysOfMonth: '매월 {days}일',

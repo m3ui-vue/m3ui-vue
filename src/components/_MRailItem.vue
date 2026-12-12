@@ -21,6 +21,7 @@ import { sampleSpring, sampleAt, playSamples, prefersReducedMotion } from '../co
 import { DEFAULT_SPATIAL } from '../composables/_useSpring'
 import { isRtl } from '../composables/_rtl'
 import { navIcon } from '../composables/_navIcon'
+import { vRipple } from '../directives/vRipple'
 
 const props = defineProps<{
   item: {
@@ -48,6 +49,8 @@ const emit = defineEmits<{ select: [] }>()
 const itemLink = useItemLink()
 const icon = computed(() => navIcon(props.item, props.selected, props.fillSelected))
 const indicator = ref<HTMLElement>()
+// Compose (NavigationItem.kt): the whole item is selectable, but only the indicator pill shows the ripple
+const indicatorBox = ref<HTMLElement>()
 
 // Selection progress: 1 selected, 0 not. Only the animation reads it; the resting state is the class binding below
 let anim: Animation | null = null
@@ -83,6 +86,7 @@ function onClick() {
   <component
     :is="itemLink(item).tag"
     v-bind="itemLink(item).attrs"
+    v-ripple="{ disabled: item.disabled, layer: () => indicatorBox, color: 'var(--color-on-secondary-container)' }"
     class="m3-rail-item group relative block w-full shrink-0 cursor-pointer focus-visible:outline-none"
     :class="item.disabled ? 'cursor-not-allowed opacity-[0.38]' : ''"
     :style="{ '--lw': `${Math.min(labelWidth, labelMax)}px` }"
@@ -90,6 +94,7 @@ function onClick() {
   >
     <!-- The indicator: the selection pill and, over it, the state layer and the keyboard focus ring -->
     <span
+      ref="indicatorBox"
       class="m3-rail-ind pointer-events-none group-focus-visible:outline-3 group-focus-visible:outline-offset-2 group-focus-visible:outline-secondary group-focus-visible:outline-solid"
     >
       <span

@@ -126,7 +126,9 @@ export function nextCronRuns(expression: string, count = 5, from: Date = new Dat
 /** The locale strings the description uses. */
 export type CronStrings = Pick<M3Locale,
   'lang' | 'cronEveryMinute' | 'cronEveryNMinutes' | 'cronHourlyAt' | 'cronAt' | 'cronEveryNHoursAt' |
-  'cronMinutesOfHours' | 'cronOnDaysOfMonth' | 'cronInMonths' | 'cronRange'>
+  'cronMinutesOfHours' | 'cronOnDaysOfMonth' | 'cronInMonths' | 'cronRange'> &
+  // Optional so hand-built strings from before it keep type-checking (falls back to cronAt)
+  Partial<Pick<M3Locale, 'cronAtOne'>>
 
 /** Consecutive runs of 3 or more as `from–to`, the rest one by one. */
 function compact(values: number[], name: (v: number) => string, range: string): string[] {
@@ -149,7 +151,10 @@ export function describeCron(expression: string, t: CronStrings): string | null 
   const lang = t.lang || undefined
   const list = (items: string[], type: 'conjunction' | 'disjunction' = 'conjunction') =>
     typeof Intl.ListFormat === 'function' ? new Intl.ListFormat(lang, { type }).format(items) : items.join(', ')
-  const time = (h: number, m: number) => new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit' }).format(new Date(2024, 0, 1, h, m))
+  const timeFormat = new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit' })
+  const time = (h: number, m: number) => timeFormat.format(new Date(2024, 0, 1, h, m))
+  // Whether the hour reads "1" (1:00, or 1:00 PM on a 12-hour clock): Spanish says "a la 1", not "a las"
+  const readsOne = (h: number) => Number(timeFormat.formatToParts(new Date(2024, 0, 1, h, 0)).find((p) => p.type === 'hour')?.value) === 1
   const weekday = (d: number) => new Intl.DateTimeFormat(lang, { weekday: 'long' }).format(new Date(2024, 0, 7 + d))
   const month = (m: number) => new Intl.DateTimeFormat(lang, { month: 'long' }).format(new Date(2024, m - 1, 1))
   const step = (field: string) => /^\*\/(\d+)$/.exec(field)?.[1]
@@ -162,7 +167,10 @@ export function describeCron(expression: string, t: CronStrings): string | null 
   else if (step(mf!) && s.any.hours) when = formatMessage(t.cronEveryNMinutes, { n: step(mf!)! }, t.lang)
   else if (oneMinute !== null && s.any.hours) when = formatMessage(t.cronHourlyAt, { m: String(oneMinute) }, t.lang)
   else if (oneMinute !== null && step(hf!)) when = formatMessage(t.cronEveryNHoursAt, { n: step(hf!)!, m: String(oneMinute) }, t.lang)
-  else if (oneMinute !== null && s.hours.length <= 6) when = formatMessage(t.cronAt, { time: list(s.hours.map((h) => time(h, oneMinute))) }, t.lang)
+  else if (oneMinute !== null && s.hours.length <= 6) {
+    const pattern = s.hours.length === 1 && readsOne(s.hours[0]!) ? (t.cronAtOne || t.cronAt) : t.cronAt
+    when = formatMessage(pattern, { time: list(s.hours.map((h) => time(h, oneMinute))) }, t.lang)
+  }
   else {
     when = t.cronMinutesOfHours
       .replace('{minutes}', list(compact(s.minutes, String, t.cronRange)))

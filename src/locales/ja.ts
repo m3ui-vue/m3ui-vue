@@ -445,6 +445,7 @@ export const jaLocale: M3Locale = {
   cronEveryNMinutes: '{n} 分ごと',
   cronHourlyAt: '毎時 {m} 分',
   cronAt: '{time}',
+  cronAtOne: '{time}',
   cronEveryNHoursAt: '{n} 時間ごと、{m} 分',
   cronMinutesOfHours: '{hours} 時の {minutes} 分',
   cronOnDaysOfMonth: '毎月 {days} 日',

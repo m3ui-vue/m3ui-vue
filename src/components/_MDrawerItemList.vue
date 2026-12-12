@@ -4,6 +4,7 @@ import type { DrawerItem } from './MNavigationDrawer.vue'
 import MIcon from './MIcon.vue'
 import { vTooltip } from '../directives/vTooltip'
 import { vStateLayer } from '../directives/vStateLayer'
+import { vRipple } from '../directives/vRipple'
 import { useItemLink } from '../composables/_useItemLink'
 import type { TooltipPlacement } from '../composables/_tooltipTrigger'
 import { navIcon } from '../composables/_navIcon'
@@ -11,7 +12,7 @@ import { navIcon } from '../composables/_navIcon'
 export default defineComponent({
   name: 'MDrawerItemList',
   components: { MIcon },
-  directives: { tooltip: vTooltip, stateLayer: vStateLayer },
+  directives: { tooltip: vTooltip, stateLayer: vStateLayer, ripple: vRipple },
   props: {
     items: { type: Array as PropType<DrawerItem[]>, required: true },
     selected: { type: [String, Number] as PropType<string | number>, default: undefined },
@@ -30,6 +31,10 @@ export default defineComponent({
     return { openItems, toggleItem, selectItem, collapsed, rail, collapsedLabels, tooltipPlacement, fillSelected, itemLink }
   },
   methods: {
+    // Rail look: the ripple stays in the 56x32 pill, like the state layer (Compose's rail items)
+    railPill(host: HTMLElement) {
+      return host.querySelector<HTMLElement>(':scope > [data-nd-pill]')
+    },
     iconOf(item: DrawerItem) {
       return navIcon(item, item.value === this.selected, this.fillSelected)
     },
@@ -93,6 +98,7 @@ export default defineComponent({
       :is="itemLink(item).tag"
       v-bind="itemLink(item).attrs"
       v-state-layer="!rail"
+      v-ripple="{ disabled: item.disabled, layer: rail ? railPill : undefined }"
       :aria-current="item.value === selected ? 'page' : undefined"
       v-tooltip="{ text: item.label, disabled: !collapsed || rail, placement: tooltipPlacement }"
       class="relative flex w-full shrink-0 items-center gap-2.5 overflow-hidden whitespace-nowrap text-start transition-colors focus-visible:outline-none"
@@ -110,6 +116,7 @@ export default defineComponent({
       <span
         v-if="rail"
         aria-hidden="true"
+        data-nd-pill
         class="pointer-events-none absolute start-0 top-1 h-8 w-14 rounded-full transition-colors"
         :class="item.value === selected && !item.disabled ? 'bg-secondary-container' : 'group-hover:bg-on-surface/8'"
       />

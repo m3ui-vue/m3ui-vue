@@ -23,7 +23,7 @@ import { computed, ref, watch, nextTick } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import MSelectTrailing from './_MSelectTrailing.vue'
-import { useDebounce } from '../composables/useDebounce'
+import { useSearchQuery } from '../composables/_useSearchQuery'
 import type { SelectOption } from './MSelect.vue'
 import { vOverflowTitle } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
@@ -80,8 +80,6 @@ const {
 })
 const eq = sameValue
 const inputEl = ref<HTMLInputElement | null>(null)
-const modalSearch = ref('')
-const search = ref('')
 const highlightIndex = ref(-1)
 // ARIA combobox + listbox: the input points at the open list and the option the arrow keys are on
 const activeOption = computed(() => {
@@ -89,23 +87,10 @@ const activeOption = computed(() => {
   const i = filteredOptions.value.findIndex((o) => !o.disabled && getEnabledIndex(o) === highlightIndex.value)
   return i >= 0 ? optionId(i) : undefined
 })
-const filterQuery = ref('')
-const modalFilterQuery = ref('')
-
-const { debounced: setFilterQuery } = useDebounce((v: string) => { filterQuery.value = v; emit('debounced', v) }, props.debounce)
-const { debounced: setModalFilterQuery } = useDebounce((v: string) => { modalFilterQuery.value = v; emit('debounced', v) }, props.debounce)
-
-function updateSearch(v: string) {
-  search.value = v
-  if (props.debounce > 0) setFilterQuery(v)
-  else filterQuery.value = v
-}
-
-function updateModalSearch(v: string) {
-  modalSearch.value = v
-  if (props.debounce > 0) setModalFilterQuery(v)
-  else modalFilterQuery.value = v
-}
+const { search, modalSearch, filterQuery, modalFilterQuery, updateSearch, updateModalSearch } = useSearchQuery(
+  props.debounce,
+  (v) => emit('debounced', v),
+)
 
 const hasValue = computed(() => props.modelValue != null && props.modelValue !== '')
 const selectedLabel = computed(() => {

@@ -22,7 +22,7 @@ import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import MSelectTrailing from './_MSelectTrailing.vue'
 import MCheckbox from './MCheckbox.vue'
-import { useDebounce } from '../composables/useDebounce'
+import { useSearchQuery } from '../composables/_useSearchQuery'
 import type { MultiSelectOption } from './MMultiSelect.vue'
 import MFieldShell from './_MFieldShell.vue'
 import MFieldMessage from './_MFieldMessage.vue'
@@ -72,26 +72,11 @@ const {
 })
 const eq = sameValue
 const inputEl = ref<HTMLInputElement | null>(null)
-const modalSearch = ref('')
-const search = ref('')
 const highlightIndex = ref(-1)
-const filterQuery = ref('')
-const modalFilterQuery = ref('')
-
-const { debounced: setFilterQuery } = useDebounce((v: string) => { filterQuery.value = v; emit('debounced', v) }, props.debounce)
-const { debounced: setModalFilterQuery } = useDebounce((v: string) => { modalFilterQuery.value = v; emit('debounced', v) }, props.debounce)
-
-function updateSearch(v: string) {
-  search.value = v
-  if (props.debounce > 0) setFilterQuery(v)
-  else filterQuery.value = v
-}
-
-function updateModalSearch(v: string) {
-  modalSearch.value = v
-  if (props.debounce > 0) setModalFilterQuery(v)
-  else modalFilterQuery.value = v
-}
+const { search, modalSearch, filterQuery, modalFilterQuery, updateSearch, updateModalSearch } = useSearchQuery(
+  props.debounce,
+  (v) => emit('debounced', v),
+)
 
 function includes(arr: unknown[], val: unknown): boolean {
   return arr.some((v) => eq(v, val))

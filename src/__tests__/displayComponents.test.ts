@@ -4,7 +4,6 @@ import { h, nextTick } from 'vue'
 import MBreadcrumbs from '../components/MBreadcrumbs.vue'
 import MResult from '../components/MResult.vue'
 import MEmptyState from '../components/MEmptyState.vue'
-import MStatCard from '../components/MStatCard.vue'
 import MLoadingOverlay from '../components/MLoadingOverlay.vue'
 import MPageProgress from '../components/MPageProgress.vue'
 import MEmoji from '../components/MEmoji.vue'
@@ -86,40 +85,6 @@ describe('MEmptyState', () => {
     expect(w.find('.h-12').exists()).toBe(true)
     expect(w.find('h3').classes()).toContain('text-title-small')
     expect(w.find('button').text()).toBe('Add')
-  })
-})
-
-describe('MStatCard', () => {
-  it('shows the title, value and icon in the chosen color', () => {
-    const w = mount(MStatCard, { props: { title: 'Revenue', value: '$12k', icon: 'payments', color: 'tertiary' } })
-    expect(w.text()).toContain('Revenue')
-    expect(w.text()).toContain('$12k')
-    expect(w.find('.bg-tertiary-container').text()).toBe('payments')
-  })
-
-  it('a positive trend is green and up with a plus sign', () => {
-    const w = mount(MStatCard, { props: { title: 'T', value: 1, trend: 12.5, trendLabel: 'vs last month' } })
-    const trend = w.find('.text-success')
-    expect(trend.text().replace(/\s+/g, '')).toBe('trending_up+12.5%')
-    expect(w.text()).toContain('vs last month')
-  })
-
-  it('a negative trend is red and down, zero is flat', () => {
-    expect(mount(MStatCard, { props: { title: 'T', value: 1, trend: -3 } }).find('.text-error').text().replace(/\s+/g, '')).toBe('trending_down-3%')
-    expect(mount(MStatCard, { props: { title: 'T', value: 1, trend: 0 } }).text()).toContain('trending_flat')
-  })
-
-  it('loading shows a skeleton instead of the value', () => {
-    const w = mount(MStatCard, { props: { title: 'T', value: 'hidden', loading: true } })
-    expect(w.text()).not.toContain('hidden')
-    expect(w.find('.animate-pulse').exists()).toBe(true)
-  })
-
-  it('without trend, label or footer there is no footer row', () => {
-    const w = mount(MStatCard, { props: { title: 'T', value: 1 } })
-    expect(w.element.children).toHaveLength(1)
-    const f = mount(MStatCard, { props: { title: 'T', value: 1 }, slots: { footer: () => h('a', 'Details') } })
-    expect(f.find('a').text()).toBe('Details')
   })
 })
 

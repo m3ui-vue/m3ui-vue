@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * Edits what's picked on an MFloorPlan: a table (name, seats, shape, angle; split it if merged), several tables (merge
  * them), a zone (name, color), a wall (thickness, delete a corner) or decor (text, size, angle, a door's side); duplicate and delete.
@@ -35,7 +36,7 @@ const props = withDefaults(defineProps<{
   plan: null,
   zoneColors: () => ['secondary', 'tertiary', 'primary', 'success', 'error'],
   merging: true,
-  tonal: false,
+  tonal: () => globalDefault('MFloorPlanInspector', 'tonal', false),
 })
 
 const injected = inject(FLOOR_PLAN_KEY, null)

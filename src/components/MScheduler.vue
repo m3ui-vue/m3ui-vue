@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * A week or day calendar grid. Events sit at their exact times, overlapping ones share the width, and anything
  * that lasts all day or spans several days runs across the all-day row. Click a day header to open that day.
@@ -87,7 +88,7 @@ const props = withDefaults(
     hourHeight: 56,
     nowIndicator: true,
     toolbar: true,
-    variant: 'standard',
+    variant: () => globalDefault('MScheduler', 'variant', 'standard'),
   },
 )
 

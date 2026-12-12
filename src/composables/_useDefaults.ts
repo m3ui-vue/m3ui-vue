@@ -17,6 +17,8 @@ type SelectDefaults = TonalDefaults & {
 }
 type MenuDefaults = { variant?: 'standard' | 'expressive' }
 type VibrantDefaults = { vibrant?: boolean }
+type TableDefaults = { variant?: 'standard' | 'expressive' | 'expressive-contained' }
+type CalendarDefaults = { variant?: 'standard' | 'expressive' }
 
 /** Defaults by component name. Only the props listed here can be set app-wide. */
 export interface M3ComponentDefaults {
@@ -45,6 +47,13 @@ export interface M3ComponentDefaults {
   MTimePickerModal?: VibrantDefaults
   MTimePickerInline?: VibrantDefaults
   MTimeScroll?: VibrantDefaults
+  MFloorPlanInspector?: TonalDefaults
+  MTable?: TableDefaults
+  MDataTable?: TableDefaults
+  MVirtualTable?: TableDefaults
+  MTreeTable?: TableDefaults
+  MCalendar?: CalendarDefaults
+  MScheduler?: CalendarDefaults
 }
 
 /** Defaults shared by a group of components; a component's own entry wins over its group's. */
@@ -67,7 +76,7 @@ export const DEFAULT_GROUPS: Record<keyof M3GroupDefaults, readonly M3DefaultsCo
     'MTextField', 'MNumberField', 'MMaskField', 'MPhoneInput', 'MPinInput', 'MTagInput',
     'MDatePicker', 'MDateRangePicker', 'MTimePicker', 'MColorPicker',
     'MSelect', 'MMultiSelect', 'MAutocomplete', 'MMultiAutocomplete', 'MCascader', 'MTreeSelect',
-    'MFormRenderer', 'MPropertyGrid',
+    'MFormRenderer', 'MPropertyGrid', 'MFloorPlanInspector',
   ],
 }
 
@@ -86,6 +95,12 @@ export const EXPRESSIVE_DEFAULTS: M3Defaults = {
   MTimePickerModal: { vibrant: true },
   MTimePickerInline: { vibrant: true },
   MTimeScroll: { vibrant: true },
+  MTable: { variant: 'expressive' },
+  MDataTable: { variant: 'expressive' },
+  MVirtualTable: { variant: 'expressive' },
+  MTreeTable: { variant: 'expressive' },
+  MCalendar: { variant: 'expressive' },
+  MScheduler: { variant: 'expressive' },
 }
 
 export interface M3DefaultsContext {

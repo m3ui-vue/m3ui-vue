@@ -12,6 +12,8 @@ import MDatePicker from '../components/MDatePicker.vue'
 import MMenu from '../components/MMenu.vue'
 import MTimePickerModal from '../components/MTimePickerModal.vue'
 import MPropertyGrid from '../components/MPropertyGrid.vue'
+import MTable from '../components/MTable.vue'
+import MCalendar from '../components/MCalendar.vue'
 
 const withPlugin = (options: M3UIOptions) => ({ global: { plugins: [createM3UI(options)] } })
 
@@ -81,6 +83,15 @@ describe('createM3UI defaults', () => {
     expect(mount(MTimePickerModal, opts).props('vibrant')).toBe(true)
     expect(document.documentElement.dataset.m3MotionScheme).toBe('expressive')
     expect(document.documentElement.dataset.m3ColorScheme).toBe('expressive')
+  })
+
+  it('makes tables and the calendar expressive with the shorthand', () => {
+    const table = mount(MTable, { props: { columns: [], rows: [] }, ...withPlugin({ expressive: true }) })
+    expect(table.props('variant')).toBe('expressive')
+    expect(mount(MCalendar, withPlugin({ expressive: true })).props('variant')).toBe('expressive')
+    expect(mount(MTable, { props: { columns: [], rows: [] } }).props('variant')).toBe('standard')
+    const contained = mount(MTable, { props: { columns: [], rows: [] }, ...withPlugin({ expressive: true, defaults: { MTable: { variant: 'expressive-contained' } } }) })
+    expect(contained.props('variant')).toBe('expressive-contained')
   })
 
   it('puts defaults (component and group) over the shorthand', () => {

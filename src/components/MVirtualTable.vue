@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * Renders only the rows currently in (or near) the viewport, so a table with thousands of rows stays smooth —
  * no pagination needed. Trade-off: no built-in search/filtering, sort is a client-side full-array sort.
@@ -41,7 +42,7 @@ const props = withDefaults(defineProps<{
    */
   variant?: TableVariant
 }>(), {
-  variant: 'standard',
+  variant: () => globalDefault('MVirtualTable', 'variant', 'standard'),
   rowHeight: 44,
   rowKey: 'id',
   overscan: 5,

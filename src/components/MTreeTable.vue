@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * A hierarchical table for nested data like file systems or org charts — rows can carry a `children` array, and
  * the first column renders the indent and expand/collapse toggle automatically.
@@ -48,7 +49,7 @@ const props = withDefaults(defineProps<{
    */
   variant?: TableVariant
 }>(), {
-  variant: 'standard',
+  variant: () => globalDefault('MTreeTable', 'variant', 'standard'),
   rowKey: 'id',
   defaultExpanded: false,
   indent: 24,

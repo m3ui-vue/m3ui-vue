@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * A feature-rich data table — everything MTable has, plus column resize/pin/toggle, row grouping, striped/dense
  * density, sticky header, expandable rows, and CSV export.
@@ -212,7 +213,7 @@ const props = withDefaults(defineProps<{
   striped: false,
   dense: false,
   stickyHeader: false,
-  variant: 'standard',
+  variant: () => globalDefault('MDataTable', 'variant', 'standard'),
   pagination: true,
   columnToggle: false,
   exportable: false,

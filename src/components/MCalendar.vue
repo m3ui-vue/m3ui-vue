@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * A calendar of events: a month grid with color-coded, clickable events, plus week and day views (events at
  * their times, overlapping ones side by side, through MScheduler) and an agenda list. `view="auto"` shows the
@@ -100,7 +101,7 @@ const props = withDefaults(defineProps<{
   detail?: 'auto' | 'side' | 'sheet'
 }>(), {
   events: () => [],
-  variant: 'standard',
+  variant: () => globalDefault('MCalendar', 'variant', 'standard'),
   view: 'month',
   views: () => ['month'],
   maxEvents: 2,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * A simple, general-purpose data table — sortable columns, built-in search, pagination, and optional row
  * selection, with an escape hatch to delegate all three to your backend via serverSide.
@@ -138,7 +139,7 @@ const props = withDefaults(
     mobileLayout: 'table',
     mobileBreakpoint: 600,
     mobileColumns: 2,
-    variant: 'standard',
+    variant: () => globalDefault('MTable', 'variant', 'standard'),
     pagination: true,
   },
 )

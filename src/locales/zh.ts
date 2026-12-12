@@ -440,6 +440,7 @@ export const zhLocale: M3Locale = {
   cronEveryNMinutes: '每 {n} 分钟',
   cronHourlyAt: '每小时的第 {m} 分钟',
   cronAt: '在 {time}',
+  cronAtOne: '在 {time}',
   cronEveryNHoursAt: '每 {n} 小时，第 {m} 分钟',
   cronMinutesOfHours: '{hours} 点的第 {minutes} 分钟',
   cronOnDaysOfMonth: '每月 {days} 日',

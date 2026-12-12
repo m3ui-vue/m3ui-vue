@@ -581,6 +581,8 @@ export interface M3Locale {
   cronEveryNMinutes: string
   cronHourlyAt: string
   cronAt: string
+  /** `cronAt` for a single time whose hour reads 1 (1:00, 1:00 PM), for languages where it's singular: "A la 1:00" */
+  cronAtOne: string
   cronEveryNHoursAt: string
   cronMinutesOfHours: string
   cronOnDaysOfMonth: string
@@ -1681,6 +1683,7 @@ export const defaultLocale: M3Locale = {
   cronEveryNMinutes: 'Every {n} minutes',
   cronHourlyAt: 'At minute {m} of every hour',
   cronAt: 'At {time}',
+  cronAtOne: 'At {time}',
   cronEveryNHoursAt: 'Every {n} hours, at minute {m}',
   cronMinutesOfHours: 'At minutes {minutes} of hours {hours}',
   cronOnDaysOfMonth: 'on day {days} of the month',

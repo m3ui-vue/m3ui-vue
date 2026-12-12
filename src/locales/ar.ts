@@ -445,6 +445,7 @@ export const arLocale: M3Locale = {
   cronEveryNMinutes: 'كل {n} دقائق',
   cronHourlyAt: 'عند الدقيقة {m} من كل ساعة',
   cronAt: 'عند {time}',
+  cronAtOne: 'عند {time}',
   cronEveryNHoursAt: 'كل {n} ساعات، عند الدقيقة {m}',
   cronMinutesOfHours: 'عند الدقائق {minutes} من الساعات {hours}',
   cronOnDaysOfMonth: 'في اليوم {days} من الشهر',

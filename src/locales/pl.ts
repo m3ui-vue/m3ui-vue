@@ -431,6 +431,7 @@ export const plLocale: M3Locale = {
   cronEveryNMinutes: '{n, plural, one {Co minutę} few {Co # minuty} many {Co # minut} other {Co # minuty}}',
   cronHourlyAt: 'W minucie {m} każdej godziny',
   cronAt: 'O {time}',
+  cronAtOne: 'O {time}',
   cronEveryNHoursAt: '{n, plural, one {Co godzinę} few {Co # godziny} many {Co # godzin} other {Co # godziny}}, w minucie {m}',
   cronMinutesOfHours: 'W minutach {minutes} godzin {hours}',
   cronOnDaysOfMonth: 'w dniu miesiąca {days}',

@@ -15,6 +15,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, provide, ref, watch } from 'vue'
 import { useSegmentRuns } from '../composables/_useSegmentRuns'
+import { colorOf } from '../composables/_colorRole'
 
 const props = withDefaults(
   defineProps<{
@@ -43,6 +44,13 @@ const props = withDefaults(
      * list's 12dp sides): rows reach the list's edges, to line up with form fields above or below it
      */
     flush?: boolean
+    /**
+     * The items' container color, as Compose's `ListItemDefaults.colors(containerColor)` /
+     * `segmentedColors(containerColor)`: an M3 role (`surface-container-lowest` for a segmented list inside a
+     * surface-container card) or any CSS color. Default: surface-container for a segmented list, none for the
+     * others. Selected and dragged items keep their own colors
+     */
+    containerColor?: string
   }>(),
   { dense: false, dividers: false, nav: false, segmented: false, selectable: false, selectionMode: undefined, flush: false },
 )
@@ -63,6 +71,7 @@ provide('m-list', {
   dense: computed(() => props.dense),
   nav: computed(() => props.nav),
   segmented: computed(() => props.segmented),
+  containerColor: computed(() => colorOf(props.containerColor)),
   selectable: computed(() => props.selectable),
   selected: computed(() => props.selected),
   dividers: computed(() => props.dividers),

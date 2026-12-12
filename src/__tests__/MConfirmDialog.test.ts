@@ -48,4 +48,19 @@ describe('MConfirmDialog', () => {
     await cancelBtn.trigger('click')
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([false])
   })
+
+  it('icon: shows a hero icon above a centered title', () => {
+    mount(MConfirmDialog, { props: { ...baseProps, icon: 'delete', iconContentColor: 'error' }, attachTo: document.body })
+    const icon = [...document.body.querySelectorAll('.material-symbols-outlined, .material-symbols-rounded, [aria-hidden]')].find((e) => e.textContent?.trim() === 'delete')
+    expect(icon).toBeTruthy()
+    const title = [...document.body.querySelectorAll('h2, [id]')].find((e) => e.textContent?.trim() === 'Delete item?')
+    expect(title?.className).toContain('text-center')
+    expect((icon!.closest('.mb-4') as HTMLElement).style.color).toBe('var(--color-error)')
+  })
+
+  it('no icon: the title stays at the start', () => {
+    mount(MConfirmDialog, { props: baseProps, attachTo: document.body })
+    const title = [...document.body.querySelectorAll('h2, [id]')].find((e) => e.textContent?.trim() === 'Delete item?')
+    expect(title?.className).toContain('text-start')
+  })
 })

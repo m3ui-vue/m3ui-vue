@@ -127,6 +127,7 @@ const list = inject<{
   dense: ComputedRef<boolean>
   nav: ComputedRef<boolean>
   segmented: ComputedRef<boolean>
+  containerColor?: ComputedRef<string | undefined>
   selectable: ComputedRef<boolean>
   selected: ComputedRef<string | number | null | undefined>
   dividers: ComputedRef<boolean | 'inset'>
@@ -256,6 +257,12 @@ const alignTop = computed(() => (props.align ? props.align === 'top' : resolvedL
 const minHeightClass = computed(() => {
   if (isDense.value) return ''
   return resolvedLines.value === 3 ? 'min-h-22' : resolvedLines.value === 2 ? 'min-h-18' : 'min-h-14'
+})
+
+// MList's containerColor, over the resting container (selected and dragged rows keep theirs)
+const containerStyle = computed(() => {
+  const c = list?.containerColor?.value
+  return c && !selectedLook.value && !draggedLook.value ? { backgroundColor: c } : undefined
 })
 
 const containerClasses = computed(() => [
@@ -470,6 +477,7 @@ function handleTrailingToggle() {
       :aria-disabled="disabled || undefined"
       :aria-description="longPressLabel"
       :class="containerClasses"
+      :style="containerStyle"
       @click="handleClick"
       @keydown="onHeaderKeyDown"
       @focus="onFocus"
@@ -532,6 +540,7 @@ function handleTrailingToggle() {
       :is="tag"
       v-ripple="isClickable ? { disabled } : false"
       :class="containerClasses"
+      :style="containerStyle"
       ref="rootEl"
       v-bind="{ ...linkProps, ...$attrs }"
       :role="rowRole"

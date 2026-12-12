@@ -9,6 +9,18 @@ export { default as MVectorField } from './components/MVectorField.vue'
 export type { VectorFieldSeed } from './components/MVectorField.vue'
 export { default as MComplexPlane } from './components/MComplexPlane.vue'
 export type { ComplexPoint, ComplexOperation } from './components/MComplexPlane.vue'
+export { default as MGeometryBoard } from './components/MGeometryBoard.vue'
+export type { GeoTool } from './components/MGeometryBoard.vue'
+export {
+  solveGeometry,
+  geoDependencies,
+  geoDependents,
+  intersectLines,
+  intersectLineCircle,
+  intersectCircles,
+  polygonArea,
+} from './composables/geometry'
+export type { GeoObject, GeoObjectType, GeoShape, GeoSolution } from './composables/geometry'
 export { useMathExpr } from './composables/useMathExpr'
 export {
   parseMath,

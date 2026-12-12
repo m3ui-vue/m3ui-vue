@@ -6,7 +6,7 @@
  * `Intl.DateTimeFormat`, both in the app's language; durations as `h:mm:ss`. Tabular figures. Assistive technology
  * reads the formatted value, not the rolling digits. Not an M3 spec component.
  */
-import { computed, onMounted, onUnmounted, onUpdated, watch } from 'vue'
+import { computed, onMounted, onUnmounted, onUpdated, ref, watch } from 'vue'
 import { useLocale } from '../composables/useLocale'
 import { appSprings, type SpringSpec, shouldReduceMotion } from '../composables/motion'
 
@@ -33,6 +33,11 @@ const props = withDefaults(
     spring?: SpringSpec
     /** Roll to new values; false (or the system's reduced motion) jumps to them */
     animate?: boolean
+    /**
+     * Roll in from this value when it first appears (e.g. `0`), for a screen drawn once its data is already there;
+     * without it the first value shows as it is. A timestamp for times, seconds for durations
+     */
+    from?: number
   }>(),
   { animate: true },
 )
@@ -40,7 +45,9 @@ const props = withDefaults(
 const t = useLocale()
 const lang = computed(() => props.locale ?? t.lang)
 const kind = computed(() => props.type ?? (props.value instanceof Date ? 'datetime' : 'number'))
-const numeric = computed(() => (props.value instanceof Date ? props.value.getTime() : props.value))
+// With `from`, the first render shows it and the frame after mount moves on to the value, so the digits roll there
+const arrived = ref(props.from === undefined || !props.animate || shouldReduceMotion())
+const numeric = computed(() => (!arrived.value ? props.from! : props.value instanceof Date ? props.value.getTime() : props.value))
 
 type Part = { type: string; value: string }
 
@@ -232,14 +239,19 @@ watch(cells, (next) => {
   }
 }, { flush: 'post' })
 
+let arriveRaf = 0
 onMounted(() => {
   mounted = true
   for (const col of columns.values()) write(col)
+  if (!arrived.value) arriveRaf = requestAnimationFrame(() => (arrived.value = true))
 })
 onUpdated(() => {
   for (const col of columns.values()) write(col)
 })
-onUnmounted(() => cancelAnimationFrame(raf))
+onUnmounted(() => {
+  cancelAnimationFrame(raf)
+  cancelAnimationFrame(arriveRaf)
+})
 </script>
 
 <template>

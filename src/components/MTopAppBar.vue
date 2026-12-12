@@ -198,6 +198,18 @@ function write() {
 
 const scrollTop = () => (target instanceof Window ? target.scrollY : target?.scrollTop ?? 0)
 
+// How far the content can scroll (the bar's expanded height stays in the layout while it collapses, so this holds
+// still as it does). Unknown without layout
+function maxScroll() {
+  const el = target instanceof Window ? document.scrollingElement : target
+  if (!el || !el.scrollHeight) return Infinity
+  return el.scrollHeight - (target instanceof Window ? window.innerHeight : el.clientHeight)
+}
+// exit-until-collapsed's collapse: none when the content can't scroll the whole way. Collapsing part way and
+// settling would chase a position the content can't reach, and a layout that does take the bar's lost height
+// (the content then fitting, the browser putting scrollTop back to 0) would expand it again: the bar bounced
+const exitLimit = () => (maxScroll() + 1 < -limit() ? 0 : limit())
+
 function stopSnap() {
   cancelAnimationFrame(raf)
   raf = 0
@@ -226,7 +238,7 @@ function onScroll() {
     // top (its post-scroll). A bar dragged open in the middle of the content stays open until the content scrolls on
     const dd = y - lastDistance
     lastDistance = y
-    const lim = limit()
+    const lim = exitLimit()
     if (dd > 0) offset = Math.max(lim, offset - dd)
     offset = Math.max(offset, Math.max(lim, -y))
     write()
@@ -253,7 +265,7 @@ function setScroll(y: number) {
 // the content's top and open a gap), the content scrolls with the bar, as Compose's content moves with the bar's
 // height. A bar dragged open further down the content just covers more of it, as enter-always's does
 function moveTo(v: number) {
-  v = Math.min(0, Math.max(limit(), v))
+  v = Math.min(0, Math.max(props.scrollBehavior === 'exit-until-collapsed' ? exitLimit() : limit(), v))
   if (props.scrollBehavior === 'exit-until-collapsed') {
     const y = Math.abs(clampedScroll())
     if (v < -y || (y > 0 && Math.abs(offset + y) < 1)) {

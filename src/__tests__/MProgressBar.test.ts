@@ -133,3 +133,15 @@ describe('wavy indeterminate → determinate (Compose, Nov 2026)', () => {
     w.unmount()
   })
 })
+describe('MProgressBar label', () => {
+  it('names the progressbar with its label', () => {
+    const w = mount(MProgressBar, { props: { value: 40, label: 'Storage used' } })
+    expect(w.find('[role="progressbar"]').attributes('aria-label')).toBe('Storage used')
+    expect(w.text()).toContain('Storage used')
+  })
+  it('hideLabel keeps the name without showing it', () => {
+    const w = mount(MProgressBar, { props: { value: 40, label: 'Storage used', hideLabel: true } })
+    expect(w.find('[role="progressbar"]').attributes('aria-label')).toBe('Storage used')
+    expect(w.text()).not.toContain('Storage used')
+  })
+})

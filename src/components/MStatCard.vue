@@ -2,11 +2,14 @@
 /**
  * A compact metric card — title, value, optional icon, and a trend indicator, with a built-in loading skeleton.
  *
- * @slot footer Extra content appended after the trend indicator/label row (only rendered when trend,
- *   trendLabel, or this slot is present)
+ * @slot value The value, drawn your way: `{ value }` (replaces the text, or the rolling number with `animated`)
+ * @slot footer Extra content appended after the trend indicator/label row (only rendered when trend or this slot is
+ *   present)
  */
 import { computed } from 'vue'
+import { useLocale } from '../composables/useLocale'
 import MIcon from './MIcon.vue'
+import MAnimatedNumber from './MAnimatedNumber.vue'
 
 const props = withDefaults(defineProps<{
   /** Stat label text — required */
@@ -17,8 +20,17 @@ const props = withDefaults(defineProps<{
   icon?: string
   /** Percentage change — positive shows green/up, negative red/down, zero neutral/flat */
   trend?: number
-  /** Text next to the trend indicator (e.g. "vs last month") */
+  /** Text next to the trend indicator (e.g. "vs last month"); shown only with a `trend` */
   trendLabel?: string
+  /**
+   * A numeric value rolls in from 0 when the card appears and rolls to each new value, like MAnimatedNumber (which
+   * draws it, with `format` and `locale`). Reduced motion shows it at once
+   */
+  animated?: boolean
+  /** Intl.NumberFormat options for a numeric value (currency, percent, compact…), animated or not */
+  format?: Intl.NumberFormatOptions
+  /** BCP-47 language for `format`; defaults to the app's locale */
+  locale?: string
   /** Icon container color */
   color?: 'primary' | 'secondary' | 'tertiary' | 'error' | 'success' | 'warning' | 'info'
   /** Show a skeleton placeholder instead of the value */
@@ -34,6 +46,12 @@ const iconBg: Record<string, string> = {
   warning:   'bg-warning-container text-on-warning-container',
   info:      'bg-info-container text-on-info-container',
 }
+
+const t = useLocale()
+/** A number with `format`, as text (when it isn't animated) */
+const formatted = computed(() =>
+  typeof props.value === 'number' && props.format ? new Intl.NumberFormat(props.locale ?? t.lang, props.format).format(props.value) : String(props.value),
+)
 
 const trendColor = computed(() => {
   if (props.trend == null) return ''
@@ -53,18 +71,23 @@ const trendIcon = computed(() => {
         <template v-if="loading">
           <div class="h-8 w-24 animate-pulse rounded-md bg-on-surface/10" />
         </template>
-        <span v-else class="truncate text-headline-medium font-medium text-on-surface">{{ value }}</span>
+        <span v-else class="truncate text-headline-medium font-medium text-on-surface">
+          <slot name="value" :value="value">
+            <MAnimatedNumber v-if="animated && typeof value === 'number'" :value="value" :from="0" :format="format" :locale="locale" />
+            <template v-else>{{ formatted }}</template>
+          </slot>
+        </span>
       </div>
       <div v-if="icon" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" :class="iconBg[color]">
         <MIcon :name="icon" :size="24" />
       </div>
     </div>
-    <div v-if="trend != null || trendLabel || $slots.footer" class="flex flex-wrap items-center gap-x-2 gap-y-1">
+    <div v-if="trend != null || $slots.footer" class="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span v-if="trend != null" class="inline-flex items-center gap-0.5 text-label-medium font-medium" :class="trendColor">
         <MIcon :name="trendIcon" :size="16" />
         {{ trend > 0 ? '+' : '' }}{{ trend }}%
       </span>
-      <span v-if="trendLabel" class="text-label-medium text-on-surface-variant">{{ trendLabel }}</span>
+      <span v-if="trendLabel && trend != null" class="text-label-medium text-on-surface-variant">{{ trendLabel }}</span>
       <slot name="footer" />
     </div>
   </div>

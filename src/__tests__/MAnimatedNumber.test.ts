@@ -126,3 +126,22 @@ describe('MAnimatedNumber', () => {
     expect(wrapper.find('.m3-anum-sr').text()).toBe('13:05:00')
   })
 })
+
+describe('MAnimatedNumber from', () => {
+  it('first shows `from`, then rolls to the value after mount', async () => {
+    wrapper = mount(MAnimatedNumber, { props: { value: 57, from: 0, locale: 'en' }, attachTo: document.body })
+    expect(shown(wrapper)).toEqual([0])
+    await new Promise((r) => setTimeout(r, 60))
+    expect(wrapper.find('.m3-anum-sr').text()).toBe('57')
+    const mid = shown(wrapper)
+    expect(mid.length).toBe(2)
+    expect(mid[1]).not.toBe(7)
+    await settle()
+    expect(shown(wrapper)).toEqual([5, 7])
+  })
+
+  it('without animate it shows the value at once', () => {
+    wrapper = mount(MAnimatedNumber, { props: { value: 57, from: 0, animate: false, locale: 'en' } })
+    expect(shown(wrapper)).toEqual([5, 7])
+  })
+})

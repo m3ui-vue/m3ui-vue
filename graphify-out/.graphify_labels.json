@@ -1,5 +1,4 @@
 {
-  "1": "MKanban Board",
   "3": "Toolbar & Bottom App Bar",
   "4": "MWindow Desktop Windows",
   "5": "MDataTable",
@@ -8,7 +7,6 @@
   "13": "MLoadingIndicator Shapes",
   "14": "MNavigationDrawer",
   "15": "Rich Text Editor (tiptap)",
-  "16": "MDragDropList",
   "20": "MListItem",
   "21": "MSlider Core",
   "23": "MScheduler",

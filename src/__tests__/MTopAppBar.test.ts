@@ -98,3 +98,28 @@ describe('MTopAppBar', () => {
     expect(el.style.height).toBe('')
   })
 })
+
+describe('MTopAppBar exit-until-collapsed with content that barely overflows', () => {
+  function sized(scrollHeight: number, clientHeight: number) {
+    const s = scroller()
+    Object.defineProperty(s.el, 'scrollHeight', { configurable: true, get: () => scrollHeight })
+    Object.defineProperty(s.el, 'clientHeight', { configurable: true, get: () => clientHeight })
+    return s
+  }
+
+  it("stays expanded when the content can't scroll the whole collapse", () => {
+    // A large bar collapses 152 → 64: 88px; the content only scrolls 50
+    const s = sized(650, 600)
+    const { bar: el } = bar({ variant: 'large', scrollBehavior: 'exit-until-collapsed', scrollTarget: s.el })
+    s.to(40)
+    expect(el.style.height).toBe('')
+    expect(el.style.marginBottom).toBe('')
+  })
+
+  it('collapses as before when it can', () => {
+    const s = sized(1200, 600)
+    const { bar: el } = bar({ variant: 'large', scrollBehavior: 'exit-until-collapsed', scrollTarget: s.el })
+    s.to(40)
+    expect(el.style.height).toBe('112px')
+  })
+})

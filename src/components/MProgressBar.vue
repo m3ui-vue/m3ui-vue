@@ -20,8 +20,10 @@ const props = withDefaults(
     trackColor?: string;
     /** Bar style */
     variant?: "linear" | "wavy";
-    /** Label text above the bar */
+    /** Label text above the bar, and the progress bar's accessible name */
     label?: string;
+    /** Keep `label` as the accessible name only, without showing it */
+    hideLabel?: boolean;
     /** Stroke width in px, for the bar and the track (LinearProgressIndicatorTokens ActiveThickness/TrackThickness: 4dp) */
     thickness?: number;
     /** Space between the bar and the track, in px (TrackActiveSpace: 4dp) */
@@ -284,7 +286,7 @@ watch([usesEngine, () => props.variant], async ([on], [wasOn]) => {
 
 <template>
   <div class="flex flex-col gap-1" :style="colorVars">
-    <span v-if="label" class="text-label-small text-on-surface-variant">{{ label }}</span>
+    <span v-if="label && !hideLabel" class="text-label-small text-on-surface-variant">{{ label }}</span>
 
     <!-- ── Flat determinate ──────────────────────────────────────────────── -->
     <div
@@ -292,6 +294,7 @@ watch([usesEngine, () => props.variant], async ([on], [wasOn]) => {
       class="relative w-full overflow-hidden m3-rtl:-scale-x-100"
       :style="{ height: `${th}px` }"
       role="progressbar"
+      :aria-label="label || undefined"
       :aria-valuenow="clampedValue"
       aria-valuemin="0"
       aria-valuemax="100"
@@ -319,6 +322,7 @@ watch([usesEngine, () => props.variant], async ([on], [wasOn]) => {
       class="relative w-full m3-rtl:-scale-x-100"
       :style="{ height: `${engineHeight}px` }"
       role="progressbar"
+      :aria-label="label || undefined"
       :aria-valuenow="isIndeterminate ? undefined : clampedValue"
       aria-valuemin="0"
       aria-valuemax="100"

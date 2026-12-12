@@ -28,6 +28,7 @@ import MSelectModal from './_MSelectModal.vue'
 import MSelectChips from './_MSelectChips.vue'
 import MTreeSelectRow from './_MTreeSelectRow.vue'
 import MIcon from './MIcon.vue'
+import MSelectTrailing from './_MSelectTrailing.vue'
 import MFieldShell from './_MFieldShell.vue'
 import MCollapse from './MCollapse.vue'
 import { computed, h, nextTick, ref, useSlots, watch, watchEffect, type FunctionalComponent, type Ref, type VNode } from 'vue'
@@ -37,7 +38,7 @@ import { useSelectField, type SelectFieldBaseProps } from '../composables/_useSe
 import { useListboxNav } from '../composables/_useListboxNav'
 import { logicalKey } from '../composables/_rtl'
 import {
-  FIELD_ICON_BOX, FIELD_TRAILING, FIELD_TRAILING_TOP, FIELD_VALUE, chipFieldPadding, vOverflowTitle, type FieldEndInset,
+  FIELD_VALUE, chipFieldPadding, vOverflowTitle, type FieldEndInset,
 } from '../composables/_fieldLayout'
 
 /** A node's value: its key in the tree (unique across the whole tree) and what v-model holds */
@@ -664,26 +665,7 @@ watchEffect(() => {
 
     <template v-if="$slots.leading" #leading><slot name="leading" /></template>
     <template #trailing>
-      <div :class="multiple ? FIELD_TRAILING_TOP : FIELD_TRAILING">
-        <span v-if="clearable && hasValue && !isDisabled" :class="FIELD_ICON_BOX">
-          <button
-            :aria-label="locale.clear"
-            type="button"
-            class="pointer-events-auto flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-on-surface/8 hover:text-on-surface"
-            @click.stop="clear"
-          >
-            <MIcon name="close" :size="18" />
-          </button>
-        </span>
-        <span :class="FIELD_ICON_BOX">
-          <MIcon
-            name="arrow_drop_down"
-            :size="24"
-            class="transition-transform duration-200"
-            :class="[open || modalOpen ? 'rotate-180' : '', isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant']"
-          />
-        </span>
-      </div>
+      <MSelectTrailing :clearable="clearable && hasValue && !isDisabled" :clear-label="locale.clear" :open="open || modalOpen" :disabled="isDisabled" :top="multiple" @clear="clear" />
     </template>
 
     <template #after>

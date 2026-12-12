@@ -22,9 +22,10 @@ import { useSelectField, sameValue, type SelectFieldBaseProps } from '../composa
 import { computed, ref, watch, nextTick, watchEffect } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
+import MSelectTrailing from './_MSelectTrailing.vue'
 import { useDebounce } from '../composables/useDebounce'
 import type { SelectOption } from './MSelect.vue'
-import { FIELD_ICON_BOX, FIELD_TRAILING, vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
+import { vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
 
 // Root is a fragment (field div + a sibling Teleport for the dropdown panel), so Vue can't
@@ -353,31 +354,7 @@ watchEffect(() => {
 
     <template v-if="$slots.leading" #leading><slot name="leading" /></template>
     <template #trailing>
-      <!-- Compose's trailing slot: 48dp boxes flush with the end edge (see _fieldLayout's FIELD_TRAILING): the
-           clear button, then the arrow (ExposedDropdownMenuDefaults.TrailingIcon, 12dp from the edge) -->
-      <div :class="FIELD_TRAILING">
-        <span v-if="clearable && hasValue && !isDisabled" :class="FIELD_ICON_BOX">
-          <button
-            :aria-label="locale.clear"
-            type="button"
-            @click.stop="emit('update:modelValue', null); closeDropdown()"
-            class="pointer-events-auto flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-on-surface/8 hover:text-on-surface"
-          >
-            <MIcon name="close" :size="18" />
-          </button>
-        </span>
-        <span :class="FIELD_ICON_BOX">
-          <MIcon
-            name="arrow_drop_down"
-            :size="24"
-            class="transition-transform duration-200"
-            :class="[
-              listShown || modalOpen ? 'rotate-180' : '',
-              isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
-            ]"
-          />
-        </span>
-      </div>
+      <MSelectTrailing :clearable="clearable && hasValue && !isDisabled" :clear-label="locale.clear" :open="listShown || modalOpen" :disabled="isDisabled" @clear="emit('update:modelValue', null); closeDropdown()" />
     </template>
 
     <template #after>

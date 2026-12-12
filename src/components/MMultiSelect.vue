@@ -21,8 +21,9 @@ import { useListboxNav } from '../composables/_useListboxNav'
 import { computed, ref, nextTick, watch, watchEffect } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
+import MSelectTrailing from './_MSelectTrailing.vue'
 import MCheckbox from './MCheckbox.vue'
-import { FIELD_ICON_BOX, FIELD_TRAILING_TOP, FIELD_VALUE, chipFieldPadding, type FieldEndInset } from '../composables/_fieldLayout'
+import { FIELD_VALUE, chipFieldPadding, type FieldEndInset } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
 
 export interface MultiSelectOption {
@@ -275,31 +276,7 @@ watchEffect(() => {
 
     <template v-if="$slots.leading" #leading><slot name="leading" /></template>
     <template #trailing>
-      <!-- Compose's trailing slot: 48dp boxes flush with the end edge (see _fieldLayout's FIELD_TRAILING): the
-           clear button, then the arrow (ExposedDropdownMenuDefaults.TrailingIcon, 12dp from the edge) -->
-      <div :class="FIELD_TRAILING_TOP">
-        <span v-if="clearable && hasValue && !isDisabled" :class="FIELD_ICON_BOX">
-          <button
-            :aria-label="locale.clear"
-            type="button"
-            @click.stop="emit('update:modelValue', []); close()"
-            class="pointer-events-auto flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-on-surface/8 hover:text-on-surface"
-          >
-            <MIcon name="close" :size="18" />
-          </button>
-        </span>
-        <span :class="FIELD_ICON_BOX">
-          <MIcon
-            name="arrow_drop_down"
-            :size="24"
-            class="transition-transform duration-200"
-            :class="[
-              open || modalOpen ? 'rotate-180' : '',
-              isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
-            ]"
-          />
-        </span>
-      </div>
+      <MSelectTrailing :clearable="clearable && hasValue && !isDisabled" :clear-label="locale.clear" :open="open || modalOpen" :disabled="isDisabled" top @clear="emit('update:modelValue', []); close()" />
     </template>
 
     <template #after>

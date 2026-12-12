@@ -39,11 +39,19 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - `useUnits` (`/math`): unit conversion for lengths, masses, volumes, temperatures, times, speeds, areas and data sizes, formatted with Intl; picks the unit that reads best and parses typed quantities (`convertUnit`, `formatUnit`, `bestUnit`, `parseQuantity`)
 - MMarkdown `math`: `$…$` and `$$…$$` typeset with KaTeX, which stays optional (`/markdown` never imports it): pass a loader (`:math="() => import('katex')"`), or `true` once `/math-tex` is imported (it now exports `loadKatex`); without KaTeX the TeX shows as code with one warning
 - `mode="auto"` on MDatePicker, MDateRangePicker, MTimePicker, MColorPicker, MSelect, MMultiSelect, MAutocomplete, MMultiAutocomplete, MCascader and MTreeSelect: the dialog on a phone (a window under 600px, M3's compact class), the docked panel elsewhere; an open one keeps its mode until it closes, and server rendering uses the server's viewport
+- MPlot3D (`/math`): 3D surfaces, z = f(x, y) or parametric, on the library's own canvas projection (no WebGL): orbit by drag, pinch or Ctrl + wheel zoom, keys, shaded or wireframe with an M3 ramp by height, box walls with numbers, a hover readout, `autoRotate`, `v-model:camera`. Not an M3 component
+- MVectorField (`/math`): F(x, y) as arrows colored by strength, streamlines through draggable seeds (`v-model:streamlines`) and particles flowing along the field with play/pause; the same plane, pan and zoom as MFunctionPlot. Not an M3 component
+- MComplexPlane (`/math`): complex numbers as draggable vectors with sums, differences, products, quotients and conjugates drawn with their construction, domain coloring of f(z), cartesian or polar format. Not an M3 component
+- MGeometryBoard (`/math`): dynamic geometry (points, segments, lines, rays, circles, polygons, intersections, midpoints, perpendicular and parallel lines that stay true while their points move), a tools palette, keyboard and touch, the construction as a JSON v-model; `solveGeometry` and the intersection helpers exported. Not an M3 component
+- MGraph (`/math`): graph-theory nodes and edges (directed, weighted, loops) with force, circular, layered and tree layouts, draggable nodes, path highlighting; `graphShortestPath`, `graphLayoutForce`, `graphLayoutCircular`, `graphDegrees` exported. Not an M3 component
+- MProofSteps (`/math`): step-by-step solutions with their reasons, collapsible substeps, a stepwise reveal announced to screen readers and an `#expr` slot for MMath. Not an M3 component
 
 ### Changed
 - Shared internals instead of copies (same DOM): the select family, the dropdown pickers and the text-like fields share their trailing end, message line, shell bindings, input classes, dropdown transition, picker plumbing and debounced search; MAudioPlayer / MVideoPlayer their v-models; MCreditCardInput's preview card, MMeterGroup's segment colors and MSparkline's sizing too
 - **MNavigationRail items show the press ripple, inside the indicator pill as in Compose**
 - **MNavigationDrawer items show the press ripple: across the rounded item, or inside the pill in the rail look (`collapsedLabels`)**
+- MEmojiSelector mounts its first two categories with the component and the rest one per idle frame, instead of ~2000 buttons in one long task (a category tab renders up to it at once)
+- MFunctionPlot's view, gestures, grid and zoom buttons are shared with the new planes (no visible change)
 
 ### Fixed
 - `describeCron` / MCronField say one o'clock in the singular ("A la 1:00" in Spanish, "À 1:00" in Portuguese and French), new locale key `cronAtOne`

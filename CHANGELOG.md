@@ -31,6 +31,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MDeviceTile: a smart-home device tile (light, plug, lock, thermostat, camera, fan, speaker, tv, blinds) whose whole surface is the switch; small and large sizes, `v-model:level` slider, corners and icon shape morphing on the Expressive springs
 - MWeatherStrip: an hourly strip (time, icon, temperature, precipitation; selectable as a listbox) and a daily list whose low–high bars share one scale, Intl times and weekdays, °C / °F
 - MMascot: an animated character made of MShape: the body morphs with the mood (idle, happy, thinking, sleeping, surprised), the eyes follow the pointer and blink, a `#bubble` slot
+- MNumberLine (`/math`): ticks labeled with Intl, fixed points, open and closed intervals and rays, draggable points (v-model) that snap, a `range` mode, slider keyboard and ARIA. Not an M3 component
+- MUnitCircle (`/math`): an angle by drag or keyboard (degrees or radians, v-model) with its sine, cosine and tangent as segments, special angles with a magnet and exact values (`√3/2`) in the readout; `exactTrig` and `piFraction` exported. Not an M3 component
+- MFractionBar (`/math`): fractions as bars or circles you tap to shade (v-model: the numerator, or one boolean per part), several `wholes`, fraction / mixed / simplified / decimal / percent labels. Not an M3 component
+- MCalculator (`/math`): a scientific calculator on the `/math` parser with live preview, degrees or radians (`v-model:angle`), inverse functions, memory keys, `Ans`, keyboard and paste input and a history (`v-model:history`), on M3 Expressive morphing buttons. Not an M3 component
+- MTruthTable (`/math`): truth tables from a boolean expression (words, symbols, code or digital-logic notation) or a list of variables, step columns, highlighted rows, an editable output column that checks answers; `parseLogic`, `evaluateLogic`, `truthTable`, `logicToString` exported. Not an M3 component
+- `useUnits` (`/math`): unit conversion for lengths, masses, volumes, temperatures, times, speeds, areas and data sizes, formatted with Intl; picks the unit that reads best and parses typed quantities (`convertUnit`, `formatUnit`, `bestUnit`, `parseQuantity`)
+- MMarkdown `math`: `$…$` and `$$…$$` typeset with KaTeX, which stays optional (`/markdown` never imports it): pass a loader (`:math="() => import('katex')"`), or `true` once `/math-tex` is imported (it now exports `loadKatex`); without KaTeX the TeX shows as code with one warning
 
 ### Changed
 - MCreditCardInput's preview card, MMeterGroup's segment colors and MSparkline's sizing come from shared internals (no visible change)

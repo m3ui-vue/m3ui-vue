@@ -30,6 +30,7 @@ import { computed, nextTick, onMounted, provide, reactive, ref, watch } from 'vu
 import { FORM_KEY, useFieldValidation, useFocusLeave, type FormContext } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MTextField from './MTextField.vue'
+import MPaymentCard from './_MPaymentCard.vue'
 import { fieldLookBindings, type FieldLookProps } from '../composables/_fieldLayout'
 import { useLocale } from '../composables/useLocale'
 import {
@@ -302,34 +303,30 @@ defineExpose({
 
 <template>
   <div ref="rootEl" class="flex flex-col gap-4" @focusout="onCardLeave">
-    <div v-if="preview" class="m3-cc-preview mx-auto w-full max-w-[340px]" aria-hidden="true">
-      <div class="m3-cc-preview__inner relative aspect-[1.586]" :class="{ 'is-flipped': cvcFocused }">
-        <!-- Front -->
-        <div class="m3-cc-preview__face absolute inset-0 flex flex-col justify-between overflow-hidden rounded-xl bg-linear-135 from-primary to-tertiary p-5 text-on-primary shadow-elevation-2">
-          <div class="flex items-start justify-between">
-            <div class="h-8 w-11 rounded-md bg-on-primary/25 ring-1 ring-on-primary/30" />
-            <slot name="brand" :brand="brandInfo.brand" :name="brandInfo.name">
-              <span class="text-title-medium font-bold italic tracking-wide" :class="brandInfo.name ? 'opacity-100' : 'opacity-0'">{{ brandInfo.name }}</span>
-            </slot>
-          </div>
-          <div
-            class="m3-cc-mono text-title-large tracking-[0.12em] tabular-nums whitespace-nowrap"
-            :class="focusedField === 'number' ? 'opacity-100' : 'opacity-90'"
-          >{{ previewNumber }}</div>
-          <div class="flex items-end justify-between gap-3 text-label-large uppercase">
-            <span class="min-w-0 truncate" :class="{ 'opacity-60': !modelValue.name }">{{ modelValue.name || (showName ? locale.cardName : '') }}</span>
-            <span class="m3-cc-mono shrink-0 tabular-nums" :class="{ 'opacity-60': !modelValue.expiry }">{{ previewExpiry }}</span>
-          </div>
-        </div>
-        <!-- Back -->
-        <div class="m3-cc-preview__face m3-cc-preview__back absolute inset-0 overflow-hidden rounded-xl bg-linear-135 from-tertiary to-primary text-on-primary shadow-elevation-2">
-          <div class="mt-6 h-10 bg-on-surface/80" />
-          <div class="mx-5 mt-5 flex h-9 items-center justify-end rounded-sm bg-surface-container-highest px-3 text-on-surface">
-            <span class="m3-cc-mono text-title-medium italic tracking-widest">{{ previewCvc }}</span>
-          </div>
-        </div>
+    <MPaymentCard
+      v-if="preview"
+      class="mx-auto w-full max-w-[340px]"
+      aria-hidden="true"
+      :flipped="cvcFocused"
+      front-class="flex flex-col justify-between rounded-xl bg-linear-135 from-primary to-tertiary p-5 text-on-primary shadow-elevation-2"
+      back-class="rounded-xl bg-linear-135 from-tertiary to-primary text-on-primary shadow-elevation-2"
+      :cvc="previewCvc"
+    >
+      <div class="flex items-start justify-between">
+        <div class="h-8 w-11 rounded-md bg-on-primary/25 ring-1 ring-on-primary/30" />
+        <slot name="brand" :brand="brandInfo.brand" :name="brandInfo.name">
+          <span class="text-title-medium font-bold italic tracking-wide" :class="brandInfo.name ? 'opacity-100' : 'opacity-0'">{{ brandInfo.name }}</span>
+        </slot>
       </div>
-    </div>
+      <div
+        class="m3-cc-mono text-title-large tracking-[0.12em] tabular-nums whitespace-nowrap"
+        :class="focusedField === 'number' ? 'opacity-100' : 'opacity-90'"
+      >{{ previewNumber }}</div>
+      <div class="flex items-end justify-between gap-3 text-label-large uppercase">
+        <span class="min-w-0 truncate" :class="{ 'opacity-60': !modelValue.name }">{{ modelValue.name || (showName ? locale.cardName : '') }}</span>
+        <span class="m3-cc-mono shrink-0 tabular-nums" :class="{ 'opacity-60': !modelValue.expiry }">{{ previewExpiry }}</span>
+      </div>
+    </MPaymentCard>
 
     <div class="flex flex-col gap-3">
       <div @focusin="onFocusIn('number')" @focusout="onFocusOut('number')">
@@ -396,35 +393,3 @@ defineExpose({
   </div>
 </template>
 
-<style>
-.m3-cc-preview {
-  perspective: 1200px;
-}
-.m3-cc-preview__inner {
-  transform-style: preserve-3d;
-  transition: transform 500ms cubic-bezier(0.2, 0, 0, 1);
-}
-.m3-cc-preview__inner.is-flipped {
-  transform: rotateY(180deg);
-}
-.m3-cc-preview__face {
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-.m3-cc-preview__back {
-  transform: rotateY(180deg);
-}
-.m3-cc-mono {
-  font-family: var(--font-mono, ui-monospace, monospace);
-}
-@media (prefers-reduced-motion: reduce) {
-  .m3-cc-preview__inner {
-    transition: none;
-  }
-}
-/* createM3UI({ reducedMotion: 'always' }) */
-:root[data-m3-motion='reduce'] .m3-cc-preview__inner {
-  transition: none;
-}
-
-</style>

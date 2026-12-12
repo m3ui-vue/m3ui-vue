@@ -658,6 +658,34 @@ export interface M3Locale {
   notifEmpty: string
   notifToday: string
   notifYesterday: string
+  slotPickDay: string
+  slotNoTimes: string
+  /** MSlotPicker: the label of the time grid ({date}: the chosen day, written out) */
+  slotTimesFor: string
+  /** MSlotPicker: the time zone line ({zone}: its name and offset) */
+  slotTimezone: string
+  slotLoading: string
+  slotBooked: string
+  slotPrevDays: string
+  slotNextDays: string
+  transactionsEmpty: string
+  transactionPending: string
+  /** MTransactionList: names a day header's total for assistive tech */
+  transactionDayTotal: string
+  /** MBudgetBar: the header's summary ({spent}, {budget}: formatted amounts) */
+  budgetSpentOf: string
+  /** MBudgetBar: what is left of the budget ({amount}) */
+  budgetLeft: string
+  /** MBudgetBar: how far spending went past the budget ({amount}) */
+  budgetOver: string
+  cardWalletLabel: string
+  /** MCardWallet: a card's accessible name ({brand}, {last4}) */
+  cardWalletCard: string
+  /** MCardWallet: the expiry date read out ({date}) */
+  cardWalletExpires: string
+  cardWalletFlip: string
+  /** MCardWallet: a page dot's label ({index}: 1-based) */
+  cardWalletGoTo: string
   notifDismiss: string
   notifMarkRead: string
   notifMarkUnread: string
@@ -1844,6 +1872,25 @@ export const defaultLocale: M3Locale = {
   notifEmpty: "You're all caught up",
   notifToday: 'Today',
   notifYesterday: 'Yesterday',
+  slotPickDay: 'Pick a day to see the available times',
+  slotNoTimes: 'No times available on this day',
+  slotTimesFor: 'Available times for {date}',
+  slotTimezone: 'Times shown in {zone}',
+  slotLoading: 'Loading available times',
+  slotBooked: 'Booked',
+  slotPrevDays: 'Previous days',
+  slotNextDays: 'Next days',
+  transactionsEmpty: 'No transactions yet',
+  transactionPending: 'Pending',
+  transactionDayTotal: 'Total for the day',
+  budgetSpentOf: '{spent} of {budget}',
+  budgetLeft: '{amount} left',
+  budgetOver: '{amount} over budget',
+  cardWalletLabel: 'Payment cards',
+  cardWalletCard: '{brand} ending in {last4}',
+  cardWalletExpires: 'Expires {date}',
+  cardWalletFlip: 'Turn the card over',
+  cardWalletGoTo: 'Go to card {index}',
   notifDismiss: 'Dismiss',
   notifMarkRead: 'Mark as read',
   notifMarkUnread: 'Mark as unread',

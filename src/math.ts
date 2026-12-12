@@ -83,3 +83,5 @@ export {
   LogicExprError,
 } from './composables/logicExpr'
 export type { LogicNode, LogicOp, TruthTable } from './composables/logicExpr'
+export { default as MNumberLine } from './components/MNumberLine.vue'
+export type { NumberLinePoint, NumberLineInterval } from './components/MNumberLine.vue'

@@ -12,6 +12,7 @@
 import { computed, watch } from 'vue'
 import katex from 'katex'
 import { mathToTeX } from '../composables/mathExpr'
+import { renderTex } from '../composables/_katex'
 import { useLocale } from '../composables/useLocale'
 
 const props = withDefaults(
@@ -52,19 +53,7 @@ const rendered = computed<{ html: string; error: string | null }>(() => {
   const tex = source.value
   if (tex == null) return { html: '', error: locale.mathInvalid }
   if (!tex) return { html: '', error: null }
-  try {
-    const html = katex.renderToString(props.tag ? `${tex} \\tag{${props.tag}}` : tex, {
-      displayMode: props.display,
-      throwOnError: true,
-      output: props.output,
-      macros: props.macros ? { ...props.macros } : undefined,
-      strict: 'ignore',
-      trust: false,
-    })
-    return { html, error: null }
-  } catch (e) {
-    return { html: '', error: (e as Error).message.replace(/^KaTeX parse error: /, '') }
-  }
+  return renderTex(katex, props.tag ? `${tex} \\tag{${props.tag}}` : tex, { display: props.display, output: props.output, macros: props.macros })
 })
 
 // Also a formula that's broken from the start

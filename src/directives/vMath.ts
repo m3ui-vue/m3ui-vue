@@ -1,5 +1,6 @@
 import type { Directive } from 'vue'
 import katex from 'katex'
+import { katexOptions } from '../composables/_katex'
 
 /** Options for `v-math` */
 export interface MathOptions {
@@ -21,12 +22,7 @@ function render(el: HTMLElement, value: MathValue, displayModifier: boolean) {
   if (!sources.has(el)) sources.set(el, el.textContent ?? '')
   const tex = opts.tex ?? sources.get(el)!
   try {
-    katex.render(tex, el, {
-      displayMode: opts.display ?? displayModifier,
-      throwOnError: true,
-      macros: opts.macros ? { ...opts.macros } : undefined,
-      strict: 'ignore',
-    })
+    katex.render(tex, el, katexOptions({ display: opts.display ?? displayModifier, macros: opts.macros }))
     el.removeAttribute('data-math-error')
     el.removeAttribute('title')
   } catch (e) {

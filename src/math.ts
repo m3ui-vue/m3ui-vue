@@ -56,3 +56,37 @@ export {
   boxPlotStats,
 } from './composables/stats'
 export type { StatsSummary, StatKey, HistogramBinning, HistogramOptions, HistogramBin, BoxPlotStats } from './composables/stats'
+export { useUnits } from './composables/useUnits'
+export type { UseUnitsOptions } from './composables/useUnits'
+export {
+  units,
+  unitCategories,
+  unitsOf,
+  findUnit,
+  convertUnit,
+  convertAll,
+  bestUnit,
+  formatUnit,
+  formatNumber,
+  parseQuantity,
+} from './composables/units'
+export type { UnitCategory, UnitDef, UnitFormatOptions } from './composables/units'
+export { default as MTruthTable } from './components/MTruthTable.vue'
+export {
+  parseLogic,
+  evaluateLogic,
+  logicVariables,
+  logicToString,
+  logicSubexpressions,
+  logicCombinations,
+  truthTable,
+  LogicExprError,
+} from './composables/logicExpr'
+export type { LogicNode, LogicOp, TruthTable } from './composables/logicExpr'
+export { default as MNumberLine } from './components/MNumberLine.vue'
+export type { NumberLinePoint, NumberLineInterval } from './components/MNumberLine.vue'
+export { default as MUnitCircle, exactTrig, piFraction } from './components/MUnitCircle.vue'
+export type { TrigProjection } from './components/MUnitCircle.vue'
+export { default as MFractionBar } from './components/MFractionBar.vue'
+export { default as MCalculator } from './components/MCalculator.vue'
+export type { CalculatorEntry } from './components/MCalculator.vue'

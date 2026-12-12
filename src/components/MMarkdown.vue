@@ -2,9 +2,15 @@
 /**
  * Renders markdown source as styled HTML — headings, lists, tables, blockquotes, links, and fenced code blocks
  * with optional syntax highlighting, line highlighting, and a copy button.
+ *
+ * With `math`, `$…$` is typeset inline and `$$…$$` as a centered block by KaTeX, which stays an optional peer that
+ * /markdown never imports: pass a loader (`:math="() => import('katex')"`), or just `math` once anything from
+ * `/math-tex` is imported in the app. Without KaTeX the TeX shows as code, with one warning in the console.
+ * KaTeX's stylesheet is yours to import (`katex/dist/katex.min.css`).
  */
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, shallowRef, onMounted, watch } from 'vue'
 import { useLocale } from '../composables/useLocale'
+import { loadKatex, renderTex, type KatexLike, type KatexLoader } from '../composables/_katex'
 
 const props = withDefaults(
   defineProps<{
@@ -19,9 +25,23 @@ const props = withDefaults(
      * `copy` get one, shown on hover)
      */
     copyCode?: boolean
+    /**
+     * Typesets `$…$` (inline) and `$$…$$` (a block) with KaTeX: a loader (`() => import('katex')`), or `true` to use
+     * the KaTeX of `/math-tex` when the app imports it. A `$` followed by a space, or a closing one followed by a
+     * digit (`$5 and $10`), stays a dollar sign; `\$` is always one
+     */
+    math?: boolean | KatexLoader
   }>(),
-  { breaks: true, linkify: true },
+  { breaks: true, linkify: true, math: false },
 )
+
+const katex = shallowRef<KatexLike | null>(null)
+const mathOn = computed(() => !!props.math)
+async function ensureKatex() {
+  if (!props.math || katex.value) return
+  katex.value = await loadKatex(typeof props.math === 'function' ? props.math : null)
+}
+watch(() => props.math, ensureKatex)
 
 const md = ref<any>(null)
 
@@ -70,8 +90,93 @@ function splitHighlightedLines(html: string): string[] {
   return out
 }
 
+// `$…$` and `$$…$$` for markdown-it. The rules always run but only match while `math` is on, so turning it on or
+// off re-renders without rebuilding the parser
+function mathPlugin(md: any) {
+  md.inline.ruler.after('escape', 'math_inline', (state: any, silent: boolean) => {
+    if (!mathOn.value) return false
+    const src: string = state.src
+    const start: number = state.pos
+    if (src[start] !== '$') return false
+    const display = src[start + 1] === '$'
+    const open = display ? 2 : 1
+    if (!display && /\s/.test(src[start + 1] ?? ' ')) return false
+    let end = start + open
+    for (;;) {
+      end = src.indexOf(display ? '$$' : '$', end)
+      if (end < 0 || end + open > state.posMax) return false
+      if (src[end - 1] === '\\') { end++; continue }
+      if (!display && (/\s/.test(src[end - 1]!) || /\d/.test(src[end + 1] ?? ''))) { end++; continue }
+      break
+    }
+    const content = src.slice(start + open, end)
+    // Code spans win: `$x$` stays code, and a stray dollar never swallows one
+    if (!content.trim() || content.includes('`')) return false
+    if (!silent) {
+      const token = state.push(display ? 'math_display' : 'math_inline', 'math', 0)
+      token.content = content
+      token.markup = display ? '$$' : '$'
+    }
+    state.pos = end + open
+    return true
+  })
+
+  md.block.ruler.before('fence', 'math_block', (state: any, startLine: number, endLine: number, silent: boolean) => {
+    if (!mathOn.value) return false
+    if (state.sCount[startLine] - state.blkIndent >= 4) return false
+    let pos = state.bMarks[startLine] + state.tShift[startLine]
+    let max = state.eMarks[startLine]
+    if (state.src.slice(pos, pos + 2) !== '$$') return false
+    let first: string = state.src.slice(pos + 2, max).trim()
+    let last = ''
+    let line = startLine
+    let closed = false
+    if (first.endsWith('$$')) {
+      first = first.slice(0, -2)
+      closed = true
+    }
+    while (!closed) {
+      line++
+      if (line >= endLine) break
+      pos = state.bMarks[line] + state.tShift[line]
+      max = state.eMarks[line]
+      if (pos < max && state.tShift[line] < state.blkIndent) break
+      const text: string = state.src.slice(pos, max).trim()
+      if (text.endsWith('$$')) {
+        last = text.slice(0, -2)
+        closed = true
+      }
+    }
+    if (!closed) return false
+    if (silent) return true
+    state.line = line + 1
+    const token = state.push('math_display', 'math', 0)
+    token.block = true
+    const inner = line > startLine + 1 ? state.getLines(startLine + 1, line, state.tShift[startLine], false) : ''
+    token.content = [first, inner, last].filter((t) => t.trim()).join('\n')
+    token.markup = '$$'
+    token.map = [startLine, state.line]
+    return true
+  })
+
+  const render = (display: boolean) => (tokens: any, idx: number) => {
+    const tex: string = tokens[idx].content
+    const esc = md.utils.escapeHtml
+    const block = tokens[idx].block
+    const raw = `<code class="m3-math-raw">${esc(display ? `$$${tex}$$` : `$${tex}$`)}</code>`
+    if (!katex.value) return block ? `<p class="m3-math-block">${raw}</p>\n` : raw
+    const { html, error } = renderTex(katex.value, tex, { display })
+    const out = error ? `<span class="m3-math-error" title="${esc(error)}">${esc(tex)}</span>` : html
+    return block ? `<div class="m3-math-block">${out}</div>\n` : `<span class="${display ? 'm3-math-block' : 'm3-math'}">${out}</span>`
+  }
+  md.renderer.rules.math_inline = render(false)
+  md.renderer.rules.math_display = render(true)
+}
+
 onMounted(async () => {
   const { default: MarkdownIt } = await import('markdown-it')
+  // Waits for KaTeX before the first render, so the formulas don't flash as source
+  await ensureKatex()
 
   let hljs: any = null
   try {
@@ -125,11 +230,14 @@ onMounted(async () => {
     return self.renderToken(tokens, idx, options)
   }
 
+  instance.use(mathPlugin)
   md.value = instance
 })
 
+// Reads `copyCode` (used by the fence rule) and `katex` so it renders again when either changes, or once KaTeX arrives
 const rendered = computed(() => {
-  void props.copyCode // read by the fence rule: render again when it changes
+  void props.copyCode
+  void katex.value
   return md.value ? md.value.render(props.source) : ''
 })
 
@@ -314,6 +422,19 @@ const locale = useLocale()
   padding: 0.5em 0.75em;
   border-bottom: 1px solid var(--color-outline-variant);
 }
+
+.m3-markdown :deep(.m3-math-block) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin: 0.75em 0;
+  text-align: center;
+}
+.m3-markdown :deep(.m3-math-block .katex-display) { margin: 0; }
+.m3-markdown :deep(.m3-math .katex),
+.m3-markdown :deep(.m3-math-block .katex) { font-size: 1.1em; }
+.m3-markdown :deep(.m3-math-error) { color: var(--color-error); font-family: var(--font-mono, monospace); font-size: 0.875em; }
 
 .m3-markdown :deep(img) {
   max-width: 100%;

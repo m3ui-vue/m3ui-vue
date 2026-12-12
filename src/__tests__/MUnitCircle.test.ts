@@ -94,3 +94,12 @@ describe('MUnitCircle', () => {
     expect(w.emitted('update:modelValue')).toBeUndefined()
   })
 })
+
+describe('MUnitCircle labels', () => {
+  it('resets letter-spacing on its unit-coordinate svg so inherited tracking cannot scatter the labels', async () => {
+    const { mount } = await import('@vue/test-utils')
+    const { default: MUnitCircle } = await import('../components/MUnitCircle.vue')
+    const w = mount(MUnitCircle, { props: { modelValue: 30 } })
+    expect((w.find('svg').element as SVGElement).style.letterSpacing).toBe('0px')
+  })
+})

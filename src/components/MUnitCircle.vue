@@ -196,10 +196,12 @@ const has = (p: TrigProjection) => props.projections.includes(p)
 
 <template>
   <div class="m3-unit-circle flex w-full flex-col items-center gap-3 select-none" dir="ltr" :style="{ maxWidth: `${size}px` }">
+    <!-- Drawn in unit coordinates (a 0.08 font): an inherited letter-spacing in px would scatter the labels' digits -->
     <svg
       ref="svg"
       :viewBox="`${-VIEW} ${-VIEW} ${VIEW * 2} ${VIEW * 2}`"
       class="aspect-square w-full touch-none overflow-visible"
+      style="letter-spacing: 0"
       :class="disabled ? 'opacity-[0.38]' : 'cursor-pointer'"
       role="group"
       :aria-label="t.unitCircle"

@@ -27,6 +27,7 @@ import MIcon from './MIcon.vue'
 import MSlider from './MSlider.vue'
 import MMenu from './MMenu.vue'
 import MMenuItem from './MMenuItem.vue'
+import { useMediaModel } from '../composables/_useMediaModel'
 
 const props = withDefaults(defineProps<{
   /** `mini`: Media3's MiniController (a compact card). `standard`: a full player bar */
@@ -118,31 +119,7 @@ const player: MediaPlayer = props.player ?? useMediaPlayer({
   hasPrevious: () => props.hasPrevious,
   hasNext: () => props.hasNext,
 })
-const external = !!props.player
-const hasPrevious = computed(() => (external ? player.hasPrevious.value : props.hasPrevious))
-const hasNext = computed(() => (external ? player.hasNext.value : props.hasNext))
-function previous() {
-  if (external) player.previous()
-  else emit('previous')
-}
-function next() {
-  if (external) player.next()
-  else emit('next')
-}
-
-// ── v-model ─────────────────────────────────────────────────────────────────────────────────────────────
-watch(() => props.playing, (v) => { if (v !== undefined) player.playing.value = v })
-watch(() => props.currentTime, (v) => { if (v !== undefined && Math.abs(v - player.currentTime.value) > 0.5) player.seek(v) }, { immediate: true })
-watch(() => props.rate, (v) => { if (v !== undefined) player.rate.value = v }, { immediate: true })
-watch(() => props.volume, (v) => { if (v !== undefined) player.volume.value = v }, { immediate: true })
-watch(() => props.muted, (v) => { if (v !== undefined) player.muted.value = v }, { immediate: true })
-watch(player.playing, (v) => emit('update:playing', v))
-watch(player.currentTime, (v) => emit('update:currentTime', v))
-watch(player.rate, (v) => emit('update:rate', v))
-watch(player.volume, (v) => emit('update:volume', v))
-watch(player.muted, (v) => emit('update:muted', v))
-watch(player.ended, (v) => { if (v) emit('ended') })
-watch(player.error, (e) => { if (e) emit('error', e) })
+const { external, hasPrevious, hasNext, previous, next } = useMediaModel(player, props, emit)
 
 const allSources = computed<VideoSource[]>(() => props.sources ?? (props.src ? [{ src: props.src }] : []))
 watch(allSources, () => {

@@ -26,6 +26,7 @@ import { computed, onMounted, ref } from 'vue'
 import { shouldReduceMotion } from '../composables/motion'
 import MIcon from './MIcon.vue'
 import { useLocale } from '../composables/useLocale'
+import { segmentColor } from '../composables/_colorRole'
 
 const props = withDefaults(
   defineProps<{
@@ -65,12 +66,7 @@ const emit = defineEmits<{ select: [item: MeterItem, index: number] }>()
 const t = useLocale()
 const lang = computed(() => props.locale ?? t.lang)
 
-const ROLES = new Set(['primary', 'secondary', 'tertiary', 'error', 'success', 'warning', 'info', 'on-surface', 'on-surface-variant', 'outline', 'inverse-primary', 'primary-container', 'secondary-container', 'tertiary-container'])
-const CYCLE = ['primary', 'tertiary', 'secondary', 'error', 'success']
-const colorOf = (item: MeterItem, i: number) => {
-  const c = item.color ?? CYCLE[i % CYCLE.length]!
-  return ROLES.has(c) ? `var(--color-${c})` : c
-}
+const colorOf = (item: MeterItem, i: number) => segmentColor(item.color, i)
 
 const used = computed(() => props.items.reduce((s, it) => s + Math.max(0, it.value), 0))
 // The bar's whole: max, unless the values overflow it (then they're scaled to fit)

@@ -52,3 +52,11 @@ export function containerColorStyle(containerColor?: string | null, contentColor
   }
   return style
 }
+
+/** The roles a row of segments cycles through when a segment names no color (MMeterGroup, MBudgetBar) */
+export const SEGMENT_ROLES = ['primary', 'tertiary', 'secondary', 'error', 'success'] as const
+
+/** Segment `i`'s color: its own (a role or CSS color), else the next of `SEGMENT_ROLES` */
+export function segmentColor(color: string | undefined, i: number): string {
+  return colorOf(color ?? SEGMENT_ROLES[i % SEGMENT_ROLES.length])!
+}

@@ -21,7 +21,6 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MHistogram (`/math`): bins by rule (`auto`, `sturges`, `scott`, `fd`), count or explicit edges, counts / percents / density, `normalCurve`, `showMean` / `showMedian`, hover and keyboard tooltips, `hover` / `select`, `#tooltip`; bars spring to new data. Not an M3 component
 - MBoxPlot (`/math`): box plots for one sample or several groups, vertical or horizontal, Tukey whiskers or `'minmax'`, outliers, a mean marker, hover and keyboard tooltips, `#tooltip`. Not an M3 component
 - A statistics engine in `/math`: `statsSummary`, `quantile`, `median`, `mode`, `standardDeviation`, `normalPdf`, `histogram`, `histogramEdges`, `binCount`, `boxPlotStats`
-
 - AI chat kit (built from M3 parts, not M3 spec components): MPromptInput (auto-growing composer, Enter / `submitOn="mod-enter"`, a stop button while `streaming`, attachments by picker, drop or paste with `accept` / `maxFiles` / `maxFileSize`, a model picker, `maxLength`, slash commands and mentions), MAiMessage (streaming cursor, `smooth`, code blocks with copy, copy / regenerate / thumbs actions, `error` with retry), MAiMarkdownMessage (`/markdown`), MThinking, MToolCallCard (status, duration, arguments and result as JSON trees), MSuggestionChips and MChatThread (follows new content until the user scrolls up, a "jump to latest" FAB, `scrollToBottom()`)
 - MMarkdown `copyCode`: a copy button on every code block
 - MSlotPicker: an appointment picker in the manner of Calendly: a month or a strip of days, then the day's free times; `availability` by date or a function (may return a promise), slot `duration` / `interval`, time zone line, booked slots struck through, today's past times hidden, stacking in narrow containers, arrow keys, v-model `{ date, time }`
@@ -32,6 +31,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MDeviceTile: a smart-home device tile (light, plug, lock, thermostat, camera, fan, speaker, tv, blinds) whose whole surface is the switch; small and large sizes, `v-model:level` slider, corners and icon shape morphing on the Expressive springs
 - MWeatherStrip: an hourly strip (time, icon, temperature, precipitation; selectable as a listbox) and a daily list whose low–high bars share one scale, Intl times and weekdays, °C / °F
 - MMascot: an animated character made of MShape: the body morphs with the mood (idle, happy, thinking, sleeping, surprised), the eyes follow the pointer and blink, a `#bubble` slot
+
 ### Changed
 - MCreditCardInput's preview card, MMeterGroup's segment colors and MSparkline's sizing come from shared internals (no visible change)
 - **MNavigationRail items show the press ripple, inside the indicator pill as in Compose**

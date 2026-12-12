@@ -60,3 +60,15 @@ export const SEGMENT_ROLES = ['primary', 'tertiary', 'secondary', 'error', 'succ
 export function segmentColor(color: string | undefined, i: number): string {
   return colorOf(color ?? SEGMENT_ROLES[i % SEGMENT_ROLES.length])!
 }
+
+const KEY_ROLE = /^(primary|secondary|tertiary|error|success|info|warning)$/
+
+/**
+ * A color prop drawn as a tonal surface: a key role as its container pair (`tertiary` → `tertiary-container` with
+ * `on-tertiary-container` content), any other role as it is (with its content role), a CSS color with white content
+ */
+export function tonalStyle(color: string): Record<string, string> {
+  const c = color.trim()
+  if (KEY_ROLE.test(c)) return containerColorStyle(`${c}-container`)
+  return isColorRole(c) ? containerColorStyle(c) : containerColorStyle(c, '#fff')
+}

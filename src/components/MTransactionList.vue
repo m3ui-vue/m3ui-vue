@@ -65,7 +65,7 @@ import MListItem from './MListItem.vue'
 import MIcon from './MIcon.vue'
 import MSwipeActions, { type SwipeAction, type SwipeActionsSide } from './MSwipeActions.vue'
 import { useLocale } from '../composables/useLocale'
-import { containerColorStyle, isColorRole } from '../composables/_colorRole'
+import { tonalStyle } from '../composables/_colorRole'
 import { useVirtualRange } from '../composables/_useVirtualRange'
 
 const props = withDefaults(defineProps<{
@@ -185,12 +185,8 @@ const rows = computed<Row[]>(() => {
 })
 
 const categoryOf = (tx: Transaction) => (tx.category ? props.categories?.[tx.category] : undefined)
-const KEY_ROLE = /^(primary|secondary|tertiary|error|success|info|warning)$/
 function leadingStyle(tx: Transaction) {
-  const c = tx.color ?? categoryOf(tx)?.color ?? (tx.amount > 0 ? 'success' : 'secondary')
-  // A key role shows as its tonal container; any other role or CSS color as it is
-  if (KEY_ROLE.test(c)) return containerColorStyle(`${c}-container`)
-  return isColorRole(c) ? containerColorStyle(c) : { backgroundColor: c, color: '#fff' }
+  return tonalStyle(tx.color ?? categoryOf(tx)?.color ?? (tx.amount > 0 ? 'success' : 'secondary'))
 }
 const iconOf = (tx: Transaction) => tx.icon ?? categoryOf(tx)?.icon ?? (tx.amount > 0 ? 'south_west' : 'north_east')
 const subtitleOf = (tx: Transaction) => tx.subtitle ?? categoryOf(tx)?.label

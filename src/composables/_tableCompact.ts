@@ -31,18 +31,26 @@ export function priorityColumns<T extends PriorityColumn>(columns: readonly T[],
   return (ranked.length ? ranked : columns.slice(0, 2)).slice(0, max)
 }
 
-/** The layout in effect: the table's own until it's narrower than `breakpoint` (and never before it's measured) */
+/**
+ * The layout in effect: the table's own until it's narrower than `breakpoint` (and never before it's measured).
+ * `compact` is that narrowness itself, whatever the layout (the footer's paginator tightens up with it).
+ */
 export function useTableLayout(
   root: MaybeRefOrGetter<HTMLElement | null | undefined>,
   layout: () => TableMobileLayout | undefined,
   breakpoint: () => number,
 ) {
   const { width } = useWindowSizeClass(root)
-  return computed<TableMobileLayout>(() => {
+  const compact = computed(() => width.value > 0 && width.value < breakpoint())
+  const current = computed<TableMobileLayout>(() => {
     const l = layout() ?? 'table'
-    return l !== 'table' && width.value > 0 && width.value < breakpoint() ? l : 'table'
+    return l !== 'table' && compact.value ? l : 'table'
   })
+  return { layout: current, compact }
 }
+
+/** `pagination`: true pages always shows the paginator, 'auto' only with more than one page, false shows every row */
+export type TablePagination = boolean | 'auto'
 
 /** Whether the parent listens to a declared emit (declared listeners never reach attrs: read them off the vnode) */
 export function useListens() {

@@ -66,3 +66,23 @@ describe('MDataTable column hidden', () => {
     expect(w.emitted('update:hiddenColumns')).toEqual([[[]]])
   })
 })
+
+describe('MDataTable column menu', () => {
+  it('is an M3 menu whose checked items toggle the columns', async () => {
+    const w = mount(MDataTable, {
+      props: { columns: [{ key: 'name', label: 'Name' }, { key: 'age', label: 'Age' }], rows: [{ id: 1, name: 'A', age: 3 }], columnToggle: true },
+      attachTo: document.body,
+    })
+    const trigger = w.find('button[aria-haspopup]')
+    expect(trigger.exists()).toBe(true)
+    await trigger.trigger('click')
+    await w.vm.$nextTick()
+    const items = [...document.body.querySelectorAll('[role="menuitemcheckbox"]')] as HTMLElement[]
+    expect(items.map((i) => i.textContent?.replace('check', '').trim())).toEqual(['Name', 'Age'])
+    items[1]!.click()
+    await w.vm.$nextTick()
+    expect(w.findAll('th').some((th) => th.text().includes('Age'))).toBe(false)
+    expect(w.emitted('update:hiddenColumns')).toEqual([[['age']]])
+    w.unmount()
+  })
+})

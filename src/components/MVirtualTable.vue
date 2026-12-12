@@ -6,7 +6,10 @@
  * @event rowClick Emitted with the row's data when you click a row.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import MIcon from './MIcon.vue'
+import MTableRow from './_MTableRow.vue'
+import MTableSortLabel from './_MTableSortLabel.vue'
+import { useListens } from '../composables/_tableCompact'
+import { expressiveTableClasses, isExpressiveTable, type TableVariant } from '../composables/_tableStyle'
 import { useLocale, formatMessage } from '../composables/useLocale'
 import { countLabel } from '../composables/_countLabel'
 
@@ -31,7 +34,14 @@ const props = withDefaults(defineProps<{
   overscan?: number
   /** Scrollable container height (any valid CSS height) */
   maxHeight?: string
+  /**
+   * The look: `'standard'` (default) is the outlined table; `'expressive'` draws the rows as segmented tiles whose
+   * corners morph on hover, press and focus (no frame); `'expressive-contained'` puts those tiles in a rounded tonal
+   * frame. Not an M3 spec component (M3 has no data table): built from the M3 Expressive list look
+   */
+  variant?: TableVariant
 }>(), {
+  variant: 'standard',
   rowHeight: 44,
   rowKey: 'id',
   overscan: 5,
@@ -99,31 +109,28 @@ onBeforeUnmount(() => ro?.disconnect())
 function alignClass(a?: string) { return a === 'center' ? 'text-center' : a === 'right' ? 'text-end' : 'text-start' }
 
 const locale = useLocale()
+const listens = useListens()
+const x = computed(() => isExpressiveTable(props.variant))
+const xc = computed(() => expressiveTableClasses(props.variant))
 </script>
 
 <template>
-  <div class="flex flex-col overflow-hidden rounded-sm border border-outline-variant">
+  <div :class="x ? xc.root : 'flex flex-col overflow-hidden rounded-sm border border-outline-variant'">
     <!-- Header -->
-    <div class="flex bg-surface-container-high">
+    <div :class="x ? 'flex' : 'flex bg-surface-container-high'">
       <div
         v-for="col in columns"
         :key="col.key"
         :style="{ width: col.width || 'auto', flex: col.width ? 'none' : '1' }"
         :class="[
-          'px-4 py-3 text-label-medium font-medium text-on-surface-variant whitespace-nowrap',
+          'px-4 py-3 whitespace-nowrap',
+          x ? xc.headText : 'text-label-medium font-medium text-on-surface-variant',
           alignClass(col.align),
-          col.sortable ? 'cursor-pointer select-none hover:text-on-surface transition-colors' : '',
+          col.sortable ? ['cursor-pointer select-none', !x && 'hover:text-on-surface transition-colors'] : '',
         ]"
         @click="col.sortable ? toggleSort(col.key) : undefined"
       >
-        <span class="inline-flex items-center gap-1">
-          {{ col.label }}
-          <span v-if="col.sortable" class="inline-flex">
-            <MIcon v-if="sortKey === col.key && sortDir === 'asc'" name="arrow_upward" :size="14" class="text-primary" />
-            <MIcon v-else-if="sortKey === col.key && sortDir === 'desc'" name="arrow_downward" :size="14" class="text-primary" />
-            <MIcon v-else name="unfold_more" :size="14" class="opacity-30" />
-          </span>
-        </span>
+        <MTableSortLabel :label="col.label" :sortable="col.sortable" :dir="sortKey === col.key ? sortDir : ''" :variant="variant" />
       </div>
     </div>
 
@@ -135,31 +142,36 @@ const locale = useLocale()
       @scroll="onScroll"
     >
       <div class="relative" :style="{ height: `${totalHeight}px` }">
-        <div
+        <MTableRow
           v-for="{ row, index, top } in visibleRows"
           :key="row[rowKey] ?? index"
-          class="absolute start-0 end-0 flex border-t border-outline-variant transition-colors duration-75 hover:bg-on-surface/8"
-          :class="index % 2 === 0 ? '' : 'bg-surface-container-lowest/50'"
+          as="div"
+          :variant="variant"
+          :first="index === 0"
+          :last="index === sortedRows.length - 1"
+          :interactive="listens('rowClick')"
+          class="absolute start-0 end-0 flex"
+          :class="!x && ['border-t border-outline-variant transition-colors duration-75 hover:bg-on-surface/8', index % 2 === 0 ? '' : 'bg-surface-container-lowest/50']"
           :style="{ top: `${top}px`, height: `${rowHeight}px` }"
           @click="emit('rowClick', row)"
         >
           <div
             v-for="col in columns"
             :key="col.key"
-            class="flex items-center overflow-hidden px-4 text-body-medium text-on-surface"
+            class="flex items-center overflow-hidden px-4 text-body-medium"
+            :class="[!x && 'text-on-surface', alignClass(col.align)]"
             :style="{ width: col.width || 'auto', flex: col.width ? 'none' : '1' }"
-            :class="alignClass(col.align)"
           >
             <slot :name="`cell-${col.key}`" :row="row" :value="row[col.key]">
               <span class="truncate">{{ row[col.key] ?? '—' }}</span>
             </slot>
           </div>
-        </div>
+        </MTableRow>
       </div>
     </div>
 
     <!-- Footer -->
-    <div class="border-t border-outline-variant bg-surface-container-lowest px-4 py-2">
+    <div :class="x ? [xc.footer, 'pb-1'] : 'border-t border-outline-variant bg-surface-container-lowest px-4 py-2'">
       <span class="text-label-small text-on-surface-variant">
         {{ countLabel(locale.recordCount, sortedRows.length, locale.lang) }}
         <template v-if="visibleRange.end - visibleRange.start < sortedRows.length">

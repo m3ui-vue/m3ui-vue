@@ -20,7 +20,10 @@ import MPagination from './MPagination.vue'
 import MIconButton from './MIconButton.vue'
 import MTableDetails from './_MTableDetails.vue'
 import MTableList from './_MTableList.vue'
-import { priorityColumns, useListens, useTableLayout, type TableMobileLayout } from '../composables/_tableCompact'
+import MTableRow from './_MTableRow.vue'
+import MTableSortLabel from './_MTableSortLabel.vue'
+import { expressiveTableClasses, isExpressiveTable, type TableVariant } from '../composables/_tableStyle'
+import { priorityColumns, useListens, useTableLayout, type TableMobileLayout, type TablePagination } from '../composables/_tableCompact'
 import { useLocale } from '../composables/useLocale'
 import { countLabel } from '../composables/_countLabel'
 
@@ -108,6 +111,17 @@ const props = withDefaults(
     mobileBreakpoint?: number
     /** How many of the ranked columns `mobileLayout="priority"` keeps in the table (the list always uses three) */
     mobileColumns?: number
+    /**
+     * The look: `'standard'` (default) is the outlined table; `'expressive'` draws the rows as segmented tiles whose
+     * corners morph on hover, press, focus and selection (no frame); `'expressive-contained'` puts those tiles in a
+     * rounded tonal frame. Not an M3 spec component (M3 has no data table): built from the M3 Expressive list look
+     */
+    variant?: TableVariant
+    /**
+     * `true` (default) pages the rows with a paginator in the footer; `'auto'` hides the paginator while there's only
+     * one page; `false` shows every row, without paging or paginator (server-side tables show the rows they get)
+     */
+    pagination?: TablePagination
   }>(),
   {
     loading: false,
@@ -124,6 +138,8 @@ const props = withDefaults(
     mobileLayout: 'table',
     mobileBreakpoint: 600,
     mobileColumns: 2,
+    variant: 'standard',
+    pagination: true,
   },
 )
 
@@ -200,7 +216,7 @@ const totalCount = computed(() =>
 )
 
 const visibleRows = computed(() => {
-  if (props.serverSide) return props.rows
+  if (props.serverSide || props.pagination === false) return props.serverSide ? props.rows : processedRows.value
   const start = (currentPage.value - 1) * props.perPage
   return processedRows.value.slice(start, start + props.perPage)
 })
@@ -272,13 +288,19 @@ function toggleAll() {
   }
 }
 
+const x = computed(() => isExpressiveTable(props.variant))
+const xc = computed(() => expressiveTableClasses(props.variant))
+
 const revealOnHover = computed(() => props.selectable && props.checkboxes === 'hover' && selected.value.length === 0)
 // Hidden until the row (or the header row) is hovered or holds the focus; always there without hover
 const hiddenCheck = 'opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100'
 
 // ── Compact layouts (mobileLayout) ─────────────────────────────────────────
 const rootEl = ref<HTMLElement | null>(null)
-const layout = useTableLayout(rootEl, () => props.mobileLayout, () => props.mobileBreakpoint)
+const { layout, compact } = useTableLayout(rootEl, () => props.mobileLayout, () => props.mobileBreakpoint)
+const showPager = computed(() =>
+  props.pagination === true || (props.pagination === 'auto' && totalCount.value > props.perPage),
+)
 const listens = useListens()
 const shownColumns = computed(() => (layout.value === 'priority' ? priorityColumns(props.columns, props.mobileColumns) : props.columns))
 const detailColumns = computed(() => {
@@ -323,15 +345,15 @@ function hasActions() { return !!slots['row-actions'] }
 </script>
 
 <template>
-  <div ref="rootEl" class="flex flex-col overflow-hidden rounded-sm border border-outline-variant">
+  <div ref="rootEl" :class="x ? xc.root : 'flex flex-col overflow-hidden rounded-sm border border-outline-variant'">
 
     <!-- ── Toolbar ───────────────────────────────────────────────────────── -->
     <div
       v-if="searchable || $slots.toolbar"
-      class="flex flex-wrap items-center gap-3 border-b border-outline-variant bg-surface-container-lowest px-4 py-2.5"
+      :class="x ? xc.toolbar : 'flex flex-wrap items-center gap-3 border-b border-outline-variant bg-surface-container-lowest px-4 py-2.5'"
     >
       <!-- Search -->
-      <div v-if="searchable" class="flex min-w-48 flex-1 items-center gap-2 rounded-full border border-outline-variant bg-surface-container px-3 py-1.5 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/30 transition-[border-color,box-shadow] duration-150">
+      <div v-if="searchable" :class="x ? xc.search : 'flex min-w-48 flex-1 items-center gap-2 rounded-full border border-outline-variant bg-surface-container px-3 py-1.5 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/30 transition-[border-color,box-shadow] duration-150'">
         <MIcon name="search" :size="16" class="shrink-0 text-on-surface-variant" />
         <input
           v-model="search"
@@ -361,7 +383,7 @@ function hasActions() { return !!slots['row-actions'] }
       >
         <span
           v-if="selectable && selected.length > 0"
-          class="rounded-full bg-primary/12 px-3 py-1 text-label-small font-medium text-primary"
+          :class="x ? xc.countChip : 'rounded-full bg-primary/12 px-3 py-1 text-label-small font-medium text-primary'"
         >
           {{ countLabel(selectedText ?? locale.selectedCount, selected.length, locale.lang) }}
         </span>
@@ -382,6 +404,7 @@ function hasActions() { return !!slots['row-actions'] }
       :skeleton-count="perPage"
       :detail="!listens('rowClick')"
       :has-actions="hasActions()"
+      :variant="variant"
       @toggle="toggleRow"
       @row-click="emit('rowClick', $event)"
     >
@@ -398,11 +421,11 @@ function hasActions() { return !!slots['row-actions'] }
 
     <!-- ── Table ─────────────────────────────────────────────────────────── -->
     <div v-else class="overflow-x-auto">
-      <table class="w-full border-collapse">
+      <table :class="x ? xc.table : 'w-full border-collapse'">
 
         <!-- Header -->
         <thead>
-          <tr class="group/row bg-surface-container-high">
+          <tr :class="x ? xc.headRow : 'group/row bg-surface-container-high'">
             <th v-if="selectable" class="w-12 px-4 py-3" :class="revealOnHover && hiddenCheck">
               <MCheckbox
                 class="flex!"
@@ -416,32 +439,16 @@ function hasActions() { return !!slots['row-actions'] }
               :key="col.key"
               :style="col.width ? { width: col.width } : undefined"
               :class="[
-                'px-4 py-3 text-label-medium font-medium text-on-surface-variant whitespace-nowrap',
+                'px-4 py-3 whitespace-nowrap',
+                x ? xc.headText : 'text-label-medium font-medium text-on-surface-variant',
                 alignClass(col.align),
                 col.sortable
-                  ? 'cursor-pointer select-none hover:text-on-surface transition-colors duration-100'
+                  ? ['cursor-pointer select-none', !x && 'hover:text-on-surface transition-colors duration-100']
                   : '',
               ]"
               @click="col.sortable ? toggleSort(col.key) : undefined"
             >
-              <span class="inline-flex items-center gap-1">
-                {{ col.label }}
-                <span v-if="col.sortable" class="inline-flex">
-                  <MIcon
-                    v-if="sortKey === col.key && sortDir === 'asc'"
-                    name="arrow_upward"
-                    :size="14"
-                    class="text-primary"
-                  />
-                  <MIcon
-                    v-else-if="sortKey === col.key && sortDir === 'desc'"
-                    name="arrow_downward"
-                    :size="14"
-                    class="text-primary"
-                  />
-                  <MIcon v-else name="unfold_more" :size="14" class="opacity-30" />
-                </span>
-              </span>
+              <MTableSortLabel :label="col.label" :sortable="col.sortable" :dir="sortKey === col.key ? sortDir : ''" :variant="variant" />
             </th>
             <th v-if="hasActions() && layout === 'table'" class="w-1 px-4 py-3" />
             <th v-if="layout === 'priority'" class="w-14 px-2 py-3" />
@@ -452,10 +459,14 @@ function hasActions() { return !!slots['row-actions'] }
         <tbody>
           <!-- Loading skeleton -->
           <template v-if="loading">
-            <tr
+            <MTableRow
               v-for="ri in perPage"
               :key="`sk-${ri}`"
-              class="border-t border-outline-variant"
+              :variant="variant"
+              :first="ri === 1"
+              :last="ri === perPage"
+              :hover-layer="false"
+              :class="!x && 'border-t border-outline-variant'"
             >
               <td v-if="selectable" class="px-4 py-3.5">
                 <div class="h-4 w-4 animate-pulse rounded bg-on-surface/10" />
@@ -474,32 +485,39 @@ function hasActions() { return !!slots['row-actions'] }
                 <div class="ms-auto h-4 w-16 animate-pulse rounded-full bg-on-surface/10" />
               </td>
               <td v-if="layout === 'priority'" />
-            </tr>
+            </MTableRow>
           </template>
 
           <!-- Empty state -->
           <template v-else-if="visibleRows.length === 0">
-            <tr>
+            <MTableRow :variant="variant" first last :hover-layer="false">
               <td
                 :colspan="shownColumns.length + extraCols()"
-                class="border-t border-outline-variant px-4 py-14 text-center"
+                class="px-4 py-14 text-center"
+                :class="!x && 'border-t border-outline-variant'"
               >
                 <slot name="empty">
                   <MIcon name="search_off" :size="36" class="mb-2 text-on-surface-variant opacity-30" />
                   <p class="text-body-medium text-on-surface-variant">{{ emptyText ?? locale.noResults }}</p>
                 </slot>
               </td>
-            </tr>
+            </MTableRow>
           </template>
 
           <!-- Data rows -->
           <template v-else>
-            <template v-for="row in visibleRows" :key="rowId(row)">
-            <tr
+            <template v-for="(row, ri) in visibleRows" :key="rowId(row)">
+            <MTableRow
+              :variant="variant"
+              :first="ri === 0"
+              :last="ri === visibleRows.length - 1 && !(layout === 'priority' && openRows.has(rowId(row)))"
+              :joined-below="layout === 'priority' && openRows.has(rowId(row))"
+              :selected="selectable && isSelected(row)"
+              :interactive="(selectable && selectOnRowClick) || layout === 'priority' || listens('rowClick')"
               :class="[
-                'group/row border-t border-outline-variant transition-colors duration-100',
-                'hover:bg-on-surface/8',
-                selectable && isSelected(row) ? 'bg-primary/6' : '',
+                'group/row',
+                !x && 'border-t border-outline-variant transition-colors duration-100 hover:bg-on-surface/8',
+                !x && selectable && isSelected(row) ? 'bg-primary/6' : '',
                 (selectable && selectOnRowClick) || layout === 'priority' ? 'cursor-pointer' : '',
               ]"
               @click="onRowClick(row)"
@@ -514,7 +532,7 @@ function hasActions() { return !!slots['row-actions'] }
               <td
                 v-for="col in shownColumns"
                 :key="col.key"
-                :class="['px-4 py-3 text-body-medium text-on-surface', alignClass(col.align)]"
+                :class="['px-4 py-3 text-body-medium', !x && 'text-on-surface', alignClass(col.align)]"
               >
                 <slot :name="`cell-${col.key}`" :row="row" :value="row[col.key]" :col="col">
                   {{ row[col.key] ?? '—' }}
@@ -533,9 +551,17 @@ function hasActions() { return !!slots['row-actions'] }
                   @click="toggleOpen(row)"
                 />
               </td>
-            </tr>
+            </MTableRow>
             <!-- The rest of the row, opened in place (mobileLayout="priority") -->
-            <tr v-if="layout === 'priority'">
+            <MTableRow
+              v-if="layout === 'priority'"
+              :variant="variant"
+              joined-above
+              detail
+              :last="ri === visibleRows.length - 1"
+              :collapsed="!openRows.has(rowId(row))"
+              :hover-layer="false"
+            >
               <td :colspan="shownColumns.length + extraCols()" class="p-0">
                 <MTableDetails :row="row" :columns="detailColumns" :render-cell="renderCell" collapsible :open="openRows.has(rowId(row))">
                   <div v-if="hasActions()" class="flex flex-wrap items-center justify-end gap-2" @click.stop>
@@ -543,7 +569,7 @@ function hasActions() { return !!slots['row-actions'] }
                   </div>
                 </MTableDetails>
               </td>
-            </tr>
+            </MTableRow>
             </template>
           </template>
         </tbody>
@@ -552,8 +578,10 @@ function hasActions() { return !!slots['row-actions'] }
     </div>
 
     <!-- ── Footer ────────────────────────────────────────────────────────── -->
-    <div class="border-t border-outline-variant bg-surface-container-lowest px-4 py-2">
+    <div v-if="showPager" :class="x ? xc.footer : 'border-t border-outline-variant bg-surface-container-lowest px-4 py-2'">
       <MPagination
+        :class="x && 'flex-1'"
+        :compact="compact"
         :page="currentPage"
         :per-page="perPage"
         :total="totalCount"

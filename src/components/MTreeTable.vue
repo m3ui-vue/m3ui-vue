@@ -9,6 +9,9 @@
  */
 import { computed, ref } from 'vue'
 import MIcon from './MIcon.vue'
+import MTableRow from './_MTableRow.vue'
+import { useListens } from '../composables/_tableCompact'
+import { expressiveTableClasses, isExpressiveTable, type TableVariant } from '../composables/_tableStyle'
 import { useLocale } from '../composables/useLocale'
 
 export interface TreeTableColumn {
@@ -38,7 +41,14 @@ const props = withDefaults(defineProps<{
   dense?: boolean
   /** Text shown when rows is empty. Falls back to the app's configured locale's noResults string */
   emptyText?: string
+  /**
+   * The look: `'standard'` (default) is the outlined table; `'expressive'` draws the rows as segmented tiles whose
+   * corners morph on hover, press and focus (no frame); `'expressive-contained'` puts those tiles in a rounded tonal
+   * frame. Not an M3 spec component (M3 has no data table): built from the M3 Expressive list look
+   */
+  variant?: TableVariant
 }>(), {
+  variant: 'standard',
   rowKey: 'id',
   defaultExpanded: false,
   indent: 24,
@@ -46,6 +56,9 @@ const props = withDefaults(defineProps<{
 })
 
 const locale = useLocale()
+const listens = useListens()
+const x = computed(() => isExpressiveTable(props.variant))
+const xc = computed(() => expressiveTableClasses(props.variant))
 
 const emit = defineEmits<{ rowClick: [TreeTableRow] }>()
 
@@ -105,22 +118,23 @@ function alignClass(a?: string) { return a === 'center' ? 'text-center' : a === 
 </script>
 
 <template>
-  <div class="flex flex-col overflow-hidden rounded-sm border border-outline-variant">
+  <div :class="x ? xc.root : 'flex flex-col overflow-hidden rounded-sm border border-outline-variant'">
     <!-- Toolbar -->
-    <div v-if="$slots.toolbar" class="flex items-center gap-2 border-b border-outline-variant bg-surface-container-lowest px-4 py-2">
+    <div v-if="$slots.toolbar" :class="x ? xc.toolbar : 'flex items-center gap-2 border-b border-outline-variant bg-surface-container-lowest px-4 py-2'">
       <slot name="toolbar" :expand-all="expandAll" :collapse-all="collapseAll" />
     </div>
 
     <div class="overflow-x-auto">
-      <table class="w-full border-collapse">
+      <table :class="x ? xc.table : 'w-full border-collapse'">
         <thead>
-          <tr class="bg-surface-container-high">
+          <tr :class="x ? xc.headRow : 'bg-surface-container-high'">
             <th
               v-for="(col, ci) in columns"
               :key="col.key"
               :style="col.width ? { width: col.width } : undefined"
               :class="[
-                'whitespace-nowrap text-label-medium font-medium text-on-surface-variant',
+                'whitespace-nowrap',
+                x ? xc.headText : 'text-label-medium font-medium text-on-surface-variant',
                 dense ? 'px-3 py-2' : 'px-4 py-3',
                 alignClass(col.align),
               ]"
@@ -130,17 +144,20 @@ function alignClass(a?: string) { return a === 'center' ? 'text-center' : a === 
           </tr>
         </thead>
         <tbody>
-          <tr
+          <MTableRow
             v-for="(item, i) in flatRows"
             :key="item.row[rowKey] ?? i"
-            class="border-t border-outline-variant transition-colors duration-100 hover:bg-on-surface/8"
-            :class="item.depth > 0 ? 'bg-surface-container-lowest/50' : ''"
+            :variant="variant"
+            :first="i === 0"
+            :last="i === flatRows.length - 1"
+            :interactive="listens('rowClick')"
+            :class="!x && ['border-t border-outline-variant transition-colors duration-100 hover:bg-on-surface/8', item.depth > 0 ? 'bg-surface-container-lowest/50' : '']"
             @click="emit('rowClick', item.row)"
           >
             <td
               v-for="(col, ci) in columns"
               :key="col.key"
-              :class="['text-body-medium text-on-surface', alignClass(col.align), dense ? 'px-3 py-1.5' : 'px-4 py-3']"
+              :class="['text-body-medium', !x && 'text-on-surface', alignClass(col.align), dense ? 'px-3 py-1.5' : 'px-4 py-3']"
             >
               <!-- First column gets indent + expand icon -->
               <div v-if="ci === 0" class="flex items-center gap-1" :style="{ paddingLeft: `${item.depth * indent}px` }">
@@ -165,13 +182,13 @@ function alignClass(a?: string) { return a === 'center' ? 'text-center' : a === 
                 </slot>
               </template>
             </td>
-          </tr>
-          <tr v-if="!flatRows.length">
-            <td :colspan="columns.length" class="border-t border-outline-variant px-4 py-10 text-center">
+          </MTableRow>
+          <MTableRow v-if="!flatRows.length" :variant="variant" first last :hover-layer="false">
+            <td :colspan="columns.length" class="px-4 py-10 text-center" :class="!x && 'border-t border-outline-variant'">
               <MIcon name="account_tree" :size="36" class="mb-2 text-on-surface-variant opacity-30" />
               <p class="text-body-medium text-on-surface-variant">{{ emptyText ?? locale.noResults }}</p>
             </td>
-          </tr>
+          </MTableRow>
         </tbody>
       </table>
     </div>

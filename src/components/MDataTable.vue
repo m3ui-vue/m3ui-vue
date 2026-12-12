@@ -26,7 +26,12 @@ import MPagination from './MPagination.vue'
 import MChip from './MChip.vue'
 import MTableDetails from './_MTableDetails.vue'
 import MTableList from './_MTableList.vue'
-import { priorityColumns, useListens, useTableLayout, type TableMobileLayout } from '../composables/_tableCompact'
+import MMenu from './MMenu.vue'
+import MMenuItem from './MMenuItem.vue'
+import MTableRow from './_MTableRow.vue'
+import MTableSortLabel from './_MTableSortLabel.vue'
+import { expressiveTableClasses, isExpressiveTable, type TableVariant } from '../composables/_tableStyle'
+import { priorityColumns, useListens, useTableLayout, type TableMobileLayout, type TablePagination } from '../composables/_tableCompact'
 import { useLocale } from '../composables/useLocale'
 import { countLabel } from '../composables/_countLabel'
 
@@ -128,6 +133,17 @@ const props = withDefaults(defineProps<{
   dense?: boolean
   /** Sticky table header */
   stickyHeader?: boolean
+  /**
+   * The look: `'standard'` (default) is the outlined table; `'expressive'` draws the rows as segmented tiles whose
+   * corners morph on hover, press, focus and selection (no frame); `'expressive-contained'` puts those tiles in a
+   * rounded tonal frame. Not an M3 spec component (M3 has no data table): built from the M3 Expressive list look
+   */
+  variant?: TableVariant
+  /**
+   * `true` (default) pages the rows with a paginator in the footer; `'auto'` hides the paginator while there's only
+   * one page; `false` shows every row, without paging or paginator (server-side tables show the rows they get)
+   */
+  pagination?: TablePagination
   /** Group rows by this column key */
   groupBy?: string
   /** Allow hiding/showing columns from a menu */
@@ -196,6 +212,8 @@ const props = withDefaults(defineProps<{
   striped: false,
   dense: false,
   stickyHeader: false,
+  variant: 'standard',
+  pagination: true,
   columnToggle: false,
   exportable: false,
   serverSide: false,
@@ -256,7 +274,6 @@ function toggleColumn(key: string) {
   emit('update:hiddenColumns', next)
 }
 const colWidths = ref<Record<string, number>>({})
-const showColMenu = ref(false)
 
 const visibleColumns = computed(() =>
   props.columns.filter(c => !hiddenCols.value.has(c.key))
@@ -311,7 +328,7 @@ const groupedRows = computed(() => {
 
 const totalCount = computed(() => props.serverSide ? (props.total ?? 0) : processedRows.value.length)
 const visibleRows = computed(() => {
-  if (props.serverSide) return props.rows
+  if (props.serverSide || props.pagination === false) return props.serverSide ? props.rows : processedRows.value
   const start = (currentPage.value - 1) * props.perPage
   return processedRows.value.slice(start, start + props.perPage)
 })
@@ -355,6 +372,9 @@ function rowId(row: Record<string, any>) {
   return typeof props.rowKey === 'function' ? props.rowKey(row) : row[props.rowKey]
 }
 function isSelected(row: Record<string, any>) { return selected.value.some(r => rowId(r) === rowId(row)) }
+const x = computed(() => isExpressiveTable(props.variant))
+const xc = computed(() => expressiveTableClasses(props.variant))
+
 const revealOnHover = computed(() => props.selectable && props.checkboxes === 'hover' && selected.value.length === 0)
 // Hidden until the row (or the header row) is hovered or holds the focus; always there without hover
 const hiddenCheck = 'opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100'
@@ -380,7 +400,10 @@ function isExpanded(row: Record<string, any>) { return expanded.value.has(rowId(
 
 // ── Compact layouts (mobileLayout) ──
 const rootEl = ref<HTMLElement | null>(null)
-const layout = useTableLayout(rootEl, () => props.mobileLayout, () => props.mobileBreakpoint)
+const { layout, compact } = useTableLayout(rootEl, () => props.mobileLayout, () => props.mobileBreakpoint)
+const showPager = computed(() =>
+  props.pagination === true || (props.pagination === 'auto' && totalCount.value > props.perPage),
+)
 const listens = useListens()
 const shownColumns = computed(() => (layout.value === 'priority' ? priorityColumns(visibleColumns.value, props.mobileColumns) : visibleColumns.value))
 const detailColumns = computed(() => {
@@ -519,14 +542,14 @@ function colStyle(col: DataTableColumn) {
 </script>
 
 <template>
-  <div ref="rootEl" class="flex flex-col overflow-hidden rounded-sm border border-outline-variant">
+  <div ref="rootEl" :class="x ? xc.root : 'flex flex-col overflow-hidden rounded-sm border border-outline-variant'">
 
     <!-- Toolbar -->
     <div
       v-if="searchable || columnToggle || exportable || $slots.toolbar"
-      class="flex flex-wrap items-center gap-3 border-b border-outline-variant bg-surface-container-lowest px-4 py-2.5"
+      :class="x ? xc.toolbar : 'flex flex-wrap items-center gap-3 border-b border-outline-variant bg-surface-container-lowest px-4 py-2.5'"
     >
-      <div v-if="searchable" class="flex min-w-48 flex-1 items-center gap-2 rounded-full border border-outline-variant bg-surface-container px-3 py-1.5 transition-[border-color,box-shadow] duration-150 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/30">
+      <div v-if="searchable" :class="x ? xc.search : 'flex min-w-48 flex-1 items-center gap-2 rounded-full border border-outline-variant bg-surface-container px-3 py-1.5 transition-[border-color,box-shadow] duration-150 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/30'">
         <MIcon name="search" :size="16" class="shrink-0 text-on-surface-variant" />
         <input v-model="search" type="text" :placeholder="searchPlaceholder ?? locale.search" class="w-full bg-transparent text-body-medium text-on-surface outline-none placeholder:text-on-surface-variant" />
         <button type="button" :aria-label="locale.clearSearch" v-if="search" class="text-on-surface-variant transition-colors hover:text-on-surface" @click="search = ''">
@@ -537,24 +560,25 @@ function colStyle(col: DataTableColumn) {
       <slot name="toolbar" />
 
       <Transition enter-active-class="transition-[opacity,transform] duration-150" enter-from-class="opacity-0 scale-90" leave-active-class="transition-[opacity,transform] duration-100" leave-to-class="opacity-0 scale-90">
-        <span v-if="selectable && selected.length > 0" class="rounded-full bg-primary/12 px-3 py-1 text-label-small font-medium text-primary">
+        <span v-if="selectable && selected.length > 0" :class="x ? xc.countChip : 'rounded-full bg-primary/12 px-3 py-1 text-label-small font-medium text-primary'">
           {{ countLabel(selectedText ?? locale.selectedCount, selected.length, locale.lang) }}
         </span>
       </Transition>
 
-      <!-- Column toggle -->
-      <div v-if="columnToggle" class="relative">
-        <MIconButton icon="view_column" :label="columnsLabel ?? locale.columns" :size="36" @click="showColMenu = !showColMenu" />
-        <div v-if="showColMenu" class="absolute end-0 top-full z-10 mt-1 min-w-40 rounded-lg bg-surface-container py-2 shadow-elevation-3">
-          <label v-for="col in columns" :key="col.key" class="flex cursor-pointer items-center gap-2 px-3 py-1.5 hover:bg-on-surface/8">
-            <MCheckbox
-              :model-value="!hiddenCols.has(col.key)"
-              @update:model-value="toggleColumn(col.key)"
-            />
-            <span class="text-body-small text-on-surface">{{ col.label }}</span>
-          </label>
-        </div>
-      </div>
+      <!-- Column toggle: an M3 menu of on/off items (it stays open while you tick several) -->
+      <MMenu v-if="columnToggle" align="end" :variant="x ? 'expressive' : 'standard'">
+        <template #trigger>
+          <MIconButton icon="view_column" :label="columnsLabel ?? locale.columns" :size="36" />
+        </template>
+        <MMenuItem
+          v-for="col in columns"
+          :key="col.key"
+          :checked="!hiddenCols.has(col.key)"
+          @update:checked="toggleColumn(col.key)"
+        >
+          {{ col.label }}
+        </MMenuItem>
+      </MMenu>
 
       <MIconButton v-if="exportable" icon="download" :label="exportLabel ?? locale.exportCsv" :size="36" @click="exportCSV" />
     </div>
@@ -574,6 +598,7 @@ function colStyle(col: DataTableColumn) {
       :skeleton-count="skeletonRowCount"
       :detail="!listens('rowClick')"
       :has-actions="hasActions()"
+      :variant="variant"
       @toggle="toggleRow"
       @row-click="emit('rowClick', $event)"
     >
@@ -591,10 +616,10 @@ function colStyle(col: DataTableColumn) {
 
     <!-- Table -->
     <div v-else class="overflow-x-auto" :style="{ minHeight }">
-      <table class="w-full border-collapse">
+      <table :class="x ? xc.table : 'w-full border-collapse'">
         <caption v-if="caption" class="sr-only">{{ caption }}</caption>
-        <thead :class="stickyHeader ? 'sticky top-0 z-1' : ''">
-          <tr class="group/row bg-surface-container-high">
+        <thead :class="stickyHeader ? ['sticky top-0 z-1', x && xc.stickyHead] : ''">
+          <tr :class="x ? xc.headRow : 'group/row bg-surface-container-high'">
             <th v-if="tableExpand()" class="w-10 px-2" :class="dense ? 'py-2' : 'py-3'" />
             <th v-if="selectable" class="w-12 px-4" :class="[dense ? 'py-2' : 'py-3', revealOnHover && hiddenCheck]">
               <MCheckbox class="flex!" :model-value="allOnPageSelected" :indeterminate="someOnPageSelected" @update:model-value="toggleAll" />
@@ -604,21 +629,15 @@ function colStyle(col: DataTableColumn) {
               :key="col.key"
               :style="colStyle(col)"
               :class="[
-                'relative whitespace-nowrap text-label-medium font-medium text-on-surface-variant',
+                'relative whitespace-nowrap',
+                x ? xc.headText : 'text-label-medium font-medium text-on-surface-variant',
                 dense ? 'px-3 py-2' : 'px-4 py-3',
                 alignClass(col.align),
-                col.sortable ? 'cursor-pointer select-none hover:text-on-surface transition-colors duration-100' : '',
+                col.sortable ? ['cursor-pointer select-none', !x && 'hover:text-on-surface transition-colors duration-100'] : '',
               ]"
               @click="col.sortable ? toggleSort(col.key) : undefined"
             >
-              <span class="inline-flex items-center gap-1">
-                {{ col.label }}
-                <span v-if="col.sortable" class="inline-flex">
-                  <MIcon v-if="sortKey === col.key && sortDir === 'asc'" name="arrow_upward" :size="14" class="text-primary" />
-                  <MIcon v-else-if="sortKey === col.key && sortDir === 'desc'" name="arrow_downward" :size="14" class="text-primary" />
-                  <MIcon v-else name="unfold_more" :size="14" class="opacity-30" />
-                </span>
-              </span>
+              <MTableSortLabel :label="col.label" :sortable="col.sortable" :dir="sortKey === col.key ? sortDir : ''" :variant="variant" />
               <!-- Resize handle -->
               <div
                 v-if="col.resizable"
@@ -634,7 +653,15 @@ function colStyle(col: DataTableColumn) {
         <tbody>
           <!-- Loading -->
           <template v-if="loading">
-            <tr v-for="ri in skeletonRowCount" :key="`sk-${ri}`" class="border-t border-outline-variant">
+            <MTableRow
+              v-for="ri in skeletonRowCount"
+              :key="`sk-${ri}`"
+              :variant="variant"
+              :first="ri === 1"
+              :last="ri === skeletonRowCount"
+              :hover-layer="false"
+              :class="!x && 'border-t border-outline-variant'"
+            >
               <td v-if="tableExpand()" :class="dense ? 'px-2 py-2' : 'px-2 py-3'" />
               <td v-if="selectable" :class="dense ? 'px-4 py-2' : 'px-4 py-3.5'">
                 <div class="h-4 w-4 animate-pulse rounded bg-on-surface/10" />
@@ -646,13 +673,13 @@ function colStyle(col: DataTableColumn) {
                 <div class="ms-auto h-4 w-16 animate-pulse rounded-full bg-on-surface/10" />
               </td>
               <td v-if="layout === 'priority'" />
-            </tr>
+            </MTableRow>
           </template>
 
           <!-- Empty -->
           <template v-else-if="visibleRows.length === 0">
-            <tr>
-              <td :colspan="shownColumns.length + extraCols()" class="border-t border-outline-variant px-4 text-center">
+            <MTableRow :variant="variant" first last :hover-layer="false">
+              <td :colspan="shownColumns.length + extraCols()" class="px-4 text-center" :class="!x && 'border-t border-outline-variant'">
                 <div
                   class="flex flex-col items-center justify-center py-6"
                   :style="{ minHeight: emptyStateMinHeight }"
@@ -663,19 +690,26 @@ function colStyle(col: DataTableColumn) {
                   </slot>
                 </div>
               </td>
-            </tr>
+            </MTableRow>
           </template>
 
           <!-- Data rows -->
           <template v-else>
             <template v-for="(row, ri) in visibleRows" :key="rowId(row)">
-              <tr
+              <MTableRow
+                :variant="variant"
+                :first="ri === 0"
+                :last="ri === visibleRows.length - 1 && !((tableExpand() || layout === 'priority') && isExpanded(row))"
+                :joined-below="(tableExpand() || layout === 'priority') && isExpanded(row)"
+                :selected="selectable && isSelected(row)"
+                :interactive="(selectable && selectOnRowClick) || layout === 'priority' || listens('rowClick')"
+                :alt="striped && ri % 2 === 1"
                 :class="[
                   typeof rowClass === 'function' ? rowClass(row, ri) : rowClass,
-                  'group/row border-t border-outline-variant transition-colors duration-100',
-                  'hover:bg-on-surface/8',
-                  selectable && isSelected(row) ? 'bg-primary/6' : '',
-                  striped ? 'even:bg-surface-container-lowest' : '',
+                  'group/row',
+                  !x && 'border-t border-outline-variant transition-colors duration-100 hover:bg-on-surface/8',
+                  !x && selectable && isSelected(row) ? 'bg-primary/6' : '',
+                  !x && striped ? 'even:bg-surface-container-lowest' : '',
                   (selectable && selectOnRowClick) || layout === 'priority' ? 'cursor-pointer' : '',
                 ]"
                 @click="onRowClick(row)"
@@ -697,7 +731,7 @@ function colStyle(col: DataTableColumn) {
                 <td
                   v-for="col in shownColumns"
                   :key="col.key"
-                  :class="['text-body-medium text-on-surface', alignClass(col.align), dense ? 'px-3 py-1.5' : 'px-4 py-3']"
+                  :class="['text-body-medium', !x && 'text-on-surface', alignClass(col.align), dense ? 'px-3 py-1.5' : 'px-4 py-3']"
                 >
                   <slot :name="`cell-${col.key}`" :row="row" :value="row[col.key]" :col="col">
                     <RenderCell v-if="col.render" :col="col" :row="row" />
@@ -717,9 +751,17 @@ function colStyle(col: DataTableColumn) {
                     @click="toggleExpand(row)"
                   />
                 </td>
-              </tr>
+              </MTableRow>
               <!-- The rest of the row, opened in place (mobileLayout="priority") -->
-              <tr v-if="layout === 'priority'">
+              <MTableRow
+                v-if="layout === 'priority'"
+                :variant="variant"
+                joined-above
+                detail
+                :last="ri === visibleRows.length - 1"
+                :collapsed="!isExpanded(row)"
+                :hover-layer="false"
+              >
                 <td :colspan="shownColumns.length + extraCols()" class="p-0">
                   <MTableDetails :row="row" :columns="detailColumns" :render-cell="renderCell" collapsible :open="isExpanded(row)">
                     <slot v-if="hasExpand()" name="row-expand" :row="row" />
@@ -728,10 +770,18 @@ function colStyle(col: DataTableColumn) {
                     </div>
                   </MTableDetails>
                 </td>
-              </tr>
+              </MTableRow>
               <!-- Expanded content -->
-              <tr v-if="tableExpand()">
-                <td :colspan="shownColumns.length + extraCols()" class="border-t border-outline-variant/50 bg-surface-container-lowest p-0">
+              <MTableRow
+                v-if="tableExpand()"
+                :variant="variant"
+                joined-above
+                detail
+                :last="ri === visibleRows.length - 1"
+                :collapsed="!isExpanded(row)"
+                :hover-layer="false"
+              >
+                <td :colspan="shownColumns.length + extraCols()" class="p-0" :class="!x && 'border-t border-outline-variant/50 bg-surface-container-lowest'">
                   <div class="dt-expand-grid" :class="isExpanded(row) ? 'dt-expand-open' : ''">
                     <div class="dt-expand-body">
                       <div class="px-6 py-4">
@@ -740,7 +790,7 @@ function colStyle(col: DataTableColumn) {
                     </div>
                   </div>
                 </td>
-              </tr>
+              </MTableRow>
             </template>
           </template>
         </tbody>
@@ -748,11 +798,12 @@ function colStyle(col: DataTableColumn) {
     </div>
 
     <!-- Footer -->
-    <div class="flex items-center justify-between gap-4 border-t border-outline-variant bg-surface-container-lowest px-4 py-2">
-      <span class="text-label-small text-on-surface-variant">
+    <div :class="x ? [xc.footer, 'justify-between'] : 'flex items-center justify-between gap-4 border-t border-outline-variant bg-surface-container-lowest px-4 py-2'">
+      <!-- Narrow: the paginator's range ("1–10 of 25") already says how many -->
+      <span v-if="!(compact && showPager)" class="text-label-small text-on-surface-variant">
         {{ countLabel(recordsText ?? locale.recordCount, totalCount, locale.lang) }}
       </span>
-      <MPagination :page="currentPage" :per-page="perPage" :total="totalCount" @update:page="currentPage = $event" />
+      <MPagination v-if="showPager" :compact="compact" :page="currentPage" :per-page="perPage" :total="totalCount" @update:page="currentPage = $event" />
     </div>
   </div>
 </template>

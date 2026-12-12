@@ -25,7 +25,12 @@ const props = withDefaults(defineProps<{
   showFirstLast?: boolean
   /** With `pages`: also show the range label (“1–10 of 25”) */
   showRange?: boolean
-}>(), { variant: 'simple', siblings: 1, showFirstLast: false, showRange: false })
+  /**
+   * For narrow places (a phone): `simple` drops the “Page 1 of 3” text (the range already says where you are),
+   * `pages` shows no siblings around the current page and no range label. The tables set it once they're compact
+   */
+  compact?: boolean
+}>(), { variant: 'simple', siblings: 1, showFirstLast: false, showRange: false, compact: false })
 const emit = defineEmits<{ 'update:page': [number] }>()
 const t = useLocale()
 
@@ -47,7 +52,7 @@ const pageLabel = computed(() => formatMessage(t.paginationPage, { page: String(
 const items = computed<(number | 'gap')[]>(() => {
   const total = totalPages.value
   const current = Math.min(Math.max(1, props.page), total)
-  const sib = Math.max(0, props.siblings)
+  const sib = props.compact ? 0 : Math.max(0, props.siblings)
   // first + last + current + 2 siblings + 2 gaps
   const slots = sib * 2 + 5
   if (total <= slots) return Array.from({ length: total }, (_, i) => i + 1)
@@ -70,11 +75,12 @@ function go(p: number) {
 <template>
   <div
     v-if="variant === 'simple'"
-    class="flex flex-wrap items-center justify-between gap-4 text-body-medium text-on-surface-variant"
+    class="flex flex-wrap items-center justify-between text-body-medium text-on-surface-variant"
+    :class="compact ? 'gap-2' : 'gap-4'"
   >
     <span>{{ rangeLabel }}</span>
-    <div class="flex items-center gap-2">
-      <span>{{ pageLabel }}</span>
+    <div class="flex items-center" :class="compact ? 'gap-0' : 'gap-2'">
+      <span v-if="!compact">{{ pageLabel }}</span>
       <MIconButton v-if="showFirstLast" icon="first_page" :label="t.firstPage" :disabled="page <= 1" @click="go(1)" />
       <MIconButton
         icon="chevron_left"
@@ -94,10 +100,11 @@ function go(p: number) {
   <nav
     v-else
     :aria-label="t.pagination"
-    class="flex flex-wrap items-center justify-between gap-4 text-body-medium text-on-surface-variant"
+    class="flex flex-wrap items-center justify-between text-body-medium text-on-surface-variant"
+    :class="compact ? 'gap-2' : 'gap-4'"
   >
-    <span v-if="showRange">{{ rangeLabel }}</span>
-    <ul class="m-0 flex list-none items-center gap-1 p-0" :class="showRange ? '' : 'mx-auto'">
+    <span v-if="showRange && !compact">{{ rangeLabel }}</span>
+    <ul class="m-0 flex list-none items-center gap-1 p-0" :class="showRange && !compact ? '' : 'mx-auto'">
       <li v-if="showFirstLast">
         <MIconButton icon="first_page" :label="t.firstPage" :disabled="page <= 1" @click="go(1)" />
       </li>

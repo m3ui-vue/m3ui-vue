@@ -11,50 +11,21 @@ import { globalDefault } from '../composables/_useDefaults'
 import MPortal from './_MPortal.vue'
 import MTimePickerModal from './MTimePickerModal.vue'
 import MTimePickerContent from './_MTimePickerContent.vue'
-import { computed, ref, watchEffect } from 'vue'
-import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
-import type { ValidateOn, ValidationRule } from '../composables/validation'
+import { computed, ref } from 'vue'
 import MPickerTrigger from './_MPickerTrigger.vue'
-import type { PickerFieldProps } from '../composables/_fieldLayout'
+import { usePickerField, type PickerFieldBaseProps } from '../composables/_usePickerField'
 import { useLocale } from '../composables/useLocale'
-import { DROPDOWN_TRANSITION, useDropdownPopup } from '../composables/_useDropdownPopup'
+import { DROPDOWN_TRANSITION } from '../composables/_useDropdownPopup'
 
-const props = withDefaults(defineProps<PickerFieldProps & {
+const props = withDefaults(defineProps<PickerFieldBaseProps & {
   /** Selected time (HH:MM, v-model) */
   modelValue: string | null
-  /** Field label */
-  label?: string
   /** Placeholder shown when no time is selected — falls back to label, then the current locale's string */
   placeholder?: string
-  /** Disables the picker */
-  disabled?: boolean
-  /** The expressive look (Compose's `roundedShape` + `tonalColors()`): 12dp corners all round and the label inside the box; outlined with an `outline-variant` border, filled on `surface-container` with no indicator line */
-  tonal?: boolean
-  /** Error state. A string is also the message (`:error="errors.x"`) */
-  error?: boolean | string
-  /** Error message shown when error is true */
-  errorLabel?: string
-  /** Marks as required — adds a red asterisk after the label; inside an `MForm` or with `rules`, also validates it */
-  required?: boolean
-  /**
-   * Validation rules: functions `(value, ctx) => true | 'message'` (may be async; see the built-in `required`,
-   * `email`, `minLength`…) or a Standard Schema (zod, valibot…). Checked in order; the first failure is shown
-   */
-  rules?: ValidationRule | ValidationRule[]
-  /** When the rules are checked and shown: on leaving the field (default; live after that), while typing, or only on submit (`MForm`) */
-  validateOn?: ValidateOn
-  /** Wait this long (ms) after the value stops changing before re-checking (one request for an async rule, not one per key). Defaults to its `MForm`'s */
-  validateDebounce?: number
-  /** The key of this field in its `MForm`'s values, errors and schema */
-  name?: string
-  /** Hint text below the field */
-  hint?: string
   /** Minute increment step */
   minuteStep?: number
   /** Use 24-hour format */
   use24h?: boolean
-  /** Overrides the auto-detected background color used to cut the floating label out of the border */
-  fieldBg?: string
   /** M3 Expressive's vibrant picker (Compose's VibrantTimePickerDialog look), in the panel and in the dialog */
   vibrant?: boolean
   /** How it opens: a panel under the field (`docked`), or the same picker as a dialog (`modal`, its `MTimePickerModal`) */
@@ -73,33 +44,11 @@ const locale = useLocale()
 
 const emit = defineEmits<{ blur: []; 'update:modelValue': [string | null]; 'update:displayMode': ['picker' | 'input'] }>()
 
-const rootEl = ref<HTMLElement | null>(null)
-const validation = useFieldValidation({
-  value: () => props.modelValue,
-  rules: () => props.rules,
-  required: () => props.required,
-  error: () => props.error,
-  errorLabel: () => props.errorLabel,
-  name: () => props.name,
-  validateOn: () => props.validateOn,
-  validateDebounce: () => props.validateDebounce,
-  disabled: () => props.disabled,
-  focus: () => { triggerEl.value?.querySelector('button')?.focus() },
-  el: () => triggerEl.value,
-  setValue: (v) => emit('update:modelValue', v as string | null),
+const { validation, rootEl, open, modal, trigger, panelEl, dropPos, triggerProps, onFocusOut } = usePickerField(props, {
+  setValue: (v) => emit('update:modelValue', v),
+  onBlur: () => emit('blur'),
 })
-/** Its own `disabled` or its MForm's */
-const isDisabled = validation.disabled
-const { hasError, message: errorMessage, messageId } = validation
 
-const open = ref(false)
-const trigger = ref<InstanceType<typeof MPickerTrigger> | null>(null)
-// The field's box (the panel's anchor), mirrored as soon as the trigger has rendered it
-const triggerEl = ref<HTMLElement | null>(null)
-watchEffect(() => {
-  triggerEl.value = trigger.value?.field ?? null
-}, { flush: 'sync' })
-const panelEl = ref<HTMLElement | null>(null)
 
 const parsed = computed(() => {
   if (!props.modelValue) return { h: 12, m: 0 }
@@ -131,50 +80,24 @@ const displayValue = computed(() => {
   }
 })
 
-// Under the field (above it when it doesn't fit), following it while open; a click outside or Escape closes it
-const { style: dropPos } = useDropdownPopup({
-  open: () => open.value && props.mode !== 'modal',
-  anchor: triggerEl,
-  popup: panelEl,
-  close: () => (open.value = false),
-})
-
 defineExpose({
   /** Checks its rules and shows the result; resolves to whether they pass */
   validate: validation.validate,
   /** Hides its validation error (until the next check) */
   resetValidation: validation.resetValidation,
 })
-
-// Last: it watches `open`, declared above
-const onFocusOut = useFocusLeave(() => rootEl.value, () => {
-  validation.onBlur()
-  emit('blur')
-}, () => open.value)
 </script>
 
 <template>
   <div ref="rootEl" class="flex flex-col gap-1" @focusout="onFocusOut">
     <MPickerTrigger
       ref="trigger"
-      :label="label"
-      :required="required"
-      :tonal="tonal"
-      :variant="variant"
-      :label-position="labelPosition"
-      :label-alignment="labelAlignment"
-      :disabled="isDisabled"
-      :error="hasError"
-      :open="open"
+      v-bind="triggerProps"
       :value="displayValue"
       value-class="font-mono"
       :placeholder="label || placeholder || locale.selectTime"
       icon="schedule"
       :clearable="!!modelValue"
-      :error-message="errorMessage"
-      :hint="hint"
-      :message-id="messageId"
-      :field-bg="fieldBg"
       @toggle="open = !open"
       @clear="clear"
     />
@@ -182,7 +105,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
     <MPortal>
       <Transition v-bind="DROPDOWN_TRANSITION">
         <div
-          v-if="open && mode !== 'modal'"
+          v-if="open && !modal"
           ref="panelEl"
           role="dialog"
           :aria-label="label || locale.selectTime"
@@ -207,7 +130,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
     </MPortal>
     <!-- mode="modal": the picker's dialog instead of the panel -->
     <MTimePickerModal
-      v-if="mode === 'modal'"
+      v-if="modal"
       :show="open"
       :model-value="modelValue"
       :use24h="use24h"

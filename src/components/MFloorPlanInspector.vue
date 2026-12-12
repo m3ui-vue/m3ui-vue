@@ -29,10 +29,13 @@ const props = withDefaults(defineProps<{
   zoneColors?: string[]
   /** Merge and split buttons */
   merging?: boolean
+  /** M3 Expressive's tonal fields (passed to its MPropertyGrid) */
+  tonal?: boolean
 }>(), {
   plan: null,
   zoneColors: () => ['secondary', 'tertiary', 'primary', 'success', 'error'],
   merging: true,
+  tonal: false,
 })
 
 const injected = inject(FLOOR_PLAN_KEY, null)
@@ -155,7 +158,7 @@ function onDecor(path: string, v: unknown) {
     <!-- A table -->
     <template v-if="table">
       <div class="flex items-center gap-2 text-title-small"><MIcon name="table_restaurant" :size="18" />{{ formatMessage(locale.floorTableN, { label: table.label }, locale.lang) }}</div>
-      <MPropertyGrid :schema="tableSchema" :model-value="tableModel" layout="stacked" @change="onTable" />
+      <MPropertyGrid :schema="tableSchema" :model-value="tableModel" layout="stacked" :tonal="tonal" @change="onTable" />
       <slot name="table" :table="table" :update="upTable" />
       <div class="flex flex-wrap gap-2">
         <MButton variant="tonal" :icon="table.locked ? 'lock' : 'lock_open'" :aria-pressed="!!table.locked" @click="upTable({ locked: !table.locked || undefined })">{{ locale.floorLocked }}</MButton>
@@ -179,7 +182,7 @@ function onDecor(path: string, v: unknown) {
     <!-- A zone -->
     <template v-else-if="area">
       <div class="flex items-center gap-2 text-title-small"><MIcon name="crop_square" :size="18" />{{ locale.floorZone }}</div>
-      <MPropertyGrid :schema="areaSchema" :model-value="areaModel" layout="stacked" @change="onArea">
+      <MPropertyGrid :schema="areaSchema" :model-value="areaModel" layout="stacked" :tonal="tonal" @change="onArea">
         <template #field-color="{ labelId }">
           <!-- With a finger, each swatch takes a 48px touch, and they spread out so those don't overlap -->
           <div class="flex flex-wrap gap-2 pointer-coarse:gap-4" role="group" :aria-labelledby="labelId">
@@ -210,7 +213,7 @@ function onDecor(path: string, v: unknown) {
     <!-- A wall -->
     <template v-else-if="wall">
       <div class="flex items-center gap-2 text-title-small"><MIcon name="timeline" :size="18" />{{ locale.floorWall }}</div>
-      <MPropertyGrid :schema="wallSchema" :model-value="wallModel" layout="stacked" @change="onWall" />
+      <MPropertyGrid :schema="wallSchema" :model-value="wallModel" layout="stacked" :tonal="tonal" @change="onWall" />
       <slot name="wall" :wall="wall" :update="upWall" />
       <div class="flex flex-wrap gap-2">
         <MButton variant="tonal" :icon="wall.locked ? 'lock' : 'lock_open'" :aria-pressed="!!wall.locked" @click="upWall({ locked: !wall.locked || undefined })">{{ locale.floorLocked }}</MButton>
@@ -222,7 +225,7 @@ function onDecor(path: string, v: unknown) {
     <!-- Decor -->
     <template v-else-if="item">
       <div class="flex items-center gap-2 text-title-small"><MIcon :name="kind?.icon ?? 'category'" :size="18" />{{ floorDecorName(item.kind, ctx.kinds.value, locale) }}</div>
-      <MPropertyGrid :schema="decorSchema" :model-value="decorModel" layout="stacked" @change="onDecor" />
+      <MPropertyGrid :schema="decorSchema" :model-value="decorModel" layout="stacked" :tonal="tonal" @change="onDecor" />
       <slot name="decor" :item="item" :kind="kind" :update="upDecor" />
       <div class="flex flex-wrap gap-2">
         <MButton variant="tonal" :icon="item.locked ? 'lock' : 'lock_open'" :aria-pressed="!!item.locked" @click="upDecor({ locked: !item.locked || undefined })">{{ locale.floorLocked }}</MButton>

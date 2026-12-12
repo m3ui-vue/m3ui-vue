@@ -122,6 +122,13 @@ let floorClipboard: { tables: FloorTable[]; decor: FloorDecor[]; areas: FloorAre
  * decor is picked, for an inspector of your own.
  *
  * @slot table The inside of a table: `{ table, status, selected }`
+ * @slot merge-label The text of a merge's label: `{ merge, tables }`. The plan places it (`mergeLabelPlacement`) and
+ *   draws the pill in the merge's colors
+ * @slot merge-actions A merge's actions (rename, change tables, split…): `{ merge, tables, close }`. They show in a
+ *   floating toolbar beside its label while it's hovered or focused, or after a tap on it (touch); hidden while a table
+ *   is dragged
+ * @slot merge Anything of yours on a merge (kept for compatibility: prefer `#merge-label` / `#merge-actions`): `{ merge,
+ *   tables }`, in a box the size of the merge's outline, drawn over the tables
  * @event table-click A table was clicked or opened with Enter (not after a drag)
  * @event move Tables moved by a drag or the arrows, with their new positions (`{ id, x, y }[]`), to save them
  */
@@ -130,6 +137,7 @@ import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, pro
 import { useLocale, formatMessage } from '../composables/useLocale'
 import { FLOOR_PLAN_KEY, type FloorAlign, type FloorItemKind, type FloorPlanContext, type FloorPlanStats } from '../composables/useFloorPlan'
 import MIcon from './MIcon.vue'
+import MContextualToolbar from './MContextualToolbar.vue'
 import { clampViewport, zoomAround } from '../composables/_useZoomPan'
 import { TOUCH_TARGET } from '../composables/_touchTarget'
 import { edgeSpeed, marqueeHits, marqueeOp, rectFromPoints, resolveSelection } from '../composables/_useMarquee'
@@ -189,6 +197,30 @@ const props = withDefaults(defineProps<{
    * view. Default: none, the plan always fits the width
    */
   minScale?: number
+  /**
+   * How the plan's scale comes from the component's box. `'width'` (default): from the box's width, and the box takes
+   * the plan's proportions (its height follows). `'contain'`: the box keeps its own size (the width it's given and the
+   * height of your CSS or `viewHeight`) and the whole plan fits inside it, in width and height. `'none'`: scale 1.
+   * The scale is then held between `minScale` and `maxScale`; the user's zoom multiplies it
+   */
+  fit?: 'width' | 'contain' | 'none'
+  /**
+   * The largest scale the fit may give, in px per plan unit: past it the plan is drawn at `maxScale`, placed by
+   * `align`, with floor around it, while the box keeps all its room. Default: none
+   */
+  maxScale?: number
+  /**
+   * The box's height when your CSS doesn't give one: px, any CSS length, or `'auto'` (the plan's height at the scale
+   * it ends up with). With `fit="contain"` or `"none"` and no height anywhere, it's `'auto'`
+   */
+  viewHeight?: number | string
+  /** Where the plan sits in the box when there's room around it: in the middle (default), or at the start corner */
+  align?: 'center' | 'start'
+  /**
+   * Where a merge's label goes: on its outline's top edge (`'border'`, default), above the outline (`'outside'`, below
+   * it when there's no room above) or inside its top corner (`'inside'`). It stays in sight while any of the merge does
+   */
+  mergeLabelPlacement?: 'border' | 'outside' | 'inside'
   /** The zoom buttons, when zoomable */
   zoomControls?: boolean
   /** An image under everything (a scanned floor plan to trace over), placed in plan units (default: the whole plan) */
@@ -254,6 +286,9 @@ const props = withDefaults(defineProps<{
   zoomable: false,
   maxZoom: 4,
   zoomControls: true,
+  fit: 'width',
+  align: 'center',
+  mergeLabelPlacement: 'border',
   backgroundOpacity: 0.5,
   guides: false,
 })
@@ -382,16 +417,55 @@ const coarse = ref(typeof matchMedia !== 'undefined' && matchMedia('(pointer: co
 const fitScale = ref(1)
 /** The component's own size, px (its client box) */
 const viewBox = ref({ w: 0, h: 0 })
-/** Narrower than `minScale` allows: the plan is drawn at `minScale`, wider than the view, and pans */
-const overflow = computed(() => !!props.minScale && fitScale.value < props.minScale)
-/** Px per plan unit at zoom 1: the plan fits the component's width (or `minScale`) */
-const base = computed(() => (overflow.value ? props.minScale! : fitScale.value))
+/**
+ * `fit="contain"` / `"none"` with no height from anywhere: the box collapsed (everything inside is absolute), so it
+ * takes the plan's height (as `viewHeight="auto"`)
+ */
+const collapsed = ref(false)
+/** The box takes the plan's height at its final scale */
+const autoHeight = computed(() => props.viewHeight === 'auto' || (props.fit !== 'width' && props.viewHeight == null && collapsed.value))
+/** Px per plan unit the fit asks for, before `minScale` / `maxScale` */
+const fitTarget = computed(() => {
+  if (props.fit === 'none') return 1
+  if (props.fit === 'contain' && viewBox.value.h && !autoHeight.value) return Math.min(fitScale.value, viewBox.value.h / props.height)
+  return fitScale.value
+})
+/** Px per plan unit at zoom 1: the fit, held between `minScale` and `maxScale` */
+const base = computed(() => {
+  let b = fitTarget.value
+  if (props.maxScale) b = Math.min(b, props.maxScale)
+  if (props.minScale) b = Math.max(b, props.minScale)
+  return b
+})
+/** The box follows the plan's shape exactly (`fit="width"` at the width's own scale): box and plan are one */
+const boxIsPlan = computed(() => props.fit === 'width' && base.value === fitScale.value && !boxHeight.value)
+/** More plan than box at zoom 1 (drawn at `minScale`, or bigger than a box of yours): it pans */
+const overflow = computed(() => {
+  if (boxIsPlan.value) return false
+  const p = planSize()
+  const v = viewSize()
+  return p.w > v.w + 0.5 || p.h > v.h + 0.5
+})
+/** Less plan than box: the floor goes on around it, and its real edge is marked */
+const roomy = computed(() => {
+  if (boxIsPlan.value) return false
+  const p = planSize()
+  const v = viewSize()
+  return p.w * zoomed.value < v.w - 1 || p.h * zoomed.value < v.h - 1
+})
 function measure() {
   const el = root.value
   if (!el) return
   fitScale.value = (el.clientWidth || props.width) / props.width
   viewBox.value = { w: el.clientWidth, h: el.clientHeight }
+  if (props.fit !== 'width' && props.viewHeight == null && !el.style.height) collapsed.value = el.clientHeight === 0
 }
+/** A height for the box from `viewHeight`, or the plan's own at its scale ('auto'); none: your CSS or the aspect */
+const boxHeight = computed(() => {
+  if (autoHeight.value) return `${props.height * base.value}px`
+  if (typeof props.viewHeight === 'number') return `${props.viewHeight}px`
+  return props.viewHeight || ''
+})
 /** Zoom (1: the whole plan; up to `maxZoom`), with `zoomable` */
 const zoom = defineModel<number>('zoom', { default: 1 })
 /** Where the zoomed plan sits in the component, px (0 or less: the plan covers the view) */
@@ -437,20 +511,40 @@ onBeforeUnmount(() => {
 // ── Zoom and pan ────────────────────────────────────────────────────────────────────────────────────────
 /** The plan at zoom 1, px */
 const planSize = () => ({ w: props.width * base.value, h: props.height * base.value })
-/** The view, px: the plan at zoom 1 (the component follows its shape), or with `minScale` the component's own box */
+/** The view, px: the plan at zoom 1 when the box follows its shape, else the component's own box */
 function viewSize() {
   const p = planSize()
-  return overflow.value ? { w: viewBox.value.w || p.w, h: viewBox.value.h || p.h } : p
+  return boxIsPlan.value ? p : { w: viewBox.value.w || p.w, h: viewBox.value.h || p.h }
 }
-/** The pan kept so the zoomed plan always covers the view (centered along a side it doesn't fill) */
+/**
+ * The pan kept so the zoomed plan always covers the view along a side it's bigger than, and sits by `align` along a
+ * side it doesn't fill (in the middle, or at the start)
+ */
 function clampPan(p: { x: number; y: number }, z = zoomed.value) {
   const { w, h } = viewSize()
   const c = planSize()
   const v = clampViewport({ ...p, zoom: z }, { width: w, height: h }, { x: 0, y: 0, width: c.w, height: c.h }, 'contain')
-  return { x: v.x, y: v.y }
+  if (props.align !== 'start') return { x: v.x, y: v.y }
+  return { x: c.w * z <= w ? 0 : v.x, y: c.h * z <= h ? 0 : v.y }
 }
-/** The component's shape: the plan's, or with `minScale` as tall as the plan at that scale */
-const aspect = computed(() => (overflow.value ? `${props.width * fitScale.value} / ${props.height * props.minScale!}` : `${props.width} / ${props.height}`))
+/**
+ * The box's size: with `fit="width"`, the container's width and the plan's height at its scale (its own proportions
+ * when nothing holds the scale back); else your CSS, or `viewHeight`
+ */
+const rootSize = computed((): { height?: string; aspectRatio?: string } => {
+  if (boxHeight.value) return { height: boxHeight.value }
+  if (props.fit !== 'width') return {}
+  return { aspectRatio: base.value === fitScale.value ? `${props.width} / ${props.height}` : `${props.width * fitScale.value} / ${props.height * base.value}` }
+})
+// A change of scale or placement that doesn't resize the box (maxScale, align, fit) still re-places the plan
+watch([base, () => props.align, () => props.fit], () => { pan.value = clampPan(pan.value) })
+/** "Fit": back to the scale the box gives, the plan placed by `align` */
+function recenter() {
+  zoomTo(1)
+  const p = planSize()
+  const v = viewSize()
+  pan.value = clampPan({ x: (v.w - p.w) / 2, y: (v.h - p.h) / 2 })
+}
 // The zoom the pan was last worked out for (a v-model change from outside zooms about the middle)
 let panZoom = 1
 /** Zooms to `z`, keeping the plan point under (px, py) (px in the component; default its middle) where it is */
@@ -748,6 +842,92 @@ const mergeShapes = computed(() =>
     return { m, clusters, links }
   }).filter((b) => !!b),
 )
+
+// ── Merge labels and actions ──
+const LABEL_ROOM = 28
+/**
+ * Where each merge's label goes, px in the plan's own box (moved by the pan): by `mergeLabelPlacement`, against the
+ * part of its first outline that's in sight, and pulled back to the view's right edge (`maxRight`), so it stays on
+ * screen while any of the merge is. `below`: an outside label with no room above
+ */
+const mergeLabels = computed(() => {
+  const { w: vw, h: vh } = viewSize()
+  const vx = -pan.value.x
+  const vy = -pan.value.y
+  const k = scale.value
+  const out: { m: FloorMerge; left: number; top: number; maxRight: number; shift: string }[] = []
+  for (const ms of mergeShapes.value) {
+    const b = ms?.clusters[0]
+    if (!ms || !b) continue
+    const x1 = Math.max(b.x * k, vx)
+    const y1 = Math.max(b.y * k, vy)
+    const x2 = Math.min((b.x + b.w) * k, vx + vw)
+    const y2 = Math.min((b.y + b.h) * k, vy + vh)
+    if (x2 <= x1 || y2 <= y1) continue
+    const place = props.mergeLabelPlacement
+    let left = x1 + (place === 'inside' ? 8 : 12)
+    let top = y1
+    let shift = '-50%'
+    if (place === 'inside') { top = y1 + 6; shift = '0' }
+    else if (place === 'outside') {
+      const room = b.y * k >= LABEL_ROOM && y1 - vy >= LABEL_ROOM
+      if (room) { top = y1 - 4; shift = '-100%' } else { top = y2 + 4; shift = '0' }
+    }
+    left = Math.min(left, vx + vw - 4)
+    out.push({ m: ms.m, left, top, maxRight: vx + vw - 4, shift })
+  }
+  return out
+})
+/** The merge whose actions are showing, and the pill they hang from */
+const openMerge = ref<string | number | null>(null)
+const pillEls = new Map<string | number, HTMLElement>()
+const actionsTarget = shallowRef<HTMLElement | null>(null)
+let closeTimer = 0
+function showActions(id: string | number) {
+  clearTimeout(closeTimer)
+  actionsTarget.value = pillEls.get(id) ?? null
+  openMerge.value = id
+}
+function hideActionsSoon() {
+  clearTimeout(closeTimer)
+  closeTimer = window.setTimeout(() => (openMerge.value = null), 250)
+}
+function closeActions() {
+  clearTimeout(closeTimer)
+  openMerge.value = null
+}
+// The toolbar closes itself on a press outside it, the pill included: that press's click mustn't open it again
+let closedBy: { id: string | number; at: number } | null = null
+function onActionsOpen(v: boolean) {
+  if (v) return
+  if (openMerge.value !== null) closedBy = { id: openMerge.value, at: performance.now() }
+  closeActions()
+}
+onBeforeUnmount(() => clearTimeout(closeTimer))
+const openMergeData = computed(() => merges.value.find((m) => m.id === openMerge.value) ?? null)
+function keepActions() { clearTimeout(closeTimer) }
+const actionsBar = ref<InstanceType<typeof MContextualToolbar> | null>(null)
+function onPillEnter(e: PointerEvent, id: string | number) { if (e.pointerType !== 'touch') showActions(id) }
+let pillPointer = ''
+function onPillDown(e: PointerEvent) { pillPointer = e.pointerType }
+/**
+ * A tap toggles them (touch; with a mouse, hovering already opened them, so a click keeps them); Enter / Space opens
+ * them and moves the focus in (Escape gives it back)
+ */
+function onPillClick(e: MouseEvent, id: string | number) {
+  const keyboard = e.detail === 0
+  const mouse = pillPointer === 'mouse'
+  pillPointer = ''
+  if (mouse) return showActions(id)
+  if (openMerge.value === id && !keyboard) return closeActions()
+  if (!keyboard && closedBy?.id === id && performance.now() - closedBy.at < 500) return
+  showActions(id)
+  if (keyboard) nextTick(() => actionsBar.value?.focus())
+}
+function onPillBlur(e: FocusEvent) {
+  const to = e.relatedTarget as Element | null
+  if (!to?.closest?.('.m3-contextual-toolbar')) hideActionsSoon()
+}
 
 // ── Dragging ────────────────────────────────────────────────────────────────────────────────────────────
 let drag: { id: number; sx: number; sy: number; start: Map<string | number, { x: number; y: number }>; moved: boolean; pick?: string | number; run: number; pan0: { x: number; y: number }; last: { clientX: number; clientY: number }; edge: ReturnType<typeof edgePan> } | null = null
@@ -2316,18 +2496,20 @@ const measureLabels = computed(() => {
 })
 const ariaOf = (p: (typeof placed.value)[number]) =>
   [p.t.label, p.status?.label, p.t.seats ? formatMessage(locale.floorSeats, { n: String(p.t.seats) }, locale.lang) : '', p.t.badge !== undefined ? String(p.t.badge) : '', overlapping.value.has(p.t.id) ? locale.floorOverlaps : ''].filter(Boolean).join(', ')
-// A radial gradient draws its dot in the middle of each tile: moved back half a tile so the dots sit on the points
+// A radial gradient draws its dot in the middle of each tile: moved back half a tile so the dots sit on the points.
+// Drawn on the plan only (its opaque floor would hide one on the box): outside its edge nothing can be placed anyway
 const gridStyle = computed(() => {
   if (!props.editable || !props.showGrid || !props.grid) return {}
   const g = (props.grid >= 10 ? props.grid : props.grid * Math.ceil(10 / Math.max(1, props.grid))) * scale.value
   const dot = 'radial-gradient(circle, var(--color-outline-variant) 1px, transparent 1.2px)'
   const sub = Math.max(1, Math.round(props.subgrid))
   const fine = g / sub
-  if (sub === 1 || props.grid < 10 || fine < 6) return { backgroundImage: dot, backgroundSize: `${g}px ${g}px`, backgroundPosition: `${-g / 2}px ${-g / 2}px` }
+  const at = (t: number) => `${-t / 2}px ${-t / 2}px`
+  if (sub === 1 || props.grid < 10 || fine < 6) return { backgroundImage: dot, backgroundSize: `${g}px ${g}px`, backgroundPosition: at(g) }
   return {
     backgroundImage: `${dot}, radial-gradient(circle, color-mix(in srgb, var(--color-outline-variant) 70%, transparent) 0.6px, transparent 0.9px)`,
     backgroundSize: `${g}px ${g}px, ${fine}px ${fine}px`,
-    backgroundPosition: `${-g / 2}px ${-g / 2}px, ${-fine / 2}px ${-fine / 2}px`,
+    backgroundPosition: `${at(g)}, ${at(fine)}`,
   }
 })
 </script>
@@ -2336,7 +2518,7 @@ const gridStyle = computed(() => {
   <div
     ref="root"
     class="m3-floor-plan select-none"
-    :style="{ aspectRatio: aspect, touchAction }"
+    :style="{ ...rootSize, touchAction }"
     role="group"
     tabindex="-1"
     :aria-label="label ?? locale.floorPlan"
@@ -2351,6 +2533,7 @@ const gridStyle = computed(() => {
     <div
       ref="viewEl"
       class="m3-floor-view absolute top-0 left-0"
+      :class="roomy && 'm3-floor-bounds'"
       :style="{ width: `${width * scale}px`, height: `${height * scale}px`, transform: pan.x || pan.y ? `translate(${pan.x}px, ${pan.y}px)` : undefined, ...gridStyle }"
     >
     <img
@@ -2601,11 +2784,7 @@ const gridStyle = computed(() => {
         :key="i"
         class="m3-floor-merge pointer-events-none absolute rounded-2xl border-2 border-dashed"
         :style="{ left: `${b.x * scale}px`, top: `${b.y * scale}px`, width: `${b.w * scale}px`, height: `${b.h * scale}px` }"
-      >
-        <slot v-if="i === 0" name="merge" :merge="ms!.m" :tables="ms!.m.tables">
-          <span v-if="ms!.m.label" class="m3-floor-merge-label absolute -top-2.5 left-3 rounded-full px-2 text-label-small whitespace-nowrap">{{ ms!.m.label }}</span>
-        </slot>
-      </div>
+      />
     </template>
 
     <div
@@ -2696,6 +2875,42 @@ const gridStyle = computed(() => {
         >{{ p.t.badge }}</span>
       </div>
     </div>
+    <!-- Merges' labels, actions and your #merge content: over the tables (only the pill takes a pointer) -->
+    <template v-for="ms in mergeShapes" :key="`mt${ms!.m.id}`">
+      <div
+        v-if="$slots.merge && ms!.clusters[0]"
+        class="pointer-events-none absolute"
+        :style="{ left: `${ms!.clusters[0].x * scale}px`, top: `${ms!.clusters[0].y * scale}px`, width: `${ms!.clusters[0].w * scale}px`, height: `${ms!.clusters[0].h * scale}px` }"
+      >
+        <slot name="merge" :merge="ms!.m" :tables="ms!.m.tables" />
+      </div>
+    </template>
+    <template v-if="!$slots.merge">
+      <template v-for="l in mergeLabels" :key="`mp${l.m.id}`">
+        <component
+          :is="$slots['merge-actions'] ? 'button' : 'span'"
+          v-if="l.m.label || $slots['merge-label'] || $slots['merge-actions']"
+          :ref="(e: any) => { if (e) pillEls.set(l.m.id, e as HTMLElement); else pillEls.delete(l.m.id) }"
+          :type="$slots['merge-actions'] ? 'button' : undefined"
+          :aria-haspopup="$slots['merge-actions'] ? 'true' : undefined"
+          :aria-expanded="$slots['merge-actions'] ? openMerge === l.m.id : undefined"
+          class="m3-floor-merge-label absolute z-10 flex max-w-60 items-center gap-1 rounded-full px-2 py-0.5 text-label-small whitespace-nowrap"
+          :class="$slots['merge-actions'] ? 'pointer-events-auto cursor-pointer outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary' : 'pointer-events-none'"
+          :style="{ left: `${l.left}px`, top: `${l.top}px`, translate: `min(0px, calc(${l.maxRight - l.left}px - 100%)) ${l.shift}` }"
+          @pointerdown.stop="onPillDown"
+          @pointerenter="onPillEnter($event, l.m.id)"
+          @pointerleave="hideActionsSoon"
+          @focus="($event.target as Element).matches(':focus-visible') && showActions(l.m.id)"
+          @blur="onPillBlur"
+          @click.stop="onPillClick($event, l.m.id)"
+        >
+          <slot name="merge-label" :merge="l.m" :tables="l.m.tables">
+            <template v-if="l.m.label">{{ l.m.label }}</template>
+            <MIcon v-else name="link" :size="14" />
+          </slot>
+        </component>
+      </template>
+    </template>
     <!-- A table being carried to another one (its party moves there) -->
     <div
       v-if="transferDrag"
@@ -2731,11 +2946,25 @@ const gridStyle = computed(() => {
     <!-- Anything of yours over the plan, placed in plan units with toPx -->
     <slot name="overlay" :scale="scale" :to-px="(v: number) => v * scale" />
     </div>
+    <!-- A merge's actions, in a floating toolbar by its label -->
+    <MContextualToolbar
+      v-if="$slots['merge-actions'] && !$slots.merge"
+      ref="actionsBar"
+      :open="!!openMergeData && !draft"
+      :target="actionsTarget"
+      :shortcut="false"
+      @update:open="onActionsOpen"
+      @pointerenter="keepActions"
+      @pointerleave="hideActionsSoon"
+      @focusin="keepActions"
+    >
+      <slot v-if="openMergeData" name="merge-actions" :merge="openMergeData" :tables="openMergeData.tables" :close="closeActions" />
+    </MContextualToolbar>
     <!-- Zoom: in, out, the whole plan (they don't move with the pan) -->
     <div v-if="zoomable && zoomControls" class="m3-floor-zoom absolute right-2 bottom-2 flex flex-col overflow-hidden rounded-full shadow-elevation-1" @pointerdown.stop>
       <button type="button" class="m3-floor-zoom-btn" :aria-label="locale.floorZoomIn" :disabled="zoomed >= maxZoom" @click="zoomTo(zoomed * 1.5)"><MIcon name="add" :size="20" /></button>
       <button type="button" class="m3-floor-zoom-btn" :aria-label="locale.floorZoomOut" :disabled="zoomed <= 1" @click="zoomTo(zoomed / 1.5)"><MIcon name="remove" :size="20" /></button>
-      <button type="button" class="m3-floor-zoom-btn" :aria-label="locale.floorZoomFit" :disabled="zoomed <= 1" @click="zoomTo(1)"><MIcon name="fit_screen" :size="20" /></button>
+      <button type="button" class="m3-floor-zoom-btn" :aria-label="locale.floorZoomFit" :disabled="zoomed <= 1 && !overflow" @click="recenter()"><MIcon name="fit_screen" :size="20" /></button>
     </div>
   </div>
 </template>
@@ -2756,6 +2985,11 @@ const gridStyle = computed(() => {
     width: 100%;
     border-radius: var(--radius-xl, 12px);
     background-color: var(--color-surface-container-low);
+  }
+  /* The plan's real edge, when there's floor around it (fit="contain", maxScale) */
+  .m3-floor-bounds {
+    outline: 1px solid color-mix(in srgb, var(--color-outline-variant) 70%, transparent);
+    border-radius: 4px;
   }
 }
 @layer base {

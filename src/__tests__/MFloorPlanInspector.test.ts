@@ -202,3 +202,13 @@ describe('MFloorPlanInspector on a real plan', () => {
     w.unmount()
   })
 })
+
+describe('MFloorPlanInspector tonal', () => {
+  it('passes tonal to its property grid', async () => {
+    const { ctx } = fakeContext({ tables: [{ id: 1, label: 'T1', x: 100, y: 100 }], selection: [1] })
+    const w = mount(MFloorPlanInspector, { props: { plan: ctx, tonal: true } })
+    expect(w.findComponent(MPropertyGrid).props('tonal')).toBe(true)
+    await w.setProps({ tonal: false })
+    expect(w.findComponent(MPropertyGrid).props('tonal')).toBe(false)
+  })
+})

@@ -231,6 +231,14 @@ describe('MEmojiButton', () => {
     expect(w.emitted('click')![0]).toEqual([animals[0]])
   })
 
+  it('shows a new emoji prop', async () => {
+    const w = mount(MEmojiButton, { props: { emoji: '🙂', randomOnHover: false } })
+    await w.setProps({ emoji: '🚀' })
+    expect(w.text()).toBe('🚀')
+    await w.trigger('click')
+    expect(w.emitted('click')![0]).toEqual(['🚀'])
+  })
+
   it('randomOnHover false keeps the emoji; disabled ignores hover and click', async () => {
     const still = mount(MEmojiButton, { props: { emoji: '🙂', randomOnHover: false } })
     await still.trigger('mouseenter')

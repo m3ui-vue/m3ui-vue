@@ -5,7 +5,7 @@
  *
  * @event click Emitted on click with the currently displayed emoji (whatever hover last cycled to)
  */
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { allEmojis, emojiCategories, randomEmoji } from '../data/emojis'
 
 const props = withDefaults(
@@ -31,6 +31,8 @@ const emit = defineEmits<{
 }>()
 
 const displayed = ref(props.emoji)
+// A new emoji from the parent replaces whatever hover last cycled to
+watch(() => props.emoji, (e) => { displayed.value = e })
 
 function getPool() {
   if (props.category) {

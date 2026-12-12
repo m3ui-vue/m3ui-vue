@@ -4,7 +4,7 @@
  *
  * @slot default The stacked items.
  */
-import { computed } from 'vue'
+import { Comment, Fragment, computed, useSlots, type VNode } from 'vue'
 
 const props = withDefaults(
   defineProps<{
@@ -61,6 +61,13 @@ const classes = computed(() => [
   props.wrap && 'flex-wrap',
 ])
 
+// The rendered children, for the dividers: a v-for's fragment counts as its items, a v-if that's off
+// (a comment) as nothing
+const slots = useSlots()
+function flatChildren(nodes: VNode[]): VNode[] {
+  return nodes.flatMap((n) => (n.type === Fragment && Array.isArray(n.children) ? flatChildren(n.children as VNode[]) : n.type === Comment ? [] : [n]))
+}
+
 const dividerClass = computed(() =>
   props.direction === 'row' ? 'w-px self-stretch bg-outline-variant' : 'h-px w-full bg-outline-variant',
 )
@@ -69,7 +76,7 @@ const dividerClass = computed(() =>
 <template>
   <div :class="classes">
     <template v-if="divider">
-      <template v-for="(_, i) in ($slots.default?.() ?? [])" :key="i">
+      <template v-for="(_, i) in flatChildren(slots.default?.() ?? [])" :key="i">
         <div v-if="i > 0" :class="dividerClass" role="separator" />
         <component :is="_" />
       </template>

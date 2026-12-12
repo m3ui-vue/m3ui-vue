@@ -158,6 +158,16 @@ describe('MStack', () => {
     expect(w.find('[role="separator"]').classes()).toContain('h-px')
   })
 
+  it('divides the rendered children only, past v-if comments and v-for fragments', () => {
+    const w = mount({
+      components: { MStack },
+      data: () => ({ items: ['x', 'y', 'z'] }),
+      template: '<MStack divider><p>a</p><p v-if="false">hidden</p><p v-for="i in items" :key="i">{{ i }}</p></MStack>',
+    })
+    const seq = [...w.element.children].map((el) => (el.getAttribute('role') === 'separator' ? '|' : el.textContent))
+    expect(seq).toEqual(['a', '|', 'x', '|', 'y', '|', 'z'])
+  })
+
   it('row dividers are vertical lines', () => {
     const w = mount(MStack, { props: { divider: true, direction: 'row' }, slots: { default: () => [h('p', 'a'), h('p', 'b')] } })
     expect(w.classes()).toContain('flex-row')

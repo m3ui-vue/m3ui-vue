@@ -434,6 +434,8 @@ export type { TreeSelectItem, TreeSelectValue, TreeSelectCheckStrategy } from '.
 export { default as MTransition } from './components/MTransition.vue'
 export { default as MTreeTable } from './components/MTreeTable.vue'
 export { default as MVirtualTable } from './components/MVirtualTable.vue'
+export { default as MWeatherStrip } from './components/MWeatherStrip.vue'
+export type { WeatherHour, WeatherDay } from './components/MWeatherStrip.vue'
 export { default as MWindow } from './components/MWindow.vue'
 export { default as MInfiniteCanvas } from './components/MInfiniteCanvas.vue'
 export type { InfiniteCanvasItem, InfiniteCanvasView, InfiniteCanvasBackground, InfiniteCanvasMinimapPosition, InfiniteCanvasMove } from './components/MInfiniteCanvas.vue'

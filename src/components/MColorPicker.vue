@@ -9,22 +9,18 @@ import { globalDefault } from '../composables/_useDefaults'
  */
 import MPortal from './_MPortal.vue'
 import MColorPickerModal from './MColorPickerModal.vue'
-import { nextTick, ref, watch, watchEffect } from 'vue'
-import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
-import type { ValidateOn, ValidationRule } from '../composables/validation'
+import { nextTick, ref, watch } from 'vue'
 import MIcon from './MIcon.vue'
 import MColorPanel from './_MColorPanel.vue'
 import MPickerTrigger from './_MPickerTrigger.vue'
-import type { PickerFieldProps } from '../composables/_fieldLayout'
+import { usePickerField, type PickerFieldBaseProps } from '../composables/_usePickerField'
+import type { PopupMode } from '../composables/_usePopupMode'
 import { useLocale } from '../composables/useLocale'
-import { useDropdownPopup } from '../composables/_useDropdownPopup'
 import { defaultColorPresets, normalizeHex, pushRecentColor } from '../composables/_colorUtils'
 
-const props = withDefaults(defineProps<PickerFieldProps & {
+const props = withDefaults(defineProps<PickerFieldBaseProps & {
   /** Selected color in hex format (v-model). `#rrggbb`, or `#rrggbbaa` when `alpha` is on and the color isn't opaque. */
   modelValue: string
-  /** Field label */
-  label?: string
   /** Preset color swatches shown in the panel */
   presets?: string[]
   /** Adds an opacity slider and an alpha channel to the value */
@@ -35,33 +31,11 @@ const props = withDefaults(defineProps<PickerFieldProps & {
   recentLimit?: number
   /** Show a button to pick a color from the screen, where the browser supports it (Chrome, Edge). */
   eyedropper?: boolean
-  /** Disables the picker */
-  disabled?: boolean
-  /** The expressive look (Compose's `roundedShape` + `tonalColors()`): 12dp corners all round and the label inside the box; outlined with an `outline-variant` border, filled on `surface-container` with no indicator line */
-  tonal?: boolean
-  /** Error state. A string is also the message (`:error="errors.x"`) */
-  error?: boolean | string
-  /** Error message shown when error is true */
-  errorLabel?: string
-  /** Marks as required — adds a red asterisk after the label; inside an `MForm` or with `rules`, also validates it */
-  required?: boolean
   /**
-   * Validation rules: functions `(value, ctx) => true | 'message'` (may be async; see the built-in `required`,
-   * `email`, `minLength`…) or a Standard Schema (zod, valibot…). Checked in order; the first failure is shown
+   * How it opens: a panel under the field (`docked`), the same picker as a dialog (`modal`, its `MColorPickerModal`), or
+   * `auto`: the dialog in a compact window (under 600px wide, a phone), the panel otherwise
    */
-  rules?: ValidationRule | ValidationRule[]
-  /** When the rules are checked and shown: on leaving the field (default; live after that), while typing, or only on submit (`MForm`) */
-  validateOn?: ValidateOn
-  /** Wait this long (ms) after the value stops changing before re-checking (one request for an async rule, not one per key). Defaults to its `MForm`'s */
-  validateDebounce?: number
-  /** The key of this field in its `MForm`'s values, errors and schema */
-  name?: string
-  /** Hint text below the field */
-  hint?: string
-  /** Overrides the auto-detected background color used to cut the floating label out of the border */
-  fieldBg?: string
-  /** How it opens: a panel under the field (`docked`), or the same picker as a dialog (`modal`, its `MColorPickerModal`) */
-  mode?: 'docked' | 'modal'
+  mode?: PopupMode
   /** The dialog's title (`mode="modal"`); defaults to the label, then the locale's "Select color" */
   dialogTitle?: string
 }>(), {
@@ -75,36 +49,21 @@ const props = withDefaults(defineProps<PickerFieldProps & {
 
 const emit = defineEmits<{ blur: []; 'update:modelValue': [string] }>()
 
-const rootEl = ref<HTMLElement | null>(null)
-const validation = useFieldValidation({
-  value: () => props.modelValue,
-  rules: () => props.rules,
-  required: () => props.required,
-  error: () => props.error,
-  errorLabel: () => props.errorLabel,
-  name: () => props.name,
-  validateOn: () => props.validateOn,
-  validateDebounce: () => props.validateDebounce,
-  disabled: () => props.disabled,
-  focus: () => { buttonEl.value?.focus() },
-  el: () => buttonEl.value,
-  setValue: (v) => emit('update:modelValue', v as string),
+// A click outside closes the docked panel, and Escape, or a back button, closes it and gives the focus back to the
+// field, before a dialog around it
+const {
+  validation, isDisabled, hasError, rootEl, open, modal, trigger, triggerEl, buttonEl, panelEl, dropPos, place, triggerProps,
+  onFocusOut,
+} = usePickerField(props, {
+  setValue: (v) => emit('update:modelValue', v),
+  onBlur: () => emit('blur'),
+  validationTarget: 'button',
+  close: () => close(),
+  escape: () => close(true),
 })
-/** Its own `disabled` or its MForm's */
-const isDisabled = validation.disabled
-const { hasError, message: errorMessage, messageId } = validation
+
 const t = useLocale()
 
-const open = ref(false)
-const trigger = ref<InstanceType<typeof MPickerTrigger> | null>(null)
-// The field's box (the panel's anchor) and its button, mirrored as soon as the trigger has rendered them
-const triggerEl = ref<HTMLElement | null>(null)
-const buttonEl = ref<HTMLButtonElement | null>(null)
-watchEffect(() => {
-  triggerEl.value = trigger.value?.field ?? null
-  buttonEl.value = trigger.value?.button ?? null
-}, { flush: 'sync' })
-const panelEl = ref<HTMLElement | null>(null)
 const colorPanel = ref<InstanceType<typeof MColorPanel> | null>(null)
 
 // The value when the panel opened: shown as the "before" half of the preview, and compared on close to
@@ -117,15 +76,6 @@ function close(refocus = false) {
   if (refocus) buttonEl.value?.focus()
 }
 
-// Under the field (above it when it doesn't fit), following it while open; a click outside closes it, and Escape, or a
-// back button, closes it and gives the focus back to the field, before a dialog around it
-const { style: dropPos, place } = useDropdownPopup({
-  open: () => open.value && props.mode !== 'modal',
-  anchor: triggerEl,
-  popup: panelEl,
-  close: () => close(),
-  escape: () => close(true),
-})
 
 function onPanelKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
@@ -143,7 +93,7 @@ function onPanelFocusOut(e: FocusEvent) {
 
 // In a dialog (mode="modal") MColorPickerModal keeps the original and the recent colors itself
 watch(open, async (v) => {
-  if (props.mode === 'modal') return
+  if (modal.value) return
   if (v) {
     original.value = normalizeHex(props.modelValue)
     await nextTick()
@@ -161,35 +111,17 @@ defineExpose({
   /** Hides its validation error (until the next check) */
   resetValidation: validation.resetValidation,
 })
-
-// Last: it watches `open`, declared above
-const onFocusOut = useFocusLeave(() => rootEl.value, () => {
-  validation.onBlur()
-  emit('blur')
-}, () => open.value)
 </script>
 
 <template>
   <div ref="rootEl" class="flex flex-col gap-1" @focusout="onFocusOut">
     <MPickerTrigger
       ref="trigger"
-      :label="label"
-      :required="required"
-      :tonal="tonal"
-      :variant="variant"
-      :label-position="labelPosition"
-      :label-alignment="labelAlignment"
-      :disabled="isDisabled"
-      :error="hasError"
-      :open="open"
+      v-bind="triggerProps"
       :value="modelValue"
       value-class="font-mono"
       :gap="3"
       native-disabled
-      :error-message="errorMessage"
-      :hint="hint"
-      :message-id="messageId"
-      :field-bg="fieldBg"
       @toggle="open = !open"
     >
       <template #leading>
@@ -212,7 +144,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
     <MPortal>
       <Transition name="m3-cp-drop">
         <div
-          v-if="open && mode !== 'modal'"
+          v-if="open && !modal"
           ref="panelEl"
           role="dialog"
           :aria-label="label || t.selectColor"
@@ -236,7 +168,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
     </MPortal>
     <!-- mode="modal": the picker's dialog instead of the panel -->
     <MColorPickerModal
-      v-if="mode === 'modal'"
+      v-if="modal"
       :show="open"
       :model-value="modelValue"
       :presets="presets"

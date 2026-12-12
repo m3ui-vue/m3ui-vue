@@ -20,8 +20,9 @@ import { useSplitAttrs } from '../composables/_splitAttrs'
 import { useLocale } from '../composables/useLocale'
 import MIconButton from './MIconButton.vue'
 import { useDebounce } from '../composables/useDebounce'
-import { FIELD_TRAILING, vOverflowTitle, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
+import { FIELD_TRAILING, fieldInputClasses, vOverflowTitle, fieldShellProps, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
+import MFieldMessage from './_MFieldMessage.vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -178,15 +179,11 @@ function onKeydown(e: KeyboardEvent) {
 
 // The label and the text both stop before the trailing controls
 const rightInset = computed<FieldEndInset>(() => (props.stepper ? 'end-25' : 'end-4'))
+const shellProps = computed(() => fieldShellProps(props, {
+  disabled: isDisabled.value, error: hasError.value, rightInset: rightInset.value, hasMessage: hasMessage.value,
+}))
 
-// The input's own look; the box (padding, border, shape), the label and the affixes come from _MFieldShell
-const inputClasses = computed(() => [
-  'peer block w-full text-body-large text-on-surface outline-none',
-  'transition-[border-color,box-shadow] duration-150',
-  'disabled:cursor-not-allowed disabled:text-on-surface/38',
-  hasError.value ? 'caret-error' : 'caret-primary',
-  'h-14',
-])
+const inputClasses = computed(() => fieldInputClasses(hasError.value))
 const hasMessage = computed(() => !!(errorMessage.value || props.hint))
 
 defineExpose({
@@ -208,25 +205,10 @@ defineExpose({
 <template>
   <MFieldShell
     ref="shell"
-    v-bind="rootAttrs()"
-    :variant="variant"
-    :tonal="tonal"
-    :label-position="labelPosition"
-    :label-always-minimized="labelAlwaysMinimized"
-    :label-alignment="labelAlignment"
-    :label-expanded-alignment="labelExpandedAlignment"
-    :label="label"
-    :required="required"
+    v-bind="{ ...rootAttrs(), ...shellProps }"
     :input-id="id"
-    :leading-icon="leadingIcon"
-    :leading-icon-filled="leadingIconFilled"
-    :disabled="isDisabled"
-    :error="hasError"
-    :right-inset="rightInset"
-    :field-bg="fieldBg"
     :prefix="prefix"
     :suffix="suffix"
-    :has-message="hasMessage"
     @focusout="onFocusOut"
   >
     <template #default="{ boxClass, boxStyle, placeholderClass }">
@@ -264,8 +246,7 @@ defineExpose({
     </template>
 
     <template #after>
-      <p v-if="errorMessage" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorMessage }}</p>
-      <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
+      <MFieldMessage v-if="errorMessage || hint" :id="messageId" :error="errorMessage" :hint="hint" />
     </template>
   </MFieldShell>
 </template>

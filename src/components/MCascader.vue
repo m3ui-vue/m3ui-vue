@@ -46,10 +46,12 @@ import MSelectModal from './_MSelectModal.vue'
 import MSelectChips from './_MSelectChips.vue'
 import MCascaderOption from './_MCascaderOption.vue'
 import MIcon from './MIcon.vue'
+import MSelectTrailing from './_MSelectTrailing.vue'
 import MFieldShell from './_MFieldShell.vue'
-import { Transition, computed, h, nextTick, ref, useSlots, watch, watchEffect, type FunctionalComponent, type Ref, type VNode } from 'vue'
-import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD } from '../composables/_selectMenuStyle'
-import { sameValue, useSelectField, type SelectFieldBaseProps } from '../composables/_useSelectField'
+import MFieldMessage from './_MFieldMessage.vue'
+import { Transition, computed, h, nextTick, ref, useSlots, watch, type FunctionalComponent, type Ref, type VNode } from 'vue'
+import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD, SELECT_PANEL_TRANSITION } from '../composables/_selectMenuStyle'
+import { sameValue, selectShellPadding, selectTriggerClasses, useSelectField, type SelectFieldBaseProps } from '../composables/_useSelectField'
 import { useListboxNav } from '../composables/_useListboxNav'
 import { useMenuNav } from '../composables/_useMenuNav'
 import { isRtl, logicalKey } from '../composables/_rtl'
@@ -57,7 +59,7 @@ import { POPUP_MARGIN, safeX } from '../composables/_popupPosition'
 import { widthSizeClass } from '../composables/useWindowSizeClass'
 import { checkStateOf, checkedKeys, toggleChecked, type TreeCheckStrategy } from '../composables/_treeCheck'
 import {
-  FIELD_ICON_BOX, FIELD_TRAILING, FIELD_TRAILING_TOP, FIELD_VALUE, chipFieldPadding, vOverflowTitle, type FieldEndInset,
+  FIELD_VALUE, vOverflowTitle,
 } from '../composables/_fieldLayout'
 
 /** An option's value: unique among its siblings (and across the tree with `emit-path="false"`) */
@@ -169,8 +171,8 @@ defineSlots<{
 }>()
 
 const {
-  validation, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
-  listId, open, modalOpen, expanded: isOpenAny, layer, rootEl, fieldEl, dropdownEl, dropPos, place, onFocusOut,
+  validation, shellRef, shellProps, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
+  listId, open, modalOpen, listMode, expanded: isOpenAny, layer, rootEl, fieldEl, dropdownEl, dropPos, place, onFocusOut,
 } = useSelectField(props, {
   setValue: (v) => emit('update:modelValue', v as CascaderModel),
   control: () => fieldEl.value?.querySelector<HTMLElement>('[tabindex]'),
@@ -374,7 +376,7 @@ const columns = computed(() => {
 // One level at a time: in a compact window (decided as it opens) or a modal list
 const compact = ref(false)
 const singleLevel = computed(() =>
-  props.mode === 'modal' || props.levels === 'single' || (props.levels === 'auto' && compact.value))
+  listMode.value === 'modal' || props.levels === 'single' || (props.levels === 'auto' && compact.value))
 
 // The levels shown one at a time: MMenu's push navigation (shared axis X, the height on a spring, swipe back)
 const { navStack, navBox, navSlideEnter, navSlideLeave, pushNav, popNav, resetNav, onNavPointerDown } = useMenuNav(() => {})
@@ -425,7 +427,7 @@ const results = computed(() => {
 
 // ── Keyboard ───────────────────────────────────────────────────────────────
 
-const docked = computed(() => props.mode === 'docked')
+const docked = computed(() => listMode.value === 'docked')
 // The element that scrolls the active option: the column the keyboard is in, the level on screen, or the results
 const navListEl = {
   get value(): HTMLElement | null {
@@ -452,7 +454,7 @@ const nav = useListboxNav({
   listEl: navListEl as unknown as Ref<HTMLElement | null>,
   optionId: (i) => (searching.value ? resultId(i) : optId(focusLevel.value, i)),
   get multiple() { return props.multiple },
-  get editable() { return props.searchable && props.mode === 'docked' },
+  get editable() { return props.searchable && listMode.value === 'docked' },
 })
 
 // The keyboard moving in a column moves the active path: the next column shows the active option's children
@@ -613,7 +615,7 @@ function onTriggerKeydown(e: KeyboardEvent) {
   }
   // Keys on a chip's remove button are the chip's
   if (e.target !== e.currentTarget || isDisabled.value) return
-  if (props.mode === 'modal' || (open.value && props.searchable)) {
+  if (listMode.value === 'modal' || (open.value && props.searchable)) {
     if (e.key === 'Enter' || e.key === ' ' || (e.key === 'ArrowDown' && e.altKey)) {
       e.preventDefault()
       if (isOpenAny.value) close(); else openDropdown()
@@ -641,7 +643,7 @@ function prepare() {
 async function openDropdown() {
   if (isDisabled.value) return
   prepare()
-  if (props.mode === 'modal') {
+  if (listMode.value === 'modal') {
     modalOpen.value = true
     await nextTick()
     navBox.value?.focus()
@@ -788,18 +790,9 @@ const isEmpty = computed(() => (searching.value ? !results.value.length : !props
 
 // ── Field layout ───────────────────────────────────────────────────────────
 
-const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-25' : 'end-13'))
-const triggerClasses = computed(() => [
-  props.multiple
-    ? 'flex min-h-[56px] w-full min-w-0 items-center gap-1.5 flex-wrap'
-    : 'flex h-14 w-full min-w-0 items-center text-body-large',
-  'outline-none transition-[border-color,box-shadow] duration-150',
-  isDisabled.value ? 'cursor-not-allowed' : 'cursor-pointer',
-].join(' '))
+const triggerClasses = computed(() => selectTriggerClasses(props.multiple, isDisabled.value))
 const shellPadding = computed(() =>
-  props.multiple
-    ? chipFieldPadding(hasValue.value || highlighted.value || !!props.labelAlwaysMinimized)
-    : { outlined: '', filled: 'pt-6 pb-2' },
+  selectShellPadding(props.multiple, hasValue.value || highlighted.value || !!props.labelAlwaysMinimized),
 )
 
 defineExpose({
@@ -809,37 +802,17 @@ defineExpose({
   resetValidation: validation.resetValidation,
 })
 
-const shellRef = ref<InstanceType<typeof MFieldShell> | null>(null)
-watchEffect(() => {
-  rootEl.value = shellRef.value?.root ?? null
-  fieldEl.value = shellRef.value?.field ?? null
-}, { flush: 'sync' })
 </script>
 
 <template>
   <MFieldShell
     ref="shellRef"
-    v-bind="rootAttrs()"
-    :variant="variant"
-    :tonal="tonal"
-    :label-position="labelPosition"
-    :label-always-minimized="labelAlwaysMinimized"
-    :label-alignment="labelAlignment"
-    :label-expanded-alignment="labelExpandedAlignment"
-    :label="label"
-    :required="required"
+    v-bind="{ ...rootAttrs(), ...shellProps }"
     :label-id="labelId"
     :input-id="controlId()"
-    :leading-icon="leadingIcon"
-    :leading-icon-filled="leadingIconFilled"
-    :disabled="isDisabled"
-    :error="hasError"
-    :right-inset="rightInset"
-    :field-bg="fieldBg"
     :floated="hasValue || highlighted"
     :label-active="highlighted"
     :box-active="highlighted"
-    :has-message="!!(errorMessage || hint)"
     :padding="shellPadding"
     @focusout="onFocusOut"
   >
@@ -849,11 +822,11 @@ watchEffect(() => {
         :id="controlId()"
         ref="triggerEl"
         :tabindex="isDisabled ? -1 : 0"
-        :role="searchable && mode === 'docked' ? 'button' : 'combobox'"
+        :role="searchable && listMode === 'docked' ? 'button' : 'combobox'"
         aria-haspopup="listbox"
         :aria-expanded="open || modalOpen"
         :aria-controls="open || modalOpen ? listId : undefined"
-        :aria-activedescendant="!searchable && mode === 'docked' ? nav.activeId.value : undefined"
+        :aria-activedescendant="!searchable && listMode === 'docked' ? nav.activeId.value : undefined"
         :aria-labelledby="label ? labelId : undefined"
         :aria-describedby="describedBy()"
         :aria-required="required || undefined"
@@ -876,46 +849,19 @@ watchEffect(() => {
 
     <template v-if="$slots.leading" #leading><slot name="leading" /></template>
     <template #trailing>
-      <div :class="multiple ? FIELD_TRAILING_TOP : FIELD_TRAILING">
-        <span v-if="clearable && hasValue && !isDisabled" :class="FIELD_ICON_BOX">
-          <button
-            :aria-label="locale.clear"
-            type="button"
-            class="pointer-events-auto flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-on-surface/8 hover:text-on-surface"
-            @click.stop="clear"
-          >
-            <MIcon name="close" :size="18" />
-          </button>
-        </span>
-        <span :class="FIELD_ICON_BOX">
-          <MIcon
-            name="arrow_drop_down"
-            :size="24"
-            class="transition-transform duration-200"
-            :class="[open || modalOpen ? 'rotate-180' : '', isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant']"
-          />
-        </span>
-      </div>
+      <MSelectTrailing :clearable="clearable && hasValue && !isDisabled" :clear-label="locale.clear" :open="open || modalOpen" :disabled="isDisabled" :top="multiple" @clear="clear" />
     </template>
 
     <template #after>
-      <p v-if="errorMessage" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorMessage }}</p>
-      <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
+      <MFieldMessage v-if="errorMessage || hint" :id="messageId" :error="errorMessage" :hint="hint" />
     </template>
   </MFieldShell>
 
   <MPortal>
     <!-- Docked dropdown -->
-    <Transition
-      enter-active-class="transition-[opacity,transform] duration-150"
-      enter-from-class="opacity-0 -translate-y-1 scale-[0.98]"
-      enter-to-class="opacity-100 translate-y-0 scale-100"
-      leave-active-class="transition-[opacity,transform] duration-100"
-      leave-from-class="opacity-100 translate-y-0 scale-100"
-      leave-to-class="opacity-0 -translate-y-1 scale-[0.98]"
-    >
+    <Transition v-bind="SELECT_PANEL_TRANSITION">
       <div
-        v-if="open && mode === 'docked'"
+        v-if="open && listMode === 'docked'"
         :id="listId"
         ref="dropdownEl"
         class="fixed z-500 flex flex-col overflow-hidden shadow-elevation-2"
@@ -978,7 +924,7 @@ watchEffect(() => {
 
     <!-- Modal: one level at a time -->
     <MSelectModal
-      :open="modalOpen && mode === 'modal'"
+      :open="modalOpen && listMode === 'modal'"
       :title="label || placeholder"
       :layer="layer"
       :close-label="locale.close"

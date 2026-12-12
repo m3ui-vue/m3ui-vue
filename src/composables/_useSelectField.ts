@@ -1,4 +1,5 @@
-import { computed, ref, useId } from 'vue'
+import { computed, ref, useId, watchEffect } from 'vue'
+import type MFieldShell from '../components/_MFieldShell.vue'
 import { useFieldValidation, useFocusLeave } from './_useFieldValidation'
 import type { ValidateOn, ValidationRule } from './validation'
 import { useSplitAttrs } from './_splitAttrs'
@@ -8,7 +9,8 @@ import { useDropdownPopup } from './_useDropdownPopup'
 import { useScrollLock } from './_useScrollLock'
 import { useEscapeStack } from './_useEscapeStack'
 import { useModalLayer } from './_useModalLayer'
-import type { FieldLabelAlignProps } from './_fieldLayout'
+import { usePopupMode, type PopupMode } from './_usePopupMode'
+import { chipFieldPadding, fieldShellProps, type FieldLabelAlignProps } from './_fieldLayout'
 
 /*
  * Internal (not exported from index.ts): what the select family (MSelect, MMultiSelect, MAutocomplete,
@@ -43,8 +45,11 @@ export interface SelectFieldBaseProps extends FieldLabelAlignProps {
    * `false` for the baseline menu (4dp corners, flat rows)
    */
   expressiveMenu?: boolean
-  /** Dropdown mode: docked (inline) or modal (dialog) */
-  mode?: 'docked' | 'modal'
+  /**
+   * How the list opens: `docked` under the field, `modal` in a dialog, or `auto`: a dialog in a compact window (under
+   * 600px wide, a phone), docked otherwise
+   */
+  mode?: PopupMode
   /** Disables the field */
   disabled?: boolean
   /** Error state. A string is also the message (`:error="errors.x"`) */
@@ -79,7 +84,9 @@ export interface SelectFieldBaseProps extends FieldLabelAlignProps {
 }
 
 /** What useSelectField reads */
-export interface SelectFieldProps {
+export interface SelectFieldProps extends Pick<SelectFieldBaseProps,
+  'variant' | 'tonal' | 'labelPosition' | 'labelAlwaysMinimized' | 'labelAlignment' | 'labelExpandedAlignment' | 'label'
+  | 'leadingIcon' | 'leadingIconFilled' | 'clearable' | 'mode'> {
   modelValue: unknown
   rules?: ValidationRule | ValidationRule[]
   required?: boolean
@@ -98,6 +105,28 @@ export function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true
   if (typeof a !== 'object' || typeof b !== 'object' || a == null || b == null) return false
   return JSON.stringify(a) === JSON.stringify(b)
+}
+
+/**
+ * The box of a select-like field that's a focusable trigger (MSelect, MMultiSelect, MCascader, MTreeSelect): a 56dp
+ * row, or with chips (`multiple`) a box that grows by rows
+ */
+export function selectTriggerClasses(multiple: boolean | undefined, disabled: boolean): string {
+  return [
+    multiple
+      ? 'flex min-h-[56px] w-full min-w-0 items-center gap-1.5 flex-wrap'
+      : 'flex h-14 w-full min-w-0 items-center text-body-large',
+    'outline-none transition-[border-color,box-shadow] duration-150',
+    disabled ? 'cursor-not-allowed' : 'cursor-pointer',
+  ].join(' ')
+}
+
+/**
+ * The box's padding by layout for _MFieldShell (the rest of the box, the label and the icon come from the shell): a
+ * one-line value, or chips (`multiple`), whose top padding follows the label (`floated`)
+ */
+export function selectShellPadding(multiple: boolean | undefined, floated: boolean): { outlined: string; filled: string } {
+  return multiple ? chipFieldPadding(floated) : { outlined: '', filled: 'pt-6 pb-2' }
 }
 
 export function useSelectField(
@@ -119,6 +148,13 @@ export function useSelectField(
 ) {
   const rootEl = ref<HTMLElement | null>(null)
   const fieldEl = ref<HTMLElement | null>(null)
+  // The component's _MFieldShell (`ref="shellRef"`): its root and its box (the dropdown's anchor, focus-leave),
+  // followed synchronously: the shell sets them after the component's own refs, and a list opening must find them
+  const shellRef = ref<InstanceType<typeof MFieldShell> | null>(null)
+  watchEffect(() => {
+    rootEl.value = shellRef.value?.root ?? null
+    fieldEl.value = shellRef.value?.field ?? null
+  }, { flush: 'sync' })
   const dropdownEl = ref<HTMLElement | null>(null)
 
   const validation = useFieldValidation({
@@ -152,6 +188,8 @@ export function useSelectField(
 
   const open = ref(false)
   const modalOpen = ref(false)
+  /** The mode it opens in now (`auto` resolved by the window; kept while open) */
+  const listMode = usePopupMode(() => props.mode, () => open.value || modalOpen.value)
   const layer = useModalLayer(modalOpen)
   const { resolvedFieldBg } = useFieldBg(fieldEl, () => props.fieldBg)
 
@@ -175,8 +213,22 @@ export function useSelectField(
     options.onBlur()
   }, () => open.value)
 
+  /**
+   * What every member binds on its _MFieldShell the same way (`v-bind`); each adds its own label/input id, floated
+   * and active states and padding
+   */
+  const shellProps = computed(() => fieldShellProps(props, {
+    disabled: validation.disabled.value,
+    error: validation.hasError.value,
+    // Room at the end for the arrow, and the clear button
+    rightInset: props.clearable ? 'end-25' : 'end-13',
+    hasMessage: !!(validation.message.value || props.hint),
+  }))
+
   return {
     validation,
+    shellRef,
+    shellProps,
     /** Its own `disabled` or its MForm's */
     isDisabled: validation.disabled,
     hasError: validation.hasError,
@@ -192,6 +244,7 @@ export function useSelectField(
     optionId,
     open,
     modalOpen,
+    listMode,
     /** Something of it is open */
     expanded: computed(() => open.value || modalOpen.value),
     layer,

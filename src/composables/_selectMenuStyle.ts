@@ -29,3 +29,13 @@ export function selectOptionClasses(o: { on: boolean; disabled?: boolean; highli
     o.disabled ? 'cursor-not-allowed opacity-38 before:opacity-0' : o.highlighted ? 'cursor-pointer before:opacity-10' : 'cursor-pointer before:opacity-0 hover:before:opacity-8',
   ].join(' ')
 }
+
+/** The select family's docked list comes and goes as the other dropdowns (_useDropdownPopup's DROPDOWN_TRANSITION) */
+export const SELECT_PANEL_TRANSITION = {
+  enterActiveClass: 'transition-[opacity,transform] duration-150',
+  enterFromClass: 'opacity-0 -translate-y-1 scale-[0.98]',
+  enterToClass: 'opacity-100 translate-y-0 scale-100',
+  leaveActiveClass: 'transition-[opacity,transform] duration-100',
+  leaveFromClass: 'opacity-100 translate-y-0 scale-100',
+  leaveToClass: 'opacity-0 -translate-y-1 scale-[0.98]',
+} as const

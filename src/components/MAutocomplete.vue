@@ -16,16 +16,18 @@ import { globalDefault } from '../composables/_useDefaults'
  */
 import MPortal from './_MPortal.vue'
 import MSelectModal from './_MSelectModal.vue'
-import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD } from '../composables/_selectMenuStyle'
+import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD, SELECT_PANEL_TRANSITION } from '../composables/_selectMenuStyle'
 import MSelectOption from './_MSelectOption.vue'
-import { useSelectField, sameValue, type SelectFieldBaseProps } from '../composables/_useSelectField'
-import { computed, ref, watch, nextTick, watchEffect } from 'vue'
+import { useSelectField, sameValue, selectShellPadding, type SelectFieldBaseProps } from '../composables/_useSelectField'
+import { computed, ref, watch, nextTick } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
-import { useDebounce } from '../composables/useDebounce'
+import MSelectTrailing from './_MSelectTrailing.vue'
+import { useSearchQuery } from '../composables/_useSearchQuery'
 import type { SelectOption } from './MSelect.vue'
-import { FIELD_ICON_BOX, FIELD_TRAILING, vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
+import { vOverflowTitle } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
+import MFieldMessage from './_MFieldMessage.vue'
 
 // Root is a fragment (field div + a sibling Teleport for the dropdown panel), so Vue can't
 // auto-apply a consumer's class/attrs to either one — forward them onto the field div below.
@@ -68,8 +70,8 @@ const props = withDefaults(
 const emit = defineEmits<{ blur: []; 'update:modelValue': [unknown]; debounced: [string] }>()
 
 const {
-  validation, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
-  listId, optionId, open, modalOpen, layer, rootEl, fieldEl, dropdownEl, resolvedFieldBg, dropPos, place, onFocusOut,
+  validation, shellRef, shellProps, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
+  listId, optionId, open, modalOpen, listMode: popupMode, layer, fieldEl, dropdownEl, resolvedFieldBg, dropPos, place, onFocusOut,
 } = useSelectField(props, {
   setValue: (v) => emit('update:modelValue', v as unknown),
   control: () => inputEl.value,
@@ -78,8 +80,6 @@ const {
 })
 const eq = sameValue
 const inputEl = ref<HTMLInputElement | null>(null)
-const modalSearch = ref('')
-const search = ref('')
 const highlightIndex = ref(-1)
 // ARIA combobox + listbox: the input points at the open list and the option the arrow keys are on
 const activeOption = computed(() => {
@@ -87,23 +87,10 @@ const activeOption = computed(() => {
   const i = filteredOptions.value.findIndex((o) => !o.disabled && getEnabledIndex(o) === highlightIndex.value)
   return i >= 0 ? optionId(i) : undefined
 })
-const filterQuery = ref('')
-const modalFilterQuery = ref('')
-
-const { debounced: setFilterQuery } = useDebounce((v: string) => { filterQuery.value = v; emit('debounced', v) }, props.debounce)
-const { debounced: setModalFilterQuery } = useDebounce((v: string) => { modalFilterQuery.value = v; emit('debounced', v) }, props.debounce)
-
-function updateSearch(v: string) {
-  search.value = v
-  if (props.debounce > 0) setFilterQuery(v)
-  else filterQuery.value = v
-}
-
-function updateModalSearch(v: string) {
-  modalSearch.value = v
-  if (props.debounce > 0) setModalFilterQuery(v)
-  else modalFilterQuery.value = v
-}
+const { search, modalSearch, filterQuery, modalFilterQuery, updateSearch, updateModalSearch } = useSearchQuery(
+  props.debounce,
+  (v) => emit('debounced', v),
+)
 
 const hasValue = computed(() => props.modelValue != null && props.modelValue !== '')
 const selectedLabel = computed(() => {
@@ -114,7 +101,7 @@ const selectedLabel = computed(() => {
   return props.allowCustom && (typeof v === 'string' || typeof v === 'number') ? String(v) : ''
 })
 // allowCustom always lists docked, under the text being typed
-const listMode = computed(() => (props.allowCustom ? 'docked' : props.mode))
+const listMode = computed(() => (props.allowCustom ? 'docked' : popupMode.value))
 
 const filteredOptions = computed(() => {
   if (!filterQuery.value) return props.options
@@ -258,13 +245,10 @@ const displayValue = computed(() => {
 })
 
 // The text and the label stop before the clear button and the arrow
-const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-25' : 'end-13'))
-
 const triggerClasses = computed(() => [
   'flex h-14 w-full min-w-0 items-center text-body-large transition-[border-color,box-shadow] duration-150',
 ].join(' '))
-// The box's padding by layout (the rest of the box, the label and the icon come from _MFieldShell)
-const shellPadding = computed(() => ({ outlined: '', filled: 'pt-6 pb-2' }))
+const shellPadding = selectShellPadding(false, false)
 
 const isFloated = computed(() => hasValue.value || active.value)
 
@@ -276,38 +260,16 @@ defineExpose({
   resetValidation: validation.resetValidation,
 })
 
-// rootEl / fieldEl (the dropdown's anchor, focus-leave) are the shell's root and box. Followed through its exposed
-// refs, synchronously: the shell sets them after this component's own refs, and a list opening must find them
-const shellRef = ref<InstanceType<typeof MFieldShell> | null>(null)
-watchEffect(() => {
-  rootEl.value = shellRef.value?.root ?? null
-  fieldEl.value = shellRef.value?.field ?? null
-}, { flush: 'sync' })
 </script>
 
 <template>
   <MFieldShell
     ref="shellRef"
-    v-bind="rootAttrs()"
-    :variant="variant"
-    :tonal="tonal"
-    :label-position="labelPosition"
-    :label-always-minimized="labelAlwaysMinimized"
-    :label-alignment="labelAlignment"
-    :label-expanded-alignment="labelExpandedAlignment"
-    :label="label"
-    :required="required"
+    v-bind="{ ...rootAttrs(), ...shellProps }"
     :input-id="controlId()"
-    :leading-icon="leadingIcon"
-    :leading-icon-filled="leadingIconFilled"
-    :disabled="isDisabled"
-    :error="hasError"
-    :right-inset="rightInset"
-    :field-bg="fieldBg"
     :floated="isFloated"
     :label-active="active"
     :box-active="active"
-    :has-message="!!(errorMessage || hint)"
     :placeholder="!!placeholder"
     :prefix="prefix"
     :suffix="suffix"
@@ -353,49 +315,17 @@ watchEffect(() => {
 
     <template v-if="$slots.leading" #leading><slot name="leading" /></template>
     <template #trailing>
-      <!-- Compose's trailing slot: 48dp boxes flush with the end edge (see _fieldLayout's FIELD_TRAILING): the
-           clear button, then the arrow (ExposedDropdownMenuDefaults.TrailingIcon, 12dp from the edge) -->
-      <div :class="FIELD_TRAILING">
-        <span v-if="clearable && hasValue && !isDisabled" :class="FIELD_ICON_BOX">
-          <button
-            :aria-label="locale.clear"
-            type="button"
-            @click.stop="emit('update:modelValue', null); closeDropdown()"
-            class="pointer-events-auto flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-on-surface/8 hover:text-on-surface"
-          >
-            <MIcon name="close" :size="18" />
-          </button>
-        </span>
-        <span :class="FIELD_ICON_BOX">
-          <MIcon
-            name="arrow_drop_down"
-            :size="24"
-            class="transition-transform duration-200"
-            :class="[
-              listShown || modalOpen ? 'rotate-180' : '',
-              isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant',
-            ]"
-          />
-        </span>
-      </div>
+      <MSelectTrailing :clearable="clearable && hasValue && !isDisabled" :clear-label="locale.clear" :open="listShown || modalOpen" :disabled="isDisabled" @clear="emit('update:modelValue', null); closeDropdown()" />
     </template>
 
     <template #after>
-  <p v-if="errorMessage" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorMessage }}</p>
-    <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
+      <MFieldMessage v-if="errorMessage || hint" :id="messageId" :error="errorMessage" :hint="hint" />
     </template>
   </MFieldShell>
 
   <!-- Docked dropdown -->
   <MPortal>
-    <Transition
-      enter-active-class="transition-[opacity,transform] duration-150"
-      enter-from-class="opacity-0 -translate-y-1 scale-[0.98]"
-      enter-to-class="opacity-100 translate-y-0 scale-100"
-      leave-active-class="transition-[opacity,transform] duration-100"
-      leave-from-class="opacity-100 translate-y-0 scale-100"
-      leave-to-class="opacity-0 -translate-y-1 scale-[0.98]"
-    >
+    <Transition v-bind="SELECT_PANEL_TRANSITION">
       <div
         v-if="listShown && listMode === 'docked'"
         :id="listId"

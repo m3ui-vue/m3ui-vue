@@ -19,6 +19,7 @@ import { isRtl } from '../composables/_rtl'
 import { useLocale } from '../composables/useLocale'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { DEFAULT_EFFECTS, useSpring } from '../composables/_useSpring'
+import { DROPDOWN_TRANSITION } from '../composables/_useDropdownPopup'
 
 export interface SplitButtonItem {
   label: string
@@ -399,13 +400,7 @@ onUnmounted(() => {
 
   <!-- Dropdown menu -->
   <MPortal>
-    <Transition
-      enter-active-class="transition-[opacity,transform] duration-150"
-      enter-from-class="opacity-0 -translate-y-1 scale-[0.98]"
-      leave-active-class="transition-[opacity,transform] duration-100"
-      leave-to-class="opacity-0 -translate-y-1 scale-[0.98]"
-      @enter="placeMenu"
-    >
+    <Transition v-bind="DROPDOWN_TRANSITION" @enter="placeMenu">
       <div
         v-if="open && items?.length"
         ref="menuEl"
@@ -428,13 +423,7 @@ onUnmounted(() => {
     </Transition>
 
     <!-- Custom content -->
-    <Transition
-      enter-active-class="transition-[opacity,transform] duration-150"
-      enter-from-class="opacity-0 -translate-y-1 scale-[0.98]"
-      leave-active-class="transition-[opacity,transform] duration-100"
-      leave-to-class="opacity-0 -translate-y-1 scale-[0.98]"
-      @enter="placeMenu"
-    >
+    <Transition v-bind="DROPDOWN_TRANSITION" @enter="placeMenu">
       <div
         v-if="open && !items?.length && $slots.menu"
         ref="menuEl"

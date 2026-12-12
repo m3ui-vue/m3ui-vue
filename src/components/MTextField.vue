@@ -22,13 +22,14 @@ import MIcon from "./MIcon.vue";
 import MIconButton from "./MIconButton.vue";
 import MTooltip from "./MTooltip.vue";
 import MFieldShell from "./_MFieldShell.vue";
+import MFieldMessage from './_MFieldMessage.vue'
 import { useAutoGrow } from "../composables/useAutoGrow";
 import { useDebounce } from "../composables/useDebounce";
 import { useLocale } from '../composables/useLocale'
 import { useFieldValidation } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import { useSplitAttrs } from '../composables/_splitAttrs'
-import { FIELD_ICON_BOX, FIELD_SLOT_BOX, FIELD_TRAILING, vOverflowTitle, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
+import { FIELD_ICON_BOX, FIELD_SLOT_BOX, FIELD_TRAILING, fieldInputClasses, vOverflowTitle, fieldShellProps, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
 import { REVEAL_DURATION, applyShownEdit, isSingleGlyph, maskText } from '../composables/_secureText'
 
 defineOptions({ inheritAttrs: false })
@@ -254,17 +255,16 @@ const showClear = computed(() => props.clearable && !showReveal.value && String(
 
 // The label and the text both stop before a trailing button (the #trailing slot, the clear button or the reveal toggle)
 const rightInset = computed<FieldEndInset>(() => (slots.trailing || props.clearable || showReveal.value ? "end-13" : "end-4"));
+const shellProps = computed(() => fieldShellProps(props, {
+  disabled: isDisabled.value, error: hasError.value, rightInset: rightInset.value, hasMessage: hasMessage.value,
+}));
 
-// The input's own look; the box (padding, border, shape), the label and the affixes come from _MFieldShell
-const inputClasses = computed(() => [
-  "peer block w-full text-body-large text-on-surface outline-none",
-  "transition-[border-color,box-shadow] duration-150",
-  "disabled:cursor-not-allowed disabled:text-on-surface/38",
-  hasError.value ? "caret-error" : "caret-primary",
+const inputClasses = computed(() => fieldInputClasses(
+  hasError.value,
   props.multiline
     ? (props.autoGrow ? "resize-none min-h-[56px]" : "resize-y min-h-[56px]")
     : props.density === "compact" ? "h-10" : props.density === "comfortable" ? "h-12" : "h-14",
-]);
+));
 // Multiline filled: the label's 24px band is a transparent top border rather than padding, so text scrolled up is
 // clipped below the label (at the padding box) instead of running behind it; the background still fills it
 const shellPadding = computed(() => (props.multiline ? { filled: "border-t-24 border-t-transparent pb-2", outlined: "py-4" } : undefined));
@@ -301,28 +301,13 @@ defineExpose({
 
 <template>
   <MFieldShell
-    v-bind="rootAttrs()"
-    :variant="variant"
-    :tonal="tonal"
-    :label-position="labelPosition"
-    :label-always-minimized="labelAlwaysMinimized"
-    :label-alignment="labelAlignment"
-    :label-expanded-alignment="labelExpandedAlignment"
-    :label="label"
-    :required="required"
+    v-bind="{ ...rootAttrs(), ...shellProps }"
     :input-id="id"
-    :leading-icon="leadingIcon"
-    :leading-icon-filled="leadingIconFilled"
-    :disabled="isDisabled"
-    :error="hasError"
     :density="density"
     :multiline="multiline"
-    :right-inset="rightInset"
-    :field-bg="fieldBg"
     :prefix="prefix"
     :suffix="suffix"
     :placeholder="!!placeholder"
-    :has-message="hasMessage"
     :padding="shellPadding"
   >
     <template #default="{ boxClass, boxStyle, placeholderClass }">
@@ -405,8 +390,7 @@ defineExpose({
     </template>
 
     <template #after>
-      <p v-if="errorMessage" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorMessage }}</p>
-      <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
+      <MFieldMessage v-if="errorMessage || hint" :id="messageId" :error="errorMessage" :hint="hint" />
     </template>
   </MFieldShell>
 </template>

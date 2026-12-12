@@ -131,6 +131,7 @@ export type { CascaderOption, CascaderValue, CascaderModel, CascaderCheckStrateg
 export { default as MCenter } from './components/MCenter.vue'
 // MChart — import from '@m3ui-vue/m3ui-vue/chart'
 export { default as MChatBubble } from './components/MChatBubble.vue'
+export { default as MChatThread } from './components/MChatThread.vue'
 export { default as MAiMessage } from './components/MAiMessage.vue'
 export type { AiMessageAction } from './components/MAiMessage.vue'
 export { default as MPromptInput } from './components/MPromptInput.vue'

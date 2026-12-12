@@ -5,6 +5,8 @@ export type { PlotFunction, PlotPoint, PlotViewport } from './components/MFuncti
 export { default as MMatrix } from './components/MMatrix.vue'
 export { default as MPlot3D } from './components/MPlot3D.vue'
 export type { Plot3DCamera, Plot3DSurface } from './components/MPlot3D.vue'
+export { default as MVectorField } from './components/MVectorField.vue'
+export type { VectorFieldSeed } from './components/MVectorField.vue'
 export { useMathExpr } from './composables/useMathExpr'
 export {
   parseMath,

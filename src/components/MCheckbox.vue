@@ -210,6 +210,7 @@ const alone = computed(() => !props.label && !slots.default && !props.descriptio
         type="checkbox"
         class="peer sr-only"
         :checked="modelValue"
+        :indeterminate="indeterminate"
         :disabled="isDisabled"
         ref="inputEl"
         :name="name"

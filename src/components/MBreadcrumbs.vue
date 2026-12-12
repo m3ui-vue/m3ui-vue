@@ -51,6 +51,7 @@ const locale = useLocale()
       <!-- Last item (current page) or disabled -->
       <span
         v-else
+        :aria-current="i === items.length - 1 ? 'page' : undefined"
         class="flex shrink-0 items-center gap-1.5 px-1.5 py-1"
         :class="item.disabled ? 'text-on-surface/38' : 'font-medium text-on-surface'"
       >

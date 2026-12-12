@@ -21,7 +21,8 @@ const props = withDefaults(
 )
 
 const maxWidthClasses: Record<string, string> = {
-  xs: 'max-w-screen-xs',
+  // Tailwind v4 has no xs breakpoint (max-w-screen-xs was no limit at all): 480px, the old Tailwind xs
+  xs: 'max-w-[480px]',
   sm: 'max-w-screen-sm',
   md: 'max-w-screen-md',
   lg: 'max-w-screen-lg',

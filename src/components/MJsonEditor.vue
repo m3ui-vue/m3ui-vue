@@ -200,7 +200,7 @@ defineExpose({
       </template>
     </MCodeEditor>
 
-    <p v-if="parseError" class="px-3 py-1.5 text-body-small text-error">
+    <p v-if="parseError" role="alert" class="px-3 py-1.5 text-body-small text-error">
       {{ parseError }}
     </p>
     <!-- The parse error above already says what's wrong with the text -->

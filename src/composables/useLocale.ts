@@ -1283,6 +1283,38 @@ export interface M3Locale {
   logNewLines: string
   logEmpty: string
   logFilteredEmpty: string
+  /** MThermostatDial: accessible name of the dial */
+  thermostatLabel: string
+  /** MThermostatDial: mode label while heating */
+  thermostatHeating: string
+  /** MThermostatDial: mode label while cooling */
+  thermostatCooling: string
+  /** MThermostatDial: mode label in auto */
+  thermostatAuto: string
+  /** MThermostatDial: mode label when off */
+  thermostatOff: string
+  /** MThermostatDial: the current temperature ({value}, formatted with its unit) */
+  thermostatCurrent: string
+  /** MDeviceTile: default status of a device that is on */
+  deviceOn: string
+  /** MDeviceTile: default status of a device that is off */
+  deviceOff: string
+  /** MDeviceTile: status of a lock that is on (locked) */
+  deviceLocked: string
+  /** MDeviceTile: status of a lock that is off (unlocked) */
+  deviceUnlocked: string
+  /** MDeviceTile: accessible name of the level slider ({label} = the device) */
+  deviceLevel: string
+  /** MWeatherStrip: label of the first hour */
+  weatherNow: string
+  /** MWeatherStrip: accessible name of the hourly strip */
+  weatherHourly: string
+  /** MWeatherStrip: accessible name of the daily list */
+  weatherDaily: string
+  /** MWeatherStrip: chance of precipitation read out ({value} = the percentage) */
+  weatherPrecip: string
+  /** MWeatherStrip: a day's range read out ({min}, {max}) */
+  weatherRange: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2330,6 +2362,22 @@ export const defaultLocale: M3Locale = {
   logNewLines: '{count, plural, one {# new line} other {# new lines}}',
   logEmpty: 'No log lines yet',
   logFilteredEmpty: 'No lines match the filters',
+  thermostatLabel: 'Target temperature',
+  thermostatHeating: 'Heating',
+  thermostatCooling: 'Cooling',
+  thermostatAuto: 'Auto',
+  thermostatOff: 'Off',
+  thermostatCurrent: 'Indoor {value}',
+  deviceOn: 'On',
+  deviceOff: 'Off',
+  deviceLocked: 'Locked',
+  deviceUnlocked: 'Unlocked',
+  deviceLevel: '{label} level',
+  weatherNow: 'Now',
+  weatherHourly: 'Hourly forecast',
+  weatherDaily: 'Daily forecast',
+  weatherPrecip: '{value} chance of precipitation',
+  weatherRange: 'Low {min}, high {max}',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

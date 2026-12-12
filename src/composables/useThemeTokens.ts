@@ -19,8 +19,9 @@ const ease = cubicBezier(0.25, 0.1, 0.25, 1)
 type Rgba = [number, number, number, number]
 
 // Hex (#rgb, #rgba, #rrggbb, #rrggbbaa) or rgb()/rgba(), the forms tokens are written in or computed to; null for
-// anything else (that token then switches at once)
-function parseColor(value: string): Rgba | null {
+// anything else (that token then switches at once). Internal export: the math canvases (MPlot3D, MVectorField) shade
+// token colors with it
+export function parseColor(value: string): Rgba | null {
   const v = value.trim()
   const hex = /^#([0-9a-f]{3,8})$/i.exec(v)?.[1]
   if (hex && hex.length !== 5 && hex.length !== 7) {

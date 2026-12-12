@@ -1178,6 +1178,46 @@ export interface M3Locale {
   plotZoomIn: string
   plotZoomOut: string
   plotReset: string
+  /** MPlot3D, MVectorField, MComplexPlane: what the figure is; MVectorField's play/pause */
+  plot3dLabel: string
+  vectorFieldLabel: string
+  plotPlay: string
+  plotPause: string
+  complexPlaneLabel: string
+  /** MGeometryBoard: the figure, its tools and the hint for each ({label}, {x}, {y} in geometryPointAt) */
+  geometryLabel: string
+  geometryTools: string
+  geometryMove: string
+  geometryPoint: string
+  geometrySegment: string
+  geometryLine: string
+  geometryRay: string
+  geometryCircle: string
+  geometryPolygon: string
+  geometryIntersect: string
+  geometryMidpoint: string
+  geometryPerpendicular: string
+  geometryParallel: string
+  geometryDelete: string
+  geometryPointAt: string
+  geometryHintMove: string
+  geometryHintPoint: string
+  geometryHintTwoPoints: string
+  geometryHintCircle: string
+  geometryHintPolygon: string
+  geometryHintIntersect: string
+  geometryHintThrough: string
+  geometryHintDelete: string
+  /** MGraph ({label}, {degree} in graphNodeAt) */
+  graphLabel: string
+  graphNodeAt: string
+  /** MProofSteps ({n} from 1 in proofStep) */
+  proofNext: string
+  proofShowAll: string
+  proofRestart: string
+  proofStep: string
+  proofShowSubsteps: string
+  proofHideSubsteps: string
   matrixDeterminant: string
   matrixInverse: string
   matrixTranspose: string
@@ -2213,6 +2253,42 @@ export const defaultLocale: M3Locale = {
   plotZoomIn: 'Zoom in',
   plotZoomOut: 'Zoom out',
   plotReset: 'Reset view',
+  plot3dLabel: '3D surface plot',
+  vectorFieldLabel: 'Vector field',
+  plotPlay: 'Play',
+  plotPause: 'Pause',
+  complexPlaneLabel: 'Complex plane',
+  geometryLabel: 'Geometry board',
+  geometryTools: 'Tools',
+  geometryMove: 'Move',
+  geometryPoint: 'Point',
+  geometrySegment: 'Segment',
+  geometryLine: 'Line',
+  geometryRay: 'Ray',
+  geometryCircle: 'Circle',
+  geometryPolygon: 'Polygon',
+  geometryIntersect: 'Intersection',
+  geometryMidpoint: 'Midpoint',
+  geometryPerpendicular: 'Perpendicular line',
+  geometryParallel: 'Parallel line',
+  geometryDelete: 'Delete',
+  geometryPointAt: 'Point {label} at ({x}, {y})',
+  geometryHintMove: 'Drag points; drag the background to pan',
+  geometryHintPoint: 'Tap to place a point',
+  geometryHintTwoPoints: 'Select two points',
+  geometryHintCircle: 'Select the center, then a point on the circle',
+  geometryHintPolygon: 'Select the vertices, then the first one again',
+  geometryHintIntersect: 'Select two lines or circles',
+  geometryHintThrough: 'Select a line, then a point',
+  geometryHintDelete: 'Tap an object to delete it',
+  graphLabel: 'Graph',
+  graphNodeAt: 'Node {label}, {degree} connections',
+  proofNext: 'Next step',
+  proofShowAll: 'Show all steps',
+  proofRestart: 'Start over',
+  proofStep: 'Step {n}',
+  proofShowSubsteps: 'Show details',
+  proofHideSubsteps: 'Hide details',
   matrixDeterminant: 'Determinant',
   matrixInverse: 'Inverse',
   matrixTranspose: 'Transpose',

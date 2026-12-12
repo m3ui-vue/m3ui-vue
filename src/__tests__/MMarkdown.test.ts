@@ -96,4 +96,14 @@ describe('MMarkdown', () => {
     await nextTick()
     expect(w.find('h2').text()).toBe('second')
   })
+
+  it('copyCode gives every code block a visible copy button', async () => {
+    const plain = await render('```ts\nconst x = 1\n```')
+    expect(plain.find('.m3-code-copy').exists()).toBe(false)
+    const w = await render('```ts\nconst x = 1\n```\n\n```\nmore\n```', { copyCode: true })
+    const btns = w.findAll('.m3-code-copy')
+    expect(btns).toHaveLength(2)
+    expect(btns[0]!.classes()).toContain('m3-code-copy--shown')
+    expect(btns[0]!.attributes('aria-label')).toBe('Copy code')
+  })
 })

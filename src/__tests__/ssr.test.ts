@@ -21,6 +21,8 @@ const items = [{ src: 'a.jpg', alt: 'a' }, { src: 'b.jpg', alt: 'b' }]
 
 // Props for components that need some to render at all; everything else gets the generic set below.
 const props: Record<string, Record<string, unknown>> = {
+  MSuggestionChips: { suggestions: ['Plan a trip'] },
+  MToolCallCard: { name: 'search_web' },
   MDataTable: { columns: [{ key: 'a', label: 'A' }], rows: [{ a: 1 }] },
   MTable: { columns: [{ key: 'a', label: 'A' }], rows: [{ a: 1 }] },
   MVirtualTable: { columns: [{ key: 'a', label: 'A' }], rows: [{ a: 1 }] },

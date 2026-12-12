@@ -4,6 +4,17 @@ import { useFollowAnchor } from './_useFollowAnchor'
 import { useEscapeStack } from './_useEscapeStack'
 import { isRtl } from './_rtl'
 
+/**
+ * How a dropdown panel comes and goes (`<Transition v-bind="DROPDOWN_TRANSITION">`): a short fade with a 4px drop and
+ * a slight grow, 150ms in, 100ms out. The dropdown pickers and MSplitButton's menu
+ */
+export const DROPDOWN_TRANSITION = {
+  enterActiveClass: 'transition-[opacity,transform] duration-150',
+  enterFromClass: 'opacity-0 -translate-y-1 scale-[0.98]',
+  leaveActiveClass: 'transition-[opacity,transform] duration-100',
+  leaveToClass: 'opacity-0 -translate-y-1 scale-[0.98]',
+} as const
+
 /*
  * Internal (not exported from index.ts): the shell of a teleported, `position: fixed` popup that drops from a field
  * (selects, autocompletes, the dropdown pickers). One place for what each of them used to copy:

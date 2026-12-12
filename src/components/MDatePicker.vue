@@ -15,7 +15,7 @@ import MPickerTrigger from './_MPickerTrigger.vue'
 import type { PickerFieldProps } from '../composables/_fieldLayout'
 import MCalendarMonth from './_MCalendarMonth.vue'
 import { useLocale } from '../composables/useLocale'
-import { useDropdownPopup } from '../composables/_useDropdownPopup'
+import { DROPDOWN_TRANSITION, useDropdownPopup } from '../composables/_useDropdownPopup'
 
 const props = withDefaults(defineProps<PickerFieldProps & {
   /** Selected date (YYYY-MM-DD, v-model) */
@@ -199,12 +199,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
 
     <!-- Calendar dropdown -->
     <MPortal>
-      <Transition
-        enter-active-class="transition-[opacity,transform] duration-150"
-        enter-from-class="opacity-0 -translate-y-1 scale-[0.98]"
-        leave-active-class="transition-[opacity,transform] duration-100"
-        leave-to-class="opacity-0 -translate-y-1 scale-[0.98]"
-      >
+      <Transition v-bind="DROPDOWN_TRANSITION">
         <!-- The docked picker as Compose's DatePickerDocked: a 360dp surface-container-high Surface, shapes.large
              (16dp), shadowElevation 6dp (level 3), holding DatePicker(title = null, headline = null,
              showModeToggle = false), i.e. DatePickerContent with its 12dp sides and no other padding -->

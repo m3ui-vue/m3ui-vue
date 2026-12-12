@@ -50,7 +50,7 @@ import MSelectTrailing from './_MSelectTrailing.vue'
 import MFieldShell from './_MFieldShell.vue'
 import MFieldMessage from './_MFieldMessage.vue'
 import { Transition, computed, h, nextTick, ref, useSlots, watch, watchEffect, type FunctionalComponent, type Ref, type VNode } from 'vue'
-import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD } from '../composables/_selectMenuStyle'
+import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD, SELECT_PANEL_TRANSITION } from '../composables/_selectMenuStyle'
 import { sameValue, useSelectField, type SelectFieldBaseProps } from '../composables/_useSelectField'
 import { useListboxNav } from '../composables/_useListboxNav'
 import { useMenuNav } from '../composables/_useMenuNav'
@@ -888,14 +888,7 @@ watchEffect(() => {
 
   <MPortal>
     <!-- Docked dropdown -->
-    <Transition
-      enter-active-class="transition-[opacity,transform] duration-150"
-      enter-from-class="opacity-0 -translate-y-1 scale-[0.98]"
-      enter-to-class="opacity-100 translate-y-0 scale-100"
-      leave-active-class="transition-[opacity,transform] duration-100"
-      leave-from-class="opacity-100 translate-y-0 scale-100"
-      leave-to-class="opacity-0 -translate-y-1 scale-[0.98]"
-    >
+    <Transition v-bind="SELECT_PANEL_TRANSITION">
       <div
         v-if="open && mode === 'docked'"
         :id="listId"

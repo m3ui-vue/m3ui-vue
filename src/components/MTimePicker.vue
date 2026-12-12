@@ -17,7 +17,7 @@ import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MPickerTrigger from './_MPickerTrigger.vue'
 import type { PickerFieldProps } from '../composables/_fieldLayout'
 import { useLocale } from '../composables/useLocale'
-import { useDropdownPopup } from '../composables/_useDropdownPopup'
+import { DROPDOWN_TRANSITION, useDropdownPopup } from '../composables/_useDropdownPopup'
 
 const props = withDefaults(defineProps<PickerFieldProps & {
   /** Selected time (HH:MM, v-model) */
@@ -180,12 +180,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
     />
 
     <MPortal>
-      <Transition
-        enter-active-class="transition-[opacity,transform] duration-150"
-        enter-from-class="opacity-0 -translate-y-1 scale-[0.98]"
-        leave-active-class="transition-[opacity,transform] duration-100"
-        leave-to-class="opacity-0 -translate-y-1 scale-[0.98]"
-      >
+      <Transition v-bind="DROPDOWN_TRANSITION">
         <div
           v-if="open && mode !== 'modal'"
           ref="panelEl"

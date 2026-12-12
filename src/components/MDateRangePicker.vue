@@ -15,7 +15,7 @@ import MPickerTrigger from './_MPickerTrigger.vue'
 import type { PickerFieldProps } from '../composables/_fieldLayout'
 import MCalendarMonth from './_MCalendarMonth.vue'
 import { useLocale } from '../composables/useLocale'
-import { useDropdownPopup } from '../composables/_useDropdownPopup'
+import { DROPDOWN_TRANSITION, useDropdownPopup } from '../composables/_useDropdownPopup'
 
 export interface DateRange {
   start: string | null
@@ -230,12 +230,7 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
     />
 
     <MPortal>
-      <Transition
-        enter-active-class="transition-[opacity,transform] duration-150"
-        enter-from-class="opacity-0 -translate-y-1 scale-[0.98]"
-        leave-active-class="transition-[opacity,transform] duration-100"
-        leave-to-class="opacity-0 -translate-y-1 scale-[0.98]"
-      >
+      <Transition v-bind="DROPDOWN_TRANSITION">
         <div
           v-if="open && mode !== 'modal'"
           ref="panelEl"

@@ -15,6 +15,7 @@
  */
 import { computed, ref } from 'vue'
 import MIcon from './MIcon.vue'
+import MFieldMessage from './_MFieldMessage.vue'
 import { useFieldBg } from '../composables/useFieldBg'
 import {
   FIELD_ICON_BOX,
@@ -161,6 +162,5 @@ defineExpose({ field, button })
     </label>
   </div>
 
-  <p v-if="errorMessage" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorMessage }}</p>
-  <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
+  <MFieldMessage v-if="errorMessage || hint" :id="messageId" :error="errorMessage" :hint="hint" />
 </template>

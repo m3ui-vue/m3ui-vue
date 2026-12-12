@@ -48,6 +48,7 @@ import MCascaderOption from './_MCascaderOption.vue'
 import MIcon from './MIcon.vue'
 import MSelectTrailing from './_MSelectTrailing.vue'
 import MFieldShell from './_MFieldShell.vue'
+import MFieldMessage from './_MFieldMessage.vue'
 import { Transition, computed, h, nextTick, ref, useSlots, watch, watchEffect, type FunctionalComponent, type Ref, type VNode } from 'vue'
 import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD } from '../composables/_selectMenuStyle'
 import { sameValue, useSelectField, type SelectFieldBaseProps } from '../composables/_useSelectField'
@@ -881,8 +882,7 @@ watchEffect(() => {
     </template>
 
     <template #after>
-      <p v-if="errorMessage" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorMessage }}</p>
-      <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
+      <MFieldMessage v-if="errorMessage || hint" :id="messageId" :error="errorMessage" :hint="hint" />
     </template>
   </MFieldShell>
 

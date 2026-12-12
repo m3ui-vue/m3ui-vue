@@ -20,6 +20,7 @@ import { useDebounce } from '../composables/useDebounce'
 import { useLocale } from '../composables/useLocale'
 import { FIELD_ICON_BOX, FIELD_TRAILING_TOP, vOverflowTitle, chipFieldPadding, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
+import MFieldMessage from './_MFieldMessage.vue'
 
 const locale = useLocale()
 defineOptions({ inheritAttrs: false })
@@ -337,8 +338,7 @@ watchEffect(() => {
     </template>
 
     <template #after>
-  <p v-if="errorMessage" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorMessage }}</p>
-    <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
+      <MFieldMessage v-if="errorMessage || hint" :id="messageId" :error="errorMessage" :hint="hint" />
     </template>
   </MFieldShell>
 </template>

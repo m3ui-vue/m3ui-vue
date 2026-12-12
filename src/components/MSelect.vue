@@ -22,6 +22,7 @@ import { useSelectField, sameValue, type SelectFieldBaseProps } from '../composa
 import { useListboxNav } from '../composables/_useListboxNav'
 import { FIELD_VALUE, vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
+import MFieldMessage from './_MFieldMessage.vue'
 
 export interface SelectOption {
   label: string
@@ -225,8 +226,7 @@ watchEffect(() => {
     </template>
 
     <template #after>
-  <p v-if="errorMessage" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorMessage }}</p>
-    <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
+      <MFieldMessage v-if="errorMessage || hint" :id="messageId" :error="errorMessage" :hint="hint" />
     </template>
   </MFieldShell>
 

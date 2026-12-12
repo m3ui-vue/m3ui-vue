@@ -20,6 +20,7 @@ import { useDebounce } from '../composables/useDebounce'
 import { useLocale } from '../composables/useLocale'
 import { FIELD_ICON_BOX, FIELD_TRAILING, vOverflowTitle, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
+import MFieldMessage from './_MFieldMessage.vue'
 
 export type MaskPreset = 'credit-card' | 'phone' | 'date' | 'time' | 'cpf' | 'cnpj' | 'zip'
 
@@ -288,8 +289,7 @@ defineExpose({
     </template>
 
     <template #after>
-      <p v-if="errorMessage" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorMessage }}</p>
-      <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
+      <MFieldMessage v-if="errorMessage || hint" :id="messageId" :error="errorMessage" :hint="hint" />
     </template>
   </MFieldShell>
 </template>

@@ -29,6 +29,7 @@ import MSelectChips from './_MSelectChips.vue'
 import MTreeSelectRow from './_MTreeSelectRow.vue'
 import MIcon from './MIcon.vue'
 import MSelectTrailing from './_MSelectTrailing.vue'
+import MFieldMessage from './_MFieldMessage.vue'
 import MFieldShell from './_MFieldShell.vue'
 import MCollapse from './MCollapse.vue'
 import { computed, h, nextTick, ref, useSlots, watch, watchEffect, type FunctionalComponent, type Ref, type VNode } from 'vue'
@@ -669,8 +670,7 @@ watchEffect(() => {
     </template>
 
     <template #after>
-      <p v-if="errorMessage" :id="messageId" role="alert" class="px-4 text-body-small text-error">{{ errorMessage }}</p>
-      <p v-else-if="hint" :id="messageId" class="px-4 text-body-small text-on-surface-variant">{{ hint }}</p>
+      <MFieldMessage v-if="errorMessage || hint" :id="messageId" :error="errorMessage" :hint="hint" />
     </template>
   </MFieldShell>
 

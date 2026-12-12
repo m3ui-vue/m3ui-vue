@@ -20,6 +20,9 @@ export interface SimpleCarouselItem {
   ratio?: number
 }
 
+// Two roots (the carousel and its dot indicators): the consumer's attrs go on the carousel
+defineOptions({ inheritAttrs: false })
+
 const locale = useLocale()
 const props = withDefaults(
   defineProps<{
@@ -273,6 +276,7 @@ defineExpose({
 
 <template>
   <div
+    v-bind="$attrs"
     ref="rootEl"
     class="group relative overflow-hidden"
     tabindex="0"

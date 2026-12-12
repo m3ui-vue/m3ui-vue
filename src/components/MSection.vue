@@ -59,7 +59,7 @@ const titleClass = computed(() => [titleVariantClasses[props.titleVariant], 'fon
 
 <template>
   <section class="flex flex-col" :class="contentGap">
-    <div v-if="title || subtitle || $slots.title || $slots.actions">
+    <div v-if="title || subtitle || $slots.title || $slots.subtitle || $slots.actions">
       <div class="flex items-start justify-between">
         <div>
           <slot name="title">

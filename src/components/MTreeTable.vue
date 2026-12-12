@@ -161,13 +161,13 @@ function alignClass(a?: string) { return a === 'center' ? 'text-center' : a === 
               :class="['text-body-medium', !x && 'text-on-surface', alignClass(col.align), dense ? 'px-3 py-1.5' : 'px-4 py-3']"
             >
               <!-- First column gets indent + expand icon -->
-              <div v-if="ci === 0" class="flex items-center gap-1" :style="{ paddingLeft: `${item.depth * indent}px` }">
+              <div v-if="ci === 0" class="flex items-center gap-1" :style="{ paddingInlineStart: `${item.depth * indent}px` }">
                 <button
                   :aria-label="isExpanded(item.row) ? locale.collapse : locale.expand" :aria-expanded="isExpanded(item.row)"
                   v-if="item.hasChildren"
                   type="button"
                   class="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-transform duration-200 hover:bg-on-surface/8"
-                  :class="item.isExpanded ? 'rotate-90' : ''"
+                  :class="item.isExpanded ? 'rotate-90 m3-rtl:-rotate-90' : ''"
                   @click.stop="toggleExpand(item.row)"
                 >
                   <MIcon name="chevron_right" :size="18" />

@@ -28,6 +28,7 @@ import MRichTextEditor from '../components/MRichTextEditor.vue'
 import MCodeEditor from '../components/MCodeEditor.vue'
 import MSplash from '../components/MSplash.vue'
 import MTreeSelect from '../components/MTreeSelect.vue'
+import MSimpleCarousel from '../components/MSimpleCarousel.vue'
 
 // These components render more than one root node (an element plus a Teleport, a v-if/v-show
 // pair, a comment before the root...), which makes Vue drop a consumer's class/attrs silently.
@@ -72,6 +73,8 @@ const cases: [name: string, component: Component, props: Record<string, unknown>
   ['MCodeEditor', MCodeEditor, { modelValue: '', error: 'E' }, 'DIV'],
   // A field plus its teleported list: class and data-* go on the field's box
   ['MTreeSelect', MTreeSelect, { modelValue: null, items: [] }, 'DIV'],
+  // The carousel plus its dot indicators below it: the attrs go on the carousel
+  ['MSimpleCarousel', MSimpleCarousel, { items: [{ src: 'a.jpg' }, { src: 'b.jpg' }] }, 'DIV'],
 ]
 
 describe('consumer attrs reach multi-root components', () => {

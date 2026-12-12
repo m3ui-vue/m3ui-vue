@@ -1224,6 +1224,39 @@ export interface M3Locale {
   boxPlotLabel: string
   boxPlotLowerWhisker: string
   boxPlotUpperWhisker: string
+  /** MNumberLine: what the figure is, and a point without a label (`{n}`: its position) */
+  numberLine: string
+  numberLinePoint: string
+  /** MUnitCircle: what the figure is, and its draggable angle */
+  unitCircle: string
+  unitCircleAngle: string
+  /** MFractionBar: the fraction for screen readers (`{n}` of `{d}` parts) and one of its parts (`{i}`) */
+  fractionValue: string
+  fractionPart: string
+  /** MCalculator */
+  calculator: string
+  calcClear: string
+  calcAllClear: string
+  calcEquals: string
+  calcAnswer: string
+  calcHistory: string
+  calcClearHistory: string
+  calcNoHistory: string
+  calcMemoryClear: string
+  calcMemoryRecall: string
+  calcMemoryAdd: string
+  calcMemorySubtract: string
+  calcDegrees: string
+  calcRadians: string
+  calcSecond: string
+  calcError: string
+  /** MTruthTable: its name, how true and false read, the output column, and a checked answer */
+  truthTable: string
+  truthTrue: string
+  truthFalse: string
+  truthOutput: string
+  truthCorrect: string
+  truthWrong: string
   /** MResizable: the name of a handle on a side edge (a separator whose value is the width) */
   resizeWidth: string
   /** MResizable: the name of a handle on the top or bottom edge (a separator whose value is the height) */
@@ -2288,6 +2321,34 @@ export const defaultLocale: M3Locale = {
   boxPlotLabel: 'Box plot',
   boxPlotLowerWhisker: 'Lower whisker',
   boxPlotUpperWhisker: 'Upper whisker',
+  numberLine: 'Number line',
+  numberLinePoint: 'Point {n}',
+  unitCircle: 'Unit circle',
+  unitCircleAngle: 'Angle',
+  fractionValue: '{n} of {d}',
+  fractionPart: 'Part {i} of {d}',
+  calculator: 'Calculator',
+  calcClear: 'Clear',
+  calcAllClear: 'All clear',
+  calcEquals: 'Equals',
+  calcAnswer: 'Last answer',
+  calcHistory: 'History',
+  calcClearHistory: 'Clear history',
+  calcNoHistory: 'No calculations yet',
+  calcMemoryClear: 'Memory clear',
+  calcMemoryRecall: 'Memory recall',
+  calcMemoryAdd: 'Add to memory',
+  calcMemorySubtract: 'Subtract from memory',
+  calcDegrees: 'Degrees',
+  calcRadians: 'Radians',
+  calcSecond: 'Inverse functions',
+  calcError: 'Error',
+  truthTable: 'Truth table',
+  truthTrue: 'T',
+  truthFalse: 'F',
+  truthOutput: 'Output',
+  truthCorrect: 'Correct',
+  truthWrong: 'Wrong',
   resizeWidth: 'Resize width',
   resizeHeight: 'Resize height',
   resizeCorner: 'Resize',

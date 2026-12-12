@@ -16,6 +16,17 @@ function mountSelector(props: Record<string, unknown> = {}, locale?: object) {
   })
 }
 
+/** Sections after the first two mount one per idle frame: wait until they all have. */
+async function allSections(wrapper: ReturnType<typeof mountSelector>) {
+  let last = -1
+  for (let i = 0; i < 200; i++) {
+    const n = wrapper.findAll('[data-emoji-section]').length
+    if (n === last && n > 2) return
+    last = n
+    await new Promise((r) => setTimeout(r, 150))
+  }
+}
+
 /** Names load with a dynamic import; wait until the buttons carry them. */
 async function namesLoaded(wrapper: ReturnType<typeof mountSelector>) {
   await vi.waitFor(() => {
@@ -75,6 +86,7 @@ describe('MEmojiSelector', () => {
 
   it('emits the emoji and shows it first under Recently used', async () => {
     const wrapper = mountSelector()
+    await allSections(wrapper)
     await wrapper.find('[data-emoji="🍕"]').trigger('click')
     expect(wrapper.emitted('select')?.[0]).toEqual(['🍕'])
     await nextTick()
@@ -85,6 +97,7 @@ describe('MEmojiSelector', () => {
 
   it('recent can be turned off', async () => {
     const wrapper = mountSelector({ recent: false })
+    await allSections(wrapper)
     await wrapper.find('[data-emoji="🍕"]').trigger('click')
     await nextTick()
     expect(wrapper.findAll('section h3')[0]!.text()).toBe('Smileys')
@@ -104,6 +117,7 @@ describe('MEmojiSelector', () => {
 
   it('emoji without skin tones open nothing on right click', async () => {
     const wrapper = mountSelector()
+    await allSections(wrapper)
     await wrapper.find('[data-emoji="🍕"]').trigger('contextmenu')
     expect(wrapper.find('[data-tone-picker]').exists()).toBe(false)
   })
@@ -134,5 +148,19 @@ describe('MEmojiSelector', () => {
   it('shows only the requested categories', () => {
     const wrapper = mountSelector({ categories: ['food', 'flags'] })
     expect(wrapper.findAll('section h3').map((h) => h.text())).toEqual(['Food & drink', 'Flags'])
+  })
+  it('mounts the first sections with the component and the rest at idle time, in order', async () => {
+    const wrapper = mountSelector()
+    expect(wrapper.findAll('[data-emoji-section]').length).toBe(2)
+    await allSections(wrapper)
+    expect(wrapper.findAll('[data-emoji-section]').length).toBeGreaterThan(5)
+  })
+
+  it('jumping to a category renders it right away', async () => {
+    const wrapper = mountSelector()
+    await wrapper.findAll('[role=tablist] button').at(-1)!.trigger('click')
+    await nextTick()
+    const last = wrapper.findAll('[role=tablist] button').length
+    expect(wrapper.findAll('[data-emoji-section]').length).toBe(last)
   })
 })

@@ -197,7 +197,11 @@ function onScroll() {
   })
 }
 
-function scrollToSection(id: string) {
+async function scrollToSection(id: string) {
+  if (renderedCount.value < sections.value.length) {
+    renderAll()
+    await nextTick()
+  }
   const grid = gridEl.value
   const el = grid?.querySelector<HTMLElement>(`[data-emoji-section="${id}"]`)
   if (!grid || !el) return
@@ -207,6 +211,34 @@ function scrollToSection(id: string) {
 }
 
 watch(sections, () => nextTick(onScroll))
+
+// ── Mounting the sections a few at a time ─────────────────────────────────────────────────────
+// Every emoji is a button (~2000 of them): mounting them all at once was one long task that stalled the page. The
+// first sections render with the component (server included, so hydration matches); the rest follow one per idle
+// frame, in order, so the final DOM (and the keyboard walk over it) is the same. Jumping to a category renders
+// everything up to it first.
+const INITIAL_SECTIONS = 2
+const renderedCount = ref(INITIAL_SECTIONS)
+const visibleSections = computed(() => (query.value.trim() ? sections.value : sections.value.slice(0, renderedCount.value)))
+let growHandle = 0
+const idle: (cb: () => void) => number = (cb) =>
+  typeof requestIdleCallback === 'function' ? requestIdleCallback(cb, { timeout: 120 }) : window.setTimeout(cb, 16)
+const cancelIdle = (h: number) => (typeof cancelIdleCallback === 'function' ? cancelIdleCallback(h) : clearTimeout(h))
+function growSections() {
+  growHandle = 0
+  if (renderedCount.value >= sections.value.length) return
+  renderedCount.value++
+  growHandle = idle(growSections)
+}
+function renderAll() {
+  if (growHandle) cancelIdle(growHandle)
+  growHandle = 0
+  renderedCount.value = sections.value.length
+}
+watch(() => sections.value.length, () => {
+  if (renderedCount.value < sections.value.length && !growHandle && mounted) growHandle = idle(growSections)
+})
+let mounted = false
 
 const gridColumns = computed(() =>
   props.columns
@@ -380,11 +412,14 @@ function onEmojiContextMenu(e: MouseEvent, base: string) {
 onMounted(() => {
   document.addEventListener('pointerdown', onDocPointerDown)
   onScroll()
+  mounted = true
+  if (renderedCount.value < sections.value.length) growHandle = idle(growSections)
 })
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocPointerDown)
   cancelPress()
   if (scrollFrame) cancelAnimationFrame(scrollFrame)
+  if (growHandle) cancelIdle(growHandle)
 })
 
 defineExpose({ focus: () => (searchEl.value ?? buttons()[0])?.focus() })
@@ -446,7 +481,7 @@ defineExpose({ focus: () => (searchEl.value ?? buttons()[0])?.focus() })
       @keydown="onGridKeydown"
     >
       <section
-        v-for="s in sections"
+        v-for="s in visibleSections"
         :key="s.id"
         :data-emoji-section="s.id"
         role="group"

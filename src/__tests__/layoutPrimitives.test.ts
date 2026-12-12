@@ -277,6 +277,11 @@ describe('MSection', () => {
     expect(w.text()).toBe('only body')
   })
 
+  it('renders a subtitle passed only through its slot', () => {
+    const w = mount(MSection, { slots: { subtitle: () => h('em', 'Slot sub') } })
+    expect(w.find('em').text()).toBe('Slot sub')
+  })
+
   it('renders header actions', () => {
     const w = mount(MSection, { props: { title: 'T' }, slots: { actions: () => h('button', 'Act') } })
     expect(w.find('button').text()).toBe('Act')

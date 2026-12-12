@@ -11,6 +11,7 @@ import MDateRangePickerModal from './MDateRangePickerModal.vue'
 import { computed, ref, watch } from 'vue'
 import MPickerTrigger from './_MPickerTrigger.vue'
 import { usePickerField, type PickerFieldBaseProps } from '../composables/_usePickerField'
+import type { PopupMode } from '../composables/_usePopupMode'
 import MCalendarMonth from './_MCalendarMonth.vue'
 import { useLocale } from '../composables/useLocale'
 import { DROPDOWN_TRANSITION } from '../composables/_useDropdownPopup'
@@ -54,8 +55,11 @@ const props = withDefaults(defineProps<PickerFieldBaseProps & {
   pickStartText?: string
   /** Header text shown while picking the end date — defaults to the current locale's string */
   pickEndText?: string
-  /** How it opens: a panel under the field (`docked`), or the same picker as a dialog (`modal`, its `MDateRangePickerModal`) */
-  mode?: 'docked' | 'modal'
+  /**
+   * How it opens: a panel under the field (`docked`), the same picker as a dialog (`modal`, its `MDateRangePickerModal`), or
+   * `auto`: the dialog in a compact window (under 600px wide, a phone), the panel otherwise
+   */
+  mode?: PopupMode
   /** The dialog's title (`mode="modal"`); defaults to the label, then the locale's "Select range" */
   dialogTitle?: string
   /**

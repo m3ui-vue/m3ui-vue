@@ -71,7 +71,7 @@ const emit = defineEmits<{ blur: []; 'update:modelValue': [unknown[]] }>()
 
 const {
   validation, shellRef, shellProps, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
-  listId, optionId, open, modalOpen, expanded, layer, fieldEl, dropdownEl, resolvedFieldBg, dropPos, onFocusOut,
+  listId, optionId, open, modalOpen, listMode, expanded, layer, fieldEl, dropdownEl, resolvedFieldBg, dropPos, onFocusOut,
 } = useSelectField(props, {
   setValue: (v) => emit('update:modelValue', v as unknown[]),
   control: () => fieldEl.value?.querySelector<HTMLElement>('[tabindex]'),
@@ -125,7 +125,7 @@ function removeChip(value: unknown) {
 
 async function openDropdown() {
   if (isDisabled.value) return
-  if (props.mode === 'modal') {
+  if (listMode.value === 'modal') {
     modalOpen.value = true
     modalSearch.value = ''
     return
@@ -177,7 +177,7 @@ function onTriggerKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') return onTriggerEscape(e)
   // Keys on a chip's remove button are the chip's
   if (e.target !== e.currentTarget || isDisabled.value) return
-  if (props.mode === 'modal' || (open.value && props.searchable)) {
+  if (listMode.value === 'modal' || (open.value && props.searchable)) {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (open.value || modalOpen.value) close(); else openDropdown() }
     return
   }
@@ -230,7 +230,7 @@ defineExpose({
         :aria-expanded="open || modalOpen"
         aria-haspopup="listbox"
         :aria-controls="open ? listId : undefined"
-        :aria-activedescendant="!searchable && mode === 'docked' ? nav.activeId.value : undefined"
+        :aria-activedescendant="!searchable && listMode === 'docked' ? nav.activeId.value : undefined"
         :aria-labelledby="label ? `${id}-label` : undefined"
         @click="open ? close() : openDropdown()"
         @keydown="onTriggerKeydown"
@@ -260,7 +260,7 @@ defineExpose({
   <MPortal>
     <Transition v-bind="SELECT_PANEL_TRANSITION">
       <div
-        v-if="open && mode === 'docked'"
+        v-if="open && listMode === 'docked'"
         ref="dropdownEl"
         class="fixed z-500 max-h-60 overflow-auto shadow-elevation-2"
         :class="[expressiveMenu ? SELECT_PANEL_EXPRESSIVE : SELECT_PANEL_STANDARD, searchable ? 'scroll-pt-14' : '']"
@@ -329,7 +329,7 @@ defineExpose({
 
     <!-- Modal -->
     <MSelectModal
-      :open="modalOpen && mode === 'modal'"
+      :open="modalOpen && listMode === 'modal'"
       :title="label || placeholder"
       :layer="layer"
       :close-label="locale.close"

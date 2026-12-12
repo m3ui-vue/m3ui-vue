@@ -172,7 +172,7 @@ defineSlots<{
 
 const {
   validation, shellRef, shellProps, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
-  listId, open, modalOpen, expanded: isOpenAny, layer, rootEl, fieldEl, dropdownEl, dropPos, place, onFocusOut,
+  listId, open, modalOpen, listMode, expanded: isOpenAny, layer, rootEl, fieldEl, dropdownEl, dropPos, place, onFocusOut,
 } = useSelectField(props, {
   setValue: (v) => emit('update:modelValue', v as CascaderModel),
   control: () => fieldEl.value?.querySelector<HTMLElement>('[tabindex]'),
@@ -376,7 +376,7 @@ const columns = computed(() => {
 // One level at a time: in a compact window (decided as it opens) or a modal list
 const compact = ref(false)
 const singleLevel = computed(() =>
-  props.mode === 'modal' || props.levels === 'single' || (props.levels === 'auto' && compact.value))
+  listMode.value === 'modal' || props.levels === 'single' || (props.levels === 'auto' && compact.value))
 
 // The levels shown one at a time: MMenu's push navigation (shared axis X, the height on a spring, swipe back)
 const { navStack, navBox, navSlideEnter, navSlideLeave, pushNav, popNav, resetNav, onNavPointerDown } = useMenuNav(() => {})
@@ -427,7 +427,7 @@ const results = computed(() => {
 
 // ── Keyboard ───────────────────────────────────────────────────────────────
 
-const docked = computed(() => props.mode === 'docked')
+const docked = computed(() => listMode.value === 'docked')
 // The element that scrolls the active option: the column the keyboard is in, the level on screen, or the results
 const navListEl = {
   get value(): HTMLElement | null {
@@ -454,7 +454,7 @@ const nav = useListboxNav({
   listEl: navListEl as unknown as Ref<HTMLElement | null>,
   optionId: (i) => (searching.value ? resultId(i) : optId(focusLevel.value, i)),
   get multiple() { return props.multiple },
-  get editable() { return props.searchable && props.mode === 'docked' },
+  get editable() { return props.searchable && listMode.value === 'docked' },
 })
 
 // The keyboard moving in a column moves the active path: the next column shows the active option's children
@@ -615,7 +615,7 @@ function onTriggerKeydown(e: KeyboardEvent) {
   }
   // Keys on a chip's remove button are the chip's
   if (e.target !== e.currentTarget || isDisabled.value) return
-  if (props.mode === 'modal' || (open.value && props.searchable)) {
+  if (listMode.value === 'modal' || (open.value && props.searchable)) {
     if (e.key === 'Enter' || e.key === ' ' || (e.key === 'ArrowDown' && e.altKey)) {
       e.preventDefault()
       if (isOpenAny.value) close(); else openDropdown()
@@ -643,7 +643,7 @@ function prepare() {
 async function openDropdown() {
   if (isDisabled.value) return
   prepare()
-  if (props.mode === 'modal') {
+  if (listMode.value === 'modal') {
     modalOpen.value = true
     await nextTick()
     navBox.value?.focus()
@@ -822,11 +822,11 @@ defineExpose({
         :id="controlId()"
         ref="triggerEl"
         :tabindex="isDisabled ? -1 : 0"
-        :role="searchable && mode === 'docked' ? 'button' : 'combobox'"
+        :role="searchable && listMode === 'docked' ? 'button' : 'combobox'"
         aria-haspopup="listbox"
         :aria-expanded="open || modalOpen"
         :aria-controls="open || modalOpen ? listId : undefined"
-        :aria-activedescendant="!searchable && mode === 'docked' ? nav.activeId.value : undefined"
+        :aria-activedescendant="!searchable && listMode === 'docked' ? nav.activeId.value : undefined"
         :aria-labelledby="label ? labelId : undefined"
         :aria-describedby="describedBy()"
         :aria-required="required || undefined"
@@ -861,7 +861,7 @@ defineExpose({
     <!-- Docked dropdown -->
     <Transition v-bind="SELECT_PANEL_TRANSITION">
       <div
-        v-if="open && mode === 'docked'"
+        v-if="open && listMode === 'docked'"
         :id="listId"
         ref="dropdownEl"
         class="fixed z-500 flex flex-col overflow-hidden shadow-elevation-2"
@@ -924,7 +924,7 @@ defineExpose({
 
     <!-- Modal: one level at a time -->
     <MSelectModal
-      :open="modalOpen && mode === 'modal'"
+      :open="modalOpen && listMode === 'modal'"
       :title="label || placeholder"
       :layer="layer"
       :close-label="locale.close"

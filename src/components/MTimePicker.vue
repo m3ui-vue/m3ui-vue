@@ -14,6 +14,7 @@ import MTimePickerContent from './_MTimePickerContent.vue'
 import { computed, ref } from 'vue'
 import MPickerTrigger from './_MPickerTrigger.vue'
 import { usePickerField, type PickerFieldBaseProps } from '../composables/_usePickerField'
+import type { PopupMode } from '../composables/_usePopupMode'
 import { useLocale } from '../composables/useLocale'
 import { DROPDOWN_TRANSITION } from '../composables/_useDropdownPopup'
 
@@ -28,8 +29,11 @@ const props = withDefaults(defineProps<PickerFieldBaseProps & {
   use24h?: boolean
   /** M3 Expressive's vibrant picker (Compose's VibrantTimePickerDialog look), in the panel and in the dialog */
   vibrant?: boolean
-  /** How it opens: a panel under the field (`docked`), or the same picker as a dialog (`modal`, its `MTimePickerModal`) */
-  mode?: 'docked' | 'modal'
+  /**
+   * How it opens: a panel under the field (`docked`), the same picker as a dialog (`modal`, its `MTimePickerModal`), or
+   * `auto`: the dialog in a compact window (under 600px wide, a phone), the panel otherwise
+   */
+  mode?: PopupMode
   /** How the time is picked before switching to keyboard input: a clock `dial`, or `scroll` wheels (MTimeScroll); MTimePickerModal's `mode` */
   picker?: 'dial' | 'scroll'
   /** What it opens on: the `picker` or the keyboard `input` (Compose's TimePickerDisplayMode) */

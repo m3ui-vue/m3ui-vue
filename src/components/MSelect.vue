@@ -65,7 +65,7 @@ function closeAll() {
 }
 const {
   validation, shellRef, shellProps, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
-  listId, optionId, open, modalOpen, expanded, layer, fieldEl, dropdownEl, resolvedFieldBg, dropPos, onFocusOut,
+  listId, optionId, open, modalOpen, listMode, expanded, layer, fieldEl, dropdownEl, resolvedFieldBg, dropPos, onFocusOut,
 } = useSelectField(props, {
   setValue: (v) => emit('update:modelValue', v),
   control: () => fieldEl.value?.querySelector<HTMLElement>('[tabindex]'),
@@ -90,7 +90,7 @@ const resolvedNoResultsText = computed(() => props.noResultsText ?? locale.noRes
 
 function toggle() {
   if (isDisabled.value) return
-  if (props.mode === 'modal') {
+  if (listMode.value === 'modal') {
     modalOpen.value = !modalOpen.value
     return
   }
@@ -126,7 +126,7 @@ function onKeydown(e: KeyboardEvent) {
     return
   }
   if (isDisabled.value) return
-  if (props.mode === 'modal') {
+  if (listMode.value === 'modal') {
     if (e.key === 'Enter' || e.key === ' ' || (e.key === 'ArrowDown' && e.altKey)) { e.preventDefault(); toggle() }
     return
   }
@@ -176,7 +176,7 @@ defineExpose({
         aria-haspopup="listbox"
         :aria-expanded="open || modalOpen"
         :aria-controls="open || modalOpen ? listId : undefined"
-        :aria-activedescendant="mode === 'docked' ? nav.activeId.value : undefined"
+        :aria-activedescendant="listMode === 'docked' ? nav.activeId.value : undefined"
         :aria-labelledby="label ? labelId : undefined"
         :aria-required="required || undefined"
         :aria-invalid="hasError || undefined"
@@ -206,7 +206,7 @@ defineExpose({
   <MPortal>
     <Transition v-bind="SELECT_PANEL_TRANSITION">
       <div
-        v-if="open && mode === 'docked'"
+        v-if="open && listMode === 'docked'"
         :id="listId"
         ref="dropdownEl"
         role="listbox"
@@ -258,7 +258,7 @@ defineExpose({
 
     <!-- Modal -->
     <MSelectModal
-      :open="modalOpen && mode === 'modal'"
+      :open="modalOpen && listMode === 'modal'"
       :title="label || placeholder"
       :layer="layer"
       :close-label="locale.close"

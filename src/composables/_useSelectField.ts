@@ -9,6 +9,7 @@ import { useDropdownPopup } from './_useDropdownPopup'
 import { useScrollLock } from './_useScrollLock'
 import { useEscapeStack } from './_useEscapeStack'
 import { useModalLayer } from './_useModalLayer'
+import { usePopupMode, type PopupMode } from './_usePopupMode'
 import { chipFieldPadding, fieldShellProps, type FieldLabelAlignProps } from './_fieldLayout'
 
 /*
@@ -44,8 +45,11 @@ export interface SelectFieldBaseProps extends FieldLabelAlignProps {
    * `false` for the baseline menu (4dp corners, flat rows)
    */
   expressiveMenu?: boolean
-  /** Dropdown mode: docked (inline) or modal (dialog) */
-  mode?: 'docked' | 'modal'
+  /**
+   * How the list opens: `docked` under the field, `modal` in a dialog, or `auto`: a dialog in a compact window (under
+   * 600px wide, a phone), docked otherwise
+   */
+  mode?: PopupMode
   /** Disables the field */
   disabled?: boolean
   /** Error state. A string is also the message (`:error="errors.x"`) */
@@ -82,7 +86,7 @@ export interface SelectFieldBaseProps extends FieldLabelAlignProps {
 /** What useSelectField reads */
 export interface SelectFieldProps extends Pick<SelectFieldBaseProps,
   'variant' | 'tonal' | 'labelPosition' | 'labelAlwaysMinimized' | 'labelAlignment' | 'labelExpandedAlignment' | 'label'
-  | 'leadingIcon' | 'leadingIconFilled' | 'clearable'> {
+  | 'leadingIcon' | 'leadingIconFilled' | 'clearable' | 'mode'> {
   modelValue: unknown
   rules?: ValidationRule | ValidationRule[]
   required?: boolean
@@ -184,6 +188,8 @@ export function useSelectField(
 
   const open = ref(false)
   const modalOpen = ref(false)
+  /** The mode it opens in now (`auto` resolved by the window; kept while open) */
+  const listMode = usePopupMode(() => props.mode, () => open.value || modalOpen.value)
   const layer = useModalLayer(modalOpen)
   const { resolvedFieldBg } = useFieldBg(fieldEl, () => props.fieldBg)
 
@@ -238,6 +244,7 @@ export function useSelectField(
     optionId,
     open,
     modalOpen,
+    listMode,
     /** Something of it is open */
     expanded: computed(() => open.value || modalOpen.value),
     layer,

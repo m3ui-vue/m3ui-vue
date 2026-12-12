@@ -96,6 +96,18 @@ describe('SSR', () => {
     expect(typeof html).toBe('string')
   })
 
+  // mode="auto" asks the window, which the server doesn't have: it renders the compact (dialog) choice, or the one its
+  // initialState viewport gives
+  it.each(['MSelect', 'MMultiSelect', 'MAutocomplete', 'MMultiAutocomplete', 'MCascader', 'MTreeSelect', 'MDatePicker',
+    'MDateRangePicker', 'MTimePicker', 'MColorPicker'])('renders %s with mode="auto"', async (name) => {
+    const base = { label: 'x', mode: 'auto', options: [], items: [] }
+    const value = name === 'MDateRangePicker' ? { start: null, end: null } : name.startsWith('MMulti') ? [] : null
+    for (const options of [undefined, { initialState: { viewport: { width: 1280, height: 800 } } }]) {
+      const html = await render((lib as Record<string, Component>)[name]!, { ...base, modelValue: value }, options)
+      expect(html).toContain('x')
+    }
+  })
+
   // Mounted open, the date dialogs load their value in setup, so the server renders the chosen month and date
   // (onBeforeMount doesn't run on the server: it rendered today's month and the client its value, a hydration mismatch)
   it.each([

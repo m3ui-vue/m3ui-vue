@@ -63,7 +63,7 @@ const emit = defineEmits<{ blur: []; 'update:modelValue': [unknown[]]; debounced
 
 const {
   validation, shellRef, shellProps, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
-  open, modalOpen, layer, fieldEl, dropdownEl, resolvedFieldBg, dropPos, place, onFocusOut,
+  open, modalOpen, listMode, layer, fieldEl, dropdownEl, resolvedFieldBg, dropPos, place, onFocusOut,
 } = useSelectField(props, {
   setValue: (v) => emit('update:modelValue', v as unknown[]),
   control: () => inputEl.value,
@@ -129,7 +129,7 @@ const modalFilteredOptions = computed(() => {
 
 function openDropdown() {
   if (isDisabled.value || open.value) return
-  if (props.mode === 'modal') {
+  if (listMode.value === 'modal') {
     modalOpen.value = true
     modalSearch.value = ''
     return
@@ -324,7 +324,7 @@ defineExpose({
   <MPortal>
     <Transition v-bind="SELECT_PANEL_TRANSITION">
       <div
-        v-if="open && mode === 'docked'"
+        v-if="open && listMode === 'docked'"
         ref="dropdownEl"
         class="fixed z-500 max-h-60 overflow-auto shadow-elevation-2"
         :class="expressiveMenu ? SELECT_PANEL_EXPRESSIVE : SELECT_PANEL_STANDARD"
@@ -372,7 +372,7 @@ defineExpose({
 
     <!-- Modal -->
     <MSelectModal
-      :open="modalOpen && mode === 'modal'"
+      :open="modalOpen && listMode === 'modal'"
       :title="label || placeholder"
       :layer="layer"
       :close-label="locale.close"

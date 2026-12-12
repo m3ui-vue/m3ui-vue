@@ -140,7 +140,7 @@ defineSlots<{
 
 const {
   validation, shellRef, shellProps, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
-  listId, optionId, open, modalOpen, expanded: isOpenAny, layer, rootEl, fieldEl, dropdownEl, dropPos, place, onFocusOut,
+  listId, optionId, open, modalOpen, listMode, expanded: isOpenAny, layer, rootEl, fieldEl, dropdownEl, dropPos, place, onFocusOut,
 } = useSelectField(props, {
   setValue: (v) => emit('update:modelValue', v as TreeSelectValue | TreeSelectValue[] | null),
   control: () => fieldEl.value?.querySelector<HTMLElement>('[tabindex]'),
@@ -443,7 +443,7 @@ async function openDropdown() {
   if (isDisabled.value) return
   query.value = ''
   revealSelected()
-  if (props.mode === 'modal') {
+  if (listMode.value === 'modal') {
     modalOpen.value = true
     await nextTick()
     modalTreeEl.value?.focus()
@@ -486,7 +486,7 @@ const nav = useListboxNav({
   listEl: navListEl as unknown as Ref<HTMLElement | null>,
   optionId,
   get multiple() { return props.multiple },
-  get editable() { return props.searchable && props.mode === 'docked' },
+  get editable() { return props.searchable && listMode.value === 'docked' },
 })
 
 // The active row follows its node when rows come and go above it (a branch opening); a new search starts with none
@@ -534,7 +534,7 @@ function onTriggerKeydown(e: KeyboardEvent) {
   }
   // Keys on a chip's remove button are the chip's
   if (e.target !== e.currentTarget || isDisabled.value) return
-  if (props.mode === 'modal' || (open.value && props.searchable)) {
+  if (listMode.value === 'modal' || (open.value && props.searchable)) {
     if (e.key === 'Enter' || e.key === ' ' || (e.key === 'ArrowDown' && e.altKey)) {
       e.preventDefault()
       if (open.value || modalOpen.value) close(); else openDropdown()
@@ -610,11 +610,11 @@ defineExpose({
         :id="controlId()"
         ref="triggerEl"
         :tabindex="isDisabled ? -1 : 0"
-        :role="searchable && mode === 'docked' ? 'button' : 'combobox'"
+        :role="searchable && listMode === 'docked' ? 'button' : 'combobox'"
         aria-haspopup="tree"
         :aria-expanded="open || modalOpen"
         :aria-controls="open || modalOpen ? listId : undefined"
-        :aria-activedescendant="!searchable && mode === 'docked' ? nav.activeId.value : undefined"
+        :aria-activedescendant="!searchable && listMode === 'docked' ? nav.activeId.value : undefined"
         :aria-labelledby="label ? labelId : undefined"
         :aria-describedby="describedBy()"
         :aria-required="required || undefined"
@@ -649,7 +649,7 @@ defineExpose({
     <!-- Docked dropdown -->
     <Transition v-bind="SELECT_PANEL_TRANSITION">
       <div
-        v-if="open && mode === 'docked'"
+        v-if="open && listMode === 'docked'"
         ref="dropdownEl"
         class="fixed z-500 max-h-80 overflow-auto shadow-elevation-2"
         :class="[expressiveMenu ? SELECT_PANEL_EXPRESSIVE : SELECT_PANEL_STANDARD, searchable ? 'scroll-pt-14' : '']"
@@ -696,7 +696,7 @@ defineExpose({
 
     <!-- Modal -->
     <MSelectModal
-      :open="modalOpen && mode === 'modal'"
+      :open="modalOpen && listMode === 'modal'"
       :title="label || placeholder"
       :layer="layer"
       :close-label="locale.close"

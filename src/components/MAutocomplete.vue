@@ -71,7 +71,7 @@ const emit = defineEmits<{ blur: []; 'update:modelValue': [unknown]; debounced: 
 
 const {
   validation, shellRef, shellProps, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
-  listId, optionId, open, modalOpen, layer, fieldEl, dropdownEl, resolvedFieldBg, dropPos, place, onFocusOut,
+  listId, optionId, open, modalOpen, listMode: popupMode, layer, fieldEl, dropdownEl, resolvedFieldBg, dropPos, place, onFocusOut,
 } = useSelectField(props, {
   setValue: (v) => emit('update:modelValue', v as unknown),
   control: () => inputEl.value,
@@ -101,7 +101,7 @@ const selectedLabel = computed(() => {
   return props.allowCustom && (typeof v === 'string' || typeof v === 'number') ? String(v) : ''
 })
 // allowCustom always lists docked, under the text being typed
-const listMode = computed(() => (props.allowCustom ? 'docked' : props.mode))
+const listMode = computed(() => (props.allowCustom ? 'docked' : popupMode.value))
 
 const filteredOptions = computed(() => {
   if (!filterQuery.value) return props.options

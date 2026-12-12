@@ -3,6 +3,7 @@ import { useFieldValidation, useFocusLeave } from './_useFieldValidation'
 import type { ValidateOn, ValidationRule } from './validation'
 import { useDropdownPopup } from './_useDropdownPopup'
 import type { PickerFieldProps } from './_fieldLayout'
+import { usePopupMode, type PopupMode } from './_usePopupMode'
 import type MPickerTrigger from '../components/_MPickerTrigger.vue'
 
 /*
@@ -47,7 +48,7 @@ export interface PickerFieldBaseProps extends PickerFieldProps {
 }
 
 export function usePickerField<T>(
-  props: PickerFieldBaseProps & { modelValue: T; mode?: string },
+  props: PickerFieldBaseProps & { modelValue: T; mode?: PopupMode },
   options: {
     /** Writes a value through v-model (MForm's reset) */
     setValue: (value: T) => void
@@ -92,8 +93,9 @@ export function usePickerField<T>(
   })
   const { hasError, message: errorMessage, messageId } = validation
 
-  /** Opens as a dialog instead of the docked panel */
-  const modal = computed(() => props.mode === 'modal')
+  /** Opens as a dialog instead of the docked panel (`auto` resolved by the window; kept while open) */
+  const popupMode = usePopupMode(() => props.mode, () => open.value)
+  const modal = computed(() => popupMode.value === 'modal')
 
   const close = options.close ?? (() => { open.value = false })
   // Under the field (above it when it doesn't fit), following it while open; a click outside or Escape closes it

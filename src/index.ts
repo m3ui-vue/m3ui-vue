@@ -303,6 +303,8 @@ export type { ProductOption, ProductOptionGroup, ProductSelection } from './comp
 export { default as MAvailabilityCalendar } from './components/MAvailabilityCalendar.vue'
 export { default as MSlotPicker } from './components/MSlotPicker.vue'
 export type { SlotValue, SlotInfo, SlotRange, SlotEntry, SlotAvailability } from './components/MSlotPicker.vue'
+export { default as MTransactionList } from './components/MTransactionList.vue'
+export type { Transaction, TransactionCategory, TransactionGroup } from './components/MTransactionList.vue'
 export { default as MTicket } from './components/MTicket.vue'
 export type { TicketStop, TicketField } from './components/MTicket.vue'
 export { default as MCandlestickChart } from './components/MCandlestickChart.vue'

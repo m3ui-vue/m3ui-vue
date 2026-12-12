@@ -16,14 +16,14 @@ import MSelectModal from './_MSelectModal.vue'
 import MSelectChips from './_MSelectChips.vue'
 import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD, SELECT_PANEL_TRANSITION } from '../composables/_selectMenuStyle'
 import MSelectOption from './_MSelectOption.vue'
-import { useSelectField, sameValue, type SelectFieldBaseProps } from '../composables/_useSelectField'
+import { useSelectField, sameValue, selectShellPadding, selectTriggerClasses, type SelectFieldBaseProps } from '../composables/_useSelectField'
 import { useListboxNav } from '../composables/_useListboxNav'
 import { computed, ref, nextTick, watch, watchEffect } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import MSelectTrailing from './_MSelectTrailing.vue'
 import MCheckbox from './MCheckbox.vue'
-import { FIELD_VALUE, chipFieldPadding, type FieldEndInset } from '../composables/_fieldLayout'
+import { FIELD_VALUE } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
 import MFieldMessage from './_MFieldMessage.vue'
 
@@ -70,7 +70,7 @@ const props = withDefaults(
 const emit = defineEmits<{ blur: []; 'update:modelValue': [unknown[]] }>()
 
 const {
-  validation, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
+  validation, shellProps, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
   listId, optionId, open, modalOpen, expanded, layer, rootEl, fieldEl, dropdownEl, resolvedFieldBg, dropPos, onFocusOut,
 } = useSelectField(props, {
   setValue: (v) => emit('update:modelValue', v as unknown[]),
@@ -191,15 +191,8 @@ function onTriggerEscape(e: KeyboardEvent) {
 }
 
 // Chips wrap before the trailing controls; the label stops there too
-const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-25' : 'end-13'))
-
-const triggerClasses = computed(() => [
-  'flex min-h-[56px] w-full min-w-0 items-center gap-1.5 flex-wrap outline-none',
-  'transition-[border-color,box-shadow] duration-150',
-  isDisabled.value ? 'cursor-not-allowed' : 'cursor-pointer',
-].join(' '))
-// The box's padding by layout (the rest of the box, the label and the icon come from _MFieldShell)
-const shellPadding = computed(() => chipFieldPadding(hasValue.value || highlighted.value || !!props.labelAlwaysMinimized))
+const triggerClasses = computed(() => selectTriggerClasses(true, isDisabled.value))
+const shellPadding = computed(() => selectShellPadding(true, hasValue.value || highlighted.value || !!props.labelAlwaysMinimized))
 
 
 defineExpose({
@@ -221,26 +214,11 @@ watchEffect(() => {
 <template>
   <MFieldShell
     ref="shellRef"
-    v-bind="rootAttrs()"
-    :variant="variant"
-    :tonal="tonal"
-    :label-position="labelPosition"
-    :label-always-minimized="labelAlwaysMinimized"
-    :label-alignment="labelAlignment"
-    :label-expanded-alignment="labelExpandedAlignment"
-    :label="label"
-    :required="required"
+    v-bind="{ ...rootAttrs(), ...shellProps }"
     :label-id="`${id}-label`"
-    :leading-icon="leadingIcon"
-    :leading-icon-filled="leadingIconFilled"
-    :disabled="isDisabled"
-    :error="hasError"
-    :right-inset="rightInset"
-    :field-bg="fieldBg"
     :floated="highlighted || hasValue"
     :label-active="highlighted"
     :box-active="highlighted"
-    :has-message="!!(errorMessage || hint)"
     :padding="shellPadding"
     @focusout="onFocusOut"
   >

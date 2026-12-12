@@ -18,14 +18,14 @@ import MPortal from './_MPortal.vue'
 import MSelectModal from './_MSelectModal.vue'
 import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD, SELECT_PANEL_TRANSITION } from '../composables/_selectMenuStyle'
 import MSelectOption from './_MSelectOption.vue'
-import { useSelectField, sameValue, type SelectFieldBaseProps } from '../composables/_useSelectField'
+import { useSelectField, sameValue, selectShellPadding, type SelectFieldBaseProps } from '../composables/_useSelectField'
 import { computed, ref, watch, nextTick, watchEffect } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import MSelectTrailing from './_MSelectTrailing.vue'
 import { useDebounce } from '../composables/useDebounce'
 import type { SelectOption } from './MSelect.vue'
-import { vOverflowTitle, type FieldEndInset } from '../composables/_fieldLayout'
+import { vOverflowTitle } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
 import MFieldMessage from './_MFieldMessage.vue'
 
@@ -70,7 +70,7 @@ const props = withDefaults(
 const emit = defineEmits<{ blur: []; 'update:modelValue': [unknown]; debounced: [string] }>()
 
 const {
-  validation, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
+  validation, shellProps, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
   listId, optionId, open, modalOpen, layer, rootEl, fieldEl, dropdownEl, resolvedFieldBg, dropPos, place, onFocusOut,
 } = useSelectField(props, {
   setValue: (v) => emit('update:modelValue', v as unknown),
@@ -260,13 +260,10 @@ const displayValue = computed(() => {
 })
 
 // The text and the label stop before the clear button and the arrow
-const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-25' : 'end-13'))
-
 const triggerClasses = computed(() => [
   'flex h-14 w-full min-w-0 items-center text-body-large transition-[border-color,box-shadow] duration-150',
 ].join(' '))
-// The box's padding by layout (the rest of the box, the label and the icon come from _MFieldShell)
-const shellPadding = computed(() => ({ outlined: '', filled: 'pt-6 pb-2' }))
+const shellPadding = selectShellPadding(false, false)
 
 const isFloated = computed(() => hasValue.value || active.value)
 
@@ -290,26 +287,11 @@ watchEffect(() => {
 <template>
   <MFieldShell
     ref="shellRef"
-    v-bind="rootAttrs()"
-    :variant="variant"
-    :tonal="tonal"
-    :label-position="labelPosition"
-    :label-always-minimized="labelAlwaysMinimized"
-    :label-alignment="labelAlignment"
-    :label-expanded-alignment="labelExpandedAlignment"
-    :label="label"
-    :required="required"
+    v-bind="{ ...rootAttrs(), ...shellProps }"
     :input-id="controlId()"
-    :leading-icon="leadingIcon"
-    :leading-icon-filled="leadingIconFilled"
-    :disabled="isDisabled"
-    :error="hasError"
-    :right-inset="rightInset"
-    :field-bg="fieldBg"
     :floated="isFloated"
     :label-active="active"
     :box-active="active"
-    :has-message="!!(errorMessage || hint)"
     :placeholder="!!placeholder"
     :prefix="prefix"
     :suffix="suffix"

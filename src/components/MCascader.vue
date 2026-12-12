@@ -51,7 +51,7 @@ import MFieldShell from './_MFieldShell.vue'
 import MFieldMessage from './_MFieldMessage.vue'
 import { Transition, computed, h, nextTick, ref, useSlots, watch, watchEffect, type FunctionalComponent, type Ref, type VNode } from 'vue'
 import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD, SELECT_PANEL_TRANSITION } from '../composables/_selectMenuStyle'
-import { sameValue, useSelectField, type SelectFieldBaseProps } from '../composables/_useSelectField'
+import { sameValue, selectShellPadding, selectTriggerClasses, useSelectField, type SelectFieldBaseProps } from '../composables/_useSelectField'
 import { useListboxNav } from '../composables/_useListboxNav'
 import { useMenuNav } from '../composables/_useMenuNav'
 import { isRtl, logicalKey } from '../composables/_rtl'
@@ -59,7 +59,7 @@ import { POPUP_MARGIN, safeX } from '../composables/_popupPosition'
 import { widthSizeClass } from '../composables/useWindowSizeClass'
 import { checkStateOf, checkedKeys, toggleChecked, type TreeCheckStrategy } from '../composables/_treeCheck'
 import {
-  FIELD_VALUE, chipFieldPadding, vOverflowTitle, type FieldEndInset,
+  FIELD_VALUE, vOverflowTitle,
 } from '../composables/_fieldLayout'
 
 /** An option's value: unique among its siblings (and across the tree with `emit-path="false"`) */
@@ -171,7 +171,7 @@ defineSlots<{
 }>()
 
 const {
-  validation, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
+  validation, shellProps, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
   listId, open, modalOpen, expanded: isOpenAny, layer, rootEl, fieldEl, dropdownEl, dropPos, place, onFocusOut,
 } = useSelectField(props, {
   setValue: (v) => emit('update:modelValue', v as CascaderModel),
@@ -790,18 +790,9 @@ const isEmpty = computed(() => (searching.value ? !results.value.length : !props
 
 // ── Field layout ───────────────────────────────────────────────────────────
 
-const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-25' : 'end-13'))
-const triggerClasses = computed(() => [
-  props.multiple
-    ? 'flex min-h-[56px] w-full min-w-0 items-center gap-1.5 flex-wrap'
-    : 'flex h-14 w-full min-w-0 items-center text-body-large',
-  'outline-none transition-[border-color,box-shadow] duration-150',
-  isDisabled.value ? 'cursor-not-allowed' : 'cursor-pointer',
-].join(' '))
+const triggerClasses = computed(() => selectTriggerClasses(props.multiple, isDisabled.value))
 const shellPadding = computed(() =>
-  props.multiple
-    ? chipFieldPadding(hasValue.value || highlighted.value || !!props.labelAlwaysMinimized)
-    : { outlined: '', filled: 'pt-6 pb-2' },
+  selectShellPadding(props.multiple, hasValue.value || highlighted.value || !!props.labelAlwaysMinimized),
 )
 
 defineExpose({
@@ -821,27 +812,12 @@ watchEffect(() => {
 <template>
   <MFieldShell
     ref="shellRef"
-    v-bind="rootAttrs()"
-    :variant="variant"
-    :tonal="tonal"
-    :label-position="labelPosition"
-    :label-always-minimized="labelAlwaysMinimized"
-    :label-alignment="labelAlignment"
-    :label-expanded-alignment="labelExpandedAlignment"
-    :label="label"
-    :required="required"
+    v-bind="{ ...rootAttrs(), ...shellProps }"
     :label-id="labelId"
     :input-id="controlId()"
-    :leading-icon="leadingIcon"
-    :leading-icon-filled="leadingIconFilled"
-    :disabled="isDisabled"
-    :error="hasError"
-    :right-inset="rightInset"
-    :field-bg="fieldBg"
     :floated="hasValue || highlighted"
     :label-active="highlighted"
     :box-active="highlighted"
-    :has-message="!!(errorMessage || hint)"
     :padding="shellPadding"
     @focusout="onFocusOut"
   >

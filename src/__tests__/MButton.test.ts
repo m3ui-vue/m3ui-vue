@@ -20,3 +20,31 @@ describe('MButton contentColor', () => {
     expect(style({ contentColor: '#000', loading: true }).color).toBe('')
   })
 })
+
+describe('MButton named colors', () => {
+  const cls = (props: Record<string, unknown>) => mount(MButton, { props, slots: { default: 'Go' } }).classes()
+
+  it('paints every variant with a secondary or tertiary role', () => {
+    expect(cls({ color: 'secondary' })).toEqual(expect.arrayContaining(['bg-secondary', 'text-on-secondary']))
+    expect(cls({ color: 'tertiary', variant: 'tonal' })).toEqual(expect.arrayContaining(['bg-tertiary-container', 'text-on-tertiary-container']))
+    expect(cls({ color: 'secondary', variant: 'tonal' })).toContain('bg-secondary-container')
+    expect(cls({ color: 'tertiary', variant: 'outlined' })).toEqual(expect.arrayContaining(['border-outline-variant', 'text-tertiary']))
+    expect(cls({ color: 'secondary', variant: 'text' })).toContain('text-secondary')
+    expect(cls({ color: 'tertiary', variant: 'elevated' })).toEqual(expect.arrayContaining(['bg-surface-container-low', 'text-tertiary']))
+  })
+
+  it('treats roles as roles, not CSS colors (no inline overrides)', () => {
+    expect(style({ color: 'tertiary' }).getPropertyValue('--color-primary')).toBe('')
+  })
+
+  it('keeps the default and error looks', () => {
+    expect(cls({ variant: 'tonal' })).toContain('bg-secondary-container')
+    expect(cls({ color: 'error', variant: 'tonal' })).toContain('bg-error-container')
+    expect(cls({ color: 'error', variant: 'outlined' })).toContain('border-error')
+  })
+
+  it('draws a CSS color through primary classes and inline vars', () => {
+    expect(cls({ color: '#e91e63' })).toContain('bg-primary')
+    expect(style({ color: '#e91e63' }).getPropertyValue('--color-primary')).toBe('#e91e63')
+  })
+})

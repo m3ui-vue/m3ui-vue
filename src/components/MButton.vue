@@ -12,20 +12,61 @@ import MIcon from './MIcon.vue'
 import { vRipple } from '../directives/vRipple'
 import { MIN_INTERACTIVE_BLOCK, minInteractiveVars } from '../composables/_touchTarget'
 
-const NAMED_COLORS = ['primary', 'error'] as const
+const NAMED_COLORS = ['primary', 'secondary', 'tertiary', 'error'] as const
 type NamedColor = (typeof NAMED_COLORS)[number]
+
+// Classes per named color and variant. Written out in full so Tailwind's scanner sees every one. `primary` is the
+// spec's default look (its tonal button is secondary-container, ButtonDefaults.filledTonalButtonColors()); the other
+// roles are a plus over Compose, whose buttons take colors only through ButtonColors: each paints the variant with
+// its own role (filled → the role, tonal → the role's container, elevated/outlined/text → the role as content).
+const HOVER_LIFT = 'not-disabled:hover:shadow-elevation-1 not-disabled:active:shadow-none'
+const ELEVATED = 'bg-surface-container-low shadow-elevation-1 not-disabled:hover:shadow-elevation-2'
+const VARIANT_COLORS: Record<NamedColor, Record<'filled' | 'tonal' | 'elevated' | 'outlined' | 'text', string>> = {
+  primary: {
+    filled: `bg-primary text-on-primary ${HOVER_LIFT}`,
+    tonal: `bg-secondary-container text-on-secondary-container ${HOVER_LIFT}`,
+    elevated: `${ELEVATED} text-primary`,
+    // OutlinedButtonTokens.OutlineColor = ColorSchemeKeyTokens.OutlineVariant, not Outline
+    outlined: 'border border-outline-variant text-primary',
+    text: 'text-primary',
+  },
+  secondary: {
+    filled: `bg-secondary text-on-secondary ${HOVER_LIFT}`,
+    tonal: `bg-secondary-container text-on-secondary-container ${HOVER_LIFT}`,
+    elevated: `${ELEVATED} text-secondary`,
+    outlined: 'border border-outline-variant text-secondary',
+    text: 'text-secondary',
+  },
+  tertiary: {
+    filled: `bg-tertiary text-on-tertiary ${HOVER_LIFT}`,
+    tonal: `bg-tertiary-container text-on-tertiary-container ${HOVER_LIFT}`,
+    elevated: `${ELEVATED} text-tertiary`,
+    outlined: 'border border-outline-variant text-tertiary',
+    text: 'text-tertiary',
+  },
+  error: {
+    filled: `bg-error text-on-error ${HOVER_LIFT}`,
+    tonal: `bg-error-container text-on-error-container ${HOVER_LIFT}`,
+    elevated: `${ELEVATED} text-error`,
+    outlined: 'border border-error text-error',
+    text: 'text-error',
+  },
+}
 
 const props = withDefaults(
   defineProps<{
     /** Visual style of the button */
     variant?: 'filled' | 'tonal' | 'outlined' | 'text' | 'elevated'
     /**
-     * Named semantic color ('primary' | 'error') OR any CSS color string
-     * ('red', '#e91e63', 'oklch(0.6 0.2 0)', …).
+     * A color role ('primary' | 'secondary' | 'tertiary' | 'error') OR any CSS color string
+     * ('red', '#e91e63', 'oklch(0.6 0.2 0)', …). A role paints every variant with its own tokens: filled → the role
+     * and its on-color, tonal → its container (`tertiary` → tertiary-container; `primary` keeps the spec's
+     * secondary-container), elevated/outlined/text → the role as the label color. Roles other than primary are a
+     * plus: Compose's buttons take colors only through `ButtonColors`.
      * When a CSS color is passed, --color-primary is overridden for this button; its text is black or white by
      * contrast for a hex color, white for any other form (set `contentColor` to choose).
      */
-    color?: string
+    color?: NamedColor | (string & {})
     /** HTML button type */
     type?: 'button' | 'submit' | 'reset'
     /** Disables interaction */
@@ -221,32 +262,9 @@ function onKey(e: KeyboardEvent, on: boolean) {
 }
 
 const variantClasses = computed(() => {
-  const err = isError.value
-  switch (props.variant) {
-    case 'filled':
-      return err
-        ? 'bg-error text-on-error not-disabled:hover:shadow-elevation-1 not-disabled:active:shadow-none'
-        : 'bg-primary text-on-primary not-disabled:hover:shadow-elevation-1 not-disabled:active:shadow-none'
-    case 'tonal':
-      return err
-        ? 'bg-error-container text-on-error-container not-disabled:hover:shadow-elevation-1 not-disabled:active:shadow-none'
-        : 'bg-secondary-container text-on-secondary-container not-disabled:hover:shadow-elevation-1 not-disabled:active:shadow-none'
-    case 'elevated':
-      return err
-        ? 'bg-surface-container-low text-error shadow-elevation-1 not-disabled:hover:shadow-elevation-2'
-        : 'bg-surface-container-low text-primary shadow-elevation-1 not-disabled:hover:shadow-elevation-2'
-    case 'outlined':
-      // OutlinedButtonTokens.OutlineColor = ColorSchemeKeyTokens.OutlineVariant, not Outline
-      return err
-        ? 'border border-error text-error'
-        : 'border border-outline-variant text-primary'
-    case 'text':
-      return err
-        ? 'text-error'
-        : 'text-primary'
-    default:
-      return ''
-  }
+  // A CSS color overrides the primary roles inline (customStyle), so it draws with primary's classes
+  const named = (isCustomColor.value ? 'primary' : props.color) as NamedColor
+  return VARIANT_COLORS[named]?.[props.variant] ?? ''
 })
 </script>
 

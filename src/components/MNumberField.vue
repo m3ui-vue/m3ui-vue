@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * A numeric text field with +/- stepper buttons, min/max clamping, and keyboard arrow support.
  *
@@ -88,6 +89,7 @@ const props = withDefaults(
     debounce?: number
   }>(),
   {
+    tonal: () => globalDefault('MNumberField', 'tonal', false),
     variant: 'filled',
     step: 1,
     stepper: true,

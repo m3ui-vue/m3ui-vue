@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * A time field whose picker opens under it: M3's time picker (clock dial, with a keyboard toggle to typed hour and
  * minute; or scroll wheels with `picker="scroll"`), the same content as MTimePickerModal, which `mode="modal"` opens
@@ -66,7 +67,7 @@ const props = withDefaults(defineProps<PickerFieldProps & {
   layout?: 'vertical' | 'horizontal' | 'auto'
   /** The dialog's title (`mode="modal"`); defaults to the label, then the locale's "Select time" ("Enter time" when typing) */
   dialogTitle?: string
-}>(), { minuteStep: 5, use24h: true, picker: 'dial', displayMode: 'picker', layout: 'vertical' })
+}>(), { vibrant: () => globalDefault('MTimePicker', 'vibrant', false), tonal: () => globalDefault('MTimePicker', 'tonal', false), minuteStep: 5, use24h: true, picker: 'dial', displayMode: 'picker', layout: 'vertical' })
 
 const locale = useLocale()
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * A button that shows only an icon — four visual styles, the same 5-tier expressive sizing as MButton. Give it
  * `checked` (v-model:checked) and it becomes M3's icon toggle button.
@@ -92,6 +93,8 @@ const props = withDefaults(
     iconFilled?: boolean
   }>(),
   {
+    vibrant: () => globalDefault('MIconButton', 'vibrant', false),
+    morph: () => globalDefault('MIconButton', 'morph', false),
     variant: 'standard',
     shape: 'rounded',
     size: 'sm',

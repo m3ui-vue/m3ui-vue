@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * The standard single- or multi-line text input, filled or outlined, with floating label.
  *
@@ -136,6 +137,7 @@ const props = withDefaults(
     obfuscation?: "hidden" | "reveal-last-typed";
   }>(),
   {
+    tonal: () => globalDefault('MTextField', 'tonal', false),
     type: "text",
     variant: "filled",
     rows: 3,

@@ -1,4 +1,4 @@
-import type { App, MaybeRef } from 'vue'
+import { isRef, watchEffect, type App, type MaybeRef } from 'vue'
 import type { Palette, PaletteId } from './composables/useColorPalette'
 import { __defaultContrast, __defaultPalette, __defaultSeed, __forcePalette, palettes } from './composables/useColorPalette'
 import type { ContrastLevel } from './composables/useColorPalette'
@@ -28,6 +28,7 @@ import { THEME_KEY, setStoragePrefix, storageKey } from './composables/_storageK
 import type { Theme } from './composables/useTheme'
 import { installFocusRingExit } from './composables/_focusRingExit'
 import { CONTRAST_KEY, PALETTE_KEY, SEED_PALETTE } from './composables/useColorPalette'
+import { M3_DEFAULTS_KEY, type M3Defaults } from './composables/_useDefaults'
 
 export interface M3UIOptions {
   palette?: PaletteId | (string & {})
@@ -156,6 +157,21 @@ export interface M3UIOptions {
    * `data-m3-focus="inset"` on `<html>` (or on any element, for its subtree).
    */
   focusRing?: 'default' | 'inset'
+  /**
+   * M3 Expressive across the app, like Compose's `MaterialExpressiveTheme`: every component with an expressive
+   * variant or option uses it unless told otherwise (buttons and icon buttons morph, fields are tonal, menus take
+   * the expressive variant, time pickers are vibrant), and `motionScheme` and `colorScheme` default to
+   * `'expressive'`. An explicit prop, `defaults` and an explicit `motionScheme`/`colorScheme` still win. A ref
+   * switches it live. Off by default: the library stays standard.
+   */
+  expressive?: MaybeRef<boolean>
+  /**
+   * App-wide prop defaults, by component name (`{ MButton: { morph: true } }`) or by group (`{ fields: { tonal:
+   * true } }`, every field-shaped component, pickers and selects included). A prop passed to the component always
+   * wins; then its component's entry; then its group's; then `expressive`; then the component's own default. A
+   * ref changes them live.
+   */
+  defaults?: MaybeRef<M3Defaults>
 }
 
 function readStored(key: string): string | null {
@@ -202,8 +218,16 @@ export function createM3UI(options: M3UIOptions = {}) {
       if (options.ripple === false && typeof document !== 'undefined') document.documentElement.dataset.m3Ripple = 'off'
       if (typeof document !== 'undefined') {
         const root = document.documentElement.dataset
-        if (options.motionScheme === 'expressive') root.m3MotionScheme = 'expressive'
-        if (options.colorScheme === 'expressive') root.m3ColorScheme = 'expressive'
+        // `expressive` makes both schemes expressive unless they're set explicitly (MaterialExpressiveTheme does both)
+        const scheme = (explicit: 'standard' | 'expressive' | undefined, key: 'm3MotionScheme' | 'm3ColorScheme') => {
+          if (explicit) { if (explicit === 'expressive') root[key] = 'expressive' }
+          else if (isRef(options.expressive)) {
+            const source = options.expressive
+            watchEffect(() => { if (source.value) root[key] = 'expressive'; else delete root[key] })
+          } else if (options.expressive) root[key] = 'expressive'
+        }
+        scheme(options.motionScheme, 'm3MotionScheme')
+        scheme(options.colorScheme, 'm3ColorScheme')
         if (options.reducedMotion === 'always') root.m3Motion = 'reduce'
         if (options.focusRing === 'inset') root.m3Focus = 'inset'
         // The inset ring's shrink on blur (CSS can't animate a rule that stops matching); also serves
@@ -246,6 +270,7 @@ export function createM3UI(options: M3UIOptions = {}) {
           trackViewport()
         }
       }
+      if (options.defaults || options.expressive) app.provide(M3_DEFAULTS_KEY, { defaults: options.defaults, expressive: options.expressive })
       if (options.locale) {
         app.provide(M3_LOCALE_KEY, options.locale)
         __setAppLocale(options.locale)

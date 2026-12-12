@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * Select multiple values with removable chips and an optional in-dropdown search.
  *
@@ -50,10 +51,11 @@ const props = withDefaults(
     hideSelected?: boolean
   }>(),
   {
+    tonal: () => globalDefault('MMultiSelect', 'tonal', false),
     modelValue: () => [],
     variant: 'filled',
     mode: 'docked',
-    expressiveMenu: true,
+    expressiveMenu: () => globalDefault('MMultiSelect', 'expressiveMenu', true),
     disabled: false,
     required: false,
     searchable: true,

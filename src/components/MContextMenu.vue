@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * A right-click context menu composed with MMenuItem — same item/divider/submenu building blocks as MMenu, but
  * positioned at the cursor instead of anchored to a trigger element.
@@ -74,7 +75,7 @@ const props = withDefaults(
     /** Doesn't open while true: the page's own context menu shows instead */
     disabled?: boolean
   }>(),
-  { submenuMode: 'flyout', variant: 'standard', color: 'standard', speed: 1, modelValue: undefined, longPress: true, disabled: false },
+  { submenuMode: 'flyout', variant: () => globalDefault('MContextMenu', 'variant', 'standard'), color: 'standard', speed: 1, modelValue: undefined, longPress: true, disabled: false },
 )
 
 const emit = defineEmits<{

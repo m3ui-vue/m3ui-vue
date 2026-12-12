@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * The standard M3 button — five variants, five expressive size tiers, and either color.
  *
@@ -87,7 +88,7 @@ const props = withDefaults(
     iconPos: 'leading',
     size: 'sm',
     shape: 'rounded',
-    morph: false,
+    morph: () => globalDefault('MButton', 'morph', false),
   },
 )
 

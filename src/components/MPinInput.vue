@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * One box per character for OTP/PIN/verification codes. Typing advances to the next box, backspace on an empty
  * box goes back, and pasting a full code fills every box at once. The boxes read left to right in a right-to-left
@@ -68,7 +69,7 @@ const props = withDefaults(
     type: 'numeric',
     masked: false,
     variant: 'filled',
-    tonal: false,
+    tonal: () => globalDefault('MPinInput', 'tonal', false),
     disabled: false,
     autoFocus: false,
   },

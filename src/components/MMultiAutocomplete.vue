@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * Multi-value autocomplete with inline search. Type to filter, Enter to toggle, Backspace to remove last chip.
  *
@@ -43,10 +44,11 @@ const props = withDefaults(
     debounce?: number
   }>(),
   {
+    tonal: () => globalDefault('MMultiAutocomplete', 'tonal', false),
     modelValue: () => [],
     variant: 'filled',
     mode: 'docked',
-    expressiveMenu: true,
+    expressiveMenu: () => globalDefault('MMultiAutocomplete', 'expressiveMenu', true),
     disabled: false,
     required: false,
     clearable: false,

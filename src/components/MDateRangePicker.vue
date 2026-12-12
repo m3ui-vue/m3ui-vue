@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { globalDefault } from '../composables/_useDefaults'
 /**
  * An inline, dropdown-anchored calendar for selecting a start and end date, with range highlighting.
  *
@@ -101,7 +102,7 @@ const props = withDefaults(defineProps<PickerFieldProps & {
   fullscreen?: boolean | 'auto'
   /** The dialog's confirm button text (`mode="modal"`) — defaults to the current locale's "Save" */
   confirmText?: string
-}>(), { displayMode: 'picker', showModeToggle: true, fullscreen: 'auto' })
+}>(), { tonal: () => globalDefault('MDateRangePicker', 'tonal', false), displayMode: 'picker', showModeToggle: true, fullscreen: 'auto' })
 
 const localeStrings = useLocale()
 

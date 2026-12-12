@@ -38,9 +38,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MTruthTable (`/math`): truth tables from a boolean expression (words, symbols, code or digital-logic notation) or a list of variables, step columns, highlighted rows, an editable output column that checks answers; `parseLogic`, `evaluateLogic`, `truthTable`, `logicToString` exported. Not an M3 component
 - `useUnits` (`/math`): unit conversion for lengths, masses, volumes, temperatures, times, speeds, areas and data sizes, formatted with Intl; picks the unit that reads best and parses typed quantities (`convertUnit`, `formatUnit`, `bestUnit`, `parseQuantity`)
 - MMarkdown `math`: `$…$` and `$$…$$` typeset with KaTeX, which stays optional (`/markdown` never imports it): pass a loader (`:math="() => import('katex')"`), or `true` once `/math-tex` is imported (it now exports `loadKatex`); without KaTeX the TeX shows as code with one warning
+- `mode="auto"` on MDatePicker, MDateRangePicker, MTimePicker, MColorPicker, MSelect, MMultiSelect, MAutocomplete, MMultiAutocomplete, MCascader and MTreeSelect: the dialog on a phone (a window under 600px, M3's compact class), the docked panel elsewhere; an open one keeps its mode until it closes, and server rendering uses the server's viewport
 
 ### Changed
-- MCreditCardInput's preview card, MMeterGroup's segment colors and MSparkline's sizing come from shared internals (no visible change)
+- Shared internals instead of copies (same DOM): the select family, the dropdown pickers and the text-like fields share their trailing end, message line, shell bindings, input classes, dropdown transition, picker plumbing and debounced search; MAudioPlayer / MVideoPlayer their v-models; MCreditCardInput's preview card, MMeterGroup's segment colors and MSparkline's sizing too
 - **MNavigationRail items show the press ripple, inside the indicator pill as in Compose**
 - **MNavigationDrawer items show the press ripple: across the rounded item, or inside the pill in the rail look (`collapsedLabels`)**
 

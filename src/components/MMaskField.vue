@@ -18,7 +18,7 @@ import MIcon from './MIcon.vue'
 import { useSplitAttrs } from '../composables/_splitAttrs'
 import { useDebounce } from '../composables/useDebounce'
 import { useLocale } from '../composables/useLocale'
-import { FIELD_ICON_BOX, FIELD_TRAILING, vOverflowTitle, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
+import { FIELD_ICON_BOX, FIELD_TRAILING, fieldInputClasses, vOverflowTitle, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
 import MFieldMessage from './_MFieldMessage.vue'
 
@@ -198,14 +198,7 @@ const hasTrailing = computed(() => props.clearable)
 // The label and the text both stop before the trailing controls
 const rightInset = computed<FieldEndInset>(() => (hasTrailing.value ? 'end-13' : 'end-4'))
 
-// The input's own look; the box (padding, border, shape), the label and the affixes come from _MFieldShell
-const inputClasses = computed(() => [
-  'peer block w-full text-body-large text-on-surface outline-none',
-  'transition-[border-color,box-shadow] duration-150',
-  'disabled:cursor-not-allowed disabled:text-on-surface/38',
-  hasError.value ? 'caret-error' : 'caret-primary',
-  'h-14',
-])
+const inputClasses = computed(() => fieldInputClasses(hasError.value))
 const hasMessage = computed(() => !!(errorMessage.value || props.hint))
 
 defineExpose({

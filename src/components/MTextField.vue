@@ -29,7 +29,7 @@ import { useLocale } from '../composables/useLocale'
 import { useFieldValidation } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import { useSplitAttrs } from '../composables/_splitAttrs'
-import { FIELD_ICON_BOX, FIELD_SLOT_BOX, FIELD_TRAILING, vOverflowTitle, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
+import { FIELD_ICON_BOX, FIELD_SLOT_BOX, FIELD_TRAILING, fieldInputClasses, vOverflowTitle, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
 import { REVEAL_DURATION, applyShownEdit, isSingleGlyph, maskText } from '../composables/_secureText'
 
 defineOptions({ inheritAttrs: false })
@@ -256,16 +256,12 @@ const showClear = computed(() => props.clearable && !showReveal.value && String(
 // The label and the text both stop before a trailing button (the #trailing slot, the clear button or the reveal toggle)
 const rightInset = computed<FieldEndInset>(() => (slots.trailing || props.clearable || showReveal.value ? "end-13" : "end-4"));
 
-// The input's own look; the box (padding, border, shape), the label and the affixes come from _MFieldShell
-const inputClasses = computed(() => [
-  "peer block w-full text-body-large text-on-surface outline-none",
-  "transition-[border-color,box-shadow] duration-150",
-  "disabled:cursor-not-allowed disabled:text-on-surface/38",
-  hasError.value ? "caret-error" : "caret-primary",
+const inputClasses = computed(() => fieldInputClasses(
+  hasError.value,
   props.multiline
     ? (props.autoGrow ? "resize-none min-h-[56px]" : "resize-y min-h-[56px]")
     : props.density === "compact" ? "h-10" : props.density === "comfortable" ? "h-12" : "h-14",
-]);
+));
 // Multiline filled: the label's 24px band is a transparent top border rather than padding, so text scrolled up is
 // clipped below the label (at the padding box) instead of running behind it; the background still fills it
 const shellPadding = computed(() => (props.multiline ? { filled: "border-t-24 border-t-transparent pb-2", outlined: "py-4" } : undefined));

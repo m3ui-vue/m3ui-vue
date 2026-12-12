@@ -282,6 +282,21 @@ export function fieldLabelClasses(o: FieldLabelOptions): string {
 }
 
 /**
+ * The `<input>`'s own look in a text-like field (MTextField, MMaskField, MNumberField); the box (padding, border,
+ * shape), the label and the affixes come from _MFieldShell. `height` is the box's (h-14, a density's, or a
+ * multiline's min height and resize)
+ */
+export function fieldInputClasses(error: boolean, height = 'h-14'): string[] {
+  return [
+    'peer block w-full text-body-large text-on-surface outline-none',
+    'transition-[border-color,box-shadow] duration-150',
+    'disabled:cursor-not-allowed disabled:text-on-surface/38',
+    error ? 'caret-error' : 'caret-primary',
+    height,
+  ]
+}
+
+/**
  * How the label knows the field is focused: `true`/`false` from the component, `'peer'` when it's the sibling
  * after a native input (`peer-focus`, `peer-hover`, `peer-disabled`), `'focus-within'` inside a `group` that
  * holds the input. With `true`/`false`, hover comes from a `group/field` on the element around box and label

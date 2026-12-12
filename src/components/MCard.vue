@@ -10,6 +10,9 @@
  */
 import { vRipple } from '../directives/vRipple'
 import { computed, ref } from 'vue'
+import { colorOf, containerColorStyle } from '../composables/_colorRole'
+
+
 
 const props = withDefaults(
   defineProps<{
@@ -46,6 +49,24 @@ const props = withDefaults(
     title?: string
     /** Supporting text below the title */
     subtitle?: string
+    /**
+     * Corner shape, as Compose's `shape` parameter: a step of the M3 shape scale (`'medium'`, 12px, is the spec's
+     * CardTokens.ContainerShape and the default; `'large'` 16, `'large-increased'` 20, `'extra-large'` 28,
+     * `'extra-large-increased'` 32, `'extra-extra-large'` 48 for expressive layouts; `'none'`, `'extra-small'` 4,
+     * `'small'` 8, `'full'`) or any CSS border-radius (`'24px'`)
+     */
+    shape?: CardShape | (string & {})
+    /**
+     * Container color, as Compose's `CardDefaults.cardColors(containerColor)`: an M3 role (`surface-container`,
+     * `primary-container`…) or any CSS color. A disabled card keeps its spec color
+     */
+    containerColor?: string
+    /**
+     * Content color (text, and `--m3-content-color` for icon buttons inside): a role or any CSS color. Defaults to
+     * the role meant for `containerColor` (Compose's `contentColorFor`), e.g. on-primary-container on
+     * primary-container
+     */
+    contentColor?: string
   }>(),
   { variant: 'elevated', clickable: false, elevated: false, disabled: false, dragged: false },
 )
@@ -91,6 +112,7 @@ const containerClasses = computed(() => {
 // Expose the card's background as --field-bg so outlined text-field labels
 // inside the card automatically match without needing the fieldBg prop.
 const fieldBg = computed(() => {
+  if (props.containerColor && !props.disabled) return colorOf(props.containerColor)
   if (props.disabled) return resolvedVariant.value === 'filled' ? FILLED_DISABLED_BG : 'var(--color-surface)'
   return {
     elevated: 'var(--color-surface-container-low)',
@@ -158,6 +180,14 @@ function onNestedControl(e: Event) {
   return !!control && control !== root && root.contains(control)
 }
 
+const shapeClass = computed(() => (props.shape && props.shape in CARD_SHAPES ? CARD_SHAPES[props.shape as CardShape] : props.shape ? '' : CARD_SHAPES.medium))
+const rootStyle = computed(() => ({
+  '--field-bg': fieldBg.value,
+  ...(props.shape && !(props.shape in CARD_SHAPES) ? { borderRadius: props.shape } : {}),
+  // Compose's disabledContainerColor/disabledContentColor default to the spec's, whatever the enabled colors
+  ...(props.disabled ? {} : containerColorStyle(props.containerColor, props.contentColor)),
+}))
+
 function onPointerDown(e: PointerEvent) {
   if (!isInteractive.value || e.button !== 0 || onNestedControl(e)) return
   pressed.value = true
@@ -187,18 +217,36 @@ function onKeydown(event: KeyboardEvent) {
 }
 </script>
 
+<script lang="ts">
+// M3 shape scale names (ShapeKeyTokens) → theme.css's --radius-* steps
+const CARD_SHAPES = {
+  none: 'rounded-none',
+  'extra-small': 'rounded-xs',
+  small: 'rounded-sm',
+  medium: 'rounded-md',
+  large: 'rounded-lg',
+  'large-increased': 'rounded-lg-increased',
+  'extra-large': 'rounded-xl',
+  'extra-large-increased': 'rounded-xl-increased',
+  'extra-extra-large': 'rounded-xxl',
+  full: 'rounded-full',
+} as const
+export type CardShape = keyof typeof CARD_SHAPES
+</script>
+
 <template>
   <div
     v-ripple="isInteractive ? { disabled } : false"
-    class="overflow-hidden rounded-md transition-shadow duration-150 [--m3-content-color:currentColor]"
+    class="overflow-hidden transition-shadow duration-150 [--m3-content-color:currentColor]"
     :class="[
+      shapeClass,
       containerClasses,
       stateClasses,
       disabled ? 'text-on-surface/38' : 'text-on-surface',
       isInteractive ? 'cursor-pointer' : '',
       disabled ? 'cursor-not-allowed pointer-events-none' : '',
     ]"
-    :style="{ '--field-bg': fieldBg }"
+    :style="rootStyle"
     :role="clickable ? 'button' : undefined"
     :tabindex="isInteractive ? 0 : undefined"
     :aria-disabled="clickable && disabled ? 'true' : undefined"

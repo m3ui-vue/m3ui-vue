@@ -5,6 +5,27 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.1.0] - Unreleased
+
+### Added
+- `createM3UI({ expressive: true })`: M3 Expressive across the app, like Compose's `MaterialExpressiveTheme`: buttons and icon buttons morph, fields (selects and pickers included) are tonal, menus, tables, MCalendar and MScheduler take their expressive variant, time pickers are vibrant, and the motion and color schemes become expressive unless set. Off by default: the library stays standard
+- `createM3UI({ defaults })`: app-wide prop defaults by group (`fields: { tonal: true }`) or by component (`MButton: { morph: true }`). A prop passed to the component always wins, then its component's entry, its group's, then `expressive`; refs apply live. `M3Defaults` / `M3ComponentDefaults` / `M3GroupDefaults` types exported
+- MButton `color` takes `secondary` and `tertiary` in every variant: filled uses the role, tonal its container, elevated / outlined / text the role as the label color
+- MButtonGroup `fill`: full width with the buttons sharing it equally (an option's `weight` still wins); `fill="compact"` only while the group's container is narrower than 600px, or a number for your own breakpoint
+- MConfirmDialog `icon`, `iconContentColor` and an `#icon` slot: M3's hero icon above a centered title
+- MList `containerColor`: the items' background (an M3 role or any CSS color), e.g. a segmented list inside a surface-container card
+- MCard `shape` (the M3 shape scale, Expressive's increased steps included, or any CSS radius) and `containerColor` / `contentColor` (Compose's `CardColors`); `CardShape` type exported
+- `v-ripple`'s `layer` option receives the host element
+
+### Changed
+- **MNavigationRail items show the press ripple, inside the indicator pill as in Compose**
+- **MNavigationDrawer items show the press ripple: across the rounded item, or inside the pill in the rail look (`collapsedLabels`)**
+
+### Fixed
+- `describeCron` / MCronField say one o'clock in the singular ("A la 1:00" in Spanish, "À 1:00" in Portuguese and French), new locale key `cronAtOne`
+
+---
+
 ## [2.0.4] - 2026-12-12
 
 ### Added

@@ -45,6 +45,12 @@ describe('MTreeTable', () => {
     expect(names(w)).toEqual(['docs', 'a.md', 'img', 'b.png', 'README'])
   })
 
+  it('indents each depth by the indent prop, on the inline-start side', () => {
+    const w = mount(MTreeTable, { props: { columns, rows: rows(), defaultExpanded: true, indent: 16 } })
+    const pads = w.findAll('tbody tr').map((tr) => (tr.find('td > div').element as HTMLElement).style.paddingInlineStart)
+    expect(pads).toEqual(['0px', '16px', '16px', '32px', '0px'])
+  })
+
   it('emits rowClick with the row', async () => {
     const w = mount(MTreeTable, { props: { columns, rows: rows() } })
     await w.findAll('tbody tr')[1]!.trigger('click')

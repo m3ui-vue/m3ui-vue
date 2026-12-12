@@ -32,7 +32,7 @@ import MSelectTrailing from './_MSelectTrailing.vue'
 import MFieldMessage from './_MFieldMessage.vue'
 import MFieldShell from './_MFieldShell.vue'
 import MCollapse from './MCollapse.vue'
-import { computed, h, nextTick, ref, useSlots, watch, watchEffect, type FunctionalComponent, type Ref, type VNode } from 'vue'
+import { computed, h, nextTick, ref, useSlots, watch, type FunctionalComponent, type Ref, type VNode } from 'vue'
 import { checkedKeys, checkStateOf, toggleChecked, type TreeCheckNode } from '../composables/_treeCheck'
 import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD, SELECT_PANEL_TRANSITION } from '../composables/_selectMenuStyle'
 import { selectShellPadding, selectTriggerClasses, useSelectField, type SelectFieldBaseProps } from '../composables/_useSelectField'
@@ -139,7 +139,7 @@ defineSlots<{
 }>()
 
 const {
-  validation, shellProps, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
+  validation, shellRef, shellProps, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
   listId, optionId, open, modalOpen, expanded: isOpenAny, layer, rootEl, fieldEl, dropdownEl, dropPos, place, onFocusOut,
 } = useSelectField(props, {
   setValue: (v) => emit('update:modelValue', v as TreeSelectValue | TreeSelectValue[] | null),
@@ -590,11 +590,6 @@ defineExpose({
   collapseAll: () => { expandedSet.value = new Set(); emit('update:expanded', []) },
 })
 
-const shellRef = ref<InstanceType<typeof MFieldShell> | null>(null)
-watchEffect(() => {
-  rootEl.value = shellRef.value?.root ?? null
-  fieldEl.value = shellRef.value?.field ?? null
-}, { flush: 'sync' })
 </script>
 
 <template>

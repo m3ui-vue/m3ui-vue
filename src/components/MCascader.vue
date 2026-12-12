@@ -49,7 +49,7 @@ import MIcon from './MIcon.vue'
 import MSelectTrailing from './_MSelectTrailing.vue'
 import MFieldShell from './_MFieldShell.vue'
 import MFieldMessage from './_MFieldMessage.vue'
-import { Transition, computed, h, nextTick, ref, useSlots, watch, watchEffect, type FunctionalComponent, type Ref, type VNode } from 'vue'
+import { Transition, computed, h, nextTick, ref, useSlots, watch, type FunctionalComponent, type Ref, type VNode } from 'vue'
 import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD, SELECT_PANEL_TRANSITION } from '../composables/_selectMenuStyle'
 import { sameValue, selectShellPadding, selectTriggerClasses, useSelectField, type SelectFieldBaseProps } from '../composables/_useSelectField'
 import { useListboxNav } from '../composables/_useListboxNav'
@@ -171,7 +171,7 @@ defineSlots<{
 }>()
 
 const {
-  validation, shellProps, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
+  validation, shellRef, shellProps, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
   listId, open, modalOpen, expanded: isOpenAny, layer, rootEl, fieldEl, dropdownEl, dropPos, place, onFocusOut,
 } = useSelectField(props, {
   setValue: (v) => emit('update:modelValue', v as CascaderModel),
@@ -802,11 +802,6 @@ defineExpose({
   resetValidation: validation.resetValidation,
 })
 
-const shellRef = ref<InstanceType<typeof MFieldShell> | null>(null)
-watchEffect(() => {
-  rootEl.value = shellRef.value?.root ?? null
-  fieldEl.value = shellRef.value?.field ?? null
-}, { flush: 'sync' })
 </script>
 
 <template>

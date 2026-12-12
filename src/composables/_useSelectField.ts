@@ -1,4 +1,5 @@
-import { computed, ref, useId } from 'vue'
+import { computed, ref, useId, watchEffect } from 'vue'
+import type MFieldShell from '../components/_MFieldShell.vue'
 import { useFieldValidation, useFocusLeave } from './_useFieldValidation'
 import type { ValidateOn, ValidationRule } from './validation'
 import { useSplitAttrs } from './_splitAttrs'
@@ -143,6 +144,13 @@ export function useSelectField(
 ) {
   const rootEl = ref<HTMLElement | null>(null)
   const fieldEl = ref<HTMLElement | null>(null)
+  // The component's _MFieldShell (`ref="shellRef"`): its root and its box (the dropdown's anchor, focus-leave),
+  // followed synchronously: the shell sets them after the component's own refs, and a list opening must find them
+  const shellRef = ref<InstanceType<typeof MFieldShell> | null>(null)
+  watchEffect(() => {
+    rootEl.value = shellRef.value?.root ?? null
+    fieldEl.value = shellRef.value?.field ?? null
+  }, { flush: 'sync' })
   const dropdownEl = ref<HTMLElement | null>(null)
 
   const validation = useFieldValidation({
@@ -213,6 +221,7 @@ export function useSelectField(
 
   return {
     validation,
+    shellRef,
     shellProps,
     /** Its own `disabled` or its MForm's */
     isDisabled: validation.disabled,

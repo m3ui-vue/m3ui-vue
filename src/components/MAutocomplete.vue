@@ -19,7 +19,7 @@ import MSelectModal from './_MSelectModal.vue'
 import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD, SELECT_PANEL_TRANSITION } from '../composables/_selectMenuStyle'
 import MSelectOption from './_MSelectOption.vue'
 import { useSelectField, sameValue, selectShellPadding, type SelectFieldBaseProps } from '../composables/_useSelectField'
-import { computed, ref, watch, nextTick, watchEffect } from 'vue'
+import { computed, ref, watch, nextTick } from 'vue'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import MSelectTrailing from './_MSelectTrailing.vue'
@@ -70,8 +70,8 @@ const props = withDefaults(
 const emit = defineEmits<{ blur: []; 'update:modelValue': [unknown]; debounced: [string] }>()
 
 const {
-  validation, shellProps, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
-  listId, optionId, open, modalOpen, layer, rootEl, fieldEl, dropdownEl, resolvedFieldBg, dropPos, place, onFocusOut,
+  validation, shellRef, shellProps, isDisabled, hasError, errorMessage, messageId, locale, id, rootAttrs, inputAttrs, controlId, describedBy,
+  listId, optionId, open, modalOpen, layer, fieldEl, dropdownEl, resolvedFieldBg, dropPos, place, onFocusOut,
 } = useSelectField(props, {
   setValue: (v) => emit('update:modelValue', v as unknown),
   control: () => inputEl.value,
@@ -275,13 +275,6 @@ defineExpose({
   resetValidation: validation.resetValidation,
 })
 
-// rootEl / fieldEl (the dropdown's anchor, focus-leave) are the shell's root and box. Followed through its exposed
-// refs, synchronously: the shell sets them after this component's own refs, and a list opening must find them
-const shellRef = ref<InstanceType<typeof MFieldShell> | null>(null)
-watchEffect(() => {
-  rootEl.value = shellRef.value?.root ?? null
-  fieldEl.value = shellRef.value?.field ?? null
-}, { flush: 'sync' })
 </script>
 
 <template>

@@ -32,6 +32,7 @@ import { compileMath } from '../composables/mathExpr'
 import { formatCoord, type PlotView } from '../composables/_plotSampling'
 import { usePlotView, plotColor } from '../composables/_usePlotView'
 import { arrowGrid, streamline, type Field } from '../composables/_vectorField'
+import { arrowPath } from '../composables/flowPaths'
 import { resolveRgb, fitCanvas } from '../composables/_canvasColors'
 import { rampColor, rgbString } from '../composables/_plot3d'
 import { shouldReduceMotion } from '../composables/motion'
@@ -167,12 +168,8 @@ const arrowPaths = computed(() => {
     const dx = (a.u / a.mag) * len, dy = -(a.v / a.mag) * len
     const cx = m.value.sx(a.x), cy = m.value.sy(a.y)
     const x0 = cx - dx / 2, y0 = cy - dy / 2, x1 = cx + dx / 2, y1 = cy + dy / 2
-    const head = Math.min(7, len * 0.4)
-    const ang = Math.atan2(dy, dx)
-    const hx1 = x1 - head * Math.cos(ang - 0.45), hy1 = y1 - head * Math.sin(ang - 0.45)
-    const hx2 = x1 - head * Math.cos(ang + 0.45), hy2 = y1 - head * Math.sin(ang + 0.45)
     const b = Math.min(BUCKETS - 1, Math.floor(t * BUCKETS))
-    paths[b] += `M${x0.toFixed(1)},${y0.toFixed(1)}L${x1.toFixed(1)},${y1.toFixed(1)}M${hx1.toFixed(1)},${hy1.toFixed(1)}L${x1.toFixed(1)},${y1.toFixed(1)}L${hx2.toFixed(1)},${hy2.toFixed(1)}`
+    paths[b] += `M${x0.toFixed(1)},${y0.toFixed(1)}L${x1.toFixed(1)},${y1.toFixed(1)}${arrowPath(x1, y1, Math.atan2(dy, dx), Math.min(7, len * 0.4))}`
   }
   return paths.map((d, b) => ({ d, color: rampCss((b + 0.5) / BUCKETS) })).filter((p) => p.d)
 })
@@ -196,7 +193,7 @@ const lines = computed(() => {
       if (acc > 120) {
         acc = 0
         const ang = Math.atan2(by - ay, bx - ax)
-        heads.push(`M${(bx - 7 * Math.cos(ang - 0.5)).toFixed(1)},${(by - 7 * Math.sin(ang - 0.5)).toFixed(1)}L${bx.toFixed(1)},${by.toFixed(1)}L${(bx - 7 * Math.cos(ang + 0.5)).toFixed(1)},${(by - 7 * Math.sin(ang + 0.5)).toFixed(1)}`)
+        heads.push(arrowPath(bx, by, ang, 8))
       }
     }
     return { i, seed: s, d, heads: heads.join(''), color: plotColor(s.color ?? 'on-surface', i) }

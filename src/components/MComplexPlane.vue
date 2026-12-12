@@ -48,6 +48,7 @@ import { useLocale } from '../composables/useLocale'
 import type { PlotView } from '../composables/_plotSampling'
 import { usePlotView, plotColor } from '../composables/_usePlotView'
 import { fitCanvas } from '../composables/_canvasColors'
+import { arrowPath } from '../composables/flowPaths'
 import {
   cAdd, cSub, cMul, cDiv, cConj, cArg, compileComplex, domainColor, formatComplex, type Complex,
 } from '../composables/_complex'
@@ -159,8 +160,7 @@ function headD(from: Complex, to: Complex): string {
   const len = Math.hypot(x1 - x0, y1 - y0)
   if (len < 1) return ''
   const ang = Math.atan2(y1 - y0, x1 - x0)
-  const head = Math.min(10, len * 0.4)
-  return `M${x1.toFixed(1)},${y1.toFixed(1)}L${(x1 - head * Math.cos(ang - 0.42)).toFixed(1)},${(y1 - head * Math.sin(ang - 0.42)).toFixed(1)}L${(x1 - head * Math.cos(ang + 0.42)).toFixed(1)},${(y1 - head * Math.sin(ang + 0.42)).toFixed(1)}Z`
+  return arrowPath(x1, y1, ang, Math.min(10, len * 0.4), true)
 }
 const lineD = (a: Complex, b: Complex) => `M${m.value.sx(a[0]).toFixed(1)},${m.value.sy(a[1]).toFixed(1)}L${m.value.sx(b[0]).toFixed(1)},${m.value.sy(b[1]).toFixed(1)}`
 

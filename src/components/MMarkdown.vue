@@ -14,6 +14,11 @@ const props = withDefaults(
     breaks?: boolean
     /** Auto-detect bare URLs and turn them into links */
     linkify?: boolean
+    /**
+     * Give every fenced code block a copy button that stays visible (without it, only blocks whose info string has
+     * `copy` get one, shown on hover)
+     */
+    copyCode?: boolean
   }>(),
   { breaks: true, linkify: true },
 )
@@ -104,8 +109,8 @@ onMounted(async () => {
       }).join('')
     }
 
-    const copyBtn = copy
-      ? `<button class="m3-code-copy" type="button" title="${esc(locale.codeCopy)}"><span class="material-symbols-outlined" translate="no" aria-hidden="true" style="font-size:18px">content_copy</span></button>`
+    const copyBtn = copy || props.copyCode
+      ? `<button class="m3-code-copy${props.copyCode ? ' m3-code-copy--shown' : ''}" type="button" title="${esc(locale.codeCopy)}" aria-label="${esc(locale.codeCopy)}"><span class="material-symbols-outlined" translate="no" aria-hidden="true" style="font-size:18px">content_copy</span></button>`
       : ''
 
     return `<div class="m3-code-block">${copyBtn}<pre><code${lang ? ` class="language-${esc(lang)}"` : ''}>${highlighted}</code></pre></div>\n`
@@ -123,7 +128,10 @@ onMounted(async () => {
   md.value = instance
 })
 
-const rendered = computed(() => md.value ? md.value.render(props.source) : '')
+const rendered = computed(() => {
+  void props.copyCode // read by the fence rule: render again when it changes
+  return md.value ? md.value.render(props.source) : ''
+})
 
 function onContainerClick(e: MouseEvent) {
   const btn = (e.target as HTMLElement).closest('.m3-code-copy') as HTMLElement | null
@@ -267,7 +275,9 @@ const locale = useLocale()
   transition: opacity 0.15s;
   z-index: 1;
 }
-.m3-markdown :deep(.m3-code-block:hover .m3-code-copy) { opacity: 1; }
+.m3-markdown :deep(.m3-code-block:hover .m3-code-copy),
+.m3-markdown :deep(.m3-code-copy--shown),
+.m3-markdown :deep(.m3-code-copy:focus) { opacity: 1; }
 .m3-markdown :deep(.m3-code-copy:hover) { background: var(--color-surface-container-high); color: var(--color-on-surface); }
 
 /* Line highlighting */

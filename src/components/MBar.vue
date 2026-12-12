@@ -74,7 +74,10 @@ const showMaximize = computed(() => showControls.value && (props.maximizable ?? 
 const showClose = computed(() => showControls.value && (props.closable ?? true))
 const hasAnyControl = computed(() => showMinimize.value || showMaximize.value || showClose.value)
 
-function onDblclick() {
+// Only empty drag space maximizes: a double click on a control or on slot content (the no-drag areas) is
+// that element's own
+function onDblclick(e: MouseEvent) {
+  if ((e.target as Element | null)?.closest?.('[data-bar-no-drag]')) return
   if (props.doubleClickMaximize) emit('maximize')
 }
 
@@ -94,7 +97,7 @@ const locale = useLocale()
     <div
       v-if="icon || $slots.icon"
       class="flex h-full shrink-0 items-center ps-3"
-      style="-webkit-app-region: no-drag"
+      data-bar-no-drag style="-webkit-app-region: no-drag"
     >
       <slot name="icon">
         <img v-if="iconIsImage" :src="icon" alt="" class="h-4 w-4 object-contain" />
@@ -118,15 +121,15 @@ const locale = useLocale()
       <slot name="title">{{ title }}</slot>
     </div>
 
-    <div v-if="$slots.default" class="flex h-full items-center" style="-webkit-app-region: no-drag">
+    <div v-if="$slots.default" class="flex h-full items-center" data-bar-no-drag style="-webkit-app-region: no-drag">
       <slot />
     </div>
 
-    <div v-if="$slots.trailing" class="flex h-full shrink-0 items-center" style="-webkit-app-region: no-drag">
+    <div v-if="$slots.trailing" class="flex h-full shrink-0 items-center" data-bar-no-drag style="-webkit-app-region: no-drag">
       <slot name="trailing" />
     </div>
 
-    <div v-if="hasAnyControl" class="flex h-full shrink-0" style="-webkit-app-region: no-drag">
+    <div v-if="hasAnyControl" class="flex h-full shrink-0" data-bar-no-drag style="-webkit-app-region: no-drag">
       <button
         v-if="showMinimize"
         type="button"

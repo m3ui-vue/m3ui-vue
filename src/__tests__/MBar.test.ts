@@ -39,6 +39,14 @@ describe('MBar', () => {
     expect(off.emitted('maximize')).toBeUndefined()
   })
 
+  it('double-clicking a control or slot content does not maximize', async () => {
+    const w = mount(MBar, { slots: { trailing: () => h('button', { 'aria-label': 'Settings' }) } })
+    await w.find('[aria-label="Close"]').trigger('dblclick')
+    await w.find('[aria-label="Minimize"]').trigger('dblclick')
+    await w.find('[aria-label="Settings"]').trigger('dblclick')
+    expect(w.emitted('maximize')).toBeUndefined()
+  })
+
   it('hides single controls, or all of them', () => {
     expect(labels(mount(MBar, { props: { maximizable: false } }))).toEqual(['Minimize', 'Close'])
     expect(labels(mount(MBar, { props: { minimizable: false, closable: false } }))).toEqual(['Maximize'])

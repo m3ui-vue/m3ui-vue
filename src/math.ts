@@ -88,3 +88,5 @@ export type { NumberLinePoint, NumberLineInterval } from './components/MNumberLi
 export { default as MUnitCircle, exactTrig, piFraction } from './components/MUnitCircle.vue'
 export type { TrigProjection } from './components/MUnitCircle.vue'
 export { default as MFractionBar } from './components/MFractionBar.vue'
+export { default as MCalculator } from './components/MCalculator.vue'
+export type { CalculatorEntry } from './components/MCalculator.vue'

@@ -13,9 +13,9 @@ export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.ma
 
 /** The M3 color roles a figure's marks can take, as Tailwind classes */
 export type FigureColor = 'primary' | 'secondary' | 'tertiary' | 'error'
-export const FIGURE_COLORS: Record<FigureColor, { bg: string; text: string; border: string; stroke: string; fill: string }> = {
-  primary: { bg: 'bg-primary', text: 'text-primary', border: 'border-primary', stroke: 'stroke-primary', fill: 'fill-primary' },
-  secondary: { bg: 'bg-secondary', text: 'text-secondary', border: 'border-secondary', stroke: 'stroke-secondary', fill: 'fill-secondary' },
-  tertiary: { bg: 'bg-tertiary', text: 'text-tertiary', border: 'border-tertiary', stroke: 'stroke-tertiary', fill: 'fill-tertiary' },
-  error: { bg: 'bg-error', text: 'text-error', border: 'border-error', stroke: 'stroke-error', fill: 'fill-error' },
+export const FIGURE_COLORS: Record<FigureColor, { bg: string; text: string; on: string; onFill: string; border: string; stroke: string; fill: string }> = {
+  primary: { bg: 'bg-primary', text: 'text-primary', on: 'text-on-primary', onFill: 'fill-on-primary', border: 'border-primary', stroke: 'stroke-primary', fill: 'fill-primary' },
+  secondary: { bg: 'bg-secondary', text: 'text-secondary', on: 'text-on-secondary', onFill: 'fill-on-secondary', border: 'border-secondary', stroke: 'stroke-secondary', fill: 'fill-secondary' },
+  tertiary: { bg: 'bg-tertiary', text: 'text-tertiary', on: 'text-on-tertiary', onFill: 'fill-on-tertiary', border: 'border-tertiary', stroke: 'stroke-tertiary', fill: 'fill-tertiary' },
+  error: { bg: 'bg-error', text: 'text-error', on: 'text-on-error', onFill: 'fill-on-error', border: 'border-error', stroke: 'stroke-error', fill: 'fill-error' },
 }

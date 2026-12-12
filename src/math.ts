@@ -7,6 +7,29 @@ export { default as MStatsSummary } from './components/MStatsSummary.vue'
 export { default as MHistogram } from './components/MHistogram.vue'
 export { default as MBoxPlot } from './components/MBoxPlot.vue'
 export type { BoxPlotGroup } from './components/MBoxPlot.vue'
+export { default as MPlot3D } from './components/MPlot3D.vue'
+export type { Plot3DCamera, Plot3DSurface } from './components/MPlot3D.vue'
+export { default as MVectorField } from './components/MVectorField.vue'
+export type { VectorFieldSeed } from './components/MVectorField.vue'
+export { default as MComplexPlane } from './components/MComplexPlane.vue'
+export type { ComplexPoint, ComplexOperation } from './components/MComplexPlane.vue'
+export { default as MGeometryBoard } from './components/MGeometryBoard.vue'
+export type { GeoTool } from './components/MGeometryBoard.vue'
+export {
+  solveGeometry,
+  geoDependencies,
+  geoDependents,
+  intersectLines,
+  intersectLineCircle,
+  intersectCircles,
+  polygonArea,
+} from './composables/geometry'
+export type { GeoObject, GeoObjectType, GeoShape, GeoSolution } from './composables/geometry'
+export { default as MGraph } from './components/MGraph.vue'
+export { default as MProofSteps } from './components/MProofSteps.vue'
+export type { ProofStep } from './components/MProofSteps.vue'
+export { layoutForce as graphLayoutForce, layoutCircular as graphLayoutCircular, graphShortestPath, graphDegrees } from './composables/graph'
+export type { GraphNode, GraphEdge, GraphPositions, ForceOptions as GraphForceOptions } from './composables/graph'
 export { useMathExpr } from './composables/useMathExpr'
 export {
   parseMath,

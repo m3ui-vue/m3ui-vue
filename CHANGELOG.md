@@ -22,7 +22,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MBoxPlot (`/math`): box plots for one sample or several groups, vertical or horizontal, Tukey whiskers or `'minmax'`, outliers, a mean marker, hover and keyboard tooltips, `#tooltip`. Not an M3 component
 - A statistics engine in `/math`: `statsSummary`, `quantile`, `median`, `mode`, `standardDeviation`, `normalPdf`, `histogram`, `histogramEdges`, `binCount`, `boxPlotStats`
 
+- AI chat kit (built from M3 parts, not M3 spec components): MPromptInput (auto-growing composer, Enter / `submitOn="mod-enter"`, a stop button while `streaming`, attachments by picker, drop or paste with `accept` / `maxFiles` / `maxFileSize`, a model picker, `maxLength`, slash commands and mentions), MAiMessage (streaming cursor, `smooth`, code blocks with copy, copy / regenerate / thumbs actions, `error` with retry), MAiMarkdownMessage (`/markdown`), MThinking, MToolCallCard (status, duration, arguments and result as JSON trees), MSuggestionChips and MChatThread (follows new content until the user scrolls up, a "jump to latest" FAB, `scrollToBottom()`)
+- MMarkdown `copyCode`: a copy button on every code block
+- MSlotPicker: an appointment picker in the manner of Calendly: a month or a strip of days, then the day's free times; `availability` by date or a function (may return a promise), slot `duration` / `interval`, time zone line, booked slots struck through, today's past times hidden, stacking in narrow containers, arrow keys, v-model `{ date, time }`
+- MTransactionList: bank movements grouped by day under sticky headers ("Today", "Yesterday", the date) with daily totals, signed Intl currency, category icons, income in the success color, pending rows, optional swipe actions, clickable rows and a `virtual` mode
+- MBudgetBar: spending against a budget, optionally split by category, the warning color past `warnAt`; over budget the overspend is hatched past a tick at the budget
+- MCardWallet: payment cards in a stack or a carousel, swiped on a spring; network, last four digits, holder and expiry on a tonal color with an expressive shape; tap the front card to turn it over (`v-model:flipped`), dots and arrow keys
+- MThermostatDial: drag the ring, scroll or use the arrow keys to set the target; heat / cool / auto / off with color roles, an MShape that morphs with the mode, wavy or flat track, °C / °F with Intl, `change` when a drag ends
+- MDeviceTile: a smart-home device tile (light, plug, lock, thermostat, camera, fan, speaker, tv, blinds) whose whole surface is the switch; small and large sizes, `v-model:level` slider, corners and icon shape morphing on the Expressive springs
+- MWeatherStrip: an hourly strip (time, icon, temperature, precipitation; selectable as a listbox) and a daily list whose low–high bars share one scale, Intl times and weekdays, °C / °F
+- MMascot: an animated character made of MShape: the body morphs with the mood (idle, happy, thinking, sleeping, surprised), the eyes follow the pointer and blink, a `#bubble` slot
 ### Changed
+- MCreditCardInput's preview card, MMeterGroup's segment colors and MSparkline's sizing come from shared internals (no visible change)
 - **MNavigationRail items show the press ripple, inside the indicator pill as in Compose**
 - **MNavigationDrawer items show the press ripple: across the rounded item, or inside the pill in the rail look (`collapsedLabels`)**
 

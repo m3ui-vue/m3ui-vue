@@ -32,6 +32,17 @@ describe('MSparkline', () => {
     expect(wrapper.find('svg').attributes('aria-hidden')).toBe('true')
   })
 
+  it('takes any M3 role as its color (on-*-container, info, warning) or a CSS color', () => {
+    wrapper = mount(MSparkline, { props: { data: [1, 2], color: 'on-primary-container' } })
+    expect(wrapper.find('path').attributes('stroke')).toBe('var(--color-on-primary-container)')
+    wrapper.unmount()
+    wrapper = mount(MSparkline, { props: { data: [1, 2], color: 'warning' } })
+    expect(wrapper.find('path').attributes('stroke')).toBe('var(--color-warning)')
+    wrapper.unmount()
+    wrapper = mount(MSparkline, { props: { data: [1, 2], color: '#f00' } })
+    expect(wrapper.find('path').attributes('stroke')).toBe('#f00')
+  })
+
   it('takes a label instead of the summary', () => {
     wrapper = mount(MSparkline, { props: { data: [1, 2], label: 'Visits this week' } })
     expect(wrapper.attributes('aria-label')).toBe('Visits this week')

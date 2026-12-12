@@ -1197,6 +1197,31 @@ export interface M3Locale {
   matrixRemoveColumn: string
   /** MMatrix: a cell's accessible name ({row}, {col} from 1) */
   matrixCell: string
+  /** MStatsSummary / MHistogram / MBoxPlot: statistic names, tooltips and accessible names ({n}, {from}, {to}, {count}) */
+  statsCount: string
+  statsSum: string
+  statsMean: string
+  statsMedian: string
+  statsMode: string
+  statsVariance: string
+  statsSd: string
+  statsMin: string
+  statsMax: string
+  statsRange: string
+  statsQ1: string
+  statsQ3: string
+  statsIqr: string
+  statsNoMode: string
+  statsNoData: string
+  statsPercent: string
+  statsDensity: string
+  statsNormalCurve: string
+  statsOutlier: string
+  histogramLabel: string
+  histogramBin: string
+  boxPlotLabel: string
+  boxPlotLowerWhisker: string
+  boxPlotUpperWhisker: string
   /** MResizable: the name of a handle on a side edge (a separator whose value is the width) */
   resizeWidth: string
   /** MResizable: the name of a handle on the top or bottom edge (a separator whose value is the height) */
@@ -2236,6 +2261,30 @@ export const defaultLocale: M3Locale = {
   matrixAddColumn: 'Add column',
   matrixRemoveColumn: 'Remove column',
   matrixCell: 'Row {row}, column {col}',
+  statsCount: 'Count',
+  statsSum: 'Sum',
+  statsMean: 'Mean',
+  statsMedian: 'Median',
+  statsMode: 'Mode',
+  statsVariance: 'Variance',
+  statsSd: 'Std. deviation',
+  statsMin: 'Minimum',
+  statsMax: 'Maximum',
+  statsRange: 'Range',
+  statsQ1: 'Q1',
+  statsQ3: 'Q3',
+  statsIqr: 'IQR',
+  statsNoMode: 'None',
+  statsNoData: 'No data',
+  statsPercent: 'Percent',
+  statsDensity: 'Density',
+  statsNormalCurve: 'Normal curve',
+  statsOutlier: 'Outlier',
+  histogramLabel: 'Histogram of {n} values',
+  histogramBin: '{from} to {to}: {count}',
+  boxPlotLabel: 'Box plot',
+  boxPlotLowerWhisker: 'Lower whisker',
+  boxPlotUpperWhisker: 'Upper whisker',
   resizeWidth: 'Resize width',
   resizeHeight: 'Resize height',
   resizeCorner: 'Resize',

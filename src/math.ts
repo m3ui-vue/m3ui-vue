@@ -56,3 +56,18 @@ export {
   boxPlotStats,
 } from './composables/stats'
 export type { StatsSummary, StatKey, HistogramBinning, HistogramOptions, HistogramBin, BoxPlotStats } from './composables/stats'
+export { useUnits } from './composables/useUnits'
+export type { UseUnitsOptions } from './composables/useUnits'
+export {
+  units,
+  unitCategories,
+  unitsOf,
+  findUnit,
+  convertUnit,
+  convertAll,
+  bestUnit,
+  formatUnit,
+  formatNumber,
+  parseQuantity,
+} from './composables/units'
+export type { UnitCategory, UnitDef, UnitFormatOptions } from './composables/units'

@@ -343,6 +343,7 @@ export { RARITY_COLORS as INVENTORY_RARITY_COLORS } from './composables/_invento
 export { default as MBetChip } from './components/MBetChip.vue'
 export { default as MHealthBar } from './components/MHealthBar.vue'
 export type { HealthBarState } from './components/MHealthBar.vue'
+export { default as MHeroStat } from './components/MHeroStat.vue'
 export { default as MExperienceBar } from './components/MExperienceBar.vue'
 export { default as MCertificate } from './components/MCertificate.vue'
 export type { CertificateSignature } from './components/MCertificate.vue'

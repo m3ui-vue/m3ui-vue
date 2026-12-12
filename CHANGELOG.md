@@ -16,6 +16,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MList `containerColor`: the items' background (an M3 role or any CSS color), e.g. a segmented list inside a surface-container card
 - MCard `shape` (the M3 shape scale, Expressive's increased steps included, or any CSS radius) and `containerColor` / `contentColor` (Compose's `CardColors`); `CardShape` type exported
 - `v-ripple`'s `layer` option receives the host element
+- MHeroStat: the headline number of a screen, big: an amount that rolls in (MAnimatedNumber with `format` / `locale`), a trend chip (`invertTrend` for costs), a sparkline, M3 Expressive shapes in the background on a tonal (or `filled`) container, `size`, `#actions`. Same props as MStatCard. Not an M3 spec component
+- MStatsSummary (`/math`): a sample's summary statistics (count, mean, median, mode, standard deviation, quartiles, min, max, sum, variance, range, IQR) formatted with Intl, as tiles or rows, `labels`, `#stat`. Not an M3 component
+- MHistogram (`/math`): bins by rule (`auto`, `sturges`, `scott`, `fd`), count or explicit edges, counts / percents / density, `normalCurve`, `showMean` / `showMedian`, hover and keyboard tooltips, `hover` / `select`, `#tooltip`; bars spring to new data. Not an M3 component
+- MBoxPlot (`/math`): box plots for one sample or several groups, vertical or horizontal, Tukey whiskers or `'minmax'`, outliers, a mean marker, hover and keyboard tooltips, `#tooltip`. Not an M3 component
+- A statistics engine in `/math`: `statsSummary`, `quantile`, `median`, `mode`, `standardDeviation`, `normalPdf`, `histogram`, `histogramEdges`, `binCount`, `boxPlotStats`
 
 ### Changed
 - **MNavigationRail items show the press ripple, inside the indicator pill as in Compose**
@@ -23,6 +28,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 - `describeCron` / MCronField say one o'clock in the singular ("A la 1:00" in Spanish, "À 1:00" in Portuguese and French), new locale key `cronAtOne`
+- MSparkline's `color` takes every M3 role (`info`, `warning`, `on-*-container`… were passed through as invalid CSS)
+- MStack with `divider` puts exactly one divider between the children it renders: a child hidden with `v-if` no longer gets two, and the items of a `v-for` are separated
+- MSection shows its header when only the `#subtitle` slot is given
+- MTreeTable indents nested rows on the inline-start side and turns its chevron the right way right to left
+- MSimpleCarousel passes a consumer's `class` and attributes to the carousel (they were dropped)
+- Double-clicking MBar's window buttons or its slot content no longer emits `maximize`; only empty drag space does
+- MEmojiButton shows a changed `emoji` prop
+- MCheckbox sets the native indeterminate state (a partly checked MTree branch is announced as mixed), MBreadcrumbs marks the last item `aria-current="page"`, MJsonViewer's toggles expose `aria-expanded`, MJsonEditor's parse error is announced
+- MContainer `maxWidth="xs"` had no limit (Tailwind v4 has no xs breakpoint): 480px
 
 ---
 

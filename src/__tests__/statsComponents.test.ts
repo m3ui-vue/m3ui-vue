@@ -174,3 +174,14 @@ describe('MBoxPlot', () => {
     expect(wrapper.findAll('li')[0]!.text()).toContain('Upper whisker 30')
   })
 })
+
+describe('MHistogram markers', () => {
+  it('leans close mean and median labels apart instead of printing them over each other', async () => {
+    const { mount } = await import('@vue/test-utils')
+    const { default: MHistogram } = await import('../components/MHistogram.vue')
+    const data = [1, 2, 2, 3, 3, 3, 4, 4, 5]
+    const w = mount(MHistogram, { props: { data, showMean: true, showMedian: true } })
+    const anchors = w.findAll('[data-histogram-marker] text').map((t) => t.attributes('text-anchor')).sort()
+    expect(anchors).toEqual(['end', 'start'])
+  })
+})

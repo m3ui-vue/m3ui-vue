@@ -187,10 +187,16 @@ const curvePath = computed(() => {
 })
 
 const markers = computed(() => {
-  const out: { key: string; x: number; text: string }[] = []
+  const out: { key: string; x: number; text: string; anchor: 'start' | 'middle' | 'end'; dx: number }[] = []
   const inside = (v: number) => Number.isFinite(v) && v >= xLo.value && v <= xHi.value
-  if (props.showMean && inside(summary.value.mean)) out.push({ key: 'mean', x: sx(summary.value.mean), text: t.statsMean })
-  if (props.showMedian && inside(summary.value.median)) out.push({ key: 'median', x: sx(summary.value.median), text: t.statsMedian })
+  if (props.showMean && inside(summary.value.mean)) out.push({ key: 'mean', x: sx(summary.value.mean), text: t.statsMean, anchor: 'middle', dx: 0 })
+  if (props.showMedian && inside(summary.value.median)) out.push({ key: 'median', x: sx(summary.value.median), text: t.statsMedian, anchor: 'middle', dx: 0 })
+  // Mean and median close together: their centered labels would print over each other, so each one leans away
+  if (out.length === 2 && Math.abs(out[0].x - out[1].x) < 64) {
+    const [a, b] = out[0].x <= out[1].x ? [out[0], out[1]] : [out[1], out[0]]
+    Object.assign(a, { anchor: 'end', dx: -4 })
+    Object.assign(b, { anchor: 'start', dx: 4 })
+  }
   return out
 })
 
@@ -303,7 +309,7 @@ const ariaLabel = computed(() => props.label ?? t.histogramLabel.replace('{n}', 
         <path v-if="curvePath" :d="curvePath" fill="none" :stroke="curveStroke" stroke-width="2" stroke-linejoin="round" data-histogram-curve />
         <g v-for="m in markers" :key="m.key" :data-histogram-marker="m.key">
           <line :x1="m.x" :x2="m.x" :y1="top" :y2="baseY" stroke="var(--color-on-surface)" stroke-width="1.5" stroke-dasharray="4 3" />
-          <text :x="m.x" :y="top - 6" text-anchor="middle" class="fill-on-surface text-label-small">{{ m.text }}</text>
+          <text :x="m.x + m.dx" :y="top - 6" :text-anchor="m.anchor" class="fill-on-surface text-label-small">{{ m.text }}</text>
         </g>
       </template>
       <text v-else :x="W / 2" :y="H / 2" text-anchor="middle" dominant-baseline="middle" class="fill-on-surface-variant text-body-medium">

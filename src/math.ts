@@ -7,6 +7,8 @@ export { default as MPlot3D } from './components/MPlot3D.vue'
 export type { Plot3DCamera, Plot3DSurface } from './components/MPlot3D.vue'
 export { default as MVectorField } from './components/MVectorField.vue'
 export type { VectorFieldSeed } from './components/MVectorField.vue'
+export { default as MComplexPlane } from './components/MComplexPlane.vue'
+export type { ComplexPoint, ComplexOperation } from './components/MComplexPlane.vue'
 export { useMathExpr } from './composables/useMathExpr'
 export {
   parseMath,

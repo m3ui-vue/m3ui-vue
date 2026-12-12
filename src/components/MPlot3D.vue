@@ -455,7 +455,7 @@ defineExpose({
     :class="[interactive ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : '']"
     :style="{ touchAction: interactive ? 'none' : 'pan-x pan-y' }"
     :tabindex="interactive ? 0 : undefined"
-    role="img"
+    role="group"
     :aria-label="describe"
     :aria-roledescription="locale.plot3dLabel"
     @keydown="onKey"

@@ -68,7 +68,10 @@ describe('inset focus ring (Compose InsetFocusRingThemeConfiguration)', () => {
   it('every focus ring a component draws in its own <style> follows the mode', () => {
     const dir = resolve(__dirname, '../components')
     // SVG shapes (no outline/box-shadow on them: they restroke) and a signature field's border tint
-    const exempt = ['.m3-body-map__region:focus-visible', '.m3-odontogram__tooth:focus-visible .m3-odontogram__number-bg', '.m3-pdf-sign-filled:focus-visible']
+    const exempt = [
+      '.m3-body-map__region:focus-visible', '.m3-odontogram__tooth:focus-visible .m3-odontogram__number-bg', '.m3-pdf-sign-filled:focus-visible',
+      '.m3-complex-hit:focus-visible', '.m3-geo-hit:focus-visible', '.m3-graph-node:focus-visible .m3-graph-disc',
+    ]
     const missing: string[] = []
     for (const f of readdirSync(dir).filter((n) => n.endsWith('.vue'))) {
       const style = readFileSync(resolve(dir, f), 'utf8').split(/<style[^>]*>/)[1] ?? ''

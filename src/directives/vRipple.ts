@@ -6,8 +6,11 @@ export interface RippleOptions {
   disabled?: boolean
   /** Any CSS color for the ripple; defaults to the element's text color (`currentColor`). */
   color?: string
-  /** Draw it in this element instead (e.g. the round state layer of a checkbox), clipped to its shape */
-  layer?: () => HTMLElement | null | undefined
+  /**
+   * Draw it in this element instead (e.g. the round state layer of a checkbox), clipped to its shape. Receives the
+   * host, so a list of items can point at a part of each one (`(el) => el.querySelector('[data-pill]')`)
+   */
+  layer?: (host: HTMLElement) => HTMLElement | null | undefined
   /** Grow from the center instead of from the pointer (with `layer`, a selection control's unbounded ripple) */
   centered?: boolean
 }
@@ -64,7 +67,7 @@ export const vRipple: Directive<HTMLElement, RippleValue> = {
         // A control inside it (a button in a card, a list row's trailing switch) gets its own press, not this one
         const control = (e.target as Element | null)?.closest?.(NESTED_CONTROLS)
         if (control && control !== el && el.contains(control)) return
-        const host = state.options.layer?.() ?? el
+        const host = state.options.layer?.(el) ?? el
         // Checked on press, not on mount: the element may not be in the document yet when mounted.
         const { position } = getComputedStyle(host)
         if (!position || position === 'static') host.style.position = 'relative'

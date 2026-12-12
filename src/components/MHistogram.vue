@@ -192,10 +192,13 @@ const markers = computed(() => {
   if (props.showMean && inside(summary.value.mean)) out.push({ key: 'mean', x: sx(summary.value.mean), text: t.statsMean, anchor: 'middle', dx: 0 })
   if (props.showMedian && inside(summary.value.median)) out.push({ key: 'median', x: sx(summary.value.median), text: t.statsMedian, anchor: 'middle', dx: 0 })
   // Mean and median close together: their centered labels would print over each other, so each one leans away
-  if (out.length === 2 && Math.abs(out[0].x - out[1].x) < 64) {
-    const [a, b] = out[0].x <= out[1].x ? [out[0], out[1]] : [out[1], out[0]]
-    Object.assign(a, { anchor: 'end', dx: -4 })
-    Object.assign(b, { anchor: 'start', dx: 4 })
+  const [m0, m1] = out
+  if (m0 && m1 && Math.abs(m0.x - m1.x) < 64) {
+    const [a, b] = m0.x <= m1.x ? [m0, m1] : [m1, m0]
+    a.anchor = 'end'
+    a.dx = -4
+    b.anchor = 'start'
+    b.dx = 4
   }
   return out
 })

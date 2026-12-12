@@ -22,6 +22,8 @@ export {
 } from './composables/geometry'
 export type { GeoObject, GeoObjectType, GeoShape, GeoSolution } from './composables/geometry'
 export { default as MGraph } from './components/MGraph.vue'
+export { default as MProofSteps } from './components/MProofSteps.vue'
+export type { ProofStep } from './components/MProofSteps.vue'
 export { layoutForce as graphLayoutForce, layoutCircular as graphLayoutCircular, graphShortestPath, graphDegrees } from './composables/graph'
 export type { GraphNode, GraphEdge, GraphPositions, ForceOptions as GraphForceOptions } from './composables/graph'
 export { useMathExpr } from './composables/useMathExpr'

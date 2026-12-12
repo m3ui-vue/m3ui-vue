@@ -281,6 +281,47 @@ export function fieldLabelClasses(o: FieldLabelOptions): string {
   return [...base, o.floated ? floated : rest, o.floated ? '' : restAlign, o.color].filter(Boolean).join(' ')
 }
 
+/** The props a field passes on to _MFieldShell unchanged */
+export interface FieldShellCommonProps extends FieldLabelAlignProps {
+  variant?: FieldVariant
+  tonal?: boolean
+  labelPosition?: FieldLabelPosition
+  labelAlwaysMinimized?: boolean
+  label?: string
+  required?: boolean
+  leadingIcon?: string
+  leadingIconFilled?: boolean
+  fieldBg?: string
+}
+
+/**
+ * What every field built on _MFieldShell binds the same way (`v-bind`): its label, box and icon props as given, plus
+ * its resolved disabled/error states, end inset and whether a message shows below it. Each field adds its own ids,
+ * floated/active states, affixes and padding
+ */
+export function fieldShellProps(
+  p: FieldShellCommonProps,
+  s: { disabled: boolean; error: boolean; rightInset: FieldEndInset; hasMessage: boolean },
+) {
+  return {
+    variant: p.variant,
+    tonal: p.tonal,
+    labelPosition: p.labelPosition,
+    labelAlwaysMinimized: p.labelAlwaysMinimized,
+    labelAlignment: p.labelAlignment,
+    labelExpandedAlignment: p.labelExpandedAlignment,
+    label: p.label,
+    required: p.required,
+    leadingIcon: p.leadingIcon,
+    leadingIconFilled: p.leadingIconFilled,
+    disabled: s.disabled,
+    error: s.error,
+    rightInset: s.rightInset,
+    fieldBg: p.fieldBg,
+    hasMessage: s.hasMessage,
+  }
+}
+
 /**
  * The `<input>`'s own look in a text-like field (MTextField, MMaskField, MNumberField); the box (padding, border,
  * shape), the label and the affixes come from _MFieldShell. `height` is the box's (h-14, a density's, or a

@@ -8,7 +8,7 @@ import { useDropdownPopup } from './_useDropdownPopup'
 import { useScrollLock } from './_useScrollLock'
 import { useEscapeStack } from './_useEscapeStack'
 import { useModalLayer } from './_useModalLayer'
-import { chipFieldPadding, type FieldEndInset, type FieldLabelAlignProps } from './_fieldLayout'
+import { chipFieldPadding, fieldShellProps, type FieldLabelAlignProps } from './_fieldLayout'
 
 /*
  * Internal (not exported from index.ts): what the select family (MSelect, MMultiSelect, MAutocomplete,
@@ -203,22 +203,11 @@ export function useSelectField(
    * What every member binds on its _MFieldShell the same way (`v-bind`); each adds its own label/input id, floated
    * and active states and padding
    */
-  const shellProps = computed(() => ({
-    variant: props.variant,
-    tonal: props.tonal,
-    labelPosition: props.labelPosition,
-    labelAlwaysMinimized: props.labelAlwaysMinimized,
-    labelAlignment: props.labelAlignment,
-    labelExpandedAlignment: props.labelExpandedAlignment,
-    label: props.label,
-    required: props.required,
-    leadingIcon: props.leadingIcon,
-    leadingIconFilled: props.leadingIconFilled,
+  const shellProps = computed(() => fieldShellProps(props, {
     disabled: validation.disabled.value,
     error: validation.hasError.value,
     // Room at the end for the arrow, and the clear button
-    rightInset: (props.clearable ? 'end-25' : 'end-13') as FieldEndInset,
-    fieldBg: props.fieldBg,
+    rightInset: props.clearable ? 'end-25' : 'end-13',
     hasMessage: !!(validation.message.value || props.hint),
   }))
 

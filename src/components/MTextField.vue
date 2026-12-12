@@ -29,7 +29,7 @@ import { useLocale } from '../composables/useLocale'
 import { useFieldValidation } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import { useSplitAttrs } from '../composables/_splitAttrs'
-import { FIELD_ICON_BOX, FIELD_SLOT_BOX, FIELD_TRAILING, fieldInputClasses, vOverflowTitle, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
+import { FIELD_ICON_BOX, FIELD_SLOT_BOX, FIELD_TRAILING, fieldInputClasses, vOverflowTitle, fieldShellProps, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
 import { REVEAL_DURATION, applyShownEdit, isSingleGlyph, maskText } from '../composables/_secureText'
 
 defineOptions({ inheritAttrs: false })
@@ -255,6 +255,9 @@ const showClear = computed(() => props.clearable && !showReveal.value && String(
 
 // The label and the text both stop before a trailing button (the #trailing slot, the clear button or the reveal toggle)
 const rightInset = computed<FieldEndInset>(() => (slots.trailing || props.clearable || showReveal.value ? "end-13" : "end-4"));
+const shellProps = computed(() => fieldShellProps(props, {
+  disabled: isDisabled.value, error: hasError.value, rightInset: rightInset.value, hasMessage: hasMessage.value,
+}));
 
 const inputClasses = computed(() => fieldInputClasses(
   hasError.value,
@@ -298,28 +301,13 @@ defineExpose({
 
 <template>
   <MFieldShell
-    v-bind="rootAttrs()"
-    :variant="variant"
-    :tonal="tonal"
-    :label-position="labelPosition"
-    :label-always-minimized="labelAlwaysMinimized"
-    :label-alignment="labelAlignment"
-    :label-expanded-alignment="labelExpandedAlignment"
-    :label="label"
-    :required="required"
+    v-bind="{ ...rootAttrs(), ...shellProps }"
     :input-id="id"
-    :leading-icon="leadingIcon"
-    :leading-icon-filled="leadingIconFilled"
-    :disabled="isDisabled"
-    :error="hasError"
     :density="density"
     :multiline="multiline"
-    :right-inset="rightInset"
-    :field-bg="fieldBg"
     :prefix="prefix"
     :suffix="suffix"
     :placeholder="!!placeholder"
-    :has-message="hasMessage"
     :padding="shellPadding"
   >
     <template #default="{ boxClass, boxStyle, placeholderClass }">

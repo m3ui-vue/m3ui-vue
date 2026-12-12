@@ -18,7 +18,7 @@ import MIcon from './MIcon.vue'
 import { useSplitAttrs } from '../composables/_splitAttrs'
 import { useDebounce } from '../composables/useDebounce'
 import { useLocale } from '../composables/useLocale'
-import { FIELD_ICON_BOX, FIELD_TRAILING, fieldInputClasses, vOverflowTitle, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
+import { FIELD_ICON_BOX, FIELD_TRAILING, fieldInputClasses, vOverflowTitle, fieldShellProps, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
 import MFieldMessage from './_MFieldMessage.vue'
 
@@ -197,6 +197,9 @@ const hasTrailing = computed(() => props.clearable)
 
 // The label and the text both stop before the trailing controls
 const rightInset = computed<FieldEndInset>(() => (hasTrailing.value ? 'end-13' : 'end-4'))
+const shellProps = computed(() => fieldShellProps(props, {
+  disabled: isDisabled.value, error: hasError.value, rightInset: rightInset.value, hasMessage: hasMessage.value,
+}))
 
 const inputClasses = computed(() => fieldInputClasses(hasError.value))
 const hasMessage = computed(() => !!(errorMessage.value || props.hint))
@@ -222,25 +225,10 @@ defineExpose({
 <template>
   <MFieldShell
     ref="shell"
-    v-bind="rootAttrs()"
-    :variant="variant"
-    :tonal="tonal"
-    :label-position="labelPosition"
-    :label-always-minimized="labelAlwaysMinimized"
-    :label-alignment="labelAlignment"
-    :label-expanded-alignment="labelExpandedAlignment"
-    :label="label"
-    :required="required"
+    v-bind="{ ...rootAttrs(), ...shellProps }"
     :input-id="id"
-    :leading-icon="leadingIcon"
-    :leading-icon-filled="leadingIconFilled"
-    :disabled="isDisabled"
-    :error="hasError"
-    :right-inset="rightInset"
-    :field-bg="fieldBg"
     :prefix="prefix"
     :suffix="suffix"
-    :has-message="hasMessage"
     @focusout="onFocusOut"
   >
     <template #default="{ boxClass, boxStyle, placeholderClass }">

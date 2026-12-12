@@ -20,7 +20,7 @@ import { useSplitAttrs } from '../composables/_splitAttrs'
 import { useLocale } from '../composables/useLocale'
 import MIconButton from './MIconButton.vue'
 import { useDebounce } from '../composables/useDebounce'
-import { FIELD_TRAILING, fieldInputClasses, vOverflowTitle, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
+import { FIELD_TRAILING, fieldInputClasses, vOverflowTitle, fieldShellProps, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
 import MFieldMessage from './_MFieldMessage.vue'
 
@@ -179,6 +179,9 @@ function onKeydown(e: KeyboardEvent) {
 
 // The label and the text both stop before the trailing controls
 const rightInset = computed<FieldEndInset>(() => (props.stepper ? 'end-25' : 'end-4'))
+const shellProps = computed(() => fieldShellProps(props, {
+  disabled: isDisabled.value, error: hasError.value, rightInset: rightInset.value, hasMessage: hasMessage.value,
+}))
 
 const inputClasses = computed(() => fieldInputClasses(hasError.value))
 const hasMessage = computed(() => !!(errorMessage.value || props.hint))
@@ -202,25 +205,10 @@ defineExpose({
 <template>
   <MFieldShell
     ref="shell"
-    v-bind="rootAttrs()"
-    :variant="variant"
-    :tonal="tonal"
-    :label-position="labelPosition"
-    :label-always-minimized="labelAlwaysMinimized"
-    :label-alignment="labelAlignment"
-    :label-expanded-alignment="labelExpandedAlignment"
-    :label="label"
-    :required="required"
+    v-bind="{ ...rootAttrs(), ...shellProps }"
     :input-id="id"
-    :leading-icon="leadingIcon"
-    :leading-icon-filled="leadingIconFilled"
-    :disabled="isDisabled"
-    :error="hasError"
-    :right-inset="rightInset"
-    :field-bg="fieldBg"
     :prefix="prefix"
     :suffix="suffix"
-    :has-message="hasMessage"
     @focusout="onFocusOut"
   >
     <template #default="{ boxClass, boxStyle, placeholderClass }">

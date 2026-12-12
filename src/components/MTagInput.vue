@@ -18,7 +18,7 @@ import MIcon from './MIcon.vue'
 import { useSplitAttrs } from '../composables/_splitAttrs'
 import { useDebounce } from '../composables/useDebounce'
 import { useLocale } from '../composables/useLocale'
-import { FIELD_ICON_BOX, FIELD_TRAILING_TOP, vOverflowTitle, chipFieldPadding, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
+import { FIELD_ICON_BOX, FIELD_TRAILING_TOP, vOverflowTitle, chipFieldPadding, fieldShellProps, type FieldEndInset, type FieldLabelAlignProps } from '../composables/_fieldLayout'
 import MFieldShell from './_MFieldShell.vue'
 import MFieldMessage from './_MFieldMessage.vue'
 
@@ -205,6 +205,9 @@ function focusInput() {
 
 // Chips wrap before the clear button's 48px box (4px before it, as Compose's text); the label stops there too
 const rightInset = computed<FieldEndInset>(() => (props.clearable ? 'end-13' : 'end-4'))
+const shellProps = computed(() => fieldShellProps(props, {
+  disabled: isDisabled.value, error: hasError.value, rightInset: rightInset.value, hasMessage: !!(errorMessage.value || props.hint),
+}))
 
 const triggerClasses = computed(() => [
   'flex min-h-[56px] w-full min-w-0 items-center gap-1.5 flex-wrap',
@@ -243,26 +246,11 @@ watchEffect(() => {
 <template>
   <MFieldShell
     ref="shellRef"
-    v-bind="rootAttrs()"
-    :variant="variant"
-    :tonal="tonal"
-    :label-position="labelPosition"
-    :label-always-minimized="labelAlwaysMinimized"
-    :label-alignment="labelAlignment"
-    :label-expanded-alignment="labelExpandedAlignment"
-    :label="label"
-    :required="required"
+    v-bind="{ ...rootAttrs(), ...shellProps }"
     :input-id="id"
-    :leading-icon="leadingIcon"
-    :leading-icon-filled="leadingIconFilled"
-    :disabled="isDisabled"
-    :error="hasError"
-    :right-inset="rightInset"
-    :field-bg="fieldBg"
     :floated="focused || hasValue"
     :label-active="focused"
     :box-active="focused"
-    :has-message="!!(errorMessage || hint)"
     :placeholder="!!placeholder"
     :padding="shellPadding"
     @focusout="onFocusOut"

@@ -235,6 +235,29 @@ export interface M3Locale {
   // Chat bubble
   chatTyping: string
   chatRecordingAudio: string
+  aiPromptPlaceholder: string
+  aiSend: string
+  aiStop: string
+  aiAttach: string
+  aiRemoveAttachment: string
+  aiDropFiles: string
+  aiModel: string
+  aiCharCount: string
+  aiCommands: string
+  aiAssistant: string
+  aiYou: string
+  aiRegenerate: string
+  aiGoodResponse: string
+  aiBadResponse: string
+  aiThinking: string
+  aiThoughtFor: string
+  aiToolRunning: string
+  aiToolDone: string
+  aiToolError: string
+  aiArguments: string
+  aiResult: string
+  aiJumpToLatest: string
+  aiSuggestions: string
 
   // Drag & drop list ({pos}/{total} are replaced at runtime)
   reorderHandle: string
@@ -1442,6 +1465,29 @@ export const defaultLocale: M3Locale = {
   // Chat bubble
   chatTyping: 'Typing…',
   chatRecordingAudio: 'Recording audio…',
+  aiPromptPlaceholder: 'Ask anything',
+  aiSend: 'Send',
+  aiStop: 'Stop generating',
+  aiAttach: 'Attach files',
+  aiRemoveAttachment: 'Remove {name}',
+  aiDropFiles: 'Drop files to attach',
+  aiModel: 'Model',
+  aiCharCount: '{count} of {max} characters',
+  aiCommands: 'Commands',
+  aiAssistant: 'Assistant',
+  aiYou: 'You',
+  aiRegenerate: 'Regenerate',
+  aiGoodResponse: 'Good response',
+  aiBadResponse: 'Bad response',
+  aiThinking: 'Thinking…',
+  aiThoughtFor: 'Thought for {duration}',
+  aiToolRunning: 'Running {name}',
+  aiToolDone: 'Ran {name}',
+  aiToolError: '{name} failed',
+  aiArguments: 'Arguments',
+  aiResult: 'Result',
+  aiJumpToLatest: 'Jump to latest',
+  aiSuggestions: 'Suggestions',
 
   // Drag & drop list ({pos}/{total} are replaced at runtime)
   reorderHandle: 'Reorder',

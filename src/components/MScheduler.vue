@@ -5,7 +5,9 @@
  * Dates and times follow the app's locale.
  *
  * @slot event Content of each event block; allDay is true in the all-day row
+ * @slot group Content of a group block (more overlapping events than `maxColumns`): `{ events, date, start }`
  * @event eventClick An event (in the grid or the all-day row) was clicked
+ * @event groupClick A group block was clicked: `{ date, events }`
  * @event slotClick An empty spot in the grid was clicked
  * @event update:date Navigation changed the date shown (YYYY-MM-DD)
  * @event update:view The Day/Week toggle (or a day header) changed the view
@@ -28,7 +30,7 @@ export interface SchedulerEvent {
   end: string
   /** Shown in the all-day row instead of the time grid. Events that span days go there too. */
   allDay?: boolean
-  color?: 'primary' | 'secondary' | 'tertiary' | 'error' | 'success'
+  color?: 'primary' | 'secondary' | 'tertiary' | 'error' | 'success' | 'warning' | 'info' | 'neutral'
 }
 
 const props = withDefaults(
@@ -63,6 +65,18 @@ const props = withDefaults(
     weekViewLabel?: string
     /** Label of the all-day row (defaults to the locale string) */
     allDayLabel?: string
+    /**
+     * The header (navigation, title, Day/Week toggle) and the outer frame; false when a parent draws its own
+     * (MCalendar does)
+     */
+    toolbar?: boolean
+    /**
+     * Most overlapping events shown side by side: a busier cluster becomes one block ("6 events · 21:00") that
+     * emits `groupClick` with its events. Unlimited by default
+     */
+    maxColumns?: number
+    /** `expressive`: rounded tonal blocks without the edge stripe, today's date in a filled shape */
+    variant?: 'standard' | 'expressive'
   }>(),
   {
     events: () => [],
@@ -72,6 +86,8 @@ const props = withDefaults(
     weekStartsOn: 1,
     hourHeight: 56,
     nowIndicator: true,
+    toolbar: true,
+    variant: 'standard',
   },
 )
 
@@ -81,6 +97,7 @@ const resolvedLocale = computed(() => props.locale ?? locale.lang)
 
 const emit = defineEmits<{
   eventClick: [SchedulerEvent]
+  groupClick: [{ date: string; events: SchedulerEvent[] }]
   slotClick: [{ date: string; hour: number }]
   'update:date': [string]
   'update:view': ['week' | 'day']
@@ -89,6 +106,8 @@ const emit = defineEmits<{
 defineSlots<{
   /** Content of an event block. */
   event?: (scope: { event: SchedulerEvent; allDay: boolean }) => unknown
+  /** Content of a group block */
+  group?: (scope: { events: SchedulerEvent[]; date: string; start: string }) => unknown
 }>()
 
 // ── Dates ─────────────────────────────────────────────────────────────────────────────────────
@@ -216,7 +235,16 @@ const bars = computed<Bar[]>(() => {
 })
 const laneCount = computed(() => bars.value.reduce((n, b) => Math.max(n, b.lane + 1), 0))
 
-interface Block { event: SchedulerEvent; top: number; height: number; column: number; columns: number; minutes: number }
+interface Block {
+  event: SchedulerEvent
+  top: number
+  height: number
+  column: number
+  columns: number
+  minutes: number
+  /** A group block: the cluster's events, when there were more than maxColumns side by side */
+  group?: SchedulerEvent[]
+}
 
 /** Timed events of one day, placed in side-by-side columns where they overlap. */
 function blocksFor(day: Date): Block[] {
@@ -240,6 +268,16 @@ function blocksFor(day: Date): Block[] {
   let clusterEnd = -1
   const flush = () => {
     const columns = cluster.reduce((n, c) => Math.max(n, c.column + 1), 0)
+    if (props.maxColumns && columns > props.maxColumns) {
+      const startMin = Math.min(...cluster.map((c) => c.item.startMin))
+      const endMin = Math.max(...cluster.map((c) => c.item.endMin))
+      const top = ((Math.max(startMin, lo) - lo) / 60) * props.hourHeight
+      const bottom = ((Math.min(endMin, hi) - lo) / 60) * props.hourHeight
+      const first = cluster.reduce((a, c) => (c.item.startMin < a.item.startMin ? c : a)).item.event
+      blocks.push({ event: first, top, height: Math.max(bottom - top, 20), column: 0, columns: 1, minutes: endMin - startMin, group: cluster.map((c) => c.item.event) })
+      cluster = []
+      return
+    }
     for (const { item, column } of cluster) {
       const top = ((Math.max(item.startMin, lo) - lo) / 60) * props.hourHeight
       const bottom = ((Math.min(item.endMin, hi) - lo) / 60) * props.hourHeight
@@ -265,6 +303,10 @@ const nowTop = computed(() => {
   return ((min - props.startHour * 60) / 60) * props.hourHeight
 })
 
+function groupLabel(b: Block) {
+  return `${locale.calendarEventCount.replace('{count}', String(b.group!.length))} · ${timeFormat.value.format(parse(b.event.start))}`
+}
+
 function timeLabel(ev: SchedulerEvent) {
   return `${timeFormat.value.format(parse(ev.start))} – ${timeFormat.value.format(parse(ev.end))}`
 }
@@ -281,13 +323,19 @@ const eventColors: Record<string, string> = {
   tertiary: 'bg-tertiary-container text-on-tertiary-container border-tertiary/30',
   error: 'bg-error-container text-on-error-container border-error/30',
   success: 'bg-success-container text-on-success-container border-success/30',
+  warning: 'bg-warning-container text-on-warning-container border-warning/30',
+  info: 'bg-info-container text-on-info-container border-info/30',
+  neutral: 'bg-surface-container-highest text-on-surface-variant border-outline/30',
 }
+const x = computed(() => props.variant === 'expressive')
+// Expressive: tonal blocks with full rounded corners and no edge stripe (the color is the block)
+const blockShape = computed(() => (x.value ? 'rounded-lg border-0' : 'rounded border-s-[3px]'))
 </script>
 
 <template>
-  <div class="flex flex-col overflow-hidden rounded-lg border border-outline-variant">
+  <div class="flex flex-col overflow-hidden" :class="toolbar && 'rounded-lg border border-outline-variant'">
     <!-- Header -->
-    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant bg-surface-container px-4 py-3">
+    <div v-if="toolbar" class="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant bg-surface-container px-4 py-3">
       <div class="flex items-center gap-1">
         <MIconButton icon="chevron_left" :label="prevLabel ?? locale.previous" :size="36" @click="navigate(-1)" />
         <MIconButton icon="chevron_right" :label="nextLabel ?? locale.next" :size="36" @click="navigate(1)" />
@@ -353,8 +401,13 @@ const eventColors: Record<string, string> = {
               v-for="bar in bars"
               :key="bar.event.id"
               type="button"
-              class="mx-0.5 flex min-w-0 cursor-pointer items-center overflow-hidden border-s-[3px] px-2 text-start text-label-small font-medium transition-opacity hover:opacity-90"
-              :class="[eventColors[bar.event.color ?? 'primary'], bar.clippedStart ? 'rounded-e border-s-0' : 'rounded', bar.clippedEnd ? 'rounded-e-none' : '']"
+              class="mx-0.5 flex min-w-0 cursor-pointer items-center overflow-hidden px-2 text-start text-label-small font-medium transition-opacity hover:opacity-90"
+              :class="[
+                eventColors[bar.event.color ?? 'primary'],
+                x ? 'border-0' : 'border-s-[3px]',
+                bar.clippedStart ? (x ? 'rounded-e-full' : 'rounded-e border-s-0') : x ? 'rounded-full' : 'rounded',
+                bar.clippedEnd ? 'rounded-e-none' : '',
+              ]"
               :style="{ gridColumn: `${bar.from + 1} / ${bar.to + 2}`, gridRow: bar.lane + 1 }"
               :aria-label="bar.event.title"
               data-scheduler-bar
@@ -387,12 +440,27 @@ const eventColors: Record<string, string> = {
           >
             <div v-for="hour in hours" :key="hour" class="border-b border-outline-variant/50" :style="{ height: `${hourHeight}px` }" />
 
+            <template v-for="b in blocksFor(day)" :key="b.group ? `g-${b.event.id}` : b.event.id">
             <button
-              v-for="b in blocksFor(day)"
-              :key="b.event.id"
+              v-if="b.group"
               type="button"
-              class="absolute z-5 cursor-pointer overflow-hidden rounded border-s-[3px] px-2 py-1 text-start transition-opacity hover:opacity-90"
-              :class="eventColors[b.event.color ?? 'primary']"
+              class="absolute z-5 flex cursor-pointer flex-col overflow-hidden px-2 py-1 text-start transition-opacity hover:opacity-90"
+              :class="[blockShape, x ? 'bg-secondary-container text-on-secondary-container' : 'border-secondary/30 bg-secondary-container text-on-secondary-container']"
+              :style="{ top: `${b.top + 1}px`, height: `${b.height - 2}px`, insetInlineStart: '2px', width: 'calc(100% - 4px)' }"
+              :aria-label="groupLabel(b)"
+              data-scheduler-group
+              @click.stop="emit('groupClick', { date: fmt(day), events: b.group })"
+            >
+              <slot name="group" :events="b.group" :date="fmt(day)" :start="b.event.start">
+                <p class="truncate text-label-medium font-medium">{{ groupLabel(b) }}</p>
+                <p class="truncate text-label-small opacity-70">{{ b.group.map((e) => e.title).join(', ') }}</p>
+              </slot>
+            </button>
+            <button
+              v-else
+              type="button"
+              class="absolute z-5 cursor-pointer overflow-hidden px-2 py-1 text-start transition-opacity hover:opacity-90"
+              :class="[blockShape, eventColors[b.event.color ?? 'primary']]"
               :style="{
                 top: `${b.top + 1}px`,
                 height: `${b.height - 2}px`,
@@ -408,6 +476,7 @@ const eventColors: Record<string, string> = {
                 <p v-if="b.minutes >= 45" class="truncate text-label-small opacity-70">{{ timeLabel(b.event) }}</p>
               </slot>
             </button>
+            </template>
 
             <div
               v-if="nowIndicator && fmt(day) === todayKey && nowTop !== null"

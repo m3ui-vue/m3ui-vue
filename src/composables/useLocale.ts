@@ -141,6 +141,11 @@ export interface M3Locale {
   dayView: string
   weekView: string
   allDay: string
+  monthView: string
+  agendaView: string
+  calendarNoEvents: string
+  calendarEventCount: string
+  calendarViewLabel: string
   emojiSearch: string
   emojiNoResults: string
   emojiRecent: string
@@ -1356,6 +1361,11 @@ export const defaultLocale: M3Locale = {
   dayView: 'Day',
   weekView: 'Week',
   allDay: 'All day',
+  monthView: 'Month',
+  agendaView: 'Agenda',
+  calendarNoEvents: 'No events',
+  calendarEventCount: '{count} events',
+  calendarViewLabel: 'Calendar view',
   emojiSearch: 'Search emoji',
   emojiNoResults: 'No emoji found',
   emojiRecent: 'Recently used',

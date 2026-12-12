@@ -85,3 +85,5 @@ export {
 export type { LogicNode, LogicOp, TruthTable } from './composables/logicExpr'
 export { default as MNumberLine } from './components/MNumberLine.vue'
 export type { NumberLinePoint, NumberLineInterval } from './components/MNumberLine.vue'
+export { default as MUnitCircle, exactTrig, piFraction } from './components/MUnitCircle.vue'
+export type { TrigProjection } from './components/MUnitCircle.vue'

@@ -362,6 +362,8 @@ export type {
 } from './composables/chess'
 export { default as MAchievementCard } from './components/MAchievementCard.vue'
 export type { AchievementRarity } from './components/MAchievementCard.vue'
+export { default as MVirtualGamepad } from './components/MVirtualGamepad.vue'
+export type { GamepadButton, GamepadStick } from './components/MVirtualGamepad.vue'
 export { default as MCertificate } from './components/MCertificate.vue'
 export type { CertificateSignature } from './components/MCertificate.vue'
 export { default as MRelative } from './components/MRelative.vue'

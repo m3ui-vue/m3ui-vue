@@ -1121,6 +1121,15 @@ export interface M3Locale {
   inventoryTargetBlocked: string
   inventoryDropped: string
   inventoryCancelled: string
+  gamepadLabel: string
+  gamepadLeftStick: string
+  gamepadRightStick: string
+  gamepadUp: string
+  gamepadDown: string
+  gamepadLeft: string
+  gamepadRight: string
+  gamepadStart: string
+  gamepadSelect: string
   achievementLocked: string
   achievementUnlocked: string
   achievementUnlockedMsg: string
@@ -2248,6 +2257,15 @@ export const defaultLocale: M3Locale = {
   inventoryTargetBlocked: "Row {row}, column {col}: can't go here.",
   inventoryDropped: '{name} placed in row {row}, column {col}.',
   inventoryCancelled: 'Move cancelled.',
+  gamepadLabel: 'Gamepad',
+  gamepadLeftStick: 'Left stick',
+  gamepadRightStick: 'Right stick',
+  gamepadUp: 'Up',
+  gamepadDown: 'Down',
+  gamepadLeft: 'Left',
+  gamepadRight: 'Right',
+  gamepadStart: 'Start',
+  gamepadSelect: 'Select',
   achievementLocked: 'Locked',
   achievementUnlocked: 'Unlocked',
   achievementUnlockedMsg: 'Achievement unlocked: {name}',

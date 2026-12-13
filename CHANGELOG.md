@@ -5,6 +5,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.1.1] - 2026-12-13
+
+### Fixed
+- MCodeEditor: the fold arrows are Material icons centered on their line, and the line numbers are centered on theirs too (the gutter's smaller text sat at the top of each line)
+- MCodeEditor: a folded block shows a chip in the theme's colors, centered on the line, instead of CodeMirror's light grey box; the brackets around it no longer get the match highlight that ringed it
+- MCodeEditor: the fold arrows' and the chip's tooltips are the library's tooltip instead of the browser's, and their text (plus CodeMirror's fold announcements) comes from the locale: new keys `codeFoldLine`, `codeUnfoldLine`, `codeFoldedCode`, `codeFoldedLines`, `codeUnfoldedLines`, `codeLineRangeTo`
+- MCodeEditor `expressive`: the line numbers were 8px below their lines
+- Expressive editors (MCodeEditor, MJsonEditor, MRichTextEditor and the rest of the family): the focus and error ring only showed along the top in `expressive`; it now goes all the way around
+- MPromptInput: on a narrow screen the model picker shrinks (its name truncates) so the character counter and the send button stay inside the box
+
 ## [2.1.0] - 2026-12-12
 
 ### Added

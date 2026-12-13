@@ -1032,4 +1032,7 @@ export const koLocale: M3Locale = {
   logNewLines: '새 줄 {count}개',
   logEmpty: '아직 줄이 없습니다',
   logFilteredEmpty: '필터와 일치하는 줄이 없습니다',
+  marqueeLabel: '스크롤되는 콘텐츠',
+  marqueePause: '일시정지',
+  marqueePlay: '재생',
 }

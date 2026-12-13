@@ -1032,4 +1032,7 @@ export const zhLocale: M3Locale = {
   logNewLines: '{count} 行新内容',
   logEmpty: '暂无日志行',
   logFilteredEmpty: '没有符合筛选条件的行',
+  marqueeLabel: '滚动内容',
+  marqueePause: '暂停',
+  marqueePlay: '继续',
 }

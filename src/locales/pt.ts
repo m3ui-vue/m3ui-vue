@@ -1032,4 +1032,7 @@ export const ptLocale: M3Locale = {
   logNewLines: '{count, plural, one {# nova linha} other {# novas linhas}}',
   logEmpty: 'Ainda não há linhas',
   logFilteredEmpty: 'Nenhuma linha corresponde aos filtros',
+  marqueeLabel: 'Conteúdo em rolagem',
+  marqueePause: 'Pausar',
+  marqueePlay: 'Retomar',
 }

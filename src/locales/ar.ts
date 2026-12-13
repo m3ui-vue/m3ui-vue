@@ -1037,4 +1037,7 @@ export const arLocale: M3Locale = {
   logNewLines: '{count, plural, zero {لا أسطر جديدة} one {سطر جديد واحد} two {سطران جديدان} few {# أسطر جديدة} many {# سطرًا جديدًا} other {# سطر جديد}}',
   logEmpty: 'لا توجد أسطر بعد',
   logFilteredEmpty: 'لا توجد أسطر تطابق عوامل التصفية',
+  marqueeLabel: 'محتوى متحرك',
+  marqueePause: 'إيقاف مؤقت',
+  marqueePlay: 'تشغيل',
 }

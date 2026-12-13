@@ -1023,4 +1023,7 @@ export const plLocale: M3Locale = {
   logNewLines: '{count, plural, one {# nowy wiersz} few {# nowe wiersze} many {# nowych wierszy} other {# nowego wiersza}}',
   logEmpty: 'Brak wierszy',
   logFilteredEmpty: 'Żaden wiersz nie pasuje do filtrów',
+  marqueeLabel: 'Przewijana treść',
+  marqueePause: 'Wstrzymaj',
+  marqueePlay: 'Wznów',
 }

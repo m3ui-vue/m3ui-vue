@@ -1032,4 +1032,7 @@ export const jaLocale: M3Locale = {
   logNewLines: '新しい行 {count} 件',
   logEmpty: 'まだ行がありません',
   logFilteredEmpty: 'フィルタに一致する行はありません',
+  marqueeLabel: 'スクロールするコンテンツ',
+  marqueePause: '一時停止',
+  marqueePlay: '再生',
 }

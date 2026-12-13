@@ -1256,6 +1256,10 @@ export interface M3Locale {
   logNewLines: string
   logEmpty: string
   logFilteredEmpty: string
+  /** MMarquee: the region's accessible name */
+  marqueeLabel: string
+  marqueePause: string
+  marqueePlay: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2278,6 +2282,9 @@ export const defaultLocale: M3Locale = {
   logNewLines: '{count, plural, one {# new line} other {# new lines}}',
   logEmpty: 'No log lines yet',
   logFilteredEmpty: 'No lines match the filters',
+  marqueeLabel: 'Scrolling content',
+  marqueePause: 'Pause',
+  marqueePlay: 'Play',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

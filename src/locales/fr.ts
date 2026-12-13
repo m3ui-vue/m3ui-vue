@@ -1032,4 +1032,7 @@ export const frLocale: M3Locale = {
   logNewLines: '{count, plural, one {# nouvelle ligne} other {# nouvelles lignes}}',
   logEmpty: 'Aucune ligne pour le moment',
   logFilteredEmpty: 'Aucune ligne ne correspond aux filtres',
+  marqueeLabel: 'Contenu défilant',
+  marqueePause: 'Pause',
+  marqueePlay: 'Reprendre',
 }

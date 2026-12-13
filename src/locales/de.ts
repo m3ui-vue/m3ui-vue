@@ -1032,4 +1032,7 @@ export const deLocale: M3Locale = {
   logNewLines: '{count, plural, one {# neue Zeile} other {# neue Zeilen}}',
   logEmpty: 'Noch keine Zeilen',
   logFilteredEmpty: 'Keine Zeilen entsprechen den Filtern',
+  marqueeLabel: 'Laufender Inhalt',
+  marqueePause: 'Anhalten',
+  marqueePlay: 'Fortsetzen',
 }

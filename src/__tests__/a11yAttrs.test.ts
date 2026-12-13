@@ -37,3 +37,12 @@ describe('MListItem outside a <ul>', () => {
     }
   })
 })
+
+describe('MCircleProgressBar percentage', () => {
+  it('drops the percentage in a ring too small to hold it, keeps it at the usual sizes', async () => {
+    const { mount } = await import('@vue/test-utils')
+    const { default: MCircleProgressBar } = await import('../components/MCircleProgressBar.vue')
+    expect(mount(MCircleProgressBar, { props: { value: 62, size: 20 } }).find('text').exists()).toBe(false)
+    expect(mount(MCircleProgressBar, { props: { value: 62, size: 40 } }).find('text').text()).toBe('62%')
+  })
+})

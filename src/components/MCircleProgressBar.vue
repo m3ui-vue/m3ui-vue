@@ -324,9 +324,9 @@ watch(() => props.indeterminate, (v) => {
           />
         </g>
 
-        <!-- Percentage label (our plus) — hidden when indeterminate or slot content provided -->
+        <!-- Percentage label (our plus) — hidden when indeterminate, with slot content, or in a ring too small to hold it -->
         <text
-          v-if="!indeterminate && !$slots.default"
+          v-if="!indeterminate && !$slots.default && effectiveSize >= 32"
           :x="effectiveSize / 2" :y="effectiveSize / 2"
           text-anchor="middle" dominant-baseline="middle"
           :style="{

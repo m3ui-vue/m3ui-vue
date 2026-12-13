@@ -1121,6 +1121,19 @@ export interface M3Locale {
   inventoryTargetBlocked: string
   inventoryDropped: string
   inventoryCancelled: string
+  achievementLocked: string
+  achievementUnlocked: string
+  achievementUnlockedMsg: string
+  achievementUnlockedOn: string
+  achievementPoints: string
+  achievementPercent: string
+  achievementSecret: string
+  achievementSecretHint: string
+  achievementCommon: string
+  achievementUncommon: string
+  achievementRare: string
+  achievementEpic: string
+  achievementLegendary: string
   dialogueLabel: string
   dialogueHistory: string
   dialogueChoices: string
@@ -2235,6 +2248,19 @@ export const defaultLocale: M3Locale = {
   inventoryTargetBlocked: "Row {row}, column {col}: can't go here.",
   inventoryDropped: '{name} placed in row {row}, column {col}.',
   inventoryCancelled: 'Move cancelled.',
+  achievementLocked: 'Locked',
+  achievementUnlocked: 'Unlocked',
+  achievementUnlockedMsg: 'Achievement unlocked: {name}',
+  achievementUnlockedOn: 'Unlocked {date}',
+  achievementPoints: '{count, plural, one {# point} other {# points}}',
+  achievementPercent: '{percent}% of players',
+  achievementSecret: 'Secret achievement',
+  achievementSecretHint: 'Keep playing to discover it.',
+  achievementCommon: 'Common',
+  achievementUncommon: 'Uncommon',
+  achievementRare: 'Rare',
+  achievementEpic: 'Epic',
+  achievementLegendary: 'Legendary',
   dialogueLabel: 'Dialogue',
   dialogueHistory: 'History',
   dialogueChoices: 'Choices',

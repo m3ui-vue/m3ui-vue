@@ -360,6 +360,8 @@ export {
 export type {
   ChessColor, ChessPieceType, ChessPromotion, ChessSquare, ChessPiece, ChessCastling, ChessPosition, ChessMove, ChessMoveInput, ChessStatus,
 } from './composables/chess'
+export { default as MAchievementCard } from './components/MAchievementCard.vue'
+export type { AchievementRarity } from './components/MAchievementCard.vue'
 export { default as MCertificate } from './components/MCertificate.vue'
 export type { CertificateSignature } from './components/MCertificate.vue'
 export { default as MRelative } from './components/MRelative.vue'

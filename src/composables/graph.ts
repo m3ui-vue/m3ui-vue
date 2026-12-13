@@ -27,6 +27,57 @@ export interface GraphEdge {
 
 export type GraphPositions = Record<string, { x: number; y: number }>
 
+/** An edge drawn between two circles: the stroke, its arrowhead and where its label goes */
+export interface GraphEdgeGeometry {
+  /** SVG path of the stroke */
+  d: string
+  /** SVG path of the arrowhead ('' when undirected) */
+  head: string
+  /** Label anchor */
+  lx: number
+  ly: number
+}
+
+/**
+ * The shape of an edge between circles of radius `r` centered at `a` and `b` (MGraph, MAutomaton): a straight line,
+ * a curve bent to one side (`bend`, a fraction of the length: so both directions of a pair show), or a loop above
+ * the node when `a` is `b`. The ends stop at the circles; `directed` adds a closed arrowhead at `b`.
+ */
+export function graphEdgeGeometry(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  r: number,
+  opts: { directed?: boolean; bend?: number; self?: boolean; arrow?: (x: number, y: number, angle: number, size: number) => string } = {},
+): GraphEdgeGeometry {
+  const arrow = opts.arrow
+  const directed = !!opts.directed && !!arrow
+  if (opts.self ?? (a.x === b.x && a.y === b.y)) {
+    // A loop above the node
+    const lr = r * 0.75
+    const cy = a.y - r - lr * 0.6
+    const d = `M${a.x - r * 0.55},${a.y - r * 0.8} A${lr},${lr} 0 1 1 ${a.x + r * 0.55},${a.y - r * 0.8}`
+    const head = directed ? arrow!(a.x + r * 0.55, a.y - r * 0.8, Math.PI * 0.6, 9) : ''
+    return { d, head, lx: a.x, ly: cy - lr - 4 }
+  }
+  const dx = b.x - a.x, dy = b.y - a.y
+  const len = Math.hypot(dx, dy) || 1
+  const ux = dx / len, uy = dy / len
+  const bend = opts.bend ?? 0
+  if (!bend) {
+    const x1 = a.x + ux * r, y1 = a.y + uy * r
+    const x2 = b.x - ux * (r + (directed ? 2 : 0)), y2 = b.y - uy * (r + (directed ? 2 : 0))
+    const head = directed ? arrow!(x2, y2, Math.atan2(uy, ux), 10) : ''
+    return { d: `M${x1},${y1}L${x2},${y2}`, head, lx: (a.x + b.x) / 2, ly: (a.y + b.y) / 2 }
+  }
+  // Quadratic curve through a control point off the middle; the ends leave the circles along the curve
+  const mx = (a.x + b.x) / 2 - uy * len * bend, my = (a.y + b.y) / 2 + ux * len * bend
+  const sa = Math.atan2(my - a.y, mx - a.x), sb = Math.atan2(my - b.y, mx - b.x)
+  const x1 = a.x + Math.cos(sa) * r, y1 = a.y + Math.sin(sa) * r
+  const x2 = b.x + Math.cos(sb) * (r + 2), y2 = b.y + Math.sin(sb) * (r + 2)
+  const head = directed ? arrow!(x2, y2, sb + Math.PI, 10) : ''
+  return { d: `M${x1},${y1}Q${mx},${my} ${x2},${y2}`, head, lx: (a.x + 2 * mx + b.x) / 4, ly: (a.y + 2 * my + b.y) / 4 }
+}
+
 /** A small seeded random generator (mulberry32), so a layout comes out the same every time */
 function rng(seed: number) {
   let a = seed >>> 0

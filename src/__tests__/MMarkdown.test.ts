@@ -107,3 +107,20 @@ describe('MMarkdown', () => {
     expect(btns[0]!.attributes('aria-label')).toBe('Copy code')
   })
 })
+
+describe('MMarkdown variant', () => {
+  it('keeps the standard blocks by default', async () => {
+    const w = await render('> quote')
+    expect(w.classes()).not.toContain('m3-markdown-x')
+    expect(w.attributes('data-variant')).toBeUndefined()
+  })
+
+  it('expressive restyles the blocks; contained also puts the document in a tonal card', async () => {
+    const w = await render('> quote', { variant: 'expressive' })
+    expect(w.classes()).toContain('m3-markdown-x')
+    expect(w.classes()).not.toContain('bg-surface-container')
+    const c = await render('> quote', { variant: 'expressive-contained' })
+    expect(c.classes()).toEqual(expect.arrayContaining(['m3-markdown-x', 'm3-markdown-x-contained', 'rounded-xl-increased', 'bg-surface-container']))
+    expect(c.attributes('data-variant')).toBe('expressive-contained')
+  })
+})

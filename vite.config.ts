@@ -25,6 +25,7 @@ export default defineConfig({
         draw: resolve(import.meta.dirname, 'src/draw.ts'),
         math: resolve(import.meta.dirname, 'src/math.ts'),
         'math-tex': resolve(import.meta.dirname, 'src/math-tex.ts'),
+        science: resolve(import.meta.dirname, 'src/science.ts'),
         particles: resolve(import.meta.dirname, 'src/particles.ts'),
         'locales/index': resolve(import.meta.dirname, 'src/locales/index.ts'),
       },

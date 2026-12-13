@@ -115,6 +115,10 @@
       "types": "./dist/math-tex.d.ts",
       "import": "./dist/math-tex.js"
     },
+    "./science": {
+      "types": "./dist/science.d.ts",
+      "import": "./dist/science.js"
+    },
     "./styles": "./dist/styles.css",
     "./theme": "./src/styles/theme.css",
     "./palettes": "./src/styles/palettes.css",

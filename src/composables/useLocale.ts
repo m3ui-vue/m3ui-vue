@@ -1319,6 +1319,41 @@ export interface M3Locale {
   deckDone: string
   deckDoneText: string
   deckRestart: string
+  /** MPeriodicTable */
+  periodicLabel: string
+  periodicSearch: string
+  periodicColorBy: string
+  periodicCategory: string
+  periodicAlkaliMetal: string
+  periodicAlkalineEarthMetal: string
+  periodicTransitionMetal: string
+  periodicPostTransitionMetal: string
+  periodicMetalloid: string
+  periodicNonmetal: string
+  periodicHalogen: string
+  periodicNobleGas: string
+  periodicLanthanide: string
+  periodicActinide: string
+  periodicMass: string
+  periodicElectronegativity: string
+  periodicRadius: string
+  periodicIonization: string
+  periodicAffinity: string
+  periodicMelting: string
+  periodicBoiling: string
+  periodicDensity: string
+  periodicYear: string
+  periodicAtomicNumber: string
+  periodicGroupPeriod: string
+  periodicConfiguration: string
+  periodicOxidation: string
+  periodicState: string
+  periodicSolid: string
+  periodicLiquid: string
+  periodicGas: string
+  periodicAncient: string
+  periodicNoData: string
+  periodicSelectHint: string
   /** MProofSteps ({n} from 1 in proofStep) */
   proofNext: string
   proofShowAll: string
@@ -2577,6 +2612,40 @@ export const defaultLocale: M3Locale = {
   deckDone: 'Deck complete',
   deckDoneText: '{n} cards reviewed',
   deckRestart: 'Study again',
+  periodicLabel: 'Periodic table of the elements',
+  periodicSearch: 'Search by name, symbol or number',
+  periodicColorBy: 'Color by',
+  periodicCategory: 'Category',
+  periodicAlkaliMetal: 'Alkali metal',
+  periodicAlkalineEarthMetal: 'Alkaline earth metal',
+  periodicTransitionMetal: 'Transition metal',
+  periodicPostTransitionMetal: 'Post-transition metal',
+  periodicMetalloid: 'Metalloid',
+  periodicNonmetal: 'Nonmetal',
+  periodicHalogen: 'Halogen',
+  periodicNobleGas: 'Noble gas',
+  periodicLanthanide: 'Lanthanides',
+  periodicActinide: 'Actinides',
+  periodicMass: 'Atomic mass',
+  periodicElectronegativity: 'Electronegativity',
+  periodicRadius: 'Atomic radius',
+  periodicIonization: 'Ionization energy',
+  periodicAffinity: 'Electron affinity',
+  periodicMelting: 'Melting point',
+  periodicBoiling: 'Boiling point',
+  periodicDensity: 'Density',
+  periodicYear: 'Year discovered',
+  periodicAtomicNumber: 'Atomic number',
+  periodicGroupPeriod: 'Group · period · block',
+  periodicConfiguration: 'Electron configuration',
+  periodicOxidation: 'Oxidation states',
+  periodicState: 'State at room temperature',
+  periodicSolid: 'Solid',
+  periodicLiquid: 'Liquid',
+  periodicGas: 'Gas',
+  periodicAncient: 'Antiquity',
+  periodicNoData: 'Unknown',
+  periodicSelectHint: 'Select an element to see its details',
   proofNext: 'Next step',
   proofShowAll: 'Show all steps',
   proofRestart: 'Start over',

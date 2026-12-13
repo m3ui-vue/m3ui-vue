@@ -64,6 +64,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - Double-clicking MBar's window buttons or its slot content no longer emits `maximize`; only empty drag space does
 - MEmojiButton shows a changed `emoji` prop
 - MCheckbox sets the native indeterminate state (a partly checked MTree branch is announced as mixed), MBreadcrumbs marks the last item `aria-current="page"`, MJsonViewer's toggles expose `aria-expanded`, MJsonEditor's parse error is announced
+- MListItem outside a `<ul>` (in a consumer's own list, or MTransactionList's rows) no longer shows the browser's bullet beside each item
 - MSwipeActions: a long swipe on one side no longer shows the other side's actions at the far end
 - MContainer `maxWidth="xs"` had no limit (Tailwind v4 has no xs breakpoint): 480px
 

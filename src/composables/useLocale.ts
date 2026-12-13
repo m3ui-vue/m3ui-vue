@@ -1494,7 +1494,156 @@ export interface M3Locale {
   /** MWeatherStrip: chance of precipitation read out ({value} = the percentage) */
   weatherPrecip: string
   /** MWeatherStrip: a day's range read out ({min}, {max}) */
-  weatherRange: string
+  weatherRange: string,
+  /** MMarquee: the region's accessible name */
+  marqueeLabel: string
+  marqueePause: string
+  marqueePlay: string
+  /** MShortcutEditor: the group's accessible name */
+  shortcutLabel: string
+  shortcutSearch: string
+  /** MShortcutEditor: shown while waiting for the new keys */
+  shortcutRecord: string
+  /** MShortcutEditor: a binding button's name ({name}) */
+  shortcutChange: string
+  shortcutReset: string
+  shortcutResetAll: string
+  shortcutRemove: string
+  shortcutNone: string
+  /** MShortcutEditor: the same keys are bound to other commands ({name}) */
+  shortcutConflict: string
+  shortcutEmpty: string
+  /** MShortcutEditor: between the steps of a sequence (g then i) */
+  shortcutThen: string
+  shortcutModified: string
+  /** Run status words shared by MPipelineViewer, MTestRunner */
+  runPassed: string
+  runFailed: string
+  runRunning: string
+  runPending: string
+  runSkipped: string
+  runCanceled: string
+  runManual: string
+  runTodo: string
+  runWarning: string
+  /** MPipelineViewer: the group's accessible name ({status}) */
+  pipelineLabel: string
+  pipelineRetry: string
+  pipelineRetryStage: string
+  pipelineRun: string
+  /** MTestRunner: the filter chip for every test */
+  testAll: string
+  /** MTestRunner: finished tests ({done}, {total}) */
+  testProgress: string
+  testRunAll: string
+  testRerunFailed: string
+  testStop: string
+  testFilter: string
+  testSearch: string
+  testExpandAll: string
+  testCollapseAll: string
+  testExpand: string
+  testCollapse: string
+  testTree: string
+  testRun: string
+  testEmpty: string
+  testExpected: string
+  testReceived: string
+  testStack: string
+  /** MTestRunner: a group's details ({passed}, {total}) */
+  testGroupSummary: string
+  testSelectHint: string
+  /** MNetworkWaterfall: the table's accessible name */
+  networkLabel: string
+  networkAll: string
+  networkMedia: string
+  networkFont: string
+  networkOther: string
+  networkFilter: string
+  networkTypes: string
+  networkName: string
+  networkStatus: string
+  networkType: string
+  networkSize: string
+  networkTime: string
+  networkWaterfall: string
+  networkEmpty: string
+  /** MNetworkWaterfall footer ({count}) */
+  networkCount: string
+  /** MNetworkWaterfall footer while filtered ({count}, {total}) */
+  networkCountFiltered: string
+  networkTransferred: string
+  networkFinish: string
+  networkFailed: string
+  networkPending: string
+  networkQueued: string
+  networkDns: string
+  networkConnect: string
+  networkTls: string
+  networkSend: string
+  networkWait: string
+  networkReceive: string
+  networkTotal: string
+  networkStartedAt: string
+  networkInitiator: string
+  /** MApiResponse: the header's title */
+  apiResponse: string
+  apiPretty: string
+  apiRaw: string
+  apiPreview: string
+  apiNetworkError: string
+  apiBody: string
+  apiHeaders: string
+  apiCookies: string
+  apiCopyBody: string
+  apiDownload: string
+  apiSending: string
+  apiEmpty: string
+  /** MApiResponse: a binary body ({size}) */
+  apiBinary: string
+  apiEmptyBody: string
+  apiNoHeaders: string
+  apiCookieName: string
+  apiCookieValue: string
+  apiCookieExpires: string
+  apiSession: string
+  apiNoCookies: string
+  /** MApiRequest: the group's accessible name */
+  apiRequestLabel: string
+  apiMethod: string
+  apiUrl: string
+  apiUrlPlaceholder: string
+  apiSend: string
+  apiCopyCurl: string
+  apiParams: string
+  apiAuth: string
+  apiQueryParams: string
+  apiPathVariables: string
+  apiKey: string
+  apiValue: string
+  /** MApiRequest: a value input's name ({name}) */
+  apiValueOf: string
+  apiInclude: string
+  apiIncludeRow: string
+  apiRemoveRow: string
+  apiBodyNone: string
+  apiBodyText: string
+  apiBodyUrlencoded: string
+  apiBodyForm: string
+  apiBodyNoneHint: string
+  apiBodyIgnored: string
+  /** MApiRequest: the JSON body doesn't parse ({message}) */
+  apiInvalidJson: string
+  apiBeautify: string
+  apiAuthNone: string
+  apiAuthBearer: string
+  apiAuthBasic: string
+  apiAuthApiKey: string
+  apiAuthNoneHint: string
+  apiToken: string
+  apiUsername: string
+  apiPassword: string
+  apiAddTo: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2719,6 +2868,136 @@ export const defaultLocale: M3Locale = {
   weatherDaily: 'Daily forecast',
   weatherPrecip: '{value} chance of precipitation',
   weatherRange: 'Low {min}, high {max}',
+  marqueeLabel: 'Scrolling content',
+  marqueePause: 'Pause',
+  marqueePlay: 'Play',
+  shortcutLabel: 'Keyboard shortcuts',
+  shortcutSearch: 'Search commands or keys',
+  shortcutRecord: 'Press the keys…',
+  shortcutChange: 'Change shortcut for {name}',
+  shortcutReset: 'Reset to default',
+  shortcutResetAll: 'Reset all',
+  shortcutRemove: 'Remove shortcut',
+  shortcutNone: 'Not set',
+  shortcutConflict: 'Also used by {name}',
+  shortcutEmpty: 'No commands match',
+  shortcutThen: 'then',
+  shortcutModified: 'Changed from the default',
+  runPassed: 'Passed',
+  runFailed: 'Failed',
+  runRunning: 'Running',
+  runPending: 'Pending',
+  runSkipped: 'Skipped',
+  runCanceled: 'Canceled',
+  runManual: 'Waiting for a manual start',
+  runTodo: 'To do',
+  runWarning: 'Passed with warnings',
+  pipelineLabel: 'Pipeline: {status}',
+  pipelineRetry: 'Retry {name}',
+  pipelineRetryStage: 'Retry the failed jobs of {name}',
+  pipelineRun: 'Run {name}',
+  testAll: 'All',
+  testProgress: '{done} of {total} done',
+  testRunAll: 'Run all',
+  testRerunFailed: 'Rerun failed',
+  testStop: 'Stop',
+  testFilter: 'Filter by status',
+  testSearch: 'Search tests',
+  testExpandAll: 'Expand all',
+  testCollapseAll: 'Collapse all',
+  testExpand: 'Expand',
+  testCollapse: 'Collapse',
+  testTree: 'Tests',
+  testRun: 'Run {name}',
+  testEmpty: 'No tests match',
+  testExpected: 'Expected',
+  testReceived: 'Received',
+  testStack: 'Stack trace',
+  testGroupSummary: '{passed} of {total} passed',
+  testSelectHint: 'Select a test to see its details',
+  networkLabel: 'Network requests',
+  networkAll: 'All',
+  networkMedia: 'Media',
+  networkFont: 'Font',
+  networkOther: 'Other',
+  networkFilter: 'Filter URLs',
+  networkTypes: 'Resource types',
+  networkName: 'Name',
+  networkStatus: 'Status',
+  networkType: 'Type',
+  networkSize: 'Size',
+  networkTime: 'Time',
+  networkWaterfall: 'Waterfall',
+  networkEmpty: 'No requests',
+  networkCount: '{count, plural, one {# request} other {# requests}}',
+  networkCountFiltered: '{count} / {total} requests',
+  networkTransferred: '{size} transferred',
+  networkFinish: 'Finish: {time}',
+  networkFailed: '(failed)',
+  networkPending: '(pending)',
+  networkQueued: 'Queued',
+  networkDns: 'DNS lookup',
+  networkConnect: 'Initial connection',
+  networkTls: 'SSL/TLS',
+  networkSend: 'Request sent',
+  networkWait: 'Waiting for server response',
+  networkReceive: 'Content download',
+  networkTotal: 'Total',
+  networkStartedAt: 'Started at {time}',
+  networkInitiator: 'Initiator: {name}',
+  apiResponse: 'Response',
+  apiPretty: 'Pretty',
+  apiRaw: 'Raw',
+  apiPreview: 'Preview',
+  apiNetworkError: 'Could not get a response',
+  apiBody: 'Body',
+  apiHeaders: 'Headers',
+  apiCookies: 'Cookies',
+  apiCopyBody: 'Copy body',
+  apiDownload: 'Download',
+  apiSending: 'Sending request…',
+  apiEmpty: 'Send a request to see the response here',
+  apiBinary: 'Binary content ({size})',
+  apiEmptyBody: '(empty body)',
+  apiNoHeaders: 'No headers',
+  apiCookieName: 'Name',
+  apiCookieValue: 'Value',
+  apiCookieExpires: 'Expires',
+  apiSession: 'Session',
+  apiNoCookies: 'No cookies',
+  apiRequestLabel: 'Request',
+  apiMethod: 'Method',
+  apiUrl: 'Request URL',
+  apiUrlPlaceholder: 'Enter the request URL',
+  apiSend: 'Send',
+  apiCopyCurl: 'Copy as cURL',
+  apiParams: 'Params',
+  apiAuth: 'Authorization',
+  apiQueryParams: 'Query parameters',
+  apiPathVariables: 'Path variables',
+  apiKey: 'Key',
+  apiValue: 'Value',
+  apiValueOf: 'Value of {name}',
+  apiInclude: 'Include',
+  apiIncludeRow: 'Send {name}',
+  apiRemoveRow: 'Remove',
+  apiBodyNone: 'None',
+  apiBodyText: 'Text',
+  apiBodyUrlencoded: 'URL-encoded',
+  apiBodyForm: 'Form data',
+  apiBodyNoneHint: 'This request has no body',
+  apiBodyIgnored: 'GET and HEAD requests are sent without a body',
+  apiInvalidJson: 'Invalid JSON: {message}',
+  apiBeautify: 'Format',
+  apiAuthNone: 'No auth',
+  apiAuthBearer: 'Bearer token',
+  apiAuthBasic: 'Basic',
+  apiAuthApiKey: 'API key',
+  apiAuthNoneHint: 'This request doesn\'t send credentials',
+  apiToken: 'Token',
+  apiUsername: 'Username',
+  apiPassword: 'Password',
+  apiAddTo: 'Add to',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

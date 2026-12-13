@@ -1325,6 +1325,91 @@ export interface M3Locale {
   /** MGraph ({label}, {degree} in graphNodeAt) */
   graphLabel: string
   graphNodeAt: string
+  /** MAutomaton ({label}, {from}, {to}, {symbols}, {symbol}, {states}, {n}, {total}) */
+  automatonLabel: string
+  automatonState: string
+  automatonStart: string
+  automatonAccepting: string
+  automatonActive: string
+  automatonEdge: string
+  automatonInput: string
+  automatonAccepted: string
+  automatonRejected: string
+  automatonStepOf: string
+  automatonRead: string
+  automatonActiveStates: string
+  automatonNoStates: string
+  automatonReset: string
+  automatonBack: string
+  automatonForward: string
+  automatonPlay: string
+  automatonPause: string
+  automatonRunAll: string
+  automatonTools: string
+  automatonToolMove: string
+  automatonToolState: string
+  automatonToolTransition: string
+  automatonDelete: string
+  automatonSetAccept: string
+  automatonSetStart: string
+  automatonName: string
+  automatonSymbols: string
+  automatonDfa: string
+  automatonNfa: string
+  automatonHintState: string
+  automatonHintTransition: string
+  /** MFlashcard, MFlashcardDeck ({n}, {total}) */
+  flashcardLabel: string
+  flashcardFront: string
+  flashcardBack: string
+  flashcardKnown: string
+  flashcardUnknown: string
+  deckShowAnswer: string
+  deckAgain: string
+  deckHard: string
+  deckGood: string
+  deckEasy: string
+  deckProgress: string
+  deckShuffle: string
+  deckUndo: string
+  deckDone: string
+  deckDoneText: string
+  deckRestart: string
+  /** MPeriodicTable */
+  periodicLabel: string
+  periodicSearch: string
+  periodicColorBy: string
+  periodicCategory: string
+  periodicAlkaliMetal: string
+  periodicAlkalineEarthMetal: string
+  periodicTransitionMetal: string
+  periodicPostTransitionMetal: string
+  periodicMetalloid: string
+  periodicNonmetal: string
+  periodicHalogen: string
+  periodicNobleGas: string
+  periodicLanthanide: string
+  periodicActinide: string
+  periodicMass: string
+  periodicElectronegativity: string
+  periodicRadius: string
+  periodicIonization: string
+  periodicAffinity: string
+  periodicMelting: string
+  periodicBoiling: string
+  periodicDensity: string
+  periodicYear: string
+  periodicAtomicNumber: string
+  periodicGroupPeriod: string
+  periodicConfiguration: string
+  periodicOxidation: string
+  periodicState: string
+  periodicSolid: string
+  periodicLiquid: string
+  periodicGas: string
+  periodicAncient: string
+  periodicNoData: string
+  periodicSelectHint: string
   /** MProofSteps ({n} from 1 in proofStep) */
   proofNext: string
   proofShowAll: string
@@ -2806,6 +2891,88 @@ export const defaultLocale: M3Locale = {
   geometryHintDelete: 'Tap an object to delete it',
   graphLabel: 'Graph',
   graphNodeAt: 'Node {label}, {degree} connections',
+  automatonLabel: 'Finite automaton',
+  automatonState: 'State {label}',
+  automatonStart: 'start',
+  automatonAccepting: 'accepting',
+  automatonActive: 'active',
+  automatonEdge: '{from} to {to} on {symbols}',
+  automatonInput: 'Input',
+  automatonAccepted: 'Accepted',
+  automatonRejected: 'Rejected',
+  automatonStepOf: 'Step {n} of {total}',
+  automatonRead: 'Read {symbol}',
+  automatonActiveStates: 'Active: {states}',
+  automatonNoStates: 'No active states',
+  automatonReset: 'Start over',
+  automatonBack: 'Step back',
+  automatonForward: 'Next symbol',
+  automatonPlay: 'Play',
+  automatonPause: 'Pause',
+  automatonRunAll: 'Run to the end',
+  automatonTools: 'Automaton tools',
+  automatonToolMove: 'Select and move',
+  automatonToolState: 'Add state',
+  automatonToolTransition: 'Add transition',
+  automatonDelete: 'Delete',
+  automatonSetAccept: 'Accepting state',
+  automatonSetStart: 'Start state',
+  automatonName: 'Name',
+  automatonSymbols: 'Symbols, separated by commas (ε for none)',
+  automatonDfa: 'DFA',
+  automatonNfa: 'NFA',
+  automatonHintState: 'Tap an empty spot to add a state',
+  automatonHintTransition: 'Drag from one state to another, or back onto itself',
+  flashcardLabel: 'Flashcard',
+  flashcardFront: 'Front side, press Space to flip',
+  flashcardBack: 'Back side, press Space to flip',
+  flashcardKnown: 'Got it',
+  flashcardUnknown: 'Learning',
+  deckShowAnswer: 'Show answer',
+  deckAgain: 'Again',
+  deckHard: 'Hard',
+  deckGood: 'Good',
+  deckEasy: 'Easy',
+  deckProgress: '{n} of {total}',
+  deckShuffle: 'Shuffle',
+  deckUndo: 'Undo',
+  deckDone: 'Deck complete',
+  deckDoneText: '{n} cards reviewed',
+  deckRestart: 'Study again',
+  periodicLabel: 'Periodic table of the elements',
+  periodicSearch: 'Search by name, symbol or number',
+  periodicColorBy: 'Color by',
+  periodicCategory: 'Category',
+  periodicAlkaliMetal: 'Alkali metal',
+  periodicAlkalineEarthMetal: 'Alkaline earth metal',
+  periodicTransitionMetal: 'Transition metal',
+  periodicPostTransitionMetal: 'Post-transition metal',
+  periodicMetalloid: 'Metalloid',
+  periodicNonmetal: 'Nonmetal',
+  periodicHalogen: 'Halogen',
+  periodicNobleGas: 'Noble gas',
+  periodicLanthanide: 'Lanthanides',
+  periodicActinide: 'Actinides',
+  periodicMass: 'Atomic mass',
+  periodicElectronegativity: 'Electronegativity',
+  periodicRadius: 'Atomic radius',
+  periodicIonization: 'Ionization energy',
+  periodicAffinity: 'Electron affinity',
+  periodicMelting: 'Melting point',
+  periodicBoiling: 'Boiling point',
+  periodicDensity: 'Density',
+  periodicYear: 'Year discovered',
+  periodicAtomicNumber: 'Atomic number',
+  periodicGroupPeriod: 'Group · period · block',
+  periodicConfiguration: 'Electron configuration',
+  periodicOxidation: 'Oxidation states',
+  periodicState: 'State at room temperature',
+  periodicSolid: 'Solid',
+  periodicLiquid: 'Liquid',
+  periodicGas: 'Gas',
+  periodicAncient: 'Antiquity',
+  periodicNoData: 'Unknown',
+  periodicSelectHint: 'Select an element to see its details',
   proofNext: 'Next step',
   proofShowAll: 'Show all steps',
   proofRestart: 'Start over',

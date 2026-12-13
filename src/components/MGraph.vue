@@ -20,7 +20,7 @@ import { useLocale } from '../composables/useLocale'
 import { useZoomPan } from '../composables/_useZoomPan'
 import { arrowPath } from '../composables/flowPaths'
 import { layoutLayered, layoutTree } from '../composables/flowLayout'
-import { layoutCircular, layoutForce, graphDegrees, type GraphEdge, type GraphNode, type GraphPositions } from '../composables/graph'
+import { layoutCircular, layoutForce, graphDegrees, graphEdgeGeometry, type GraphEdge, type GraphNode, type GraphPositions } from '../composables/graph'
 import { plotColor } from '../composables/_usePlotView'
 import type { FlowEdge, FlowNode } from '../composables/useFlow'
 
@@ -180,6 +180,7 @@ const hiEdges = computed(() => {
 })
 const dimmed = computed(() => props.highlight.length > 0)
 
+const closedArrow = (x: number, y: number, angle: number, size: number) => arrowPath(x, y, angle, size, true)
 const edgeShapes = computed(() => {
   const P = pos.value
   const R = r.value
@@ -191,32 +192,10 @@ const edgeShapes = computed(() => {
     const hi = hiEdges.value.has(`${e.source}>${e.target}`) || (!directed && hiEdges.value.has(`${e.target}>${e.source}`))
     const color = e.color ? plotColor(e.color, 0) : hi ? 'var(--color-primary)' : 'var(--color-outline)'
     const text = e.label ?? (e.weight != null ? String(e.weight) : '')
-    if (e.source === e.target) {
-      // A loop above the node
-      const lr = R * 0.75
-      const cx = a.x, cy = a.y - R - lr * 0.6
-      const d = `M${a.x - R * 0.55},${a.y - R * 0.8} A${lr},${lr} 0 1 1 ${a.x + R * 0.55},${a.y - R * 0.8}`
-      const head = directed ? arrowPath(a.x + R * 0.55, a.y - R * 0.8, Math.PI * 0.6, 9, true) : ''
-      return { i, d, head, color, hi, text, lx: cx, ly: cy - lr - 4 }
-    }
-    const dx = b.x - a.x, dy = b.y - a.y
-    const len = Math.hypot(dx, dy) || 1
-    const ux = dx / len, uy = dy / len
     // Both directions present: bend each to its own side so both show
-    const bend = directed && pairs.has(`${e.target}>${e.source}`) ? 0.22 : 0
-    if (!bend) {
-      const x1 = a.x + ux * R, y1 = a.y + uy * R
-      const x2 = b.x - ux * (R + (directed ? 2 : 0)), y2 = b.y - uy * (R + (directed ? 2 : 0))
-      const head = directed ? arrowPath(x2, y2, Math.atan2(uy, ux), 10, true) : ''
-      return { i, d: `M${x1},${y1}L${x2},${y2}`, head, color, hi, text, lx: (a.x + b.x) / 2, ly: (a.y + b.y) / 2 }
-    }
-    // Quadratic curve through a control point off the middle; the ends leave the circles along the curve
-    const mx = (a.x + b.x) / 2 - uy * len * bend, my = (a.y + b.y) / 2 + ux * len * bend
-    const sa = Math.atan2(my - a.y, mx - a.x), sb = Math.atan2(my - b.y, mx - b.x)
-    const x1 = a.x + Math.cos(sa) * R, y1 = a.y + Math.sin(sa) * R
-    const x2 = b.x + Math.cos(sb) * (R + 2), y2 = b.y + Math.sin(sb) * (R + 2)
-    const head = arrowPath(x2, y2, sb + Math.PI, 10, true)
-    return { i, d: `M${x1},${y1}Q${mx},${my} ${x2},${y2}`, head, color, hi, text, lx: (a.x + 2 * mx + b.x) / 4, ly: (a.y + 2 * my + b.y) / 4 }
+    const bend = e.source !== e.target && directed && pairs.has(`${e.target}>${e.source}`) ? 0.22 : 0
+    const g = graphEdgeGeometry(a, b, R, { directed, bend, self: e.source === e.target, arrow: closedArrow })
+    return { i, ...g, color, hi, text }
   }).filter((x): x is NonNullable<typeof x> => !!x)
 })
 

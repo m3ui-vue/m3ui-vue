@@ -71,6 +71,7 @@ describe('inset focus ring (Compose InsetFocusRingThemeConfiguration)', () => {
     const exempt = [
       '.m3-body-map__region:focus-visible', '.m3-odontogram__tooth:focus-visible .m3-odontogram__number-bg', '.m3-pdf-sign-filled:focus-visible',
       '.m3-complex-hit:focus-visible', '.m3-geo-hit:focus-visible', '.m3-graph-node:focus-visible .m3-graph-disc',
+      '.m3-automaton-edge:focus-visible .m3-automaton-line', '.m3-automaton-node:focus-visible .m3-automaton-ring',
     ]
     const missing: string[] = []
     for (const f of readdirSync(dir).filter((n) => n.endsWith('.vue'))) {

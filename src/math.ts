@@ -113,3 +113,23 @@ export type { TrigProjection } from './components/MUnitCircle.vue'
 export { default as MFractionBar } from './components/MFractionBar.vue'
 export { default as MCalculator } from './components/MCalculator.vue'
 export type { CalculatorEntry } from './components/MCalculator.vue'
+export { default as MAutomaton } from './components/MAutomaton.vue'
+export type { AutomatonTool } from './components/MAutomaton.vue'
+export {
+  runAutomaton,
+  acceptsAutomaton,
+  automatonStep,
+  automatonAlphabet,
+  automatonKind,
+  isCompleteAutomaton,
+  epsilonClosure,
+  tokenizeInput,
+  transitionSymbols,
+  isEpsilon,
+  determinizeAutomaton,
+  minimizeAutomaton,
+  completeAutomaton,
+  mergeTransitions,
+  EPSILON,
+} from './composables/automaton'
+export type { Automaton, AutomatonState, AutomatonTransition, AutomatonStep, AutomatonRun } from './composables/automaton'

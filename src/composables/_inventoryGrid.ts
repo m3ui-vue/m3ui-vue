@@ -47,6 +47,8 @@ export interface InventoryRules<T extends InventoryItem = InventoryItem> {
   accept?: (item: T, slot: number) => boolean
 }
 
+import { resolveColor } from './_gameMotion'
+
 export const itemW = (it: InventoryItem) => Math.max(1, Math.floor(it.w ?? 1))
 export const itemH = (it: InventoryItem) => Math.max(1, Math.floor(it.h ?? 1))
 export const itemQty = (it: InventoryItem) => Math.max(1, Math.floor(it.quantity ?? 1))
@@ -135,4 +137,23 @@ export const RARITY_COLORS: Record<string, string> = {
   rare: '#1e88e5',
   epic: '#8e24aa',
   legendary: '#fb8c00',
+}
+
+/** An item's rarity as a CSS color (named rarity, M3 role or CSS color), or null */
+export function rarityColor(it: { rarity?: string }): string | null {
+  if (!it.rarity) return null
+  return RARITY_COLORS[it.rarity] ?? resolveColor(it.rarity)?.fill ?? null
+}
+
+/** The face of an item tile: its rarity's ring and glow (or a plain outline), lifted to elevation 4 while dragged */
+export function itemFaceStyle(it: { rarity?: string }, lifted: boolean) {
+  const c = rarityColor(it)
+  // Lifted: elevation level 4, M3's dragged elevation
+  const lift = lifted ? ', var(--shadow-elevation-4)' : ''
+  return c
+    ? {
+        background: `linear-gradient(to top, color-mix(in srgb, ${c} 30%, transparent), transparent 75%), var(--color-surface-container-highest)`,
+        boxShadow: `inset 0 0 0 2px ${c}${lift}`,
+      }
+    : { background: 'var(--color-surface-container-highest)', boxShadow: `inset 0 0 0 1px var(--color-outline-variant)${lift}` }
 }

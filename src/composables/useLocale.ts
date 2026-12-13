@@ -1230,6 +1230,86 @@ export interface M3Locale {
   inventoryTargetBlocked: string
   inventoryDropped: string
   inventoryCancelled: string
+  equipmentLabel: string
+  equipmentSlot: string
+  equipmentEquipped: string
+  equipmentUnequipped: string
+  characterStatsLabel: string
+  characterStatsPoints: string
+  characterStatsIncrease: string
+  characterStatsDecrease: string
+  characterStatsEquipment: string
+  gamepadLabel: string
+  gamepadLeftStick: string
+  gamepadRightStick: string
+  gamepadUp: string
+  gamepadDown: string
+  gamepadLeft: string
+  gamepadRight: string
+  gamepadStart: string
+  gamepadSelect: string
+  achievementLocked: string
+  achievementUnlocked: string
+  achievementUnlockedMsg: string
+  achievementUnlockedOn: string
+  achievementPoints: string
+  achievementPercent: string
+  achievementSecret: string
+  achievementSecretHint: string
+  achievementCommon: string
+  achievementUncommon: string
+  achievementRare: string
+  achievementEpic: string
+  achievementLegendary: string
+  dialogueLabel: string
+  dialogueHistory: string
+  dialogueChoices: string
+  dialogueYouChose: string
+  questTrackerLabel: string
+  questProgress: string
+  questComplete: string
+  questCompletedMsg: string
+  questRewards: string
+  questOptional: string
+  questIncrease: string
+  questDecrease: string
+  leaderboardLabel: string
+  leaderboardRow: string
+  leaderboardYou: string
+  leaderboardUp: string
+  leaderboardDown: string
+  leaderboardEmpty: string
+  skillTreeLabel: string
+  skillTreeLocked: string
+  skillTreeAvailable: string
+  skillTreeUnlocked: string
+  skillTreeMaxed: string
+  skillTreeRank: string
+  skillTreeCost: string
+  skillTreeRequires: string
+  skillTreeNotEnough: string
+  skillTreeUnlockedMsg: string
+  skillTreeRefunded: string
+  chessBoard: string
+  chessWhite: string
+  chessBlack: string
+  chessPiece: string
+  chessPawn: string
+  chessKnight: string
+  chessBishop: string
+  chessRook: string
+  chessQueen: string
+  chessKing: string
+  chessEmpty: string
+  chessTarget: string
+  chessPicked: string
+  chessTurn: string
+  chessCheck: string
+  chessCheckmate: string
+  chessStalemate: string
+  chessDraw: string
+  chessPromote: string
+  inventoryTransferred: string
 
   // Assorted component strings (1.13.1)
   /** Marks an optional step or field */
@@ -2824,6 +2904,86 @@ export const defaultLocale: M3Locale = {
   inventoryTargetBlocked: "Row {row}, column {col}: can't go here.",
   inventoryDropped: '{name} placed in row {row}, column {col}.',
   inventoryCancelled: 'Move cancelled.',
+  equipmentLabel: 'Equipment',
+  equipmentSlot: '{slot}: {content}',
+  equipmentEquipped: '{name} equipped on {slot}.',
+  equipmentUnequipped: '{name} removed from {slot}.',
+  characterStatsLabel: 'Character',
+  characterStatsPoints: '{count, plural, one {# point to spend} other {# points to spend}}',
+  characterStatsIncrease: 'Raise {name}',
+  characterStatsDecrease: 'Lower {name}',
+  characterStatsEquipment: 'Equipment',
+  gamepadLabel: 'Gamepad',
+  gamepadLeftStick: 'Left stick',
+  gamepadRightStick: 'Right stick',
+  gamepadUp: 'Up',
+  gamepadDown: 'Down',
+  gamepadLeft: 'Left',
+  gamepadRight: 'Right',
+  gamepadStart: 'Start',
+  gamepadSelect: 'Select',
+  achievementLocked: 'Locked',
+  achievementUnlocked: 'Unlocked',
+  achievementUnlockedMsg: 'Achievement unlocked: {name}',
+  achievementUnlockedOn: 'Unlocked {date}',
+  achievementPoints: '{count, plural, one {# point} other {# points}}',
+  achievementPercent: '{percent}% of players',
+  achievementSecret: 'Secret achievement',
+  achievementSecretHint: 'Keep playing to discover it.',
+  achievementCommon: 'Common',
+  achievementUncommon: 'Uncommon',
+  achievementRare: 'Rare',
+  achievementEpic: 'Epic',
+  achievementLegendary: 'Legendary',
+  dialogueLabel: 'Dialogue',
+  dialogueHistory: 'History',
+  dialogueChoices: 'Choices',
+  dialogueYouChose: 'You chose: {choice}',
+  questTrackerLabel: 'Quests',
+  questProgress: '{done} of {total} objectives',
+  questComplete: 'Quest complete',
+  questCompletedMsg: '{name} complete!',
+  questRewards: 'Rewards',
+  questOptional: 'Optional',
+  questIncrease: 'Add one: {name}',
+  questDecrease: 'Remove one: {name}',
+  leaderboardLabel: 'Leaderboard',
+  leaderboardRow: '{rank}. {name}, {score}',
+  leaderboardYou: 'You',
+  leaderboardUp: 'up {count, plural, one {# place} other {# places}}',
+  leaderboardDown: 'down {count, plural, one {# place} other {# places}}',
+  leaderboardEmpty: 'No scores yet',
+  skillTreeLabel: 'Skill tree',
+  skillTreeLocked: 'Locked',
+  skillTreeAvailable: 'Available',
+  skillTreeUnlocked: 'Unlocked',
+  skillTreeMaxed: 'Maxed out',
+  skillTreeRank: 'Rank {rank} / {max}',
+  skillTreeCost: '{count, plural, one {# point} other {# points}}',
+  skillTreeRequires: 'Requires {names}',
+  skillTreeNotEnough: 'Not enough points',
+  skillTreeUnlockedMsg: '{name} unlocked, rank {rank} of {max}',
+  skillTreeRefunded: '{name}: point refunded',
+  chessBoard: 'Chessboard',
+  chessWhite: 'White',
+  chessBlack: 'Black',
+  chessPiece: '{color} {piece}',
+  chessPawn: 'pawn',
+  chessKnight: 'knight',
+  chessBishop: 'bishop',
+  chessRook: 'rook',
+  chessQueen: 'queen',
+  chessKing: 'king',
+  chessEmpty: 'empty',
+  chessTarget: 'can move here',
+  chessPicked: '{piece} on {square} picked up, {count, plural, one {# move} other {# moves}}. Choose a square and press Enter, or Escape to cancel.',
+  chessTurn: '{color} to move',
+  chessCheck: 'Check',
+  chessCheckmate: 'Checkmate',
+  chessStalemate: 'Stalemate',
+  chessDraw: 'Draw',
+  chessPromote: 'Promote to',
+  inventoryTransferred: '{name} moved.',
   optional: 'Optional',
   copy: 'Copy',
   copied: 'Copied',

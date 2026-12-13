@@ -6,12 +6,12 @@
  * @event update:modelValue Emitted on every document change — powers v-model
  * @event blur Emitted when focus leaves the editor
  */
-import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount, computed, type ObjectDirective } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import MIconButton from './MIconButton.vue'
-import { vTooltip } from '../directives/vTooltip'
+import { vTooltip, type TooltipValue } from '../directives/vTooltip'
 import { useLocale } from '../composables/useLocale'
 import { globalDefault } from '../composables/_useDefaults'
 import { editorSurfaceClasses, isExpressiveEditor, type EditorVariant } from '../composables/_editorSurface'
@@ -220,6 +220,42 @@ function getLangExtension(mods: any) {
   }
 }
 
+// The fold arrows and the folded-code chip are DOM that CodeMirror creates and drops on its own, with a native
+// `title` as their tooltip. They get the library's tooltip instead (v-tooltip's hooks, called by hand); the ones
+// CodeMirror has dropped are released on the next update, and all of them when the editor goes
+const tipped = new Set<HTMLElement>()
+const tipHooks = vTooltip as ObjectDirective<HTMLElement, TooltipValue>
+function tip(el: HTMLElement, text: string) {
+  tipHooks.mounted!(el, { value: text } as any, null as any, null as any)
+  tipped.add(el)
+}
+function releaseTips(all = false) {
+  for (const el of tipped) {
+    if (!all && el.isConnected) continue
+    tipHooks.beforeUnmount!(el, null as any, null as any, null as any)
+    tipped.delete(el)
+  }
+}
+
+function foldMarker(open: boolean) {
+  const el = document.createElement('span')
+  el.className = 'm3-code-fold material-symbols-outlined'
+  el.textContent = open ? 'keyboard_arrow_down' : 'chevron_right'
+  tip(el, open ? t.codeFoldLine : t.codeUnfoldLine)
+  return el
+}
+
+function foldPlaceholder(_view: unknown, onclick: (e: Event) => void) {
+  const el = document.createElement('span')
+  // An icon, not the '…' character: that one sits on the baseline, low in the chip
+  el.className = 'm3-code-folded material-symbols-outlined'
+  el.textContent = 'more_horiz'
+  el.setAttribute('aria-label', t.codeFoldedCode)
+  el.onclick = onclick
+  tip(el, t.codeUnfoldLine)
+  return el
+}
+
 function buildExtensions(mods: any) {
   const { viewMod, stateMod, commandsMod, languageMod, highlightMod, oneDarkMod } = mods
 
@@ -230,7 +266,18 @@ function buildExtensions(mods: any) {
     commandsMod.history(),
     languageMod.bracketMatching(),
     languageMod.indentOnInput(),
-    languageMod.foldGutter(),
+    languageMod.codeFolding({ placeholderDOM: foldPlaceholder }),
+    languageMod.foldGutter({ markerDOM: foldMarker }),
+    // CodeMirror's own words (its fold announcements, the default widgets) from the app's locale
+    stateMod.EditorState.phrases.of({
+      'Fold line': t.codeFoldLine,
+      'Unfold line': t.codeUnfoldLine,
+      'folded code': t.codeFoldedCode,
+      unfold: t.codeUnfoldLine,
+      'Folded lines': t.codeFoldedLines,
+      'Unfolded lines': t.codeUnfoldedLines,
+      to: t.codeLineRangeTo,
+    }),
     viewMod.drawSelection(),
     viewMod.highlightActiveLine(),
     viewMod.highlightActiveLineGutter(),
@@ -238,6 +285,7 @@ function buildExtensions(mods: any) {
     languageMod.syntaxHighlighting(languageMod.defaultHighlightStyle, { fallback: true }),
     getLangExtension(mods),
     viewMod.EditorView.updateListener.of((update: any) => {
+      if (tipped.size) releaseTips()
       if (update.docChanged) emit('update:modelValue', update.state.doc.toString())
       if (update.docChanged || update.selectionSet) {
         const head = update.state.selection.main.head
@@ -264,6 +312,7 @@ async function createEditor() {
   const { viewMod, stateMod } = mods
 
   view?.destroy()
+  releaseTips(true)
 
   view = new viewMod.EditorView({
     state: stateMod.EditorState.create({
@@ -288,6 +337,7 @@ let disposed = false
 onBeforeUnmount(() => {
   disposed = true
   view?.destroy()
+  releaseTips(true)
   view = null
 })
 
@@ -459,8 +509,56 @@ defineExpose({
   border-radius: 2px;
 }
 
-.code-editor-container :deep(.cm-foldGutter span) {
+/* A gutter's text is smaller than the code's, so with the same 1.6 line-height its line box came out shorter
+   than a code line's and sat at the top of it: the gutter's line-height is the code line's height, so line
+   numbers and fold arrows are centered on their line (on the first visual line of a wrapped one) */
+.code-editor-container :deep(.cm-gutterElement) {
+  line-height: calc(0.8125rem * 1.6);
+}
+.code-editor-container :deep(.m3-code-fold) {
+  display: flex;
+  height: calc(0.8125rem * 1.6);
+  width: 20px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  font-size: 18px;
   color: var(--color-on-surface-variant);
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.code-editor-container :deep(.m3-code-fold:hover) {
+  background: color-mix(in srgb, var(--color-on-surface) 8%, transparent);
+}
+/* Brackets that close around a fold: their match highlight sat on both sides of the chip and read as a ring
+   around it. The chip already marks the block, so those two keep their plain color */
+.code-editor-container :deep(.cm-matchingBracket:has(+ .m3-code-folded)),
+.code-editor-container :deep(.cm-matchingBracket:has(+ .cm-widgetBuffer + .m3-code-folded)),
+.code-editor-container :deep(.m3-code-folded + .cm-matchingBracket),
+.code-editor-container :deep(.m3-code-folded + .cm-widgetBuffer + .cm-matchingBracket) {
+  background: transparent !important;
+  color: inherit !important;
+}
+/* The folded block's chip (CodeMirror's own placeholder is a light-theme grey box) */
+.code-editor-container :deep(.m3-code-folded) {
+  display: inline-flex;
+  height: 1.25em;
+  width: 2em;
+  align-items: center;
+  justify-content: center;
+  /* Centered on the line box (1.6em tall), not on the text's x-height as vertical-align: middle does */
+  vertical-align: top;
+  margin: calc((1.6em - 1.25em) / 2) 2px 0;
+  border-radius: 9999px;
+  font-size: 1em;
+  line-height: 1;
+  background: var(--color-surface-container-highest);
+  color: var(--color-on-surface-variant);
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.code-editor-container :deep(.m3-code-folded:hover) {
+  background: color-mix(in srgb, var(--color-on-surface) 8%, var(--color-surface-container-highest));
 }
 
 /* ── Expressive: no gutter rule, a line-number pill and a rounded tonal active line ── */
@@ -475,7 +573,9 @@ defineExpose({
   background: transparent;
   border-right: none;
   color: var(--color-on-surface-variant);
-  padding: 8px 4px 12px 8px;
+  /* No vertical padding: CodeMirror already offsets the first gutter element by the content's top padding, so
+     padding here pushed every number 8px below its line */
+  padding: 0 4px 0 8px;
 }
 .m3-editor-x .code-editor-container :deep(.cm-lineNumbers .cm-gutterElement) {
   padding: 0 8px 0 10px;
@@ -508,13 +608,11 @@ defineExpose({
   color: var(--color-on-primary-container);
   border-radius: 4px;
 }
-.m3-editor-x .code-editor-container :deep(.cm-foldGutter span) {
-  display: inline-flex;
-  width: 20px;
-  justify-content: center;
-  border-radius: 9999px;
+.m3-editor-x .code-editor-container :deep(.m3-code-folded) {
+  background: var(--color-secondary-container);
+  color: var(--color-on-secondary-container);
 }
-.m3-editor-x .code-editor-container :deep(.cm-foldGutter span:hover) {
-  background: color-mix(in srgb, var(--color-on-surface) 8%, transparent);
+.m3-editor-x .code-editor-container :deep(.m3-code-folded:hover) {
+  background: color-mix(in srgb, var(--color-on-secondary-container) 8%, var(--color-secondary-container));
 }
 </style>

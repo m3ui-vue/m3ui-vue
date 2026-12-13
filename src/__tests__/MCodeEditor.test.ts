@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { EditorView } from '@codemirror/view'
+import { foldAll } from '@codemirror/language'
 import MCodeEditor from '../components/MCodeEditor.vue'
+import { M3_LOCALE_KEY } from '../composables/useLocale'
+import { esLocale } from '../locales'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -135,7 +138,42 @@ describe('MCodeEditor variant', () => {
 
   it('expressive with an error shows the error ring', async () => {
     const w = await setup({ variant: 'expressive', error: 'Bad' })
-    expect(w.find('div[dir="ltr"]').classes()).toContain('shadow-[inset_0_0_0_2px_var(--color-error)]')
+    expect(w.find('div[dir="ltr"]').classes()).toContain('outline-error')
+    w.unmount()
+  })
+
+  it('fold arrows and the folded chip use the library tooltip and the locale, not native titles', async () => {
+    const code = 'function a() {\n  return 1\n}\n'
+    const w: any = mount(MCodeEditor, {
+      props: { modelValue: code },
+      attachTo: document.body,
+      global: { provide: { [M3_LOCALE_KEY as symbol]: esLocale } },
+    })
+    await vi.waitFor(() => expect(w.find('.cm-editor').exists()).toBe(true), { timeout: 10000 })
+    await flushPromises()
+    const view = viewOf(w)
+    expect(view.state.phrase('Fold line')).toBe('Contraer línea')
+    expect(view.state.phrase('to')).toBe('a')
+    // The first marker is CodeMirror's hidden spacer (it sizes the gutter); the last one is on line 1
+    const lineArrow = () => w.findAll('.m3-code-fold').at(-1)
+    await vi.waitFor(() => expect(w.findAll('.m3-code-fold').length).toBeGreaterThan(1))
+    const arrow = lineArrow()
+    expect(arrow.text()).toBe('keyboard_arrow_down')
+    expect(arrow.attributes('title')).toBeUndefined()
+    foldAll(view)
+    await nextTick()
+    const chip = w.find('.m3-code-folded')
+    expect(chip.exists()).toBe(true)
+    expect(chip.attributes('title')).toBeUndefined()
+    expect(chip.text()).toBe('more_horiz')
+    expect(chip.attributes('aria-label')).toBe('Código contraído')
+    expect(w.find('.cm-foldPlaceholder').exists()).toBe(false)
+    expect(lineArrow().text()).toBe('chevron_right')
+    // The tooltip is v-tooltip's: hovering the arrow shows it after the delay
+    vi.useFakeTimers()
+    lineArrow().element.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+    vi.advanceTimersByTime(700)
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toBe('Expandir línea')
     w.unmount()
   })
 })

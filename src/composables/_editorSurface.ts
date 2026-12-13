@@ -27,15 +27,17 @@ export interface EditorSurfaceState {
 /** Classes for an expressive editor's parts; call only when `isExpressiveEditor(v)` */
 export function editorSurfaceClasses(v: EditorVariant, state: EditorSurfaceState = {}) {
   const contained = v === 'expressive-contained'
+  // An inset outline, not an inset box-shadow: a shadow paints under the children, so in `expressive` the body's
+  // own background (edge to edge) covered it on the sides and bottom and only the top of the ring showed
   const ring = state.error
-    ? 'shadow-[inset_0_0_0_2px_var(--color-error)]'
+    ? 'outline-2 -outline-offset-2 outline-error'
     : state.focusRing && !state.disabled
-      ? 'focus-within:shadow-[inset_0_0_0_2px_var(--color-primary)]'
+      ? 'focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-primary'
       : ''
   return {
     /** The whole editor */
     root: [
-      'm3-editor-x overflow-hidden transition-shadow duration-150',
+      'm3-editor-x overflow-hidden',
       contained ? 'm3-editor-x-contained rounded-xl-increased bg-surface-container p-2' : 'rounded-xl bg-surface-container-low',
       ring,
       state.disabled && 'opacity-60',

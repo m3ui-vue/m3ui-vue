@@ -51,7 +51,7 @@ describe('MRichTextEditor variant', () => {
   it('expressive-contained: the document in a surface tile, the error as a ring', () => {
     const w = mount(MRichTextEditor, { props: { modelValue: '', variant: 'expressive-contained', error: 'Required' } })
     const root = w.find('[data-variant="expressive-contained"]')
-    expect(root.classes()).toEqual(expect.arrayContaining(['m3-editor-x-contained', 'shadow-[inset_0_0_0_2px_var(--color-error)]']))
+    expect(root.classes()).toEqual(expect.arrayContaining(['m3-editor-x-contained', 'outline-error']))
     expect(w.find('.rte-content').classes()).toEqual(expect.arrayContaining(['rounded-lg-increased', 'bg-surface']))
     w.unmount()
   })

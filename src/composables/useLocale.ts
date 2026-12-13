@@ -487,6 +487,18 @@ export interface M3Locale {
   codeCopied: string
   /** MCodeEditor's expressive cursor pill: `{line}` and `{col}` */
   codeCursor: string
+  /** MCodeEditor: fold arrow tooltip on an open block */
+  codeFoldLine: string
+  /** MCodeEditor: fold arrow tooltip on a folded block, and the folded-code chip's tooltip */
+  codeUnfoldLine: string
+  /** MCodeEditor: the folded-code chip, for screen readers */
+  codeFoldedCode: string
+  /** MCodeEditor: announced when lines fold (followed by the line range) */
+  codeFoldedLines: string
+  /** MCodeEditor: announced when lines unfold (followed by the line range) */
+  codeUnfoldedLines: string
+  /** MCodeEditor: joins the two line numbers of a folded range ("3 to 9") */
+  codeLineRangeTo: string
   /** Pane resize handle of MListDetail / MSupportingPane */
   paneResize: string
   /** Pane resize handle: its state, the anchor it settled to, `{anchor}` (Compose's default drag handle semantics) */
@@ -2268,6 +2280,12 @@ export const defaultLocale: M3Locale = {
   codeCopy: 'Copy code',
   codeCopied: 'Copied',
   codeCursor: 'Ln {line}, Col {col}',
+  codeFoldLine: 'Fold line',
+  codeUnfoldLine: 'Unfold line',
+  codeFoldedCode: 'Folded code',
+  codeFoldedLines: 'Folded lines',
+  codeUnfoldedLines: 'Unfolded lines',
+  codeLineRangeTo: 'to',
   paneResize: 'Pane expansion drag handle',
   paneSplitState: 'Current pane split, {anchor}',
   paneSplitAction: 'Change pane split to {anchor}',

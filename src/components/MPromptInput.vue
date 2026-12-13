@@ -513,14 +513,18 @@ defineExpose({
           :multiple="maxFiles !== 1"
           @change="onFileChange"
         />
+        <!-- Leading, model and actions shrink together on a narrow screen (the model's name truncates), so the
+             counter and the send button always stay inside the box -->
+        <div class="flex min-w-0 flex-1 items-center gap-1">
         <slot name="leading" />
 
+        <div class="flex min-w-0">
         <slot name="model" :disabled="disabled">
-        <MMenu v-if="models?.length" align="start" :disabled="disabled">
+        <MMenu v-if="models?.length" align="start" :disabled="disabled" class="min-w-0 max-w-full">
           <template #trigger>
             <button
               type="button"
-              class="m3-prompt-input__model relative flex h-10 max-w-48 items-center gap-1 rounded-full pe-2 ps-3 text-label-large text-on-surface-variant outline-none focus-visible:outline-2 focus-visible:outline-secondary"
+              class="m3-prompt-input__model relative flex h-10 max-w-[min(12rem,100%)] items-center gap-1 rounded-full pe-2 ps-3 text-label-large text-on-surface-variant outline-none focus-visible:outline-2 focus-visible:outline-secondary"
               :aria-label="`${t.aiModel}: ${currentModel?.label ?? ''}`"
               :disabled="disabled"
             >
@@ -539,15 +543,15 @@ defineExpose({
           >{{ m.label }}</MMenuItem>
         </MMenu>
         </slot>
+        </div>
 
         <slot name="actions" />
-
-        <span class="flex-1" />
+        </div>
 
         <span
           v-if="maxLength != null"
           :id="`${uid}-count`"
-          class="px-2 text-body-small tabular-nums"
+          class="shrink-0 px-2 text-body-small tabular-nums"
           :class="overLimit ? 'text-error' : 'text-on-surface-variant'"
         >
           <span aria-hidden="true">{{ length }}/{{ maxLength }}</span>

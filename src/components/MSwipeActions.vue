@@ -152,6 +152,10 @@ function write() {
   // The revealed side stretches with the row past its natural width; its buttons grow with it
   if (startEl.value) startEl.value.style.width = pos > startW ? `${pos}px` : ''
   if (endEl.value) endEl.value.style.width = -pos > endW ? `${-pos}px` : ''
+  // Only the side being revealed shows: a long swipe stretches it across the row, where the other side's panel
+  // (pinned to the opposite edge, later in the DOM) would otherwise paint over it
+  if (startEl.value) startEl.value.style.visibility = pos < 0 ? 'hidden' : ''
+  if (endEl.value) endEl.value.style.visibility = pos > 0 ? 'hidden' : ''
 }
 
 function setPos(x: number) {

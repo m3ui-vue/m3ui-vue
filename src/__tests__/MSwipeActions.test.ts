@@ -76,6 +76,16 @@ describe('MSwipeActions', () => {
     expect((end[1]!.element as HTMLElement).style.color).toBe('var(--color-on-error-container)')
   })
 
+  it('while one side is revealed the other is hidden, so a long swipe never shows it under the stretched side', async () => {
+    const w = setup({ fullSwipe: true })
+    const start = w.find('[data-swipe-side="start"]').element as HTMLElement
+    const end = w.find('[data-swipe-side="end"]').element as HTMLElement
+    await slowDrag(content(w), 280, { up: false })
+    expect(start.style.visibility).toBe('')
+    expect(end.style.visibility).toBe('hidden')
+    window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1 }))
+  })
+
   it('a drag past half the actions snaps open on that side', async () => {
     const w = setup()
     await slowDrag(content(w), -100)

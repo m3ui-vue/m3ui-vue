@@ -200,3 +200,29 @@ export const RUN_STATUS_KEY = {
   error: 'aiStatusError',
   skipped: 'aiStatusSkipped',
 } as const
+
+/** A piece of cited text: plain text, or a citation marker naming 1-based source numbers (`[1]`, `[2, 3]`) */
+export type CitationPart = { type: 'text'; text: string } | { type: 'cite'; refs: number[] }
+
+/** Splits text at its `[1]` / `[1, 2]` markers */
+export function splitCitations(text: string): CitationPart[] {
+  const out: CitationPart[] = []
+  const re = /\[(\d+(?:\s*,\s*\d+)*)\]/g
+  let last = 0
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (m.index > last) out.push({ type: 'text', text: text.slice(last, m.index) })
+    out.push({ type: 'cite', refs: m[1]!.split(',').map((n) => Number(n.trim())) })
+    last = m.index + m[0].length
+  }
+  if (last < text.length) out.push({ type: 'text', text: text.slice(last) })
+  return out
+}
+
+/** A URL's host without `www.` (the URL itself when it doesn't parse) */
+export function siteOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}

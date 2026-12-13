@@ -1292,6 +1292,28 @@ export interface M3Locale {
   pipelineRetry: string
   pipelineRetryStage: string
   pipelineRun: string
+  /** MTestRunner: the filter chip for every test */
+  testAll: string
+  /** MTestRunner: finished tests ({done}, {total}) */
+  testProgress: string
+  testRunAll: string
+  testRerunFailed: string
+  testStop: string
+  testFilter: string
+  testSearch: string
+  testExpandAll: string
+  testCollapseAll: string
+  testExpand: string
+  testCollapse: string
+  testTree: string
+  testRun: string
+  testEmpty: string
+  testExpected: string
+  testReceived: string
+  testStack: string
+  /** MTestRunner: a group's details ({passed}, {total}) */
+  testGroupSummary: string
+  testSelectHint: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2342,6 +2364,25 @@ export const defaultLocale: M3Locale = {
   pipelineRetry: 'Retry {name}',
   pipelineRetryStage: 'Retry the failed jobs of {name}',
   pipelineRun: 'Run {name}',
+  testAll: 'All',
+  testProgress: '{done} of {total} done',
+  testRunAll: 'Run all',
+  testRerunFailed: 'Rerun failed',
+  testStop: 'Stop',
+  testFilter: 'Filter by status',
+  testSearch: 'Search tests',
+  testExpandAll: 'Expand all',
+  testCollapseAll: 'Collapse all',
+  testExpand: 'Expand',
+  testCollapse: 'Collapse',
+  testTree: 'Tests',
+  testRun: 'Run {name}',
+  testEmpty: 'No tests match',
+  testExpected: 'Expected',
+  testReceived: 'Received',
+  testStack: 'Stack trace',
+  testGroupSummary: '{passed} of {total} passed',
+  testSelectHint: 'Select a test to see its details',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

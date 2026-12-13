@@ -102,3 +102,49 @@ describe('MDiffViewer highlight', () => {
     expect(wrapper.text()).toContain('b')
   })
 })
+
+describe('MDiffViewer variant', () => {
+  const twoLine = 'a\nb\nc\nd'
+  const changed = 'a\nB\nC\nd'
+
+  it('keeps the outlined look and segmented toggle by default', async () => {
+    wrapper = mount(MDiffViewer, { props: { original: twoLine, modified: changed } })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.classes()).toEqual(expect.arrayContaining(['rounded-md', 'border']))
+    expect(wrapper.attributes('data-variant')).toBeUndefined()
+    expect(wrapper.findComponent(MSegmentedButton).exists()).toBe(true)
+    expect(wrapper.find('table').classes()).toContain('border-collapse')
+  })
+
+  it('expressive: tonal tile, count pills, connected toggle, hunks rounded at their run ends', async () => {
+    wrapper = mount(MDiffViewer, { props: { original: twoLine, modified: changed, mode: 'unified', variant: 'expressive' } })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.classes()).toEqual(expect.arrayContaining(['m3-editor-x', 'rounded-xl']))
+    expect(wrapper.classes()).not.toContain('border')
+    expect(wrapper.find('[data-diff-toggle]').exists()).toBe(true)
+    expect(wrapper.findComponent(MSegmentedButton).exists()).toBe(false)
+    expect(wrapper.find('[data-diff-stats]').html()).toContain('bg-success-container')
+    expect(wrapper.find('table').classes()).toContain('border-separate')
+    const removed = wrapper.findAll('tr[data-op="remove"]')
+    expect(removed).toHaveLength(2)
+    const first = removed[0]!.findAll('td')
+    const last = removed[1]!.findAll('td')
+    // The run's first row rounds its top corners, the last its bottom ones; the tone sits on the cells
+    expect(first[0]!.classes()).toEqual(expect.arrayContaining(['rounded-ss-md', 'bg-error-container/60']))
+    expect(first[0]!.classes()).not.toContain('rounded-es-md')
+    expect(first.at(-1)!.classes()).toContain('rounded-se-md')
+    expect(last[0]!.classes()).toContain('rounded-es-md')
+    expect(last.at(-1)!.classes()).toContain('rounded-ee-md')
+    expect(removed[0]!.classes()).not.toContain('bg-error-container/45')
+  })
+
+  it('expressive split: a gap column between the sides, pill fold rows', () => {
+    const long = Array.from({ length: 20 }, (_, i) => `l${i}`).join('\n')
+    wrapper = mount(MDiffViewer, { props: { original: long, modified: long.replace('l10', 'L10'), variant: 'expressive-contained' } })
+    expect(wrapper.classes()).toContain('m3-editor-x-contained')
+    expect(wrapper.findAll('col')).toHaveLength(5)
+    expect(wrapper.findAll('[data-diff-fold]').length).toBeGreaterThan(0)
+    const cells = wrapper.findAll('td[data-op="add"]')
+    expect(cells[0]!.classes()).toEqual(expect.arrayContaining(['rounded-se-md', 'rounded-ee-md']))
+  })
+})

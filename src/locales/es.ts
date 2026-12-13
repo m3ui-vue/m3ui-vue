@@ -1255,4 +1255,9 @@ export const esLocale: M3Locale = {
   editorTabsPinned: 'Fijada',
   editorTabsAdd: 'Nueva pestaña',
   editorTabsAll: 'Todas las pestañas',
+  dockMaximize: 'Maximizar',
+  dockRestore: 'Restaurar',
+  dockSplitRight: 'Dividir a la derecha',
+  dockSplitDown: 'Dividir hacia abajo',
+  dockEmpty: 'No hay paneles abiertos',
 }

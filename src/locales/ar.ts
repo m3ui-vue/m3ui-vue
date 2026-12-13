@@ -1260,4 +1260,9 @@ export const arLocale: M3Locale = {
   editorTabsPinned: 'مثبتة',
   editorTabsAdd: 'علامة تبويب جديدة',
   editorTabsAll: 'كل علامات التبويب',
+  dockMaximize: 'تكبير',
+  dockRestore: 'استعادة',
+  dockSplitRight: 'تقسيم إلى اليمين',
+  dockSplitDown: 'تقسيم إلى الأسفل',
+  dockEmpty: 'لا توجد لوحات مفتوحة',
 }

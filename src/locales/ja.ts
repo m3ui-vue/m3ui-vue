@@ -1255,4 +1255,9 @@ export const jaLocale: M3Locale = {
   editorTabsPinned: '固定済み',
   editorTabsAdd: '新しいタブ',
   editorTabsAll: 'すべてのタブ',
+  dockMaximize: '最大化',
+  dockRestore: '元に戻す',
+  dockSplitRight: '右に分割',
+  dockSplitDown: '下に分割',
+  dockEmpty: '開いているパネルはありません',
 }

@@ -1255,4 +1255,9 @@ export const koLocale: M3Locale = {
   editorTabsPinned: '고정됨',
   editorTabsAdd: '새 탭',
   editorTabsAll: '모든 탭',
+  dockMaximize: '최대화',
+  dockRestore: '복원',
+  dockSplitRight: '오른쪽으로 분할',
+  dockSplitDown: '아래로 분할',
+  dockEmpty: '열린 패널이 없습니다',
 }

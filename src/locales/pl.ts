@@ -1246,4 +1246,9 @@ export const plLocale: M3Locale = {
   editorTabsPinned: 'Przypięta',
   editorTabsAdd: 'Nowa karta',
   editorTabsAll: 'Wszystkie karty',
+  dockMaximize: 'Maksymalizuj',
+  dockRestore: 'Przywróć',
+  dockSplitRight: 'Podziel w prawo',
+  dockSplitDown: 'Podziel w dół',
+  dockEmpty: 'Brak otwartych paneli',
 }

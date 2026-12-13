@@ -5,8 +5,9 @@
  *
  * @slot first Content for the first (left/top) panel
  * @slot second Content for the second (right/bottom) panel
+ * @event update:modelValue The split moved (drag or keys), in percent — powers v-model
  */
-import { ref, computed, onBeforeUnmount } from 'vue'
+import { ref, computed, onBeforeUnmount, watch } from 'vue'
 import MDragHandle from './MDragHandle.vue'
 import { isRtl, logicalKey } from '../composables/_rtl'
 
@@ -20,11 +21,22 @@ const props = withDefaults(
     min?: number
     /** Maximum panel percentage */
     max?: number
+    /** The split in percent (v-model), to keep or restore it; `initialSplit` is used while it's unset */
+    modelValue?: number
   }>(),
-  { direction: 'horizontal', initialSplit: 50, min: 10, max: 90 },
+  { direction: 'horizontal', initialSplit: 50, min: 10, max: 90, modelValue: undefined },
 )
 
-const split = ref(props.initialSplit)
+const emit = defineEmits<{ 'update:modelValue': [split: number] }>()
+
+const split = ref(props.modelValue ?? props.initialSplit)
+watch(() => props.modelValue, (v) => { if (v !== undefined) split.value = v })
+function setSplit(v: number) {
+  const next = Math.min(props.max, Math.max(props.min, v))
+  if (next === split.value) return
+  split.value = next
+  emit('update:modelValue', next)
+}
 const dragging = ref(false)
 const containerRef = ref<HTMLElement | null>(null)
 
@@ -61,7 +73,7 @@ function onKeydown(e: KeyboardEvent) {
   else if (e.key === 'End') next = props.max
   else return
   e.preventDefault()
-  split.value = Math.min(props.max, Math.max(props.min, next))
+  setSplit(next)
 }
 
 function onPointerMove(e: PointerEvent) {
@@ -76,7 +88,7 @@ function onPointerMove(e: PointerEvent) {
     pct = ((e.clientY - rect.top) / rect.height) * 100
   }
 
-  split.value = Math.min(props.max, Math.max(props.min, pct))
+  setSplit(pct)
 }
 
 function onPointerUp() {

@@ -1255,4 +1255,9 @@ export const deLocale: M3Locale = {
   editorTabsPinned: 'Angeheftet',
   editorTabsAdd: 'Neuer Tab',
   editorTabsAll: 'Alle Tabs',
+  dockMaximize: 'Maximieren',
+  dockRestore: 'Wiederherstellen',
+  dockSplitRight: 'Rechts teilen',
+  dockSplitDown: 'Unten teilen',
+  dockEmpty: 'Keine Bereiche geöffnet',
 }

@@ -1529,6 +1529,16 @@ export interface M3Locale {
   editorTabsAdd: string
   /** MEditorTabs: the menu listing every tab */
   editorTabsAll: string
+  /** MDockLayout: maximizes a panel group */
+  dockMaximize: string
+  /** MDockLayout: restores a maximized group */
+  dockRestore: string
+  /** MDockLayout: a tab's menu, moves it into a new group on the right */
+  dockSplitRight: string
+  /** MDockLayout: a tab's menu, moves it into a new group below */
+  dockSplitDown: string
+  /** MDockLayout: shown when no panel is open */
+  dockEmpty: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2774,6 +2784,11 @@ export const defaultLocale: M3Locale = {
   editorTabsPinned: 'Pinned',
   editorTabsAdd: 'New tab',
   editorTabsAll: 'All tabs',
+  dockMaximize: 'Maximize',
+  dockRestore: 'Restore',
+  dockSplitRight: 'Split right',
+  dockSplitDown: 'Split down',
+  dockEmpty: 'No panels open',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

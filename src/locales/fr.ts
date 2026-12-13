@@ -1255,4 +1255,9 @@ export const frLocale: M3Locale = {
   editorTabsPinned: 'Épinglé',
   editorTabsAdd: 'Nouvel onglet',
   editorTabsAll: 'Tous les onglets',
+  dockMaximize: 'Agrandir',
+  dockRestore: 'Restaurer',
+  dockSplitRight: 'Scinder à droite',
+  dockSplitDown: 'Scinder en bas',
+  dockEmpty: 'Aucun panneau ouvert',
 }

@@ -1255,4 +1255,9 @@ export const zhLocale: M3Locale = {
   editorTabsPinned: '已固定',
   editorTabsAdd: '新建标签页',
   editorTabsAll: '所有标签页',
+  dockMaximize: '最大化',
+  dockRestore: '还原',
+  dockSplitRight: '向右拆分',
+  dockSplitDown: '向下拆分',
+  dockEmpty: '没有打开的面板',
 }

@@ -249,6 +249,13 @@ export { inspectBytes, parseHexOffset } from './composables/hexInspect'
 export type { HexInspection, HexInspectType } from './composables/hexInspect'
 export { default as MEditorTabs } from './components/MEditorTabs.vue'
 export type { EditorTab } from './components/MEditorTabs.vue'
+export { default as MDockLayout } from './components/MDockLayout.vue'
+export type { DockPanel } from './components/MDockLayout.vue'
+export {
+  dockAddPanel, dockFindPanel, dockGroupId, dockGroups, dockMovePanel, dockPanelIds, dockRemovePanel, dockSetActive,
+  dockSetPanels, dockSetRatio,
+} from './composables/dockLayout'
+export type { DockGroup, DockNode, DockSplit, DockZone } from './composables/dockLayout'
 export { default as MKanban } from './components/MKanban.vue'
 export { default as MKbd } from './components/MKbd.vue'
 export { default as MLabel } from './components/MLabel.vue'

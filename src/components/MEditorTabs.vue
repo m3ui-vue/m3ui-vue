@@ -75,6 +75,8 @@ const props = withDefaults(
     detachable?: boolean
     /** How far outside the row (px) a dragged tab counts as dragged out */
     detachDistance?: number
+    /** Extra entries at the end of a tab's context menu (MDockLayout adds split and maximize) */
+    tabActions?: (tab: EditorTab) => MenuItemData[]
     /** Accessible name of the tablist */
     label?: string
   }>(),
@@ -305,6 +307,7 @@ const ctxItems = computed<MenuItemData[]>(() => {
     t.pinned
       ? { label: locale.editorTabsUnpin, icon: 'keep_off', onSelect: () => setPinned(t, false) }
       : { label: locale.editorTabsPin, icon: 'keep', onSelect: () => setPinned(t, true) },
+    ...(props.tabActions ? [{ divider: true } as MenuItemData, ...props.tabActions(t)] : []),
   ]
 })
 

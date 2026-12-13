@@ -17,6 +17,7 @@ import MCalendar from '../components/MCalendar.vue'
 import MCodeEditor from '../components/MCodeEditor.vue'
 import MJsonEditor from '../components/MJsonEditor.vue'
 import MDiffViewer from '../components/MDiffViewer.vue'
+import MJsonViewer from '../components/MJsonViewer.vue'
 
 const withPlugin = (options: M3UIOptions) => ({ global: { plugins: [createM3UI(options)] } })
 
@@ -102,6 +103,7 @@ describe('createM3UI defaults', () => {
       [MCodeEditor, { modelValue: '' }],
       [MJsonEditor, { modelValue: {} }],
       [MDiffViewer, { original: '', modified: '' }],
+      [MJsonViewer, { data: {} }],
     ]
     for (const [comp, props] of editors) {
       expect(mount(comp as any, { props, ...withPlugin({ expressive: true }) }).props('variant')).toBe('expressive')

@@ -48,3 +48,34 @@ describe('MJsonViewer', () => {
     expect(w.attributes('dir')).toBe('ltr')
   })
 })
+
+describe('MJsonViewer variant', () => {
+  it('keeps the outlined box by default', () => {
+    const w = mount(MJsonViewer, { props: { data } })
+    expect(w.classes()).toEqual(expect.arrayContaining(['rounded-lg', 'border', 'bg-surface-container-lowest']))
+    expect(w.find('[data-json-toggle]').exists()).toBe(false)
+  })
+
+  it('expressive: a tonal tile, pill toggles with a turning chevron, count pills, tonal booleans', async () => {
+    const w = mount(MJsonViewer, { props: { data, variant: 'expressive', expandDepth: 1 } })
+    expect(w.classes()).toEqual(expect.arrayContaining(['m3-editor-x', 'rounded-xl', 'bg-surface-container-low']))
+    expect(w.attributes('data-variant')).toBe('expressive')
+    const chevron = w.find('[data-json-chevron]').element as HTMLElement
+    expect(chevron.style.transform).toBe('rotate(90deg)')
+    // Nested nodes are expressive too; the collapsed ones show a count pill
+    expect(w.find('[data-json-count]').exists()).toBe(true)
+    const bool = w.findAll('span').find((s) => s.text() === 'true')!
+    expect(bool.classes()).toContain('bg-tertiary-container')
+    await w.find('[data-json-toggle]').trigger('click')
+    expect(text(w)).toContain('6 fields')
+  })
+
+  it('expressive-contained: the tree is a surface tile inside a tonal frame', () => {
+    const w = mount(MJsonViewer, { props: { data, variant: 'expressive-contained' } })
+    expect(w.classes()).toEqual(expect.arrayContaining(['m3-editor-x-contained', 'bg-surface-container', 'p-2']))
+    const tile = w.find('.rounded-lg-increased')
+    expect(tile.classes()).toContain('bg-surface')
+    expect(w.findAll('.m3-editor-x-contained')).toHaveLength(1)
+    expect(text(w)).toContain('"name":"Ada"')
+  })
+})

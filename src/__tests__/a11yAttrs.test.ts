@@ -25,3 +25,15 @@ describe('small a11y attributes', () => {
     expect(mount(MContainer, { props: { maxWidth: 'xs' } }).classes()).toContain('max-w-[480px]')
   })
 })
+
+describe('MListItem outside a <ul>', () => {
+  it('never shows the browser bullet: every <li> it renders is list-none', async () => {
+    const { mount } = await import('@vue/test-utils')
+    const { default: MListItem } = await import('../components/MListItem.vue')
+    for (const props of [{ headline: 'Plain' }, { headline: 'Click', clickable: true }, { headline: 'Link', href: '#' }]) {
+      const w = mount({ components: { MListItem }, template: '<div><MListItem v-bind="p" /></div>', data: () => ({ p: props }) })
+      for (const li of w.findAll('li')) expect(li.classes()).toContain('list-none')
+      w.unmount()
+    }
+  })
+})

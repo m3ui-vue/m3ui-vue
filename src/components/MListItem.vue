@@ -268,7 +268,8 @@ const containerStyle = computed(() => {
 const containerClasses = computed(() => [
   // ListItemDefaults.ContentPadding: 16dp start/end, ListTokens.ItemTopSpace/ItemBottomSpace 10dp; ItemBetweenSpace
   // 12dp between the leading, text and trailing parts
-  'mli-row relative flex w-full gap-3 text-start',
+  // list-none: an item outside a <ul> (a consumer's own <div> list) would otherwise get the browser's bullet
+  'mli-row relative flex w-full list-none gap-3 text-start',
   alignTop.value ? 'items-start' : 'items-center',
   // Corner radius: a pill in nav lists, otherwise sprung by expressiveRadii below
   isNav.value && !isSegmented.value ? 'rounded-full px-4' : 'px-4',
@@ -299,7 +300,7 @@ const rootEl = ref<Element | ComponentPublicInstance | null>(null)
 const wrapperEl = ref<Element | null>(null)
 const RowWrapper: FunctionalComponent = (_, { slots }) =>
   wrapped.value
-    ? h('li', { role: 'listitem', ref: (e) => { wrapperEl.value = e as Element | null } }, slots.default?.())
+    ? h('li', { role: 'listitem', class: 'list-none', ref: (e) => { wrapperEl.value = e as Element | null } }, slots.default?.())
     : slots.default?.()
 const shapeEl = ref<HTMLElement | null>(null)
 const el = (r: Element | ComponentPublicInstance | null) => (r && '$el' in r ? (r.$el as Element) : r)
@@ -466,7 +467,7 @@ function handleTrailingToggle() {
 </script>
 
 <template>
-  <li v-if="expandable" ref="rootEl" v-bind="$attrs" role="listitem">
+  <li v-if="expandable" ref="rootEl" class="list-none" v-bind="$attrs" role="listitem">
     <div
       ref="shapeEl"
       v-ripple="{ disabled }"

@@ -162,3 +162,41 @@ export function formatFileSize(bytes: number, lang = 'en'): string {
     return `${Math.round(v)} ${['B', 'KB', 'MB', 'GB'][i]}`
   }
 }
+
+const compactFormats = new Map<string, Intl.NumberFormat>()
+/** A short token count for `lang`: `950`, `12K`, `1.2M` (Intl compact notation) */
+export function formatCompact(n: number, lang = 'en'): string {
+  let f = compactFormats.get(lang)
+  if (!f) {
+    try {
+      f = new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 })
+    } catch {
+      f = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
+    }
+    compactFormats.set(lang, f)
+  }
+  return f.format(n)
+}
+
+/** The status of a step, an agent or a tool in a run */
+export type AiRunStatus = 'idle' | 'pending' | 'running' | 'done' | 'error' | 'skipped'
+
+/** The Material Symbol and color class of each run status (running shows a spinner instead of its icon) */
+export const RUN_STATUS_LOOK: Record<AiRunStatus, { icon: string; color: string; filled?: boolean }> = {
+  idle: { icon: 'radio_button_unchecked', color: 'text-outline' },
+  pending: { icon: 'radio_button_unchecked', color: 'text-outline' },
+  running: { icon: 'progress_activity', color: 'text-primary' },
+  done: { icon: 'check_circle', color: 'text-primary', filled: true },
+  error: { icon: 'error', color: 'text-error', filled: true },
+  skipped: { icon: 'do_not_disturb_on', color: 'text-on-surface-variant' },
+}
+
+/** The locale key naming each run status (for screen readers and labels) */
+export const RUN_STATUS_KEY = {
+  idle: 'aiStatusIdle',
+  pending: 'aiStatusPending',
+  running: 'aiStatusRunning',
+  done: 'aiStatusDone',
+  error: 'aiStatusError',
+  skipped: 'aiStatusSkipped',
+} as const

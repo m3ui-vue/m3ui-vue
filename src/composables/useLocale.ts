@@ -263,6 +263,60 @@ export interface M3Locale {
   aiResult: string
   aiJumpToLatest: string
   aiSuggestions: string
+  aiSearchModels: string
+  aiNoModels: string
+  aiContextWindow: string
+  aiCapVision: string
+  aiCapTools: string
+  aiCapReasoning: string
+  aiCapAudio: string
+  aiCapCode: string
+  aiCapWeb: string
+  aiSpeedLevel: string
+  aiCostLevel: string
+  aiTokensUsed: string
+  aiTokensLeft: string
+  aiTokensOver: string
+  aiTokenSystem: string
+  aiTokenHistory: string
+  aiTokenAttachments: string
+  aiTokenOutput: string
+  aiContextNearLimit: string
+  aiSources: string
+  aiSourceN: string
+  aiOpenLink: string
+  aiApprovalTitle: string
+  aiApprove: string
+  aiDeny: string
+  aiAlwaysAllow: string
+  aiEditArgs: string
+  aiInvalidJson: string
+  aiApproved: string
+  aiDenied: string
+  aiAlwaysAllowed: string
+  aiRiskLow: string
+  aiRiskMedium: string
+  aiRiskHigh: string
+  aiResponseN: string
+  aiPreferThis: string
+  aiPreferred: string
+  aiRateResponse: string
+  aiBranch: string
+  aiPrevBranch: string
+  aiNextBranch: string
+  aiConversationTree: string
+  aiStatusIdle: string
+  aiStatusPending: string
+  aiStatusRunning: string
+  aiStatusDone: string
+  aiStatusError: string
+  aiStatusSkipped: string
+  aiStepsProgress: string
+  aiLogs: string
+  aiRetry: string
+  aiSkip: string
+  aiMarkDone: string
+  aiAgentGraph: string
 
   // Drag & drop list ({pos}/{total} are replaced at runtime)
   reorderHandle: string
@@ -1658,6 +1712,60 @@ export const defaultLocale: M3Locale = {
   aiResult: 'Result',
   aiJumpToLatest: 'Jump to latest',
   aiSuggestions: 'Suggestions',
+  aiSearchModels: 'Search models',
+  aiNoModels: 'No models match',
+  aiContextWindow: '{size} context',
+  aiCapVision: 'Vision',
+  aiCapTools: 'Tools',
+  aiCapReasoning: 'Reasoning',
+  aiCapAudio: 'Audio',
+  aiCapCode: 'Code',
+  aiCapWeb: 'Web search',
+  aiSpeedLevel: 'Speed {level} of 3',
+  aiCostLevel: 'Cost {level} of 3',
+  aiTokensUsed: '{used} of {limit} tokens',
+  aiTokensLeft: '{count} left',
+  aiTokensOver: '{count} over the limit',
+  aiTokenSystem: 'System',
+  aiTokenHistory: 'History',
+  aiTokenAttachments: 'Attachments',
+  aiTokenOutput: 'Output',
+  aiContextNearLimit: 'Near the context limit',
+  aiSources: 'Sources',
+  aiSourceN: 'Source {n}: {title}',
+  aiOpenLink: 'Open link',
+  aiApprovalTitle: 'Allow {name}?',
+  aiApprove: 'Approve',
+  aiDeny: 'Deny',
+  aiAlwaysAllow: 'Always allow',
+  aiEditArgs: 'Edit arguments',
+  aiInvalidJson: 'Not valid JSON',
+  aiApproved: 'Approved',
+  aiDenied: 'Denied',
+  aiAlwaysAllowed: 'Always allowed',
+  aiRiskLow: 'Low risk',
+  aiRiskMedium: 'Medium risk',
+  aiRiskHigh: 'High risk',
+  aiResponseN: 'Response {n}',
+  aiPreferThis: 'This one is better',
+  aiPreferred: 'Preferred',
+  aiRateResponse: 'Rate {label}',
+  aiBranch: 'Branch {index} of {count}',
+  aiPrevBranch: 'Previous branch',
+  aiNextBranch: 'Next branch',
+  aiConversationTree: 'Conversation branches',
+  aiStatusIdle: 'Idle',
+  aiStatusPending: 'Pending',
+  aiStatusRunning: 'Running',
+  aiStatusDone: 'Done',
+  aiStatusError: 'Failed',
+  aiStatusSkipped: 'Skipped',
+  aiStepsProgress: '{done} of {total} steps',
+  aiLogs: 'Logs',
+  aiRetry: 'Retry',
+  aiSkip: 'Skip',
+  aiMarkDone: 'Mark as done',
+  aiAgentGraph: 'Agent run',
 
   // Drag & drop list ({pos}/{total} are replaced at runtime)
   reorderHandle: 'Reorder',

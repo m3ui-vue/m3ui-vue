@@ -1643,7 +1643,74 @@ export interface M3Locale {
   apiToken: string
   apiUsername: string
   apiPassword: string
-  apiAddTo: string
+  apiAddTo: string,
+  /** MGitGraph: the commit list's accessible name */
+  gitGraphLabel: string
+  /** MGitGraph: shown without commits */
+  gitGraphEmpty: string
+  /** MHexEditor: the byte grid's accessible name */
+  hexEditorLabel: string
+  /** MHexEditor: the go-to-offset field */
+  hexGoto: string
+  /** MHexEditor: the typed offset isn't a number or is past the end */
+  hexInvalidOffset: string
+  /** MHexEditor: the data inspector panel and its toggle */
+  hexInspector: string
+  hexLittleEndian: string
+  hexBigEndian: string
+  /** MHexEditor: the offset column's header and the cursor's position in the status */
+  hexOffset: string
+  /** MHexEditor: the data's size in the status ({count}) */
+  hexBytes: string
+  /** MHexEditor: how many bytes are selected ({count}) */
+  hexSelected: string
+  /** MEditorTabs: a tab's close button ({name}: its label) */
+  editorTabsCloseTab: string
+  editorTabsCloseOthers: string
+  editorTabsCloseRight: string
+  editorTabsCloseSaved: string
+  editorTabsCloseAll: string
+  editorTabsPin: string
+  editorTabsUnpin: string
+  /** MEditorTabs: a pinned tab's marker */
+  editorTabsPinned: string
+  /** MEditorTabs: the add button */
+  editorTabsAdd: string
+  /** MEditorTabs: the menu listing every tab */
+  editorTabsAll: string
+  /** MDockLayout: maximizes a panel group */
+  dockMaximize: string
+  /** MDockLayout: restores a maximized group */
+  dockRestore: string
+  /** MDockLayout: a tab's menu, moves it into a new group on the right */
+  dockSplitRight: string
+  /** MDockLayout: a tab's menu, moves it into a new group below */
+  dockSplitDown: string
+  /** MDockLayout: shown when no panel is open */
+  dockEmpty: string
+  /** MFileExplorer: the top level's name in the breadcrumbs and the tree */
+  fileExplorerRoot: string
+  /** MFileExplorer: the folder tree's accessible name */
+  fileExplorerFolders: string
+  fileExplorerName: string
+  fileExplorerModified: string
+  fileExplorerSize: string
+  fileExplorerKind: string
+  /** MFileExplorer: the kind of a folder */
+  fileExplorerFolder: string
+  fileExplorerEmpty: string
+  /** MFileExplorer: a count of entries ({count}) */
+  fileExplorerItems: string
+  /** MFileExplorer: how many entries are selected ({count}) */
+  fileExplorerSelected: string
+  /** MFileExplorer: goes to the parent folder */
+  fileExplorerUp: string
+  fileExplorerNewFolder: string
+  fileExplorerOpen: string
+  fileExplorerRename: string
+  fileExplorerDelete: string
+  fileExplorerListView: string
+  fileExplorerGridView: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2998,6 +3065,49 @@ export const defaultLocale: M3Locale = {
   apiUsername: 'Username',
   apiPassword: 'Password',
   apiAddTo: 'Add to',
+  gitGraphLabel: 'Commit history',
+  gitGraphEmpty: 'No commits yet',
+  hexEditorLabel: 'Hex editor',
+  hexGoto: 'Go to offset',
+  hexInvalidOffset: 'Offset out of range',
+  hexInspector: 'Data inspector',
+  hexLittleEndian: 'Little endian',
+  hexBigEndian: 'Big endian',
+  hexOffset: 'Offset',
+  hexBytes: '{count, plural, one {# byte} other {# bytes}}',
+  hexSelected: '{count, plural, one {# byte selected} other {# bytes selected}}',
+  editorTabsCloseTab: 'Close {name}',
+  editorTabsCloseOthers: 'Close others',
+  editorTabsCloseRight: 'Close to the right',
+  editorTabsCloseSaved: 'Close saved',
+  editorTabsCloseAll: 'Close all',
+  editorTabsPin: 'Pin',
+  editorTabsUnpin: 'Unpin',
+  editorTabsPinned: 'Pinned',
+  editorTabsAdd: 'New tab',
+  editorTabsAll: 'All tabs',
+  dockMaximize: 'Maximize',
+  dockRestore: 'Restore',
+  dockSplitRight: 'Split right',
+  dockSplitDown: 'Split down',
+  dockEmpty: 'No panels open',
+  fileExplorerRoot: 'Files',
+  fileExplorerFolders: 'Folders',
+  fileExplorerName: 'Name',
+  fileExplorerModified: 'Modified',
+  fileExplorerSize: 'Size',
+  fileExplorerKind: 'Kind',
+  fileExplorerFolder: 'Folder',
+  fileExplorerEmpty: 'This folder is empty',
+  fileExplorerItems: '{count, plural, one {# item} other {# items}}',
+  fileExplorerSelected: '{count} selected',
+  fileExplorerUp: 'Up one level',
+  fileExplorerNewFolder: 'New folder',
+  fileExplorerOpen: 'Open',
+  fileExplorerRename: 'Rename',
+  fileExplorerDelete: 'Delete',
+  fileExplorerListView: 'List view',
+  fileExplorerGridView: 'Grid view',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

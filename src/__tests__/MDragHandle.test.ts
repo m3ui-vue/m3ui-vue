@@ -54,4 +54,14 @@ describe('MSplitter', () => {
     await sep.trigger('keydown', { key: 'End' })
     expect(sep.attributes('aria-valuenow')).toBe('90')
   })
+
+  it('takes and emits the split as v-model', async () => {
+    wrapper = mount(MSplitter, { props: { modelValue: 30 } })
+    const sep = wrapper.find('[role="separator"]')
+    expect(sep.attributes('aria-valuenow')).toBe('30')
+    await sep.trigger('keydown', { key: 'ArrowRight' })
+    expect(wrapper.emitted('update:modelValue')![0]).toEqual([31])
+    await wrapper.setProps({ modelValue: 70 })
+    expect(sep.attributes('aria-valuenow')).toBe('70')
+  })
 })

@@ -44,6 +44,8 @@ export interface ReorderOptions<T> {
    * before and after (offsetLeft/offsetTop)
    */
   onRebase?: (id: ReorderId, before: number, after: number) => void
+  /** Called on every pointer move of an active drag, with the pointer's position (MEditorTabs' drag out of the row) */
+  onDragMove?: (id: ReorderId, x: number, y: number) => void
 }
 
 const DAMPING = 0.9
@@ -92,6 +94,7 @@ export function useReorder<T>(o: ReorderOptions<T>) {
       p.data.lastX = p.x
       p.data.lastY = p.y
       update()
+      o.onDragMove?.(p.data.id, p.x, p.y)
     },
     end: (p, commit) => finishDrag(commit ? p.data.to : p.data.from),
     release: () => { drag = null },
@@ -424,5 +427,7 @@ export function useReorder<T>(o: ReorderOptions<T>) {
     releaseGrab,
     /** True while a pointer drag is active */
     isDragging: () => !!drag?.active,
+    /** Ends the pointer drag without moving anything: the item springs back */
+    cancelDrag: () => press.cancel(),
   }
 }

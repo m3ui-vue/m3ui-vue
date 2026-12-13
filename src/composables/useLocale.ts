@@ -1121,6 +1121,12 @@ export interface M3Locale {
   inventoryTargetBlocked: string
   inventoryDropped: string
   inventoryCancelled: string
+  leaderboardLabel: string
+  leaderboardRow: string
+  leaderboardYou: string
+  leaderboardUp: string
+  leaderboardDown: string
+  leaderboardEmpty: string
   skillTreeLabel: string
   skillTreeLocked: string
   skillTreeAvailable: string
@@ -2217,6 +2223,12 @@ export const defaultLocale: M3Locale = {
   inventoryTargetBlocked: "Row {row}, column {col}: can't go here.",
   inventoryDropped: '{name} placed in row {row}, column {col}.',
   inventoryCancelled: 'Move cancelled.',
+  leaderboardLabel: 'Leaderboard',
+  leaderboardRow: '{rank}. {name}, {score}',
+  leaderboardYou: 'You',
+  leaderboardUp: 'up {count, plural, one {# place} other {# places}}',
+  leaderboardDown: 'down {count, plural, one {# place} other {# places}}',
+  leaderboardEmpty: 'No scores yet',
   skillTreeLabel: 'Skill tree',
   skillTreeLocked: 'Locked',
   skillTreeAvailable: 'Available',

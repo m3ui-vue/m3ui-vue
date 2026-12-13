@@ -56,6 +56,12 @@ const props: Record<string, Record<string, unknown>> = {
   MDashboardGrid: { modelValue: [{ id: 'a', x: 0, y: 0, w: 6, h: 2 }] },
   MInventoryGrid: { modelValue: [{ id: 'a', slot: 0, name: 'A', quantity: 3 }, { id: 'b', slot: 5, w: 2, h: 2 }] },
   MCooldown: { label: 'Fireball', icon: 'bolt', maxCharges: 2, charges: 1, hotkey: 'Q' },
+  MShortcutEditor: { commands: [{ id: 'k', label: 'Palette', defaultKeys: 'mod+k' }, { id: 'g', label: 'Inbox', defaultKeys: 'g i', group: 'Go' }] },
+  MPipelineViewer: { stages: [{ id: 'b', name: 'Build', jobs: [{ id: 'c', name: 'compile', status: 'running', startedAt: 0, steps: [{ name: 's' }] }] }, { id: 't', name: 'Test', jobs: [{ id: 'u', name: 'unit', status: 'failed', needs: ['c'] }] }], expanded: ['c'] },
+  MTestRunner: { tests: [{ id: 'f', name: 'a.test.ts', kind: 'file', children: [{ id: 't', name: 'works', status: 'failed', error: { message: 'x', expected: 'a', actual: 'b' } }] }], selected: 't' },
+  MNetworkWaterfall: { entries: [{ id: 1, url: 'https://a.test/', start: 0, timings: { dns: 5, wait: 20, receive: 4 } }], markers: [{ time: 10, label: 'Load' }] },
+  MApiRequest: { modelValue: { method: 'POST', url: 'https://a.test/u/:id?q=1', body: { mode: 'json', text: '{}' } } },
+  MApiResponse: { status: 200, body: '{"a":1}', headers: { 'content-type': 'application/json', 'set-cookie': 'a=1' } },
   MFilterBuilder: { fields: [{ key: 'name', label: 'Name' }, { key: 'n', label: 'N', type: 'number' }], modelValue: { id: 'g', combinator: 'and', rules: [{ id: 'r', field: 'n', operator: 'between', value: [1, 2] }] } },
 }
 

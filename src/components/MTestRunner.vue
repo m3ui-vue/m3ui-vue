@@ -429,7 +429,7 @@ const filters = computed(() => [
 
 <style>
 @media (hover: hover) {
-  .m3-test-row:not(:hover):not(:focus-visible) .m3-test-rerun {
+  .m3-test-row:not(:hover):not(:focus-within) .m3-test-rerun {
     opacity: 0;
   }
 }

@@ -5,7 +5,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [2.1.0] - Unreleased
+## [2.1.0] - 2026-12-12
 
 ### Added
 - `createM3UI({ expressive: true })`: M3 Expressive across the app, like Compose's `MaterialExpressiveTheme`: buttons and icon buttons morph, fields (selects and pickers included) are tonal, menus, tables, MCalendar and MScheduler take their expressive variant, time pickers are vibrant, and the motion and color schemes become expressive unless set. Off by default: the library stays standard

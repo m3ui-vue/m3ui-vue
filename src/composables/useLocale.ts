@@ -1515,6 +1515,20 @@ export interface M3Locale {
   hexBytes: string
   /** MHexEditor: how many bytes are selected ({count}) */
   hexSelected: string
+  /** MEditorTabs: a tab's close button ({name}: its label) */
+  editorTabsCloseTab: string
+  editorTabsCloseOthers: string
+  editorTabsCloseRight: string
+  editorTabsCloseSaved: string
+  editorTabsCloseAll: string
+  editorTabsPin: string
+  editorTabsUnpin: string
+  /** MEditorTabs: a pinned tab's marker */
+  editorTabsPinned: string
+  /** MEditorTabs: the add button */
+  editorTabsAdd: string
+  /** MEditorTabs: the menu listing every tab */
+  editorTabsAll: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2750,6 +2764,16 @@ export const defaultLocale: M3Locale = {
   hexOffset: 'Offset',
   hexBytes: '{count, plural, one {# byte} other {# bytes}}',
   hexSelected: '{count, plural, one {# byte selected} other {# bytes selected}}',
+  editorTabsCloseTab: 'Close {name}',
+  editorTabsCloseOthers: 'Close others',
+  editorTabsCloseRight: 'Close to the right',
+  editorTabsCloseSaved: 'Close saved',
+  editorTabsCloseAll: 'Close all',
+  editorTabsPin: 'Pin',
+  editorTabsUnpin: 'Unpin',
+  editorTabsPinned: 'Pinned',
+  editorTabsAdd: 'New tab',
+  editorTabsAll: 'All tabs',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

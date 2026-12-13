@@ -1314,6 +1314,39 @@ export interface M3Locale {
   /** MTestRunner: a group's details ({passed}, {total}) */
   testGroupSummary: string
   testSelectHint: string
+  /** MNetworkWaterfall: the table's accessible name */
+  networkLabel: string
+  networkAll: string
+  networkMedia: string
+  networkFont: string
+  networkOther: string
+  networkFilter: string
+  networkTypes: string
+  networkName: string
+  networkStatus: string
+  networkType: string
+  networkSize: string
+  networkTime: string
+  networkWaterfall: string
+  networkEmpty: string
+  /** MNetworkWaterfall footer ({count}) */
+  networkCount: string
+  /** MNetworkWaterfall footer while filtered ({count}, {total}) */
+  networkCountFiltered: string
+  networkTransferred: string
+  networkFinish: string
+  networkFailed: string
+  networkPending: string
+  networkQueued: string
+  networkDns: string
+  networkConnect: string
+  networkTls: string
+  networkSend: string
+  networkWait: string
+  networkReceive: string
+  networkTotal: string
+  networkStartedAt: string
+  networkInitiator: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2383,6 +2416,36 @@ export const defaultLocale: M3Locale = {
   testStack: 'Stack trace',
   testGroupSummary: '{passed} of {total} passed',
   testSelectHint: 'Select a test to see its details',
+  networkLabel: 'Network requests',
+  networkAll: 'All',
+  networkMedia: 'Media',
+  networkFont: 'Font',
+  networkOther: 'Other',
+  networkFilter: 'Filter URLs',
+  networkTypes: 'Resource types',
+  networkName: 'Name',
+  networkStatus: 'Status',
+  networkType: 'Type',
+  networkSize: 'Size',
+  networkTime: 'Time',
+  networkWaterfall: 'Waterfall',
+  networkEmpty: 'No requests',
+  networkCount: '{count, plural, one {# request} other {# requests}}',
+  networkCountFiltered: '{count} / {total} requests',
+  networkTransferred: '{size} transferred',
+  networkFinish: 'Finish: {time}',
+  networkFailed: '(failed)',
+  networkPending: '(pending)',
+  networkQueued: 'Queued',
+  networkDns: 'DNS lookup',
+  networkConnect: 'Initial connection',
+  networkTls: 'SSL/TLS',
+  networkSend: 'Request sent',
+  networkWait: 'Waiting for server response',
+  networkReceive: 'Content download',
+  networkTotal: 'Total',
+  networkStartedAt: 'Started at {time}',
+  networkInitiator: 'Initiator: {name}',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

@@ -1121,6 +1121,25 @@ export interface M3Locale {
   inventoryTargetBlocked: string
   inventoryDropped: string
   inventoryCancelled: string
+  chessBoard: string
+  chessWhite: string
+  chessBlack: string
+  chessPiece: string
+  chessPawn: string
+  chessKnight: string
+  chessBishop: string
+  chessRook: string
+  chessQueen: string
+  chessKing: string
+  chessEmpty: string
+  chessTarget: string
+  chessPicked: string
+  chessTurn: string
+  chessCheck: string
+  chessCheckmate: string
+  chessStalemate: string
+  chessDraw: string
+  chessPromote: string
   inventoryTransferred: string
 
   // Assorted component strings (1.13.1)
@@ -2187,6 +2206,25 @@ export const defaultLocale: M3Locale = {
   inventoryTargetBlocked: "Row {row}, column {col}: can't go here.",
   inventoryDropped: '{name} placed in row {row}, column {col}.',
   inventoryCancelled: 'Move cancelled.',
+  chessBoard: 'Chessboard',
+  chessWhite: 'White',
+  chessBlack: 'Black',
+  chessPiece: '{color} {piece}',
+  chessPawn: 'pawn',
+  chessKnight: 'knight',
+  chessBishop: 'bishop',
+  chessRook: 'rook',
+  chessQueen: 'queen',
+  chessKing: 'king',
+  chessEmpty: 'empty',
+  chessTarget: 'can move here',
+  chessPicked: '{piece} on {square} picked up, {count, plural, one {# move} other {# moves}}. Choose a square and press Enter, or Escape to cancel.',
+  chessTurn: '{color} to move',
+  chessCheck: 'Check',
+  chessCheckmate: 'Checkmate',
+  chessStalemate: 'Stalemate',
+  chessDraw: 'Draw',
+  chessPromote: 'Promote to',
   inventoryTransferred: '{name} moved.',
   optional: 'Optional',
   copy: 'Copy',

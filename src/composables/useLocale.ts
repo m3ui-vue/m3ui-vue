@@ -1269,6 +1269,39 @@ export interface M3Locale {
   /** MGraph ({label}, {degree} in graphNodeAt) */
   graphLabel: string
   graphNodeAt: string
+  /** MAutomaton ({label}, {from}, {to}, {symbols}, {symbol}, {states}, {n}, {total}) */
+  automatonLabel: string
+  automatonState: string
+  automatonStart: string
+  automatonAccepting: string
+  automatonActive: string
+  automatonEdge: string
+  automatonInput: string
+  automatonAccepted: string
+  automatonRejected: string
+  automatonStepOf: string
+  automatonRead: string
+  automatonActiveStates: string
+  automatonNoStates: string
+  automatonReset: string
+  automatonBack: string
+  automatonForward: string
+  automatonPlay: string
+  automatonPause: string
+  automatonRunAll: string
+  automatonTools: string
+  automatonToolMove: string
+  automatonToolState: string
+  automatonToolTransition: string
+  automatonDelete: string
+  automatonSetAccept: string
+  automatonSetStart: string
+  automatonName: string
+  automatonSymbols: string
+  automatonDfa: string
+  automatonNfa: string
+  automatonHintState: string
+  automatonHintTransition: string
   /** MProofSteps ({n} from 1 in proofStep) */
   proofNext: string
   proofShowAll: string
@@ -2479,6 +2512,38 @@ export const defaultLocale: M3Locale = {
   geometryHintDelete: 'Tap an object to delete it',
   graphLabel: 'Graph',
   graphNodeAt: 'Node {label}, {degree} connections',
+  automatonLabel: 'Finite automaton',
+  automatonState: 'State {label}',
+  automatonStart: 'start',
+  automatonAccepting: 'accepting',
+  automatonActive: 'active',
+  automatonEdge: '{from} to {to} on {symbols}',
+  automatonInput: 'Input',
+  automatonAccepted: 'Accepted',
+  automatonRejected: 'Rejected',
+  automatonStepOf: 'Step {n} of {total}',
+  automatonRead: 'Read {symbol}',
+  automatonActiveStates: 'Active: {states}',
+  automatonNoStates: 'No active states',
+  automatonReset: 'Start over',
+  automatonBack: 'Step back',
+  automatonForward: 'Next symbol',
+  automatonPlay: 'Play',
+  automatonPause: 'Pause',
+  automatonRunAll: 'Run to the end',
+  automatonTools: 'Automaton tools',
+  automatonToolMove: 'Select and move',
+  automatonToolState: 'Add state',
+  automatonToolTransition: 'Add transition',
+  automatonDelete: 'Delete',
+  automatonSetAccept: 'Accepting state',
+  automatonSetStart: 'Start state',
+  automatonName: 'Name',
+  automatonSymbols: 'Symbols, separated by commas (ε for none)',
+  automatonDfa: 'DFA',
+  automatonNfa: 'NFA',
+  automatonHintState: 'Tap an empty spot to add a state',
+  automatonHintTransition: 'Drag from one state to another, or back onto itself',
   proofNext: 'Next step',
   proofShowAll: 'Show all steps',
   proofRestart: 'Start over',

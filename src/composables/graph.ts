@@ -47,9 +47,11 @@ export function graphEdgeGeometry(
   a: { x: number; y: number },
   b: { x: number; y: number },
   r: number,
-  opts: { directed?: boolean; bend?: number; self?: boolean; arrow?: (x: number, y: number, angle: number, size: number) => string } = {},
+  opts: { directed?: boolean; bend?: number; self?: boolean; arrow?: (x: number, y: number, angle: number, size: number) => string; rb?: number } = {},
 ): GraphEdgeGeometry {
   const arrow = opts.arrow
+  // The target's radius, when the circles differ
+  const rb = opts.rb ?? r
   const directed = !!opts.directed && !!arrow
   if (opts.self ?? (a.x === b.x && a.y === b.y)) {
     // A loop above the node
@@ -65,7 +67,7 @@ export function graphEdgeGeometry(
   const bend = opts.bend ?? 0
   if (!bend) {
     const x1 = a.x + ux * r, y1 = a.y + uy * r
-    const x2 = b.x - ux * (r + (directed ? 2 : 0)), y2 = b.y - uy * (r + (directed ? 2 : 0))
+    const x2 = b.x - ux * (rb + (directed ? 2 : 0)), y2 = b.y - uy * (rb + (directed ? 2 : 0))
     const head = directed ? arrow!(x2, y2, Math.atan2(uy, ux), 10) : ''
     return { d: `M${x1},${y1}L${x2},${y2}`, head, lx: (a.x + b.x) / 2, ly: (a.y + b.y) / 2 }
   }
@@ -73,7 +75,7 @@ export function graphEdgeGeometry(
   const mx = (a.x + b.x) / 2 - uy * len * bend, my = (a.y + b.y) / 2 + ux * len * bend
   const sa = Math.atan2(my - a.y, mx - a.x), sb = Math.atan2(my - b.y, mx - b.x)
   const x1 = a.x + Math.cos(sa) * r, y1 = a.y + Math.sin(sa) * r
-  const x2 = b.x + Math.cos(sb) * (r + 2), y2 = b.y + Math.sin(sb) * (r + 2)
+  const x2 = b.x + Math.cos(sb) * (rb + 2), y2 = b.y + Math.sin(sb) * (rb + 2)
   const head = directed ? arrow!(x2, y2, sb + Math.PI, 10) : ''
   return { d: `M${x1},${y1}Q${mx},${my} ${x2},${y2}`, head, lx: (a.x + 2 * mx + b.x) / 4, ly: (a.y + 2 * my + b.y) / 4 }
 }

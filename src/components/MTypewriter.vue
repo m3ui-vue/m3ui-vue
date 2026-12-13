@@ -80,7 +80,10 @@ function schedule(fn: () => void, ms: number) {
   timer = setTimeout(fn, ms)
 }
 
+let erasing = false
+
 function typePhrase() {
+  erasing = false
   const target = split(phrases.value[index.value] ?? '')
   if (reduced) {
     shown.value = target
@@ -105,6 +108,7 @@ function afterTyped() {
 }
 
 function erase() {
+  erasing = true
   const nextIndex = (index.value + 1) % phrases.value.length
   const next = split(phrases.value[nextIndex] ?? '')
   const keep = props.smartBackspace ? commonPrefix(shown.value, next) : 0
@@ -130,6 +134,7 @@ function start() {
 
 function restart() {
   clearTimeout(timer)
+  erasing = false
   running = false
   shown.value = []
   index.value = 0
@@ -156,7 +161,19 @@ onBeforeUnmount(() => {
 
 watch(() => phrases.value.join('\u0000'), () => { if (running) restart() })
 
-defineExpose({ restart })
+/** Whether the current phrase is still being typed (or hasn't started) */
+const isTyping = () => !erasing && shown.value.length < split(phrases.value[index.value] ?? '').length
+
+/** Types the rest of the current phrase at once (a dialogue's "skip"); nothing when it's already typed */
+function complete() {
+  if (!isTyping()) return
+  clearTimeout(timer)
+  running = true
+  shown.value = split(phrases.value[index.value] ?? '')
+  afterTyped()
+}
+
+defineExpose({ restart, complete, isTyping })
 
 const typed = computed(() => shown.value.join(''))
 </script>

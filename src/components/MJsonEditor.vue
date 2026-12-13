@@ -13,7 +13,7 @@ import MIcon from './MIcon.vue'
 import MButtonGroup from './MButtonGroup.vue'
 import { useLocale } from '../composables/useLocale'
 import { globalDefault } from '../composables/_useDefaults'
-import { EDITOR_PILL_TONE, editorSurfaceClasses, isExpressiveEditor, type EditorVariant } from '../composables/_editorSurface'
+import { EDITOR_PILL_TONE, isExpressiveEditor, type EditorVariant } from '../composables/_editorSurface'
 
 export interface JsonEditorLabels {
   valid?: string
@@ -85,7 +85,6 @@ const parseError = ref<string | null>(null)
 
 const isValid = computed(() => !parseError.value)
 const x = computed(() => isExpressiveEditor(props.variant))
-const xc = computed(() => editorSurfaceClasses(props.variant))
 const toolOptions = computed(() => [
   { value: 'format', label: l.value.format, icon: 'format_indent_increase', kind: 'clickable' as const, onClick: formatJson },
   { value: 'minify', label: l.value.minify, icon: 'compress', kind: 'clickable' as const, onClick: minifyJson },
@@ -186,7 +185,7 @@ defineExpose({
     >
       <template #actions>
         <div v-if="x" class="flex items-center gap-2">
-          <span :class="[xc.pill, isValid ? EDITOR_PILL_TONE.success : EDITOR_PILL_TONE.error]" data-json-validity>
+          <span :class="isValid ? EDITOR_PILL_TONE.success : EDITOR_PILL_TONE.error" data-json-validity>
             <MIcon :name="isValid ? 'check_circle' : 'error'" :size="16" filled />
             {{ isValid ? l.valid : l.invalid }}
           </span>

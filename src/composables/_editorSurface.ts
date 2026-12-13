@@ -48,11 +48,8 @@ export function editorSurfaceClasses(v: EditorVariant, state: EditorSurfaceState
     bodyColor: contained ? 'var(--color-surface)' : 'var(--color-surface-container-low)',
     /** A title or language pill: the header's anchor */
     titlePill: 'inline-flex h-8 min-w-0 items-center gap-1.5 rounded-full bg-secondary-container px-3 text-label-large text-on-secondary-container',
-    /** A small status pill (counts, cursor position) on the header's tonal surface */
-    pill: [
-      'inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-label-medium tabular-nums',
-      contained ? 'bg-surface-container-highest text-on-surface-variant' : 'bg-surface-container-high text-on-surface-variant',
-    ],
+    /** A small neutral status pill (cursor position, a file name) on the header's tonal surface */
+    pill: [PILL, contained ? 'bg-surface-container-highest text-on-surface-variant' : 'bg-surface-container-high text-on-surface-variant'],
     /** A pill-shaped text action in the header */
     action: [
       'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-label-large transition-[background-color,border-radius] duration-150',
@@ -61,10 +58,13 @@ export function editorSurfaceClasses(v: EditorVariant, state: EditorSurfaceState
   }
 }
 
-/** Success / error tonal pills (diff counts, JSON validity) */
+/** A small pill's shape and type, without colors */
+export const PILL = 'inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-label-medium tabular-nums'
+
+/** Tonal pills (diff counts, JSON validity): `PILL` plus a container color */
 export const EDITOR_PILL_TONE = {
-  success: 'bg-success-container text-on-success-container',
-  error: 'bg-error-container text-on-error-container',
-  primary: 'bg-primary-container text-on-primary-container',
-  tertiary: 'bg-tertiary-container text-on-tertiary-container',
+  success: `${PILL} bg-success-container text-on-success-container`,
+  error: `${PILL} bg-error-container text-on-error-container`,
+  primary: `${PILL} bg-primary-container text-on-primary-container`,
+  tertiary: `${PILL} bg-tertiary-container text-on-tertiary-container`,
 } as const

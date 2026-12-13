@@ -1302,6 +1302,23 @@ export interface M3Locale {
   automatonNfa: string
   automatonHintState: string
   automatonHintTransition: string
+  /** MFlashcard, MFlashcardDeck ({n}, {total}) */
+  flashcardLabel: string
+  flashcardFront: string
+  flashcardBack: string
+  flashcardKnown: string
+  flashcardUnknown: string
+  deckShowAnswer: string
+  deckAgain: string
+  deckHard: string
+  deckGood: string
+  deckEasy: string
+  deckProgress: string
+  deckShuffle: string
+  deckUndo: string
+  deckDone: string
+  deckDoneText: string
+  deckRestart: string
   /** MProofSteps ({n} from 1 in proofStep) */
   proofNext: string
   proofShowAll: string
@@ -2544,6 +2561,22 @@ export const defaultLocale: M3Locale = {
   automatonNfa: 'NFA',
   automatonHintState: 'Tap an empty spot to add a state',
   automatonHintTransition: 'Drag from one state to another, or back onto itself',
+  flashcardLabel: 'Flashcard',
+  flashcardFront: 'Front side, press Space to flip',
+  flashcardBack: 'Back side, press Space to flip',
+  flashcardKnown: 'Got it',
+  flashcardUnknown: 'Learning',
+  deckShowAnswer: 'Show answer',
+  deckAgain: 'Again',
+  deckHard: 'Hard',
+  deckGood: 'Good',
+  deckEasy: 'Easy',
+  deckProgress: '{n} of {total}',
+  deckShuffle: 'Shuffle',
+  deckUndo: 'Undo',
+  deckDone: 'Deck complete',
+  deckDoneText: '{n} cards reviewed',
+  deckRestart: 'Study again',
   proofNext: 'Next step',
   proofShowAll: 'Show all steps',
   proofRestart: 'Start over',

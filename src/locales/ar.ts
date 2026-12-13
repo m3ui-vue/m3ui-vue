@@ -352,6 +352,7 @@ export const arLocale: M3Locale = {
   formBuilderCopied: 'تم النسخ',
   codeCopy: 'نسخ الرمز',
   codeCopied: 'تم النسخ',
+  codeCursor: 'سطر {line}، عمود {col}',
   paneResize: 'مقبض السحب لتوسيع الأجزاء',
   paneSplitState: 'تقسيم الأجزاء الحالي: {anchor}',
   paneSplitAction: 'تغيير تقسيم الأجزاء إلى {anchor}',

@@ -14,6 +14,7 @@ import MTimePickerModal from '../components/MTimePickerModal.vue'
 import MPropertyGrid from '../components/MPropertyGrid.vue'
 import MTable from '../components/MTable.vue'
 import MCalendar from '../components/MCalendar.vue'
+import MCodeEditor from '../components/MCodeEditor.vue'
 
 const withPlugin = (options: M3UIOptions) => ({ global: { plugins: [createM3UI(options)] } })
 
@@ -91,6 +92,19 @@ describe('createM3UI defaults', () => {
     expect(mount(MCalendar, withPlugin({ expressive: true })).props('variant')).toBe('expressive')
     expect(mount(MTable, { props: { columns: [], rows: [] } }).props('variant')).toBe('standard')
     const contained = mount(MTable, { props: { columns: [], rows: [] }, ...withPlugin({ expressive: true, defaults: { MTable: { variant: 'expressive-contained' } } }) })
+    expect(contained.props('variant')).toBe('expressive-contained')
+  })
+
+  it('makes the editor family expressive with the shorthand', () => {
+    const editors: [unknown, Record<string, unknown>][] = [
+      [MCodeEditor, { modelValue: '' }],
+    ]
+    for (const [comp, props] of editors) {
+      expect(mount(comp as any, { props, ...withPlugin({ expressive: true }) }).props('variant')).toBe('expressive')
+      expect(mount(comp as any, { props }).props('variant')).toBe('standard')
+      expect(mount(comp as any, { props: { ...props, variant: 'standard' }, ...withPlugin({ expressive: true }) }).props('variant')).toBe('standard')
+    }
+    const contained = mount(MCodeEditor, { props: { modelValue: '' }, ...withPlugin({ expressive: true, defaults: { MCodeEditor: { variant: 'expressive-contained' } } }) })
     expect(contained.props('variant')).toBe('expressive-contained')
   })
 

@@ -347,6 +347,7 @@ export const deLocale: M3Locale = {
   formBuilderCopied: 'Kopiert',
   codeCopy: 'Code kopieren',
   codeCopied: 'Kopiert',
+  codeCursor: 'Z. {line}, Sp. {col}',
   paneResize: 'Ziehpunkt zum Erweitern der Bereiche',
   paneSplitState: 'Aktuelle Bereichsaufteilung: {anchor}',
   paneSplitAction: 'Bereichsaufteilung ändern zu {anchor}',

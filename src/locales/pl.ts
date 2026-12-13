@@ -338,6 +338,7 @@ export const plLocale: M3Locale = {
   formBuilderCopied: 'Skopiowano',
   codeCopy: 'Kopiuj kod',
   codeCopied: 'Skopiowano',
+  codeCursor: 'Wiersz {line}, kol. {col}',
   paneResize: 'Uchwyt przeciągania do rozszerzania paneli',
   paneSplitState: 'Bieżący podział paneli: {anchor}',
   paneSplitAction: 'Zmień podział paneli na {anchor}',

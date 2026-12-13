@@ -100,3 +100,42 @@ describe('MCodeEditor', () => {
     w.unmount()
   })
 })
+
+describe('MCodeEditor variant', () => {
+  it('keeps the outlined look by default', async () => {
+    const w = await setup()
+    const root = w.find('[aria-invalid], div[dir="ltr"]')
+    expect(root.classes()).toEqual(expect.arrayContaining(['rounded-lg', 'border', 'border-outline-variant']))
+    expect(root.attributes('data-variant')).toBeUndefined()
+    expect(w.find('[data-code-cursor]').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('expressive: a tonal tile, language and cursor pills that follow the cursor', async () => {
+    const w = await setup({ variant: 'expressive', modelValue: 'ab\ncdef' })
+    const root = w.find('div[dir="ltr"]')
+    expect(root.classes()).toEqual(expect.arrayContaining(['m3-editor-x', 'rounded-xl', 'bg-surface-container-low']))
+    expect(root.classes()).not.toContain('border')
+    expect(root.attributes('data-variant')).toBe('expressive')
+    expect(w.find('[data-code-language]').text()).toContain('JavaScript')
+    expect(w.find('[data-code-cursor]').text()).toBe('Ln 1, Col 1')
+    const view = viewOf(w)
+    view.dispatch({ selection: { anchor: 5 } })
+    await nextTick()
+    expect(w.find('[data-code-cursor]').text()).toBe('Ln 2, Col 3')
+    w.unmount()
+  })
+
+  it('expressive-contained: the code sits in a surface tile inside a tonal frame', async () => {
+    const w = await setup({ variant: 'expressive-contained' })
+    expect(w.find('div[dir="ltr"]').classes()).toEqual(expect.arrayContaining(['m3-editor-x-contained', 'bg-surface-container', 'rounded-xl-increased']))
+    expect(w.find('.code-editor-container').classes()).toEqual(expect.arrayContaining(['bg-surface', 'rounded-lg-increased']))
+    w.unmount()
+  })
+
+  it('expressive with an error shows the error ring', async () => {
+    const w = await setup({ variant: 'expressive', error: 'Bad' })
+    expect(w.find('div[dir="ltr"]').classes()).toContain('shadow-[inset_0_0_0_2px_var(--color-error)]')
+    w.unmount()
+  })
+})

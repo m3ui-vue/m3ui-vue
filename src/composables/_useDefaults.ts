@@ -19,6 +19,7 @@ type MenuDefaults = { variant?: 'standard' | 'expressive' }
 type VibrantDefaults = { vibrant?: boolean }
 type TableDefaults = { variant?: 'standard' | 'expressive' | 'expressive-contained' }
 type CalendarDefaults = { variant?: 'standard' | 'expressive' }
+type EditorDefaults = { variant?: 'standard' | 'expressive' | 'expressive-contained' }
 
 /** Defaults by component name. Only the props listed here can be set app-wide. */
 export interface M3ComponentDefaults {
@@ -54,6 +55,15 @@ export interface M3ComponentDefaults {
   MTreeTable?: TableDefaults
   MCalendar?: CalendarDefaults
   MScheduler?: CalendarDefaults
+  MCodeEditor?: EditorDefaults
+  MJsonEditor?: EditorDefaults
+  MDiffViewer?: EditorDefaults
+  MJsonViewer?: EditorDefaults
+  MTerminal?: EditorDefaults
+  MLogViewer?: EditorDefaults
+  MRichTextEditor?: EditorDefaults
+  MSpreadsheet?: EditorDefaults
+  MMarkdown?: EditorDefaults
 }
 
 /** Defaults shared by a group of components; a component's own entry wins over its group's. */
@@ -101,6 +111,15 @@ export const EXPRESSIVE_DEFAULTS: M3Defaults = {
   MTreeTable: { variant: 'expressive' },
   MCalendar: { variant: 'expressive' },
   MScheduler: { variant: 'expressive' },
+  MCodeEditor: { variant: 'expressive' },
+  MJsonEditor: { variant: 'expressive' },
+  MDiffViewer: { variant: 'expressive' },
+  MJsonViewer: { variant: 'expressive' },
+  MTerminal: { variant: 'expressive' },
+  MLogViewer: { variant: 'expressive' },
+  MRichTextEditor: { variant: 'expressive' },
+  MSpreadsheet: { variant: 'expressive' },
+  MMarkdown: { variant: 'expressive' },
 }
 
 export interface M3DefaultsContext {

@@ -347,6 +347,7 @@ export const koLocale: M3Locale = {
   formBuilderCopied: '복사됨',
   codeCopy: '코드 복사',
   codeCopied: '복사됨',
+  codeCursor: '{line}줄, {col}열',
   paneResize: '창 확장 드래그 핸들',
   paneSplitState: '현재 창 분할: {anchor}',
   paneSplitAction: '창 분할을 {anchor}(으)로 변경',

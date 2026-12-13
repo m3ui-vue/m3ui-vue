@@ -347,6 +347,7 @@ export const zhLocale: M3Locale = {
   formBuilderCopied: '已复制',
   codeCopy: '复制代码',
   codeCopied: '已复制',
+  codeCursor: '第 {line} 行，第 {col} 列',
   paneResize: '窗格展开拖动手柄',
   paneSplitState: '当前窗格划分：{anchor}',
   paneSplitAction: '将窗格划分更改为{anchor}',

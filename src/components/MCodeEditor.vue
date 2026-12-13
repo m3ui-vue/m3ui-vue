@@ -10,8 +10,11 @@ import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
+import MIconButton from './MIconButton.vue'
 import { vTooltip } from '../directives/vTooltip'
 import { useLocale } from '../composables/useLocale'
+import { globalDefault } from '../composables/_useDefaults'
+import { editorSurfaceClasses, isExpressiveEditor, type EditorVariant } from '../composables/_editorSurface'
 
 type Language = 'javascript' | 'typescript' | 'json' | 'html' | 'css' | 'python' | 'vue' | 'c' | 'cpp' | 'rust' | 'asm' | 'plain'
 
@@ -49,6 +52,13 @@ const props = withDefaults(
     name?: string
     /** Word wrap */
     wrap?: boolean
+    /**
+     * The look: `'standard'` (default) is the outlined editor; `'expressive'` a tonal tile with extra-large corners, a
+     * language pill, a cursor-position pill and a rounded active line; `'expressive-contained'` puts the code in a
+     * surface tile inside a tonal frame. Not an M3 spec component (M3 has no code editor): built from the M3
+     * Expressive vocabulary. `createM3UI({ expressive: true })` makes `'expressive'` the default
+     */
+    variant?: EditorVariant
   }>(),
   {
     language: 'javascript',
@@ -58,6 +68,7 @@ const props = withDefaults(
     minHeight: '200px',
     maxHeight: '600px',
     wrap: true,
+    variant: () => globalDefault('MCodeEditor', 'variant', 'standard'),
   },
 )
 
@@ -92,6 +103,11 @@ const onFocusOut = useFocusLeave(() => rootEl.value, () => {
 let cmModules: any = null
 const t = useLocale()
 const copied = ref(false)
+const x = computed(() => isExpressiveEditor(props.variant))
+const xc = computed(() => editorSurfaceClasses(props.variant, { error: hasError.value, focusRing: !props.readonly }))
+/** Where the main cursor is (1-based), for the expressive cursor pill */
+const cursor = ref({ line: 1, col: 1 })
+const cursorLabel = computed(() => t.codeCursor.replace('{line}', String(cursor.value.line)).replace('{col}', String(cursor.value.col)))
 
 async function copyCode() {
   await navigator.clipboard.writeText(props.modelValue)
@@ -223,6 +239,11 @@ function buildExtensions(mods: any) {
     getLangExtension(mods),
     viewMod.EditorView.updateListener.of((update: any) => {
       if (update.docChanged) emit('update:modelValue', update.state.doc.toString())
+      if (update.docChanged || update.selectionSet) {
+        const head = update.state.selection.main.head
+        const line = update.state.doc.lineAt(head)
+        cursor.value = { line: line.number, col: head - line.from + 1 }
+      }
     }),
     stateMod.EditorState.readOnly.of(props.readonly),
   ]
@@ -282,14 +303,35 @@ defineExpose({
   <div dir="ltr"
     ref="rootEl"
     v-bind="$attrs"
-    class="flex flex-col overflow-hidden rounded-lg border"
-    :class="hasError ? 'border-error' : 'border-outline-variant'"
+    class="flex flex-col"
+    :class="x ? xc.root : ['overflow-hidden rounded-lg border', hasError ? 'border-error' : 'border-outline-variant']"
+    :data-variant="x ? variant : undefined"
     :aria-invalid="hasError || undefined"
     :aria-describedby="errorMessage ? messageId : undefined"
     @focusout="onFocusOut"
   >
+    <!-- Expressive header: language pill, cursor pill, actions, a tonal copy button that morphs -->
+    <div v-if="x" :class="xc.header">
+      <span :class="xc.titlePill" data-code-language>
+        <MIcon name="code" :size="18" />
+        {{ langLabel }}
+      </span>
+      <span :class="xc.pill" data-code-cursor>{{ cursorLabel }}</span>
+      <div class="ms-auto flex items-center gap-1">
+        <slot name="actions" />
+        <MIconButton
+          :icon="copied ? 'check' : 'content_copy'"
+          variant="tonal"
+          size="xs"
+          morph
+          :label="copied ? t.codeCopied : t.codeCopy"
+          v-tooltip="copied ? t.codeCopied : t.codeCopy"
+          @click="copyCode"
+        />
+      </div>
+    </div>
     <!-- Header bar -->
-    <div class="flex items-center justify-between border-b border-outline-variant bg-surface-container px-4 py-2">
+    <div v-else class="flex items-center justify-between border-b border-outline-variant bg-surface-container px-4 py-2">
       <span class="text-label-medium text-on-surface-variant">{{ langLabel }}</span>
       <div class="flex items-center gap-2">
         <slot name="actions" />
@@ -309,7 +351,8 @@ defineExpose({
     <!-- Editor -->
     <div
       ref="containerRef"
-      class="code-editor-container overflow-auto bg-surface text-on-surface"
+      class="code-editor-container overflow-auto text-on-surface"
+      :class="x ? xc.body : 'bg-surface'"
       :style="{ minHeight, maxHeight }"
     />
   </div>
@@ -418,5 +461,60 @@ defineExpose({
 
 .code-editor-container :deep(.cm-foldGutter span) {
   color: var(--color-on-surface-variant);
+}
+
+/* ── Expressive: no gutter rule, a line-number pill and a rounded tonal active line ── */
+.m3-editor-x .code-editor-container :deep(.cm-content) {
+  padding: 8px 8px 12px 0;
+}
+.m3-editor-x .code-editor-container :deep(.cm-line) {
+  padding: 0 12px;
+  border-radius: 8px;
+}
+.m3-editor-x .code-editor-container :deep(.cm-gutters) {
+  background: transparent;
+  border-right: none;
+  color: var(--color-on-surface-variant);
+  padding: 8px 4px 12px 8px;
+}
+.m3-editor-x .code-editor-container :deep(.cm-lineNumbers .cm-gutterElement) {
+  padding: 0 8px 0 10px;
+  border-radius: 9999px;
+}
+.m3-editor-x .code-editor-container :deep(.cm-activeLineGutter) {
+  background: transparent;
+  color: var(--color-on-surface);
+}
+.m3-editor-x .code-editor-container :deep(.cm-lineNumbers .cm-activeLineGutter) {
+  background: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+  font-weight: 600;
+}
+.m3-editor-x .code-editor-container :deep(.cm-activeLine) {
+  /* Translucent for the same reason as above: the selection layer sits underneath */
+  background: color-mix(in srgb, var(--color-secondary-container) 60%, transparent);
+}
+.m3-editor-x .code-editor-container :deep(.cm-selectionBackground),
+.m3-editor-x .code-editor-container :deep(.cm-focused .cm-selectionBackground) {
+  background: color-mix(in srgb, var(--color-tertiary-container) 85%, transparent) !important;
+  border-radius: 4px;
+}
+.m3-editor-x .code-editor-container :deep(.cm-cursor) {
+  border-left-width: 3px;
+  border-radius: 2px;
+}
+.m3-editor-x .code-editor-container :deep(.cm-matchingBracket) {
+  background: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+  border-radius: 4px;
+}
+.m3-editor-x .code-editor-container :deep(.cm-foldGutter span) {
+  display: inline-flex;
+  width: 20px;
+  justify-content: center;
+  border-radius: 9999px;
+}
+.m3-editor-x .code-editor-container :deep(.cm-foldGutter span:hover) {
+  background: color-mix(in srgb, var(--color-on-surface) 8%, transparent);
 }
 </style>

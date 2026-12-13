@@ -1121,6 +1121,14 @@ export interface M3Locale {
   inventoryTargetBlocked: string
   inventoryDropped: string
   inventoryCancelled: string
+  questTrackerLabel: string
+  questProgress: string
+  questComplete: string
+  questCompletedMsg: string
+  questRewards: string
+  questOptional: string
+  questIncrease: string
+  questDecrease: string
   leaderboardLabel: string
   leaderboardRow: string
   leaderboardYou: string
@@ -2223,6 +2231,14 @@ export const defaultLocale: M3Locale = {
   inventoryTargetBlocked: "Row {row}, column {col}: can't go here.",
   inventoryDropped: '{name} placed in row {row}, column {col}.',
   inventoryCancelled: 'Move cancelled.',
+  questTrackerLabel: 'Quests',
+  questProgress: '{done} of {total} objectives',
+  questComplete: 'Quest complete',
+  questCompletedMsg: '{name} complete!',
+  questRewards: 'Rewards',
+  questOptional: 'Optional',
+  questIncrease: 'Add one: {name}',
+  questDecrease: 'Remove one: {name}',
   leaderboardLabel: 'Leaderboard',
   leaderboardRow: '{rank}. {name}, {score}',
   leaderboardYou: 'You',

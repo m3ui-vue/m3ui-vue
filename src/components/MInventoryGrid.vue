@@ -20,6 +20,8 @@ export type { InventoryItem, InventoryDropKind } from '../composables/_inventory
  * @event move Emitted with `{ item, from, to, kind, other }` after a drop (`kind`: move, swap or stack)
  * @event reject Emitted with `{ item, slot }` when an item is dropped where it can't go
  * @event item-click Emitted with `{ item, event }` when an item is clicked or tapped (not after a drag)
+ * @event transfer Emitted with `{ item, direction, slot, displaced }` when an item leaves for (`out`) or arrives from (`in`)
+ *   another component of the same `dragGroup` (an MEquipmentPanel, another grid); `displaced` is what came back in a swap
  * @event item-contextmenu Emitted with `{ item, event, rect }` on right click, a context-menu key or Shift+F10 on its
  *   slot (`rect`: the item's box on screen, to place a menu opened from the keyboard); call `event.preventDefault()` to
  *   open your own menu
@@ -33,11 +35,11 @@ import { isRtl, logicalKey } from '../composables/_rtl'
 import { useDragPress } from '../composables/_useDragPress'
 import { DEFAULT_SPATIAL } from '../composables/_useSpring'
 import { playSamples, sampleAt, sampleSpring } from '../composables/_springAnimation'
-import { resolveColor } from '../composables/_gameMotion'
 import {
-  RARITY_COLORS, itemH, itemQty, itemW, occupancy, resolveDrop,
+  cellsAt, itemFaceStyle, itemH, itemQty, itemW, occupancy, resolveDrop,
   type InventoryDropKind, type InventoryItem,
 } from '../composables/_inventoryGrid'
+import { dragClear, dragEnd, dragMove, registerDropTarget, type GameDragItem } from '../composables/_gameDragBus'
 
 const props = withDefaults(
   defineProps<{
@@ -57,6 +59,11 @@ const props = withDefaults(
     disabled?: boolean
     /** Name of the grid for screen readers */
     label?: string
+    /**
+     * Items can be dragged to and from other components with the same group: an MEquipmentPanel's slots, another
+     * grid. Unset: items stay in this grid
+     */
+    dragGroup?: string
   }>(),
   { rows: 4, cols: 6, cellSize: 56, gap: 4, maxStack: 99, disabled: false },
 )
@@ -67,6 +74,7 @@ const emit = defineEmits<{
   reject: [e: { item: T; slot: number }]
   'item-click': [e: { item: T; event: MouseEvent }]
   'item-contextmenu': [e: { item: T; event: MouseEvent; rect: DOMRect }]
+  transfer: [e: { item: T; direction: 'in' | 'out'; slot: number; displaced?: T }]
 }>()
 
 defineSlots<{
@@ -123,21 +131,7 @@ function boxStyle(slot: number, w = 1, h = 1) {
   }
 }
 
-function rarityColor(it: InventoryItem): string | null {
-  if (!it.rarity) return null
-  return RARITY_COLORS[it.rarity] ?? resolveColor(it.rarity)?.fill ?? null
-}
-function faceStyle(it: InventoryItem, lifted: boolean) {
-  const c = rarityColor(it)
-  // Lifted: elevation level 4, M3's dragged elevation
-  const lift = lifted ? ', var(--shadow-elevation-4)' : ''
-  return c
-    ? {
-        background: `linear-gradient(to top, color-mix(in srgb, ${c} 30%, transparent), transparent 75%), var(--color-surface-container-highest)`,
-        boxShadow: `inset 0 0 0 2px ${c}${lift}`,
-      }
-    : { background: 'var(--color-surface-container-highest)', boxShadow: `inset 0 0 0 1px var(--color-outline-variant)${lift}` }
-}
+const faceStyle = itemFaceStyle
 
 function describe(it: InventoryItem | undefined) {
   if (!it) return t.inventoryEmpty
@@ -303,8 +297,10 @@ const press = useDragPress<DragData>(rootEl, {
     const half = cell.value / 2
     if (p.x < r.left - half || p.x > r.right + half || p.y < r.top - half || p.y > r.bottom + half) {
       target.value = null
+      if (props.dragGroup) dragMove(props.dragGroup, owner, item as GameDragItem, p.x, p.y)
       return
     }
+    if (props.dragGroup) dragClear(props.dragGroup, owner)
     const ldx = p.data.rtl ? -dx : dx
     const col = Math.min(props.cols - itemW(item), Math.max(0, Math.round((colOf(item.slot) * pitch.value + ldx) / pitch.value)))
     const row = Math.min(props.rows - itemH(item), Math.max(0, Math.round((rowOf(item.slot) * pitch.value + dy) / pitch.value)))
@@ -318,10 +314,85 @@ const press = useDragPress<DragData>(rootEl, {
     target.value = null
     suppressClick = true
     setTimeout(() => (suppressClick = false), 0)
+    if (props.dragGroup && !to && transferOut(p.data.index, commit, p.x, p.y)) return
     if (commit && to && to.kind !== 'blocked' && drop(p.data.index, to.slot, off, p.data.rtl)) return
     if (commit && to?.kind === 'blocked') emit('reject', { item: props.modelValue[p.data.index]!, slot: to.slot })
     if (el) settle(p.data.key, el, off)
   },
+})
+
+// ---------- Drags to and from other components (dragGroup) ----------
+
+const owner = {}
+
+/** Whether `item` fits with its top-start cell on `slot`, ignoring the item at `ignore` (the one leaving) */
+function fitsAt(item: InventoryItem, slot: number, ignore: number) {
+  const cells = cellsAt(item, slot, props.rows, props.cols)
+  if (!cells || cells.some((c) => { const i = occ.value.get(c); return i !== undefined && i !== ignore })) return false
+  return props.accept ? props.accept(item as T, slot) : true
+}
+
+/** Released outside the grid: hands the item to the component under the pointer, if one takes it */
+function transferOut(index: number, commit: boolean, x: number, y: number): boolean {
+  const item = props.modelValue[index]
+  if (!item || !props.dragGroup) return false
+  if (!commit) {
+    dragClear(props.dragGroup, owner)
+    return false
+  }
+  const res = dragEnd(props.dragGroup, owner, item as GameDragItem, x, y, (d) => fitsAt({ ...d, slot: item.slot } as InventoryItem, item.slot, index))
+  if (!res) return false
+  const rest = props.modelValue.filter((_, i) => i !== index)
+  const displaced = res.displaced ? ({ ...res.displaced, slot: item.slot } as unknown as T) : undefined
+  if (displaced) rest.push(displaced)
+  emit('update:modelValue', rest)
+  emit('transfer', { item, direction: 'out', slot: item.slot, displaced })
+  say(formatMessage(t.inventoryTransferred, { name: nameOf(item) }, t.lang))
+  // Still here (the parent didn't take the list): back home
+  const key = keyOf(item)
+  nextTick(() => { const el = itemEls.get(key); if (el && props.modelValue.includes(item)) settle(key, el, currentOffset(el)) })
+  return true
+}
+
+/** The slot under a viewport point for an item coming from elsewhere (its top-start cell, kept inside the grid) */
+function slotAt(x: number, y: number, item: InventoryItem): number | null {
+  const el = rootEl.value
+  if (!el) return null
+  const r = el.getBoundingClientRect()
+  if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null
+  const lx = isRtl(el) ? r.right - x : x - r.left
+  const col = Math.min(props.cols - itemW(item), Math.max(0, Math.floor(lx / pitch.value)))
+  const row = Math.min(props.rows - itemH(item), Math.max(0, Math.floor((y - r.top) / pitch.value)))
+  return row * props.cols + col
+}
+
+let unregister: (() => void) | undefined
+onMounted(() => {
+  unregister = registerDropTarget({
+    group: () => props.dragGroup,
+    owner,
+    probe: (x, y, it) => {
+      if (props.disabled) return null
+      const slot = slotAt(x, y, it as InventoryItem)
+      return slot === null ? null : { ok: fitsAt({ ...it, slot } as InventoryItem, slot, -1) }
+    },
+    hover: (x, y, it) => {
+      const slot = it ? slotAt(x, y, it as InventoryItem) : null
+      if (slot === null || !it) {
+        if (target.value && draggingKey.value === null && !grab.value) target.value = null
+        return
+      }
+      target.value = { slot, w: itemW(it as InventoryItem), h: itemH(it as InventoryItem), kind: fitsAt({ ...it, slot } as InventoryItem, slot, -1) ? 'move' : 'blocked' }
+    },
+    accept: (x, y, it) => {
+      const slot = slotAt(x, y, it as InventoryItem)
+      if (slot === null) return
+      const item = { ...it, slot } as unknown as T
+      emit('update:modelValue', [...props.modelValue, item])
+      emit('transfer', { item, direction: 'in', slot })
+      nextTick(() => pop(itemEls.get(keyOf(item))))
+    },
+  })
 })
 
 function setTarget(index: number, slot: number) {
@@ -546,6 +617,7 @@ const focusBox = computed(() => {
 
 
 onBeforeUnmount(() => {
+  unregister?.()
   fitObserver?.disconnect()
   clearTimeout(tipTimer)
   for (const g of glides.values()) g.anim.cancel()

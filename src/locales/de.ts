@@ -940,6 +940,7 @@ export const deLocale: M3Locale = {
   inventoryTargetBlocked: 'Zeile {row}, Spalte {col}: kann hier nicht hin.',
   inventoryDropped: '{name} in Zeile {row}, Spalte {col} abgelegt.',
   inventoryCancelled: 'Verschieben abgebrochen.',
+  inventoryTransferred: '{name} verschoben.',
   optional: 'Optional',
   copy: 'Kopieren',
   copied: 'Kopiert',

@@ -940,6 +940,7 @@ export const koLocale: M3Locale = {
   inventoryTargetBlocked: '{row}행 {col}열: 여기에 놓을 수 없습니다.',
   inventoryDropped: '{name}을(를) {row}행 {col}열에 놓았습니다.',
   inventoryCancelled: '이동이 취소되었습니다.',
+  inventoryTransferred: '{name}을(를) 옮겼습니다.',
   optional: '선택 사항',
   copy: '복사',
   copied: '복사됨',

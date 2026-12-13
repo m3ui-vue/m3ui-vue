@@ -945,6 +945,7 @@ export const arLocale: M3Locale = {
   inventoryTargetBlocked: 'الصف {row}، العمود {col}: لا يمكن وضعه هنا.',
   inventoryDropped: 'تم وضع {name} في الصف {row}، العمود {col}.',
   inventoryCancelled: 'تم إلغاء النقل.',
+  inventoryTransferred: 'تم نقل {name}.',
   optional: 'اختياري',
   copy: 'نسخ',
   copied: 'تم النسخ',

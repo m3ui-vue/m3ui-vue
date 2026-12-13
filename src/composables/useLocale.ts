@@ -1121,6 +1121,7 @@ export interface M3Locale {
   inventoryTargetBlocked: string
   inventoryDropped: string
   inventoryCancelled: string
+  inventoryTransferred: string
 
   // Assorted component strings (1.13.1)
   /** Marks an optional step or field */
@@ -2186,6 +2187,7 @@ export const defaultLocale: M3Locale = {
   inventoryTargetBlocked: "Row {row}, column {col}: can't go here.",
   inventoryDropped: '{name} placed in row {row}, column {col}.',
   inventoryCancelled: 'Move cancelled.',
+  inventoryTransferred: '{name} moved.',
   optional: 'Optional',
   copy: 'Copy',
   copied: 'Copied',

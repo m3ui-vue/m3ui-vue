@@ -931,6 +931,7 @@ export const plLocale: M3Locale = {
   inventoryTargetBlocked: 'Wiersz {row}, kolumna {col}: nie można tu położyć.',
   inventoryDropped: 'Położono {name} w wierszu {row}, kolumnie {col}.',
   inventoryCancelled: 'Anulowano przenoszenie.',
+  inventoryTransferred: 'Przeniesiono: {name}.',
   optional: 'Opcjonalnie',
   copy: 'Kopiuj',
   copied: 'Skopiowano',

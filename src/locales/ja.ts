@@ -940,6 +940,7 @@ export const jaLocale: M3Locale = {
   inventoryTargetBlocked: '{row}行{col}列: ここには置けません。',
   inventoryDropped: '{name}を{row}行{col}列に置きました。',
   inventoryCancelled: '移動をキャンセルしました。',
+  inventoryTransferred: '{name}を移動しました。',
   optional: '任意',
   copy: 'コピー',
   copied: 'コピーしました',

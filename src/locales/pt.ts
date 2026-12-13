@@ -940,6 +940,7 @@ export const ptLocale: M3Locale = {
   inventoryTargetBlocked: 'Linha {row}, coluna {col}: não pode ficar aqui.',
   inventoryDropped: '{name} colocado na linha {row}, coluna {col}.',
   inventoryCancelled: 'Movimento cancelado.',
+  inventoryTransferred: '{name} movido.',
   optional: 'Opcional',
   copy: 'Copiar',
   copied: 'Copiado',

@@ -940,6 +940,7 @@ export const frLocale: M3Locale = {
   inventoryTargetBlocked: 'Ligne {row}, colonne {col} : impossible ici.',
   inventoryDropped: '{name} placé en ligne {row}, colonne {col}.',
   inventoryCancelled: 'Déplacement annulé.',
+  inventoryTransferred: '{name} déplacé.',
   optional: 'Facultatif',
   copy: 'Copier',
   copied: 'Copié',

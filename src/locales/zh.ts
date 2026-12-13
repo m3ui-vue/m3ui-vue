@@ -940,6 +940,7 @@ export const zhLocale: M3Locale = {
   inventoryTargetBlocked: '第 {row} 行，第 {col} 列：无法放在这里。',
   inventoryDropped: '已将{name}放在第 {row} 行，第 {col} 列。',
   inventoryCancelled: '已取消移动。',
+  inventoryTransferred: '已移动{name}。',
   optional: '可选',
   copy: '复制',
   copied: '已复制',

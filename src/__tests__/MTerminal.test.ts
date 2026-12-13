@@ -61,3 +61,29 @@ describe('MTerminal', () => {
     expect(instances).toHaveLength(0)
   })
 })
+
+describe('MTerminal variant', () => {
+  it('keeps the outlined look by default', () => {
+    const wrapper = mount(MTerminal)
+    expect(wrapper.classes()).toEqual(expect.arrayContaining(['rounded-lg', 'border']))
+    expect(wrapper.find('[data-terminal-badge]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('expressive: a tonal tile whose canvas is painted with the body surface, repainted when the variant changes', async () => {
+    const wrapper = mount(MTerminal, { props: { variant: 'expressive' }, attachTo: document.body })
+    expect(wrapper.classes()).toEqual(expect.arrayContaining(['m3-editor-x', 'rounded-xl', 'bg-surface-container-low']))
+    expect(wrapper.find('[data-terminal-badge]').exists()).toBe(true)
+    const body = wrapper.find('.px-4.py-3').element as HTMLElement
+    body.style.setProperty('--color-surface-container-low', '#f7f2fa')
+    body.style.setProperty('--color-surface', '#fef7ff')
+    await flushPromises()
+    const term = instances[0]!
+    expect(term.options.theme.background).toBe('#f7f2fa')
+    await wrapper.setProps({ variant: 'expressive-contained' })
+    expect(term.options.theme.background).toBe('#fef7ff')
+    expect(wrapper.classes()).toContain('m3-editor-x-contained')
+    expect(body.className).toContain('rounded-lg-increased')
+    wrapper.unmount()
+  })
+})

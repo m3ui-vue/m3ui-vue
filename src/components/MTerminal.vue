@@ -6,8 +6,10 @@
  *   submitted command
  * @event input Emitted for every raw keystroke/data chunk xterm receives (not readonly)
  */
-import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import MIcon from './MIcon.vue'
+import { globalDefault } from '../composables/_useDefaults'
+import { editorSurfaceClasses, isExpressiveEditor, type EditorVariant } from '../composables/_editorSurface'
 
 const props = withDefaults(
   defineProps<{
@@ -19,12 +21,20 @@ const props = withDefaults(
     title?: string
     /** Minimum height */
     minHeight?: string
+    /**
+     * The look: `'standard'` (default) is the outlined terminal; `'expressive'` a tonal tile with extra-large corners,
+     * an icon badge and a title pill, the terminal drawn on the same tonal surface; `'expressive-contained'` draws it
+     * on a surface tile inside a tonal frame. Not an M3 spec component: built from the M3 Expressive vocabulary.
+     * `createM3UI({ expressive: true })` makes `'expressive'` the default
+     */
+    variant?: EditorVariant
   }>(),
   {
     lines: () => [],
     readonly: false,
     title: 'Terminal',
     minHeight: '300px',
+    variant: () => globalDefault('MTerminal', 'variant', 'standard'),
   },
 )
 
@@ -38,6 +48,12 @@ let terminal: any = null
 let fitAddon: any = null
 let resizeObserver: ResizeObserver | null = null
 let lineBuffer = ''
+
+const x = computed(() => isExpressiveEditor(props.variant))
+const xc = computed(() => editorSurfaceClasses(props.variant, { focusRing: !props.readonly }))
+/** The token the canvas is painted with: the body's surface */
+const backgroundToken = computed(() =>
+  props.variant === 'expressive-contained' ? '--color-surface' : props.variant === 'expressive' ? '--color-surface-container-low' : '--color-surface-container-lowest')
 
 function writeLines(lines: string[]) {
   lines.forEach((line, i) => {
@@ -54,7 +70,7 @@ function writeLines(lines: string[]) {
 function getThemeColors() {
   const style = getComputedStyle(containerRef.value ?? document.documentElement)
   return {
-    background: style.getPropertyValue('--color-surface-container-lowest').trim() || '#0f0d13',
+    background: style.getPropertyValue(backgroundToken.value).trim() || '#0f0d13',
     foreground: style.getPropertyValue('--color-on-surface').trim() || '#e6e1e5',
     cursor: style.getPropertyValue('--color-primary').trim() || '#d0bcff',
     cursorAccent: style.getPropertyValue('--color-on-primary').trim() || '#381e72',
@@ -69,6 +85,7 @@ let unmounted = false
 function applyTheme() {
   if (terminal) terminal.options.theme = getThemeColors()
 }
+watch(() => props.variant, applyTheme)
 
 onMounted(async () => {
   if (!containerRef.value) return
@@ -155,9 +172,21 @@ defineExpose({
 </script>
 
 <template>
-  <div dir="ltr" class="overflow-hidden rounded-lg border border-outline-variant">
+  <div dir="ltr" :class="x ? xc.root : 'overflow-hidden rounded-lg border border-outline-variant'" :data-variant="x ? variant : undefined">
+    <!-- Expressive title bar: icon badge, title, window dots -->
+    <div v-if="x" :class="xc.header">
+      <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-container text-on-primary-container" data-terminal-badge>
+        <MIcon name="terminal" :size="18" />
+      </span>
+      <span class="min-w-0 flex-1 truncate text-title-small text-on-surface">{{ title }}</span>
+      <div class="flex items-center gap-1.5" aria-hidden="true">
+        <div class="h-3 w-3 rounded-full bg-error" />
+        <div class="h-3 w-3 rounded-full bg-tertiary" />
+        <div class="h-3 w-5 rounded-full bg-success" />
+      </div>
+    </div>
     <!-- Title bar -->
-    <div class="flex items-center gap-2 border-b border-outline-variant bg-surface-container px-4 py-2">
+    <div v-else class="flex items-center gap-2 border-b border-outline-variant bg-surface-container px-4 py-2">
       <MIcon name="terminal" :size="18" class="text-on-surface-variant" />
       <span class="flex-1 text-label-medium text-on-surface-variant">{{ title }}</span>
       <div class="flex gap-1.5">
@@ -170,7 +199,7 @@ defineExpose({
     <!-- Terminal container -->
     <div
       ref="containerRef"
-      class="bg-surface-container-lowest px-2 py-1"
+      :class="x ? [xc.body, 'px-4 py-3'] : 'bg-surface-container-lowest px-2 py-1'"
       :style="{ minHeight }"
     />
   </div>

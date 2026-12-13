@@ -6,7 +6,7 @@ import MJsonEditor from '../components/MJsonEditor.vue'
 // MJsonEditor's own logic sits on top of MCodeEditor's text: a textarea stand-in keeps CodeMirror out of it
 const CodeStub = defineComponent({
   name: 'MCodeEditor',
-  props: ['modelValue', 'language', 'error', 'readonly', 'minHeight', 'maxHeight'],
+  props: ['modelValue', 'language', 'error', 'readonly', 'minHeight', 'maxHeight', 'variant'],
   emits: ['update:modelValue'],
   setup(props, { emit, slots }) {
     return () => h('div', { class: 'code-stub', 'data-error': String(!!props.error) }, [
@@ -97,5 +97,28 @@ describe('MJsonEditor', () => {
     expect(w.text()).toContain('OK')
     expect(button('Pretty')).toBeTruthy()
     expect(w.attributes('dir')).toBe('ltr')
+  })
+})
+
+describe('MJsonEditor variant', () => {
+  it('passes the standard look down by default', () => {
+    const { w } = setup()
+    expect(w.findComponent(CodeStub).props('variant')).toBe('standard')
+    expect(w.find('[data-json-validity]').exists()).toBe(false)
+  })
+
+  it('expressive: a validity pill, format / minify as a connected group, the parse error in a card', async () => {
+    const { w, type, text } = setup({ variant: 'expressive' })
+    expect(w.findComponent(CodeStub).props('variant')).toBe('expressive')
+    expect(w.find('[data-json-validity]').classes()).toContain('bg-success-container')
+    const group = w.find('[data-json-tools]')
+    expect(group.exists()).toBe(true)
+    await type('{"b":[1,  2]}')
+    const format = group.findAll('button').find((b) => b.text().includes('Format'))!
+    await format.trigger('click')
+    expect(text()).toBe('{\n  "b": [\n    1,\n    2\n  ]\n}')
+    await type('{bad')
+    expect(w.find('[data-json-validity]').classes()).toContain('bg-error-container')
+    expect(w.find('[data-json-error]').classes()).toContain('bg-error-container')
   })
 })

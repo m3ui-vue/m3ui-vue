@@ -10,7 +10,10 @@ import { FORM_KEY, useFieldValidation, useFocusLeave, type FormContext } from '.
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MCodeEditor from './MCodeEditor.vue'
 import MIcon from './MIcon.vue'
+import MButtonGroup from './MButtonGroup.vue'
 import { useLocale } from '../composables/useLocale'
+import { globalDefault } from '../composables/_useDefaults'
+import { EDITOR_PILL_TONE, isExpressiveEditor, type EditorVariant } from '../composables/_editorSurface'
 
 export interface JsonEditorLabels {
   valid?: string
@@ -52,11 +55,18 @@ const props = withDefaults(
      * from useLocale()
      */
     labels?: JsonEditorLabels
+    /**
+     * The look, as MCodeEditor's: `'standard'` (default), `'expressive'` (tonal tile, a validity pill, format and
+     * minify as a connected button group, the parse error in an error-container card) or `'expressive-contained'`.
+     * `createM3UI({ expressive: true })` makes `'expressive'` the default
+     */
+    variant?: EditorVariant
   }>(),
   {
     readonly: false,
     minHeight: '200px',
     maxHeight: '600px',
+    variant: () => globalDefault('MJsonEditor', 'variant', 'standard'),
   },
 )
 
@@ -74,6 +84,11 @@ const rawText = ref(JSON.stringify(props.modelValue, null, 2))
 const parseError = ref<string | null>(null)
 
 const isValid = computed(() => !parseError.value)
+const x = computed(() => isExpressiveEditor(props.variant))
+const toolOptions = computed(() => [
+  { value: 'format', label: l.value.format, icon: 'format_indent_increase', kind: 'clickable' as const, onClick: formatJson },
+  { value: 'minify', label: l.value.minify, icon: 'compress', kind: 'clickable' as const, onClick: minifyJson },
+])
 
 // Text that doesn't parse is one more rule: it blocks an MForm submit
 const jsonRule: ValidationRule = () => !parseError.value || l.value.invalid
@@ -165,10 +180,26 @@ defineExpose({
       :readonly="readonly"
       :min-height="minHeight"
       :max-height="maxHeight"
+      :variant="variant"
       @update:model-value="onTextUpdate"
     >
       <template #actions>
-        <div class="flex items-center gap-2">
+        <div v-if="x" class="flex items-center gap-2">
+          <span :class="isValid ? EDITOR_PILL_TONE.success : EDITOR_PILL_TONE.error" data-json-validity>
+            <MIcon :name="isValid ? 'check_circle' : 'error'" :size="16" filled />
+            {{ isValid ? l.valid : l.invalid }}
+          </span>
+          <MButtonGroup
+            v-if="!readonly"
+            :model-value="null"
+            :options="toolOptions"
+            variant="connected"
+            size="xs"
+            button-variant="tonal"
+            data-json-tools
+          />
+        </div>
+        <div v-else class="flex items-center gap-2">
           <!-- Validation badge -->
           <span
             class="flex items-center gap-1 rounded-full px-2.5 py-0.5 text-label-small"
@@ -200,7 +231,11 @@ defineExpose({
       </template>
     </MCodeEditor>
 
-    <p v-if="parseError" role="alert" class="px-3 py-1.5 text-body-small text-error">
+    <p v-if="parseError && x" role="alert" class="mt-2 flex items-start gap-2 rounded-lg bg-error-container px-4 py-2.5 text-body-small text-on-error-container" data-json-error>
+      <MIcon name="error" :size="18" filled class="shrink-0" />
+      <span class="min-w-0 font-mono [overflow-wrap:anywhere]">{{ parseError }}</span>
+    </p>
+    <p v-else-if="parseError" role="alert" class="px-3 py-1.5 text-body-small text-error">
       {{ parseError }}
     </p>
     <!-- The parse error above already says what's wrong with the text -->

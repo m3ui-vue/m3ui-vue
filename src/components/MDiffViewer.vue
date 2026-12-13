@@ -12,6 +12,10 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import MSegmentedButton from './MSegmentedButton.vue'
+import MButtonGroup from './MButtonGroup.vue'
+import MIcon from './MIcon.vue'
+import { globalDefault } from '../composables/_useDefaults'
+import { EDITOR_PILL_TONE, editorSurfaceClasses, isExpressiveEditor, type EditorVariant } from '../composables/_editorSurface'
 import { useLocale, formatMessage } from '../composables/useLocale'
 import { diffLines, diffStats, diffWords, type DiffLine, type DiffPart } from '../composables/textDiff'
 import { htmlToTokens, mergeTokens, type SyntaxSegment, type SyntaxToken } from '../composables/syntaxTokens'
@@ -50,8 +54,18 @@ const props = withDefaults(
     highlight?: (code: string, language?: string) => string | SyntaxToken[][]
     /** The language passed to `highlight` */
     language?: string
+    /**
+     * The look: `'standard'` (default) is the outlined viewer; `'expressive'` a tonal tile whose changes are rounded
+     * hunks in success / error containers, with tonal count pills, a connected split / unified toggle and pill fold
+     * rows; `'expressive-contained'` puts the lines in a surface tile inside a tonal frame. Not an M3 spec component:
+     * built from the M3 Expressive vocabulary. `createM3UI({ expressive: true })` makes `'expressive'` the default
+     */
+    variant?: EditorVariant
   }>(),
-  { mode: 'split', toggle: true, context: 3, wordDiff: true, lineNumbers: true, wrap: false, breakpoint: 640 },
+  {
+    mode: 'split', toggle: true, context: 3, wordDiff: true, lineNumbers: true, wrap: false, breakpoint: 640,
+    variant: () => globalDefault('MDiffViewer', 'variant', 'standard'),
+  },
 )
 
 const emit = defineEmits<{ 'update:mode': [mode: 'split' | 'unified'] }>()
@@ -184,6 +198,37 @@ onMounted(() => {
 })
 onBeforeUnmount(() => observer?.disconnect())
 
+// ---- Expressive: hunks are runs of same-op lines, rounded at their ends ----
+const x = computed(() => isExpressiveEditor(props.variant))
+const xc = computed(() => editorSurfaceClasses(props.variant))
+type Run = { top: boolean; bottom: boolean }
+const NO_RUN: Run = { top: false, bottom: false }
+const XBG = { remove: 'bg-error-container/60', add: 'bg-success-container/60' } as const
+const XMARK = { remove: `rounded-sm ${MARK_COLOR.remove}`, add: `rounded-sm ${MARK_COLOR.add}` } as const
+const marks = computed(() => (x.value ? XMARK : MARK))
+function runsOf<T>(list: T[], lineOf: (item: T) => Line | undefined): Run[] {
+  return list.map((item, i) => {
+    const l = lineOf(item)
+    if (!l || l.op === 'equal') return NO_RUN
+    const prev = i > 0 ? lineOf(list[i - 1]!) : undefined
+    const next = i < list.length - 1 ? lineOf(list[i + 1]!) : undefined
+    return { top: prev?.op !== l.op, bottom: next?.op !== l.op }
+  })
+}
+const unifiedRuns = computed(() => (x.value ? runsOf(rows.value, (r) => (r.kind === 'line' ? r.line : undefined)) : []))
+const leftRuns = computed(() => (x.value ? runsOf(splitRows.value, (r) => (r.kind === 'pair' ? r.left : undefined)) : []))
+const rightRuns = computed(() => (x.value ? runsOf(splitRows.value, (r) => (r.kind === 'pair' ? r.right : undefined)) : []))
+/** An expressive cell: its hunk's tone, and the run's outer corners on the hunk's start and end cells */
+function xCell(line: Line | undefined, run: Run | undefined, edge: 'start' | 'end' | 'both' | 'none'): string {
+  if (!line || line.op === 'equal') return ''
+  const r = run ?? NO_RUN
+  const cls: string[] = [XBG[line.op]]
+  if (edge === 'start' || edge === 'both') cls.push(r.top ? 'rounded-ss-md' : '', r.bottom ? 'rounded-es-md' : '')
+  if (edge === 'end' || edge === 'both') cls.push(r.top ? 'rounded-se-md' : '', r.bottom ? 'rounded-ee-md' : '')
+  return cls.join(' ')
+}
+const NUM_X = { equal: 'text-on-surface-variant/70', remove: 'text-on-error-container/80', add: 'text-on-success-container/80' } as const
+
 const modeOptions = computed(() => [
   { value: 'split' as const, label: t.diffSplit, icon: 'vertical_split' },
   { value: 'unified' as const, label: t.diffUnified, icon: 'view_agenda' },
@@ -191,9 +236,40 @@ const modeOptions = computed(() => [
 </script>
 
 <template>
-  <div ref="root" dir="ltr" class="m3-diff overflow-hidden rounded-md border border-outline-variant bg-surface text-on-surface">
+  <div
+    ref="root"
+    dir="ltr"
+    class="m3-diff text-on-surface"
+    :class="x ? xc.root : 'overflow-hidden rounded-md border border-outline-variant bg-surface'"
+    :data-variant="x ? variant : undefined"
+  >
+    <!-- Expressive header: name pills, count pills, a connected toggle -->
+    <div v-if="x" class="flex-wrap gap-y-2" :class="xc.header">
+      <div class="flex min-w-0 flex-1 items-center gap-2">
+        <slot name="header" :added="stats.added" :removed="stats.removed">
+          <span v-if="originalLabel" :class="xc.pill" class="min-w-0 font-mono"><span class="truncate">{{ originalLabel }}</span></span>
+          <MIcon v-if="originalLabel && modifiedLabel" name="arrow_forward" :size="18" class="shrink-0 text-on-surface-variant" />
+          <span v-if="modifiedLabel" :class="xc.titlePill" class="font-mono"><span class="truncate">{{ modifiedLabel }}</span></span>
+        </slot>
+        <span class="ms-auto flex shrink-0 items-center gap-1.5 font-mono" data-diff-stats>
+          <span :class="EDITOR_PILL_TONE.success">+{{ stats.added }}</span>
+          <span :class="EDITOR_PILL_TONE.error">−{{ stats.removed }}</span>
+        </span>
+      </div>
+      <MButtonGroup
+        v-if="toggle && width >= breakpoint"
+        :model-value="current"
+        :options="modeOptions"
+        variant="connected"
+        size="xs"
+        button-variant="tonal"
+        selection-required
+        data-diff-toggle
+        @update:model-value="(m: 'split' | 'unified' | null) => m && setMode(m)"
+      />
+    </div>
     <!-- Header: names, counts, the toggle -->
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-outline-variant bg-surface-container-low px-4 py-2">
+    <div v-else class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-outline-variant bg-surface-container-low px-4 py-2">
       <div class="flex min-w-0 flex-1 items-center gap-2 text-label-large">
         <slot name="header" :added="stats.added" :removed="stats.removed">
           <span v-if="originalLabel" class="truncate font-mono text-on-surface-variant">{{ originalLabel }}</span>
@@ -214,29 +290,37 @@ const modeOptions = computed(() => [
       />
     </div>
 
-    <div class="overflow-auto font-mono text-[13px] leading-5" :style="{ maxHeight }">
+    <div class="overflow-auto font-mono text-[13px] leading-5" :class="x ? [xc.body, 'p-2'] : ''" :style="{ maxHeight }">
       <p v-if="!stats.added && !stats.removed" class="px-4 py-3 font-sans text-body-medium text-on-surface-variant">{{ t.diffNoChanges }}</p>
 
       <!-- Unified -->
-      <table v-else-if="view === 'unified'" class="w-full border-collapse">
+      <table v-else-if="view === 'unified'" class="w-full" :class="x ? 'border-separate border-spacing-0' : 'border-collapse'">
         <tbody>
           <template v-for="(r, i) in rows" :key="i">
             <tr v-if="r.kind === 'fold'">
               <td :colspan="lineNumbers ? 4 : 2" class="p-0">
-                <button type="button" class="w-full cursor-pointer bg-surface-container px-4 py-1 text-left font-sans text-label-medium text-primary hover:bg-surface-container-high" @click="unfold(r.id)">
+                <div v-if="x" class="flex items-center gap-3 py-1.5" data-diff-fold>
+                  <span class="h-px flex-1 bg-outline-variant" aria-hidden="true" />
+                  <button type="button" class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-secondary-container px-4 font-sans text-label-large text-on-secondary-container transition-[border-radius] duration-150 hover:shadow-elevation-1 active:rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary" @click="unfold(r.id)">
+                    <MIcon name="unfold_more" :size="18" />
+                    {{ formatMessage(t.diffUnchanged, { n: String(r.count) }, t.lang) }}
+                  </button>
+                  <span class="h-px flex-1 bg-outline-variant" aria-hidden="true" />
+                </div>
+                <button v-else type="button" class="w-full cursor-pointer bg-surface-container px-4 py-1 text-left font-sans text-label-medium text-primary hover:bg-surface-container-high" @click="unfold(r.id)">
                   ⋯ {{ formatMessage(t.diffUnchanged, { n: String(r.count) }, t.lang) }}
                 </button>
               </td>
             </tr>
-            <tr v-else :class="BG[r.line.op]">
+            <tr v-else :class="x ? '' : BG[r.line.op]" :data-op="x ? r.line.op : undefined">
               <template v-if="lineNumbers">
-                <td class="w-px select-none whitespace-nowrap px-2 text-right text-on-surface-variant/70">{{ r.line.oldLine ?? '' }}</td>
-                <td class="w-px select-none whitespace-nowrap px-2 text-right text-on-surface-variant/70">{{ r.line.newLine ?? '' }}</td>
+                <td class="w-px select-none whitespace-nowrap px-2 text-right" :class="x ? [NUM_X[r.line.op], xCell(r.line, unifiedRuns[i], 'start')] : 'text-on-surface-variant/70'">{{ r.line.oldLine ?? '' }}</td>
+                <td class="w-px select-none whitespace-nowrap px-2 text-right" :class="x ? [NUM_X[r.line.op], xCell(r.line, unifiedRuns[i], 'none')] : 'text-on-surface-variant/70'">{{ r.line.newLine ?? '' }}</td>
               </template>
-              <td class="w-px select-none px-1 text-center" :class="r.line.op === 'add' ? 'text-success' : r.line.op === 'remove' ? 'text-error' : ''">{{ SIGN[r.line.op] }}</td>
-              <td class="pr-4" :class="wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre'">
+              <td class="w-px select-none px-1 text-center" :class="[r.line.op === 'add' ? 'text-success' : r.line.op === 'remove' ? 'text-error' : '', x && ['font-bold', xCell(r.line, unifiedRuns[i], lineNumbers ? 'none' : 'start')]]">{{ SIGN[r.line.op] }}</td>
+              <td class="pr-4" :class="[wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre', x && xCell(r.line, unifiedRuns[i], 'end')]">
                 <template v-if="r.line.segs"><span v-for="(sg, k) in r.line.segs" :key="k" :class="sg.cls" :style="sg.style">{{ sg.text }}</span><template v-if="!r.line.segs.length">{{ ' ' }}</template></template>
-                <template v-else-if="r.line.parts"><span v-for="(p, k) in r.line.parts" :key="k" :class="p.op !== 'equal' ? MARK[p.op] : ''">{{ p.text }}</span></template>
+                <template v-else-if="r.line.parts"><span v-for="(p, k) in r.line.parts" :key="k" :class="p.op !== 'equal' ? marks[p.op] : ''">{{ p.text }}</span></template>
                 <template v-else>{{ r.line.text || ' ' }}</template>
               </td>
             </tr>
@@ -245,20 +329,44 @@ const modeOptions = computed(() => [
       </table>
 
       <!-- Side by side -->
-      <table v-else class="w-full table-fixed border-collapse">
+      <table v-else class="w-full table-fixed" :class="x ? 'border-separate border-spacing-0' : 'border-collapse'">
         <colgroup>
           <col v-if="lineNumbers" class="w-12">
           <col>
+          <col v-if="x" class="w-2">
           <col v-if="lineNumbers" class="w-12">
           <col>
         </colgroup>
         <tbody>
           <template v-for="(r, i) in splitRows" :key="i">
             <tr v-if="r.kind === 'fold'">
-              <td :colspan="lineNumbers ? 4 : 2" class="p-0">
-                <button type="button" class="w-full cursor-pointer bg-surface-container px-4 py-1 text-left font-sans text-label-medium text-primary hover:bg-surface-container-high" @click="unfold(r.id)">
+              <td :colspan="(lineNumbers ? 4 : 2) + (x ? 1 : 0)" class="p-0">
+                <div v-if="x" class="flex items-center gap-3 py-1.5" data-diff-fold>
+                  <span class="h-px flex-1 bg-outline-variant" aria-hidden="true" />
+                  <button type="button" class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-secondary-container px-4 font-sans text-label-large text-on-secondary-container transition-[border-radius] duration-150 hover:shadow-elevation-1 active:rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary" @click="unfold(r.id)">
+                    <MIcon name="unfold_more" :size="18" />
+                    {{ formatMessage(t.diffUnchanged, { n: String(r.count) }, t.lang) }}
+                  </button>
+                  <span class="h-px flex-1 bg-outline-variant" aria-hidden="true" />
+                </div>
+                <button v-else type="button" class="w-full cursor-pointer bg-surface-container px-4 py-1 text-left font-sans text-label-medium text-primary hover:bg-surface-container-high" @click="unfold(r.id)">
                   ⋯ {{ formatMessage(t.diffUnchanged, { n: String(r.count) }, t.lang) }}
                 </button>
+              </td>
+            </tr>
+            <tr v-else-if="x">
+              <td v-if="lineNumbers" class="select-none px-2 text-right align-top" :class="[NUM_X[r.left?.op ?? 'equal'], xCell(r.left, leftRuns[i], 'start')]">{{ r.left?.oldLine ?? '' }}</td>
+              <td class="overflow-hidden px-2 align-top" :class="[xCell(r.left, leftRuns[i], lineNumbers ? 'end' : 'both'), wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']" :data-op="r.left?.op">
+                <template v-if="r.left?.segs"><span v-for="(sg, k) in r.left.segs" :key="k" :class="sg.cls" :style="sg.style">{{ sg.text }}</span></template>
+                <template v-else-if="r.left?.parts"><span v-for="(p, k) in r.left.parts" :key="k" :class="p.op !== 'equal' ? marks[p.op] : ''">{{ p.text }}</span></template>
+                <template v-else>{{ r.left?.text ?? '' }}</template>
+              </td>
+              <td class="p-0" aria-hidden="true" />
+              <td v-if="lineNumbers" class="select-none px-2 text-right align-top" :class="[NUM_X[r.right?.op ?? 'equal'], xCell(r.right, rightRuns[i], 'start')]">{{ r.right?.newLine ?? '' }}</td>
+              <td class="overflow-hidden px-2 align-top" :class="[xCell(r.right, rightRuns[i], lineNumbers ? 'end' : 'both'), wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']" :data-op="r.right?.op">
+                <template v-if="r.right?.segs"><span v-for="(sg, k) in r.right.segs" :key="k" :class="sg.cls" :style="sg.style">{{ sg.text }}</span></template>
+                <template v-else-if="r.right?.parts"><span v-for="(p, k) in r.right.parts" :key="k" :class="p.op !== 'equal' ? marks[p.op] : ''">{{ p.text }}</span></template>
+                <template v-else>{{ r.right?.text ?? '' }}</template>
               </td>
             </tr>
             <tr v-else>

@@ -32,6 +32,8 @@ import MJsonViewer from './MJsonViewer.vue'
 import { useLocale, formatMessage } from '../composables/useLocale'
 import { useVirtualRange } from '../composables/_useVirtualRange'
 import { markSegments, parseAnsi, type AnsiSegment, type MarkedSegment } from '../composables/_ansi'
+import { globalDefault } from '../composables/_useDefaults'
+import { editorSurfaceClasses, isExpressiveEditor, type EditorVariant } from '../composables/_editorSurface'
 
 export type LogLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal'
 
@@ -72,6 +74,13 @@ const props = withDefaults(
     itemHeight?: number
     /** Lines rendered beyond each edge of the view */
     overscan?: number
+    /**
+     * The look: `'standard'` (default) is the outlined viewer; `'expressive'` a tonal tile with level pills in their
+     * container colors, rounded lines and a SecondaryContainer active line, toggles that morph; `'expressive-contained'`
+     * puts the lines in a surface tile inside a tonal frame. Not an M3 spec component: built from the M3 Expressive
+     * vocabulary. `createM3UI({ expressive: true })` makes `'expressive'` the default
+     */
+    variant?: EditorVariant
   }>(),
   {
     lines: () => [],
@@ -82,6 +91,7 @@ const props = withDefaults(
     toolbar: true,
     itemHeight: 24,
     overscan: 10,
+    variant: () => globalDefault('MLogViewer', 'variant', 'standard'),
   },
 )
 
@@ -584,6 +594,19 @@ const LEVEL_ROW: Record<LogLevel, string> = {
   error: 'bg-error-container/35',
   fatal: 'bg-error-container/60',
 }
+/** Expressive level pills: each level in its container color */
+const LEVEL_PILL: Record<LogLevel, string> = {
+  trace: 'bg-surface-container-highest text-on-surface-variant',
+  debug: 'bg-secondary-container text-on-secondary-container',
+  info: 'bg-info-container text-on-info-container',
+  warn: 'bg-warning-container text-on-warning-container',
+  error: 'bg-error-container text-on-error-container',
+  fatal: 'bg-error text-on-error',
+}
+const x = computed(() => isExpressiveEditor(props.variant))
+const xc = computed(() => editorSurfaceClasses(props.variant))
+/** `true` in the expressive looks, else unset so the app's own default stays */
+const morph = computed(() => (x.value ? true : undefined))
 const levelName = (l: LogLevel) => locale[`logLevel${l[0]!.toUpperCase()}${l.slice(1)}` as 'logLevelInfo']
 
 function partsOf(e: Entry): MarkedSegment[] {
@@ -651,9 +674,9 @@ defineExpose({ scrollToBottom, clear, append })
 </script>
 
 <template>
-  <div dir="ltr" class="m3-log-viewer overflow-hidden rounded-md border border-outline-variant bg-surface text-on-surface">
+  <div dir="ltr" class="m3-log-viewer text-on-surface" :class="x ? xc.root : 'overflow-hidden rounded-md border border-outline-variant bg-surface'" :data-variant="x ? variant : undefined">
     <!-- Toolbar: levels, search, toggles -->
-    <div v-if="toolbar" class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-outline-variant bg-surface-container-low px-3 py-2">
+    <div v-if="toolbar" :class="x ? [xc.header, 'flex-wrap gap-x-3 gap-y-2'] : 'flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-outline-variant bg-surface-container-low px-3 py-2'">
       <div role="group" :aria-label="locale.logLevels" class="flex flex-wrap items-center gap-2">
         <MChip
           v-for="lv in LEVELS"
@@ -682,19 +705,19 @@ defineExpose({ scrollToBottom, clear, append })
             <span v-if="search" class="shrink-0 text-label-medium tabular-nums text-on-surface-variant" aria-live="polite" data-log-count>{{ invalidRegex ? locale.logInvalidRegex : matchLabel }}</span>
           </template>
         </MSearchField>
-        <MIconButton v-model:checked="regex" icon="regular_expression" size="xs" :label="locale.logRegex" data-log-regex />
-        <MIconButton icon="keyboard_arrow_up" size="xs" :label="locale.logPrevMatch" :disabled="!matches.length" data-log-prev @click="goMatch(-1)" />
-        <MIconButton icon="keyboard_arrow_down" size="xs" :label="locale.logNextMatch" :disabled="!matches.length" data-log-next @click="goMatch(1)" />
+        <MIconButton v-model:checked="regex" icon="regular_expression" size="xs" :morph="morph" :label="locale.logRegex" data-log-regex />
+        <MIconButton icon="keyboard_arrow_up" size="xs" :morph="morph" :label="locale.logPrevMatch" :disabled="!matches.length" data-log-prev @click="goMatch(-1)" />
+        <MIconButton icon="keyboard_arrow_down" size="xs" :morph="morph" :label="locale.logNextMatch" :disabled="!matches.length" data-log-next @click="goMatch(1)" />
         <span class="mx-1 h-6 w-px shrink-0 bg-outline-variant" aria-hidden="true" />
-        <MIconButton v-model:checked="wrap" icon="wrap_text" size="xs" :label="locale.logWrap" data-log-wrap />
-        <MIconButton v-model:checked="follow" icon="vertical_align_bottom" size="xs" :label="locale.logFollow" data-log-follow />
-        <MIconButton :icon="copiedAll ? 'check' : 'content_copy'" size="xs" :label="copiedAll ? locale.copied : locale.logCopyAll" :disabled="!visible.length" data-log-copy-all @click="copyAll" />
-        <MIconButton icon="delete_sweep" size="xs" :label="locale.clear" :disabled="!entries.length" data-log-clear @click="clear" />
+        <MIconButton v-model:checked="wrap" icon="wrap_text" size="xs" :morph="morph" :label="locale.logWrap" data-log-wrap />
+        <MIconButton v-model:checked="follow" icon="vertical_align_bottom" size="xs" :morph="morph" :label="locale.logFollow" data-log-follow />
+        <MIconButton :icon="copiedAll ? 'check' : 'content_copy'" size="xs" :morph="morph" :label="copiedAll ? locale.copied : locale.logCopyAll" :disabled="!visible.length" data-log-copy-all @click="copyAll" />
+        <MIconButton icon="delete_sweep" size="xs" :morph="morph" :label="locale.clear" :disabled="!entries.length" data-log-clear @click="clear" />
         <slot name="toolbar" />
       </div>
     </div>
 
-    <div class="relative min-h-0 flex-1">
+    <div class="relative min-h-0 flex-1" :class="x ? xc.body : ''">
       <div
         ref="scroller"
         role="listbox"
@@ -719,14 +742,15 @@ defineExpose({ scrollToBottom, clear, append })
             :data-log-seq="e.seq"
             :data-level="e.level"
             class="group relative"
-            :class="[e.level ? LEVEL_ROW[e.level] : '', active === e.seq ? 'm3-log-active' : '']"
+            :class="[x ? 'px-1.5' : e.level ? LEVEL_ROW[e.level] : '', active === e.seq ? 'm3-log-active' : '']"
             @click="active = e.seq"
           >
-            <div class="flex min-h-6 items-start gap-2 px-3 py-0.5 leading-5 hover:bg-on-surface/8">
+            <div class="flex min-h-6 items-start gap-2 px-3 py-0.5 leading-5 hover:bg-on-surface/8" :class="x ? ['rounded-md', e.level ? LEVEL_ROW[e.level] : ''] : ''">
               <span v-if="lineNumbers" class="w-10 shrink-0 select-none text-end tabular-nums text-on-surface-variant/70">{{ e.seq + 1 }}</span>
               <span v-if="hasTime" class="shrink-0 tabular-nums text-on-surface-variant" :class="e.time ? '' : 'invisible'" data-log-time>{{ e.time ?? '00:00:00.000' }}</span>
-              <span v-if="hasLevel" class="w-12 shrink-0">
-                <span v-if="e.level" class="rounded-xs px-1 font-bold uppercase" :class="LEVEL_TEXT[e.level]" data-log-level>{{ e.level }}</span>
+              <span v-if="hasLevel" class="shrink-0" :class="x ? 'w-14' : 'w-12'">
+                <span v-if="e.level && x" class="inline-flex h-5 items-center rounded-full px-2 font-sans text-label-small font-medium uppercase" :class="LEVEL_PILL[e.level]" data-log-level>{{ e.level }}</span>
+                <span v-else-if="e.level" class="rounded-xs px-1 font-bold uppercase" :class="LEVEL_TEXT[e.level]" data-log-level>{{ e.level }}</span>
               </span>
               <button
                 v-if="e.hasData"
@@ -745,8 +769,8 @@ defineExpose({ scrollToBottom, clear, append })
                 <MCopyButton :value="lineText(e)" size="xs" tabindex="-1" />
               </span>
             </div>
-            <div v-if="e.hasData && expanded.has(e.seq)" class="border-t border-outline-variant/60 bg-surface-container-lowest px-3 py-1 ps-16 font-mono" data-log-data @click.stop>
-              <MJsonViewer :data="e.data" root-name="data" :expand-depth="1" />
+            <div v-if="e.hasData && expanded.has(e.seq)" class="font-mono" :class="x ? 'my-1 ps-14' : 'border-t border-outline-variant/60 bg-surface-container-lowest px-3 py-1 ps-16'" data-log-data @click.stop>
+              <MJsonViewer :data="e.data" root-name="data" :expand-depth="1" :variant="x ? 'expressive' : 'standard'" />
             </div>
           </div>
           <div aria-hidden="true" :style="{ height: `${padBottom}px` }" data-log-spacer />
@@ -820,11 +844,21 @@ defineExpose({ scrollToBottom, clear, append })
 .m3-log-viewer .m3-log-active > :first-child {
   box-shadow: inset 3px 0 0 var(--color-primary);
 }
+.m3-log-viewer.m3-editor-x .m3-log-active > :first-child {
+  box-shadow: none;
+  background: var(--color-secondary-container);
+  color: var(--color-on-secondary-container);
+}
 .m3-log-viewer .m3-log-active .m3-log-actions {
   opacity: 1;
 }
 @media (hover: none) {
   .m3-log-viewer .m3-log-actions { display: none; }
-  .m3-log-viewer .m3-log-active .m3-log-actions { display: inline-flex; }
+  .m3-log-viewer.m3-editor-x .m3-log-active > :first-child {
+  box-shadow: none;
+  background: var(--color-secondary-container);
+  color: var(--color-on-secondary-container);
+}
+.m3-log-viewer .m3-log-active .m3-log-actions { display: inline-flex; }
 }
 </style>

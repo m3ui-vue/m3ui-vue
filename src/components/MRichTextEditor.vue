@@ -16,7 +16,10 @@ import MMenuItem from './MMenuItem.vue'
 import MDialog from './MDialog.vue'
 import MTextField from './MTextField.vue'
 import MButton from './MButton.vue'
+import MIconButton from './MIconButton.vue'
 import { useLocale } from '../composables/useLocale'
+import { globalDefault } from '../composables/_useDefaults'
+import { editorSurfaceClasses, isExpressiveEditor, type EditorVariant } from '../composables/_editorSurface'
 
 export interface RichTextEditorLabels {
   bold?: string
@@ -82,8 +85,16 @@ const props = withDefaults(
      * useLocale()
      */
     labels?: RichTextEditorLabels
+    /**
+     * The look: `'standard'` (default) is the outlined editor; `'expressive'` a tonal tile with a floating toolbar of
+     * toggles that morph from round to square when on (M3 Expressive's toolbar), a heading pill and tonal quotes and
+     * code; `'expressive-contained'` puts the document in a surface tile inside a tonal frame, the toolbar on the
+     * frame. Not an M3 spec component: built from the M3 Expressive vocabulary. `createM3UI({ expressive: true })`
+     * makes `'expressive'` the default
+     */
+    variant?: EditorVariant
   }>(),
-  { disabled: false, minHeight: '200px', fill: false },
+  { disabled: false, minHeight: '200px', fill: false, variant: () => globalDefault('MRichTextEditor', 'variant', 'standard') },
 )
 
 const l = computed<Required<RichTextEditorLabels>>(() => ({
@@ -159,6 +170,8 @@ interface ToolBtn {
 }
 
 const toolGroups = ref<ToolBtn[][]>([])
+const x = computed(() => isExpressiveEditor(props.variant))
+const contained = computed(() => props.variant === 'expressive-contained')
 
 onMounted(async () => {
   const [
@@ -292,17 +305,63 @@ defineExpose({
   <div
     ref="rootEl"
     v-bind="$attrs"
-    class="overflow-hidden rounded-lg border transition-colors duration-150"
     :aria-invalid="hasError || undefined"
     :aria-describedby="errorMessage ? messageId : undefined"
+    :data-variant="x ? variant : undefined"
     @focusout="onFocusOut"
-    :class="[
-      isDisabled ? 'border-outline-variant/50 opacity-60' : hasError ? 'border-error' : 'border-outline-variant focus-within:border-primary',
-      { 'flex flex-col': fill },
-    ]"
+    :class="x
+      ? [editorSurfaceClasses(variant, { error: hasError, focusRing: true, disabled: isDisabled }).root, { 'flex flex-col': fill }]
+      : [
+        'overflow-hidden rounded-lg border transition-colors duration-150',
+        isDisabled ? 'border-outline-variant/50 opacity-60' : hasError ? 'border-error' : 'border-outline-variant focus-within:border-primary',
+        { 'flex flex-col': fill },
+      ]"
   >
+    <!-- Expressive toolbar: a floating row of filled toggles that morph, standard icon buttons for actions -->
+    <div
+      v-if="ready && x"
+      class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5"
+      :class="contained ? 'px-1 pb-2' : 'm-2 mb-0 rounded-xl bg-surface-container-high px-2 py-1.5'"
+      role="toolbar"
+      data-rte-toolbar
+    >
+      <MMenu align="start">
+        <template #trigger>
+          <button
+            type="button"
+            class="flex h-10 cursor-pointer items-center gap-1 rounded-full bg-secondary-container pe-2 ps-4 text-label-large text-on-secondary-container transition-[border-radius,box-shadow] duration-150 hover:shadow-elevation-1 active:rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
+            data-rte-heading
+          >
+            {{ headingLabel }}
+            <MIcon name="arrow_drop_down" :size="20" />
+          </button>
+        </template>
+        <MMenuItem @click="setHeading(0)">{{ l.paragraph }}</MMenuItem>
+        <MMenuItem @click="setHeading(1)">{{ l.heading1 }}</MMenuItem>
+        <MMenuItem @click="setHeading(2)">{{ l.heading2 }}</MMenuItem>
+        <MMenuItem @click="setHeading(3)">{{ l.heading3 }}</MMenuItem>
+      </MMenu>
+      <div v-for="(group, gi) in toolGroups" :key="gi" class="flex items-center gap-0.5" role="group">
+        <MIconButton
+          v-for="btn in group"
+          :key="btn.icon"
+          v-tooltip="btn.label"
+          :icon="btn.icon"
+          :label="btn.label"
+          :variant="btn.active ? 'filled' : 'standard'"
+          :checked="btn.active ? btn.active() : undefined"
+          morph
+          :data-rte-tool="btn.icon"
+          @click="btn.action"
+        />
+      </div>
+      <div class="flex items-center gap-0.5" role="group">
+        <MIconButton v-tooltip="l.link" icon="link" :label="l.link" morph @click="openLinkDialog" />
+        <MIconButton v-tooltip="l.image" icon="image" :label="l.image" morph @click="openImageDialog" />
+      </div>
+    </div>
     <!-- Toolbar -->
-    <div v-if="ready" class="flex shrink-0 flex-wrap items-center gap-0.5 border-b border-outline-variant bg-surface-container px-2 py-1.5">
+    <div v-else-if="ready" class="flex shrink-0 flex-wrap items-center gap-0.5 border-b border-outline-variant bg-surface-container px-2 py-1.5">
       <!-- Heading menu -->
       <MMenu align="start">
         <template #trigger>
@@ -363,8 +422,11 @@ defineExpose({
     <!-- Editor content -->
     <div
       ref="editorContainer"
-      class="rte-content bg-surface px-4 py-3 text-body-large text-on-surface"
-      :class="{ 'rte-fill flex min-h-0 flex-1 flex-col overflow-y-auto': fill }"
+      class="rte-content text-body-large text-on-surface"
+      :class="[
+        x ? ['m3-rte-x px-5 py-4', contained ? 'rounded-lg-increased bg-surface' : 'bg-surface-container-low'] : 'bg-surface px-4 py-3',
+        { 'rte-fill flex min-h-0 flex-1 flex-col overflow-y-auto': fill },
+      ]"
       :style="fill ? undefined : { minHeight }"
     />
 
@@ -422,4 +484,19 @@ defineExpose({
 .rte-content :deep(a) { color: var(--color-primary); text-decoration: underline; }
 .rte-content :deep(mark) { background: var(--color-tertiary-container); color: var(--color-on-tertiary-container); padding: 0.1em 0.2em; border-radius: 2px; }
 .rte-content :deep(img) { max-width: 100%; height: auto; border-radius: 8px; margin: 0.5em 0; }
+
+/* Expressive: tonal quotes, code and images on the increased shape scale */
+.m3-rte-x :deep(blockquote) {
+  border-left: none;
+  padding: 0.75em 1.25em;
+  border-radius: var(--radius-lg);
+  background: var(--color-secondary-container);
+  color: var(--color-on-secondary-container);
+}
+.m3-rte-x :deep(code) { background: var(--color-tertiary-container); color: var(--color-on-tertiary-container); border-radius: var(--radius-sm); }
+.m3-rte-x :deep(pre) { background: var(--color-surface-container-highest); border-radius: var(--radius-lg-increased); padding: 1em 1.25em; }
+.m3-rte-x :deep(pre code) { background: none; color: inherit; }
+.m3-rte-x :deep(mark) { border-radius: var(--radius-xs); }
+.m3-rte-x :deep(img) { border-radius: var(--radius-lg-increased); }
+.m3-rte-x :deep(hr) { border: none; height: 4px; border-radius: 9999px; background: var(--color-surface-container-highest); margin: 1em 0; }
 </style>

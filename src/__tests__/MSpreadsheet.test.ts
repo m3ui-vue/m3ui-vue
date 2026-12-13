@@ -221,3 +221,39 @@ describe('MSpreadsheet', () => {
 
   vi.restoreAllMocks()
 })
+
+describe('MSpreadsheet variant', () => {
+  it('keeps the outlined sheet by default', () => {
+    const { wrapper, cell } = setup([[1, 2]])
+    const root = wrapper.find('.m3-spreadsheet')
+    expect(root.classes()).toEqual(expect.arrayContaining(['rounded-md', 'border']))
+    expect(wrapper.find('[data-sheet-bar]').exists()).toBe(false)
+    expect((cell(0, 0).element as HTMLElement).style.borderRadius).toBe('')
+  })
+
+  it('expressive: pill formula bar, the grid in a rounded tile, a rounded selection range', async () => {
+    const { wrapper, cell, click, name } = setup([[1, 2], [3, 4]], { variant: 'expressive' })
+    const root = wrapper.find('.m3-spreadsheet')
+    expect(root.classes()).toEqual(expect.arrayContaining(['m3-editor-x', 'rounded-xl', 'bg-surface-container-low']))
+    expect(root.classes()).not.toContain('border')
+    expect(wrapper.find('[data-sheet-bar]').exists()).toBe(true)
+    expect(wrapper.find('[role="grid"]').classes()).toEqual(expect.arrayContaining(['rounded-lg-increased', 'mx-2']))
+    await click(0, 0)
+    await click(1, 1, { shiftKey: true })
+    expect(name()).toBe('A1:B2')
+    const corners = (r: number, c: number) => {
+      const st = (cell(r, c).element as HTMLElement).style
+      return [st.borderTopLeftRadius, st.borderTopRightRadius, st.borderBottomRightRadius, st.borderBottomLeftRadius].map((v) => v === '8px')
+    }
+    expect(corners(0, 0)).toEqual([true, false, false, false])
+    expect(corners(0, 1)).toEqual([false, true, false, false])
+    expect(corners(1, 1)).toEqual([false, false, true, false])
+    expect(corners(1, 0)).toEqual([false, false, false, true])
+  })
+
+  it('expressive-contained: tonal frame, no inset margin on the grid tile', () => {
+    const { wrapper } = setup([[1]], { variant: 'expressive-contained' })
+    expect(wrapper.find('.m3-spreadsheet').classes()).toContain('m3-editor-x-contained')
+    expect(wrapper.find('[role="grid"]').classes()).not.toContain('mx-2')
+  })
+})

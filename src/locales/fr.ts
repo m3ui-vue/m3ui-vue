@@ -347,6 +347,7 @@ export const frLocale: M3Locale = {
   formBuilderCopied: 'Copié',
   codeCopy: 'Copier le code',
   codeCopied: 'Copié',
+  codeCursor: 'Ln {line}, col {col}',
   paneResize: 'Poignée de déplacement pour développer les volets',
   paneSplitState: 'Répartition actuelle des volets : {anchor}',
   paneSplitAction: 'Changer la répartition des volets à {anchor}',

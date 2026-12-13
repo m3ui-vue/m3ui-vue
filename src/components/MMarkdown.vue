@@ -11,6 +11,8 @@
 import { computed, ref, shallowRef, onMounted, watch } from 'vue'
 import { useLocale } from '../composables/useLocale'
 import { loadKatex, renderTex, type KatexLike, type KatexLoader } from '../composables/_katex'
+import { globalDefault } from '../composables/_useDefaults'
+import { isExpressiveEditor, type EditorVariant } from '../composables/_editorSurface'
 
 const props = withDefaults(
   defineProps<{
@@ -31,8 +33,15 @@ const props = withDefaults(
      * digit (`$5 and $10`), stays a dollar sign; `\$` is always one
      */
     math?: boolean | KatexLoader
+    /**
+     * The look of its blocks: `'standard'` (default); `'expressive'` draws code blocks, quotes, tables and the copy
+     * button on tonal surfaces with the increased shape scale (no outlines); `'expressive-contained'` also puts the
+     * whole document in a tonal card. Not an M3 spec component: built from the M3 Expressive vocabulary.
+     * `createM3UI({ expressive: true })` makes `'expressive'` the default
+     */
+    variant?: EditorVariant
   }>(),
-  { breaks: true, linkify: true, math: false },
+  { breaks: true, linkify: true, math: false, variant: () => globalDefault('MMarkdown', 'variant', 'standard') },
 )
 
 const katex = shallowRef<KatexLike | null>(null)
@@ -258,7 +267,13 @@ const locale = useLocale()
 </script>
 
 <template>
-  <div class="m3-markdown text-body-large text-on-surface" v-html="rendered" @click="onContainerClick" />
+  <div
+    class="m3-markdown text-body-large text-on-surface"
+    :class="isExpressiveEditor(variant) && ['m3-markdown-x', variant === 'expressive-contained' && 'm3-markdown-x-contained m3-editor-x-contained rounded-xl-increased bg-surface-container px-6 py-4']"
+    :data-variant="isExpressiveEditor(variant) ? variant : undefined"
+    v-html="rendered"
+    @click="onContainerClick"
+  />
 </template>
 
 <style scoped>
@@ -442,4 +457,71 @@ const locale = useLocale()
   border-radius: 12px;
   margin: 0.5em 0;
 }
+
+/* ── Expressive: tonal blocks on the increased shape scale, no outlines ── */
+.m3-markdown-x {
+  --m3-md-block: var(--color-surface-container);
+  --m3-md-block-high: var(--color-surface-container-high);
+}
+.m3-markdown-x-contained {
+  --m3-md-block: var(--color-surface);
+  --m3-md-block-high: var(--color-surface-container-low);
+}
+.m3-markdown-x :deep(pre) {
+  border: none;
+  background: var(--m3-md-block);
+  border-radius: var(--radius-lg-increased);
+  padding: 1.25em 1.5em;
+}
+.m3-markdown-x :deep(code) {
+  background: var(--color-secondary-container);
+  color: var(--color-on-secondary-container);
+  border-radius: var(--radius-sm);
+}
+.m3-markdown-x :deep(pre code) { background: none; color: var(--color-on-surface); }
+.m3-markdown-x :deep(blockquote) {
+  border-inline-start: none;
+  border-radius: var(--radius-lg);
+  padding: 0.75em 1.25em;
+  background: var(--color-secondary-container);
+  color: var(--color-on-secondary-container);
+}
+.m3-markdown-x :deep(.m3-code-copy) {
+  width: 36px;
+  height: 36px;
+  top: 10px;
+  right: 10px;
+  border-radius: 9999px;
+  background: var(--color-secondary-container);
+  color: var(--color-on-secondary-container);
+  transition: opacity 0.15s, border-radius 0.15s;
+}
+.m3-markdown-x :deep(.m3-code-copy:hover) { background: var(--color-secondary-container); color: var(--color-on-secondary-container); box-shadow: var(--shadow-elevation-1); }
+.m3-markdown-x :deep(.m3-code-copy:active) { border-radius: var(--radius-md); }
+.m3-markdown-x :deep(.m3-line-hl) {
+  border-left: none;
+  padding-left: 1em;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-primary-container) 70%, transparent);
+}
+.m3-markdown-x :deep(hr) {
+  border-top: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--m3-md-block-high);
+}
+.m3-markdown-x :deep(table) {
+  border-collapse: separate;
+  border-spacing: 0 2px;
+}
+.m3-markdown-x :deep(th),
+.m3-markdown-x :deep(td) { border-bottom: none; background: var(--m3-md-block); }
+.m3-markdown-x :deep(th) { background: var(--color-secondary-container); color: var(--color-on-secondary-container); }
+.m3-markdown-x :deep(tr > :first-child) { border-start-start-radius: var(--radius-xs); border-end-start-radius: var(--radius-xs); }
+.m3-markdown-x :deep(tr > :last-child) { border-start-end-radius: var(--radius-xs); border-end-end-radius: var(--radius-xs); }
+.m3-markdown-x :deep(thead tr > :first-child) { border-start-start-radius: var(--radius-lg); }
+.m3-markdown-x :deep(thead tr > :last-child) { border-start-end-radius: var(--radius-lg); }
+.m3-markdown-x :deep(tbody tr:last-child > :first-child) { border-end-start-radius: var(--radius-lg); }
+.m3-markdown-x :deep(tbody tr:last-child > :last-child) { border-end-end-radius: var(--radius-lg); }
+.m3-markdown-x :deep(img) { border-radius: var(--radius-lg-increased); }
 </style>

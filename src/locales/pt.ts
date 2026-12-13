@@ -347,6 +347,7 @@ export const ptLocale: M3Locale = {
   formBuilderCopied: 'Copiado',
   codeCopy: 'Copiar código',
   codeCopied: 'Copiado',
+  codeCursor: 'Ln {line}, Col {col}',
   paneResize: 'Alça de arrastar para expandir painéis',
   paneSplitState: 'Divisão atual dos painéis: {anchor}',
   paneSplitAction: 'Mudar a divisão dos painéis para {anchor}',

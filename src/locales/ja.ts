@@ -347,6 +347,7 @@ export const jaLocale: M3Locale = {
   formBuilderCopied: 'コピーしました',
   codeCopy: 'コードをコピー',
   codeCopied: 'コピーしました',
+  codeCursor: '{line} 行、{col} 列',
   paneResize: 'ペイン展開用ドラッグハンドル',
   paneSplitState: '現在のペイン分割: {anchor}',
   paneSplitAction: 'ペイン分割を{anchor}に変更',

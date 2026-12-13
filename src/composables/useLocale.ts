@@ -431,6 +431,8 @@ export interface M3Locale {
   codeCopy: string
   /** MCodeEditor: shown once the code is copied */
   codeCopied: string
+  /** MCodeEditor's expressive cursor pill: `{line}` and `{col}` */
+  codeCursor: string
   /** Pane resize handle of MListDetail / MSupportingPane */
   paneResize: string
   /** Pane resize handle: its state, the anchor it settled to, `{anchor}` (Compose's default drag handle semantics) */
@@ -1776,6 +1778,7 @@ export const defaultLocale: M3Locale = {
   formBuilderCopied: 'Copied',
   codeCopy: 'Copy code',
   codeCopied: 'Copied',
+  codeCursor: 'Ln {line}, Col {col}',
   paneResize: 'Pane expansion drag handle',
   paneSplitState: 'Current pane split, {anchor}',
   paneSplitAction: 'Change pane split to {anchor}',

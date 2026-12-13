@@ -1347,6 +1347,28 @@ export interface M3Locale {
   networkTotal: string
   networkStartedAt: string
   networkInitiator: string
+  /** MApiResponse: the header's title */
+  apiResponse: string
+  apiPretty: string
+  apiRaw: string
+  apiPreview: string
+  apiNetworkError: string
+  apiBody: string
+  apiHeaders: string
+  apiCookies: string
+  apiCopyBody: string
+  apiDownload: string
+  apiSending: string
+  apiEmpty: string
+  /** MApiResponse: a binary body ({size}) */
+  apiBinary: string
+  apiEmptyBody: string
+  apiNoHeaders: string
+  apiCookieName: string
+  apiCookieValue: string
+  apiCookieExpires: string
+  apiSession: string
+  apiNoCookies: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2446,6 +2468,26 @@ export const defaultLocale: M3Locale = {
   networkTotal: 'Total',
   networkStartedAt: 'Started at {time}',
   networkInitiator: 'Initiator: {name}',
+  apiResponse: 'Response',
+  apiPretty: 'Pretty',
+  apiRaw: 'Raw',
+  apiPreview: 'Preview',
+  apiNetworkError: 'Could not get a response',
+  apiBody: 'Body',
+  apiHeaders: 'Headers',
+  apiCookies: 'Cookies',
+  apiCopyBody: 'Copy body',
+  apiDownload: 'Download',
+  apiSending: 'Sending request…',
+  apiEmpty: 'Send a request to see the response here',
+  apiBinary: 'Binary content ({size})',
+  apiEmptyBody: '(empty body)',
+  apiNoHeaders: 'No headers',
+  apiCookieName: 'Name',
+  apiCookieValue: 'Value',
+  apiCookieExpires: 'Expires',
+  apiSession: 'Session',
+  apiNoCookies: 'No cookies',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

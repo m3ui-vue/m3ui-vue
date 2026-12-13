@@ -344,6 +344,8 @@ export { default as MBetChip } from './components/MBetChip.vue'
 export { default as MHealthBar } from './components/MHealthBar.vue'
 export type { HealthBarState } from './components/MHealthBar.vue'
 export { default as MExperienceBar } from './components/MExperienceBar.vue'
+export { default as MSkillTree } from './components/MSkillTree.vue'
+export type { SkillTreeNode, SkillTreeNodeState } from './components/MSkillTree.vue'
 export { default as MChessboard } from './components/MChessboard.vue'
 export {
   START_FEN, parseFen, toFen, isValidFen, legalMoves, findMove, makeMove, gameStatus, isCheck, isCheckmate, isStalemate,

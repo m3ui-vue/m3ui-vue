@@ -1121,6 +1121,17 @@ export interface M3Locale {
   inventoryTargetBlocked: string
   inventoryDropped: string
   inventoryCancelled: string
+  skillTreeLabel: string
+  skillTreeLocked: string
+  skillTreeAvailable: string
+  skillTreeUnlocked: string
+  skillTreeMaxed: string
+  skillTreeRank: string
+  skillTreeCost: string
+  skillTreeRequires: string
+  skillTreeNotEnough: string
+  skillTreeUnlockedMsg: string
+  skillTreeRefunded: string
   chessBoard: string
   chessWhite: string
   chessBlack: string
@@ -2206,6 +2217,17 @@ export const defaultLocale: M3Locale = {
   inventoryTargetBlocked: "Row {row}, column {col}: can't go here.",
   inventoryDropped: '{name} placed in row {row}, column {col}.',
   inventoryCancelled: 'Move cancelled.',
+  skillTreeLabel: 'Skill tree',
+  skillTreeLocked: 'Locked',
+  skillTreeAvailable: 'Available',
+  skillTreeUnlocked: 'Unlocked',
+  skillTreeMaxed: 'Maxed out',
+  skillTreeRank: 'Rank {rank} / {max}',
+  skillTreeCost: '{count, plural, one {# point} other {# points}}',
+  skillTreeRequires: 'Requires {names}',
+  skillTreeNotEnough: 'Not enough points',
+  skillTreeUnlockedMsg: '{name} unlocked, rank {rank} of {max}',
+  skillTreeRefunded: '{name}: point refunded',
   chessBoard: 'Chessboard',
   chessWhite: 'White',
   chessBlack: 'Black',

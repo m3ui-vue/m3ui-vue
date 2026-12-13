@@ -1121,6 +1121,11 @@ export interface M3Locale {
   inventoryTargetBlocked: string
   inventoryDropped: string
   inventoryCancelled: string
+  characterStatsLabel: string
+  characterStatsPoints: string
+  characterStatsIncrease: string
+  characterStatsDecrease: string
+  characterStatsEquipment: string
   gamepadLabel: string
   gamepadLeftStick: string
   gamepadRightStick: string
@@ -2257,6 +2262,11 @@ export const defaultLocale: M3Locale = {
   inventoryTargetBlocked: "Row {row}, column {col}: can't go here.",
   inventoryDropped: '{name} placed in row {row}, column {col}.',
   inventoryCancelled: 'Move cancelled.',
+  characterStatsLabel: 'Character',
+  characterStatsPoints: '{count, plural, one {# point to spend} other {# points to spend}}',
+  characterStatsIncrease: 'Raise {name}',
+  characterStatsDecrease: 'Lower {name}',
+  characterStatsEquipment: 'Equipment',
   gamepadLabel: 'Gamepad',
   gamepadLeftStick: 'Left stick',
   gamepadRightStick: 'Right stick',

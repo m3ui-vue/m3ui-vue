@@ -1227,4 +1227,13 @@ export const plLocale: M3Locale = {
   weatherRange: 'Min. {min}, maks. {max}',
   gitGraphLabel: 'Historia commitów',
   gitGraphEmpty: 'Brak commitów',
+  hexEditorLabel: 'Edytor szesnastkowy',
+  hexGoto: 'Przejdź do przesunięcia',
+  hexInvalidOffset: 'Przesunięcie poza zakresem',
+  hexInspector: 'Inspektor danych',
+  hexLittleEndian: 'Little endian',
+  hexBigEndian: 'Big endian',
+  hexOffset: 'Przesunięcie',
+  hexBytes: '{count, plural, one {# bajt} few {# bajty} many {# bajtów} other {# bajta}}',
+  hexSelected: '{count, plural, one {Zaznaczono # bajt} few {Zaznaczono # bajty} many {Zaznaczono # bajtów} other {Zaznaczono # bajta}}',
 }

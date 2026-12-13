@@ -1241,4 +1241,13 @@ export const arLocale: M3Locale = {
   weatherRange: 'الصغرى {min}، العظمى {max}',
   gitGraphLabel: 'سجل الإيداعات',
   gitGraphEmpty: 'لا توجد إيداعات بعد',
+  hexEditorLabel: 'محرر سداسي عشري',
+  hexGoto: 'الانتقال إلى الإزاحة',
+  hexInvalidOffset: 'الإزاحة خارج النطاق',
+  hexInspector: 'فاحص البيانات',
+  hexLittleEndian: 'الأصغر أولًا',
+  hexBigEndian: 'الأكبر أولًا',
+  hexOffset: 'الإزاحة',
+  hexBytes: '{count, plural, zero {# بايت} one {بايت واحد} two {بايتان} few {# بايتات} many {# بايتًا} other {# بايت}}',
+  hexSelected: '{count, plural, one {بايت واحد محدد} two {بايتان محددان} few {# بايتات محددة} many {# بايتًا محددًا} other {# بايت محدد}}',
 }

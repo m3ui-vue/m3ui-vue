@@ -1236,4 +1236,13 @@ export const ptLocale: M3Locale = {
   weatherRange: 'Mínima {min}, máxima {max}',
   gitGraphLabel: 'Histórico de commits',
   gitGraphEmpty: 'Ainda não há commits',
+  hexEditorLabel: 'Editor hexadecimal',
+  hexGoto: 'Ir para o deslocamento',
+  hexInvalidOffset: 'Deslocamento fora do intervalo',
+  hexInspector: 'Inspetor de dados',
+  hexLittleEndian: 'Little endian',
+  hexBigEndian: 'Big endian',
+  hexOffset: 'Deslocamento',
+  hexBytes: '{count, plural, one {# byte} other {# bytes}}',
+  hexSelected: '{count, plural, one {# byte selecionado} other {# bytes selecionados}}',
 }

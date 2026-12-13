@@ -1236,4 +1236,13 @@ export const zhLocale: M3Locale = {
   weatherRange: '最低 {min}，最高 {max}',
   gitGraphLabel: '提交历史',
   gitGraphEmpty: '暂无提交',
+  hexEditorLabel: '十六进制编辑器',
+  hexGoto: '跳转到偏移量',
+  hexInvalidOffset: '偏移量超出范围',
+  hexInspector: '数据检查器',
+  hexLittleEndian: '小端序',
+  hexBigEndian: '大端序',
+  hexOffset: '偏移量',
+  hexBytes: '{count} 字节',
+  hexSelected: '已选择 {count} 字节',
 }

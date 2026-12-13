@@ -1236,4 +1236,13 @@ export const koLocale: M3Locale = {
   weatherRange: '최저 {min}, 최고 {max}',
   gitGraphLabel: '커밋 기록',
   gitGraphEmpty: '아직 커밋이 없습니다',
+  hexEditorLabel: '16진수 편집기',
+  hexGoto: '오프셋으로 이동',
+  hexInvalidOffset: '오프셋이 범위를 벗어났습니다',
+  hexInspector: '데이터 검사기',
+  hexLittleEndian: '리틀 엔디언',
+  hexBigEndian: '빅 엔디언',
+  hexOffset: '오프셋',
+  hexBytes: '{count}바이트',
+  hexSelected: '{count}바이트 선택됨',
 }

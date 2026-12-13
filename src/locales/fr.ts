@@ -1236,4 +1236,13 @@ export const frLocale: M3Locale = {
   weatherRange: 'Min. {min}, max. {max}',
   gitGraphLabel: 'Historique des commits',
   gitGraphEmpty: 'Aucun commit pour l’instant',
+  hexEditorLabel: 'Éditeur hexadécimal',
+  hexGoto: 'Aller à l’offset',
+  hexInvalidOffset: 'Offset hors limites',
+  hexInspector: 'Inspecteur de données',
+  hexLittleEndian: 'Petit-boutiste',
+  hexBigEndian: 'Gros-boutiste',
+  hexOffset: 'Offset',
+  hexBytes: '{count, plural, one {# octet} other {# octets}}',
+  hexSelected: '{count, plural, one {# octet sélectionné} other {# octets sélectionnés}}',
 }

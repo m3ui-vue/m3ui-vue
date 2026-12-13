@@ -1499,6 +1499,22 @@ export interface M3Locale {
   gitGraphLabel: string
   /** MGitGraph: shown without commits */
   gitGraphEmpty: string
+  /** MHexEditor: the byte grid's accessible name */
+  hexEditorLabel: string
+  /** MHexEditor: the go-to-offset field */
+  hexGoto: string
+  /** MHexEditor: the typed offset isn't a number or is past the end */
+  hexInvalidOffset: string
+  /** MHexEditor: the data inspector panel and its toggle */
+  hexInspector: string
+  hexLittleEndian: string
+  hexBigEndian: string
+  /** MHexEditor: the offset column's header and the cursor's position in the status */
+  hexOffset: string
+  /** MHexEditor: the data's size in the status ({count}) */
+  hexBytes: string
+  /** MHexEditor: how many bytes are selected ({count}) */
+  hexSelected: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2725,6 +2741,15 @@ export const defaultLocale: M3Locale = {
   weatherRange: 'Low {min}, high {max}',
   gitGraphLabel: 'Commit history',
   gitGraphEmpty: 'No commits yet',
+  hexEditorLabel: 'Hex editor',
+  hexGoto: 'Go to offset',
+  hexInvalidOffset: 'Offset out of range',
+  hexInspector: 'Data inspector',
+  hexLittleEndian: 'Little endian',
+  hexBigEndian: 'Big endian',
+  hexOffset: 'Offset',
+  hexBytes: '{count, plural, one {# byte} other {# bytes}}',
+  hexSelected: '{count, plural, one {# byte selected} other {# bytes selected}}',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

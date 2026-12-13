@@ -1236,4 +1236,13 @@ export const jaLocale: M3Locale = {
   weatherRange: '最低 {min}、最高 {max}',
   gitGraphLabel: 'コミット履歴',
   gitGraphEmpty: 'まだコミットがありません',
+  hexEditorLabel: '16進エディター',
+  hexGoto: 'オフセットへ移動',
+  hexInvalidOffset: 'オフセットが範囲外です',
+  hexInspector: 'データインスペクター',
+  hexLittleEndian: 'リトルエンディアン',
+  hexBigEndian: 'ビッグエンディアン',
+  hexOffset: 'オフセット',
+  hexBytes: '{count} バイト',
+  hexSelected: '{count} バイトを選択中',
 }

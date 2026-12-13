@@ -162,3 +162,67 @@ export function formatFileSize(bytes: number, lang = 'en'): string {
     return `${Math.round(v)} ${['B', 'KB', 'MB', 'GB'][i]}`
   }
 }
+
+const compactFormats = new Map<string, Intl.NumberFormat>()
+/** A short token count for `lang`: `950`, `12K`, `1.2M` (Intl compact notation) */
+export function formatCompact(n: number, lang = 'en'): string {
+  let f = compactFormats.get(lang)
+  if (!f) {
+    try {
+      f = new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 })
+    } catch {
+      f = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
+    }
+    compactFormats.set(lang, f)
+  }
+  return f.format(n)
+}
+
+/** The status of a step, an agent or a tool in a run */
+export type AiRunStatus = 'idle' | 'pending' | 'running' | 'done' | 'error' | 'skipped'
+
+/** The Material Symbol and color class of each run status (running shows a spinner instead of its icon) */
+export const RUN_STATUS_LOOK: Record<AiRunStatus, { icon: string; color: string; filled?: boolean }> = {
+  idle: { icon: 'radio_button_unchecked', color: 'text-outline' },
+  pending: { icon: 'radio_button_unchecked', color: 'text-outline' },
+  running: { icon: 'progress_activity', color: 'text-primary' },
+  done: { icon: 'check_circle', color: 'text-primary', filled: true },
+  error: { icon: 'error', color: 'text-error', filled: true },
+  skipped: { icon: 'do_not_disturb_on', color: 'text-on-surface-variant' },
+}
+
+/** The locale key naming each run status (for screen readers and labels) */
+export const RUN_STATUS_KEY = {
+  idle: 'aiStatusIdle',
+  pending: 'aiStatusPending',
+  running: 'aiStatusRunning',
+  done: 'aiStatusDone',
+  error: 'aiStatusError',
+  skipped: 'aiStatusSkipped',
+} as const
+
+/** A piece of cited text: plain text, or a citation marker naming 1-based source numbers (`[1]`, `[2, 3]`) */
+export type CitationPart = { type: 'text'; text: string } | { type: 'cite'; refs: number[] }
+
+/** Splits text at its `[1]` / `[1, 2]` markers */
+export function splitCitations(text: string): CitationPart[] {
+  const out: CitationPart[] = []
+  const re = /\[(\d+(?:\s*,\s*\d+)*)\]/g
+  let last = 0
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (m.index > last) out.push({ type: 'text', text: text.slice(last, m.index) })
+    out.push({ type: 'cite', refs: m[1]!.split(',').map((n) => Number(n.trim())) })
+    last = m.index + m[0].length
+  }
+  if (last < text.length) out.push({ type: 'text', text: text.slice(last) })
+  return out
+}
+
+/** A URL's host without `www.` (the URL itself when it doesn't parse) */
+export function siteOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}

@@ -57,6 +57,7 @@ export interface PromptCommand {
  * typing a `commands` trigger (`/`, `@`) opens a list the arrow keys move through, and choosing one inserts it.
  *
  * @slot leading Buttons at the start of the bottom row, after the attach button
+ * @slot model Replaces the built-in model picker in the bottom row (e.g. an MModelSelector); `disabled`
  * @slot actions Buttons in the bottom row, before the send button
  * @slot command Replaces a command row's content; `command`, `active`
  * @slot attachment Replaces an attachment tile's content; `attachment`, `remove()`
@@ -514,6 +515,7 @@ defineExpose({
         />
         <slot name="leading" />
 
+        <slot name="model" :disabled="disabled">
         <MMenu v-if="models?.length" align="start" :disabled="disabled">
           <template #trigger>
             <button
@@ -536,6 +538,7 @@ defineExpose({
             @click="model = m.value"
           >{{ m.label }}</MMenuItem>
         </MMenu>
+        </slot>
 
         <slot name="actions" />
 

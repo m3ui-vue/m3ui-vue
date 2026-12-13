@@ -3,6 +3,8 @@ export { default as MFlowNode } from './components/MFlowNode.vue'
 export { default as MFlowHandle } from './components/MFlowHandle.vue'
 export { default as MFlowControls } from './components/MFlowControls.vue'
 export { default as MFlowMinimap } from './components/MFlowMinimap.vue'
+export { default as MAgentGraph } from './components/MAgentGraph.vue'
+export type { AgentGraphNode, AgentGraphLink, AgentStatus } from './components/MAgentGraph.vue'
 export { useFlow, useFlowNode } from './composables/useFlow'
 export type {
   FlowCircleData,

@@ -142,6 +142,32 @@ export { default as MSuggestionChips } from './components/MSuggestionChips.vue'
 export type { PromptSuggestion } from './components/MSuggestionChips.vue'
 export { default as MThinking } from './components/MThinking.vue'
 export { default as MToolCallCard } from './components/MToolCallCard.vue'
+export { default as MModelSelector } from './components/MModelSelector.vue'
+export type { AiModel, AiModelCapability } from './components/MModelSelector.vue'
+export { default as MTokenMeter } from './components/MTokenMeter.vue'
+export type { TokenSegment } from './components/MTokenMeter.vue'
+export { default as MSourceCitation } from './components/MSourceCitation.vue'
+export type { AiSource } from './components/MSourceCitation.vue'
+export { default as MSourceList } from './components/MSourceList.vue'
+export { default as MCitedText } from './components/MCitedText.vue'
+export { default as MApprovalRequest } from './components/MApprovalRequest.vue'
+export { default as MResponseCompare } from './components/MResponseCompare.vue'
+export type { CompareResponse } from './components/MResponseCompare.vue'
+export { default as MConversationTree } from './components/MConversationTree.vue'
+export { default as MBranchNavigator } from './components/MBranchNavigator.vue'
+export {
+  indexConversation,
+  conversationPath,
+  conversationSiblings,
+  branchPosition,
+  deepestLeaf,
+  switchBranch,
+  branchFrom,
+  layoutConversationTree,
+} from './composables/conversationTree'
+export type { ConversationNode, ConversationLayout } from './composables/conversationTree'
+export { default as MTaskExecution } from './components/MTaskExecution.vue'
+export type { TaskStep } from './components/MTaskExecution.vue'
 export { default as MCheckbox } from './components/MCheckbox.vue'
 export { default as MChip } from './components/MChip.vue'
 // MCodeEditor — import from '@m3ui-vue/m3ui-vue/code-editor'

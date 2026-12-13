@@ -29,6 +29,9 @@ import MCodeEditor from '../components/MCodeEditor.vue'
 import MSplash from '../components/MSplash.vue'
 import MTreeSelect from '../components/MTreeSelect.vue'
 import MSimpleCarousel from '../components/MSimpleCarousel.vue'
+import MModelSelector from '../components/MModelSelector.vue'
+import MTokenMeter from '../components/MTokenMeter.vue'
+import MSourceCitation from '../components/MSourceCitation.vue'
 
 // These components render more than one root node (an element plus a Teleport, a v-if/v-show
 // pair, a comment before the root...), which makes Vue drop a consumer's class/attrs silently.
@@ -75,6 +78,12 @@ const cases: [name: string, component: Component, props: Record<string, unknown>
   ['MTreeSelect', MTreeSelect, { modelValue: null, items: [] }, 'DIV'],
   // The carousel plus its dot indicators below it: the attrs go on the carousel
   ['MSimpleCarousel', MSimpleCarousel, { items: [{ src: 'a.jpg' }, { src: 'b.jpg' }] }, 'DIV'],
+  // A button plus its teleported panel: the attrs go on the wrapper
+  ['MModelSelector', MModelSelector, { models: [{ value: 'a', label: 'A' }] }, 'DIV'],
+  ['MModelSelector (list)', MModelSelector, { models: [{ value: 'a', label: 'A' }], variant: 'list' }, 'DIV'],
+  // Rich tooltips: the attrs go on the trigger's wrapper
+  ['MTokenMeter (ring)', MTokenMeter, { limit: 100, used: 10, variant: 'ring' }, 'SPAN'],
+  ['MSourceCitation', MSourceCitation, { source: { title: 'T', url: 'https://m3ui.dev' }, index: 1 }, 'SPAN'],
 ]
 
 describe('consumer attrs reach multi-root components', () => {

@@ -350,6 +350,8 @@ export { default as MLeaderboard } from './components/MLeaderboard.vue'
 export type { LeaderboardEntry, LeaderboardPeriod } from './components/MLeaderboard.vue'
 export { default as MQuestTracker } from './components/MQuestTracker.vue'
 export type { Quest, QuestObjective, QuestReward } from './components/MQuestTracker.vue'
+export { default as MDialogueBox } from './components/MDialogueBox.vue'
+export type { DialogueLine, DialogueChoice, DialogueHistoryEntry } from './components/MDialogueBox.vue'
 export { default as MChessboard } from './components/MChessboard.vue'
 export {
   START_FEN, parseFen, toFen, isValidFen, legalMoves, findMove, makeMove, gameStatus, isCheck, isCheckmate, isStalemate,

@@ -114,6 +114,8 @@ const props = withDefaults(defineProps<{
   maxZoom?: number
   /** Fits the nodes in view once they're measured, and again after each automatic `layout` */
   fitView?: boolean
+  /** Options for the automatic fits `fitView` makes (on mount and when the layout changes), e.g. `{ minZoom: 0.7, align: 'start' }` */
+  fitOptions?: FlowFitOptions
   /** What the plain wheel does (Ctrl + wheel always zooms) */
   wheel?: 'pan' | 'zoom'
   /** A double click on the background zooms in */
@@ -895,8 +897,12 @@ function fitView(opts: FlowFitOptions = {}) {
   const pad = opts.padding ?? 0.1
   const w = size.value.width * (1 - 2 * pad)
   const h = size.value.height * (1 - 2 * pad)
-  const z = Math.min(opts.maxZoom ?? 1.5, Math.max(opts.minZoom ?? props.minZoom, Math.min(w / Math.max(1, b.width), h / Math.max(1, b.height))))
-  setCenter(b.x + b.width / 2, b.y + b.height / 2, { zoom: clampZoom(z), animate: opts.animate ?? true })
+  const z = clampZoom(Math.min(opts.maxZoom ?? 1.5, Math.max(opts.minZoom ?? props.minZoom, Math.min(w / Math.max(1, b.width), h / Math.max(1, b.height)))))
+  // Centered, unless it overflows and the start was asked for: then its top-left corner sits at the padding
+  const start = opts.align === 'start'
+  const cx = start && b.width * z > w ? b.x - (size.value.width * pad) / z + size.value.width / 2 / z : b.x + b.width / 2
+  const cy = start && b.height * z > h ? b.y - (size.value.height * pad) / z + size.value.height / 2 / z : b.y + b.height / 2
+  setCenter(cx, cy, { zoom: z, animate: opts.animate ?? true })
 }
 
 // ── Editing API ───────────────────────────────────────────────────────────────────────────────────────────
@@ -1054,7 +1060,7 @@ watch([structureKey, () => props.direction, () => JSON.stringify(props.layoutOpt
   // After the new nodes mount and measure; with fitView the view follows the graph as it grows
   nextTick(async () => {
     await runLayout(null, undefined, { history: false })
-    if (props.fitView) fitView()
+    if (props.fitView) fitView({ ...props.fitOptions })
   })
 })
 
@@ -2227,7 +2233,7 @@ onMounted(async () => {
   await nextTick()
   if (props.layout) await runLayout(null, undefined, { history: false })
   await nextTick()
-  if (props.fitView) fitView({ animate: false })
+  if (props.fitView) fitView({ ...props.fitOptions, animate: false })
   ready.value = true
   emit('init', context)
 })

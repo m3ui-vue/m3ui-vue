@@ -153,6 +153,8 @@ export interface FlowFitOptions {
   minZoom?: number
   /** Default true */
   animate?: boolean
+  /** Where a graph that doesn't fit at `minZoom` sits: centered (default) or with its start (top-left) in view */
+  align?: 'center' | 'start'
 }
 
 /** What MFlow provides to everything inside it, and `useFlow()` returns */

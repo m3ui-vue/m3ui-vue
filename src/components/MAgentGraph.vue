@@ -74,8 +74,10 @@ const props = withDefaults(
     details?: boolean
     /** Accessible name (default: the locale's "Agent run") */
     label?: string
+    /** The smallest zoom the automatic fit goes down to, so labels stay legible; a longer run starts at its first node and pans */
+    minFitZoom?: number
   }>(),
-  { direction: 'horizontal', controls: true, details: true },
+  { direction: 'horizontal', controls: true, details: true, minFitZoom: 0.7 },
 )
 
 /** The selected node's id (v-model:selected) */
@@ -147,6 +149,7 @@ function onNodeClick(node: FlowNode) {
       :direction="direction"
       layout="layered"
       fit-view
+      :fit-options="{ minZoom: minFitZoom, align: 'start' }"
       :nodes-connectable="false"
       :edges-reconnectable="false"
       :delete-keys="null"

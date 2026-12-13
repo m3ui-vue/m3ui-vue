@@ -96,7 +96,8 @@ function toggle(v: 'up' | 'down') {
     :aria-busy="live || undefined"
     :data-role="role"
   >
-    <div v-if="!isUser && ($slots.avatar || avatar || avatarSrc || avatarIcon)" class="shrink-0">
+    <!-- Without a name the 32px avatar rises 4px so it centers on the body's first 24px line -->
+    <div v-if="!isUser && ($slots.avatar || avatar || avatarSrc || avatarIcon)" class="shrink-0" :class="!name && '-mt-1'">
       <slot name="avatar">
         <MAvatar :name="avatar" :src="avatarSrc" :icon="avatarIcon" :size="32" />
       </slot>

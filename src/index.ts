@@ -153,6 +153,19 @@ export { default as MCitedText } from './components/MCitedText.vue'
 export { default as MApprovalRequest } from './components/MApprovalRequest.vue'
 export { default as MResponseCompare } from './components/MResponseCompare.vue'
 export type { CompareResponse } from './components/MResponseCompare.vue'
+export { default as MConversationTree } from './components/MConversationTree.vue'
+export { default as MBranchNavigator } from './components/MBranchNavigator.vue'
+export {
+  indexConversation,
+  conversationPath,
+  conversationSiblings,
+  branchPosition,
+  deepestLeaf,
+  switchBranch,
+  branchFrom,
+  layoutConversationTree,
+} from './composables/conversationTree'
+export type { ConversationNode, ConversationLayout } from './composables/conversationTree'
 export { default as MCheckbox } from './components/MCheckbox.vue'
 export { default as MChip } from './components/MChip.vue'
 // MCodeEditor — import from '@m3ui-vue/m3ui-vue/code-editor'

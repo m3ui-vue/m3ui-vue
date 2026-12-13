@@ -256,6 +256,10 @@ export {
   dockSetPanels, dockSetRatio,
 } from './composables/dockLayout'
 export type { DockGroup, DockNode, DockSplit, DockZone } from './composables/dockLayout'
+export { default as MFileExplorer } from './components/MFileExplorer.vue'
+export type { FileEntry } from './components/MFileExplorer.vue'
+export { fileExtension, fileTypeIcon, formatBytes } from './composables/fileIcons'
+export type { FileTypeIcon } from './composables/fileIcons'
 export { default as MKanban } from './components/MKanban.vue'
 export { default as MKbd } from './components/MKbd.vue'
 export { default as MLabel } from './components/MLabel.vue'

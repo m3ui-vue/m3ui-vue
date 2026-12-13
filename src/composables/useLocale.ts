@@ -1539,6 +1539,29 @@ export interface M3Locale {
   dockSplitDown: string
   /** MDockLayout: shown when no panel is open */
   dockEmpty: string
+  /** MFileExplorer: the top level's name in the breadcrumbs and the tree */
+  fileExplorerRoot: string
+  /** MFileExplorer: the folder tree's accessible name */
+  fileExplorerFolders: string
+  fileExplorerName: string
+  fileExplorerModified: string
+  fileExplorerSize: string
+  fileExplorerKind: string
+  /** MFileExplorer: the kind of a folder */
+  fileExplorerFolder: string
+  fileExplorerEmpty: string
+  /** MFileExplorer: a count of entries ({count}) */
+  fileExplorerItems: string
+  /** MFileExplorer: how many entries are selected ({count}) */
+  fileExplorerSelected: string
+  /** MFileExplorer: goes to the parent folder */
+  fileExplorerUp: string
+  fileExplorerNewFolder: string
+  fileExplorerOpen: string
+  fileExplorerRename: string
+  fileExplorerDelete: string
+  fileExplorerListView: string
+  fileExplorerGridView: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2789,6 +2812,23 @@ export const defaultLocale: M3Locale = {
   dockSplitRight: 'Split right',
   dockSplitDown: 'Split down',
   dockEmpty: 'No panels open',
+  fileExplorerRoot: 'Files',
+  fileExplorerFolders: 'Folders',
+  fileExplorerName: 'Name',
+  fileExplorerModified: 'Modified',
+  fileExplorerSize: 'Size',
+  fileExplorerKind: 'Kind',
+  fileExplorerFolder: 'Folder',
+  fileExplorerEmpty: 'This folder is empty',
+  fileExplorerItems: '{count, plural, one {# item} other {# items}}',
+  fileExplorerSelected: '{count} selected',
+  fileExplorerUp: 'Up one level',
+  fileExplorerNewFolder: 'New folder',
+  fileExplorerOpen: 'Open',
+  fileExplorerRename: 'Rename',
+  fileExplorerDelete: 'Delete',
+  fileExplorerListView: 'List view',
+  fileExplorerGridView: 'Grid view',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

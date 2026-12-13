@@ -274,7 +274,7 @@ defineExpose({
           :data-choice="c.value"
           @click.stop="pick(c)"
         >
-          <span aria-hidden="true" class="pointer-events-none absolute inset-0 bg-on-secondary-container opacity-0 transition-opacity group-hover:opacity-[0.08] group-active:opacity-[0.12] group-focus-visible:opacity-[0.1]" />
+          <span aria-hidden="true" class="pointer-events-none absolute inset-0 bg-on-secondary-container opacity-0 transition-opacity group-hover:opacity-[0.08] group-active:opacity-[0.12] group-focus-visible:opacity-10" />
           <MIcon :name="c.icon ?? 'chevron_right'" :size="20" class="relative m3-rtl:-scale-x-100" />
           <span class="relative">{{ c.label }}</span>
         </button>

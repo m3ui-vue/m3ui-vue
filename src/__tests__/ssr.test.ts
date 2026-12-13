@@ -56,6 +56,14 @@ const props: Record<string, Record<string, unknown>> = {
   MDashboardGrid: { modelValue: [{ id: 'a', x: 0, y: 0, w: 6, h: 2 }] },
   MInventoryGrid: { modelValue: [{ id: 'a', slot: 0, name: 'A', quantity: 3 }, { id: 'b', slot: 5, w: 2, h: 2 }] },
   MCooldown: { label: 'Fireball', icon: 'bolt', maxCharges: 2, charges: 1, hotkey: 'Q' },
+  MSkillTree: { nodes: [{ id: 'a', label: 'A', x: 0, y: 0 }, { id: 'b', label: 'B', x: 1, y: 1, requires: ['a'], maxRank: 2 }], modelValue: { a: 1 }, points: 2 },
+  MLeaderboard: { entries: [{ id: 1, name: 'Ana', score: 10 }, { id: 2, name: 'Bo', score: 10 }, { id: 3, name: 'Cy', score: 3 }], currentId: 3, podium: true, periods: [{ value: 'w', label: 'Week' }], period: 'w' },
+  MQuestTracker: { quests: [{ id: 'q', title: 'Q', objectives: [{ id: 'o', label: 'O', current: 1, target: 3 }, { id: 'p', label: 'P', done: true }], rewards: [{ label: '10 XP' }] }] },
+  MDialogueBox: { lines: [{ speaker: 'Mara', text: 'Hi', choices: [{ label: 'Yes', value: 'y' }] }, { text: 'Narration' }] },
+  MChessboard: { modelValue: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1', lastMove: ['e2', 'e4'] },
+  MAchievementCard: { title: 'Wolfbane', progress: 3, target: 10, rarity: 'epic', points: 25 },
+  MCharacterStats: { stats: [{ id: 'a', label: 'A', value: 3, bonus: 1 }, { id: 'b', label: 'B', value: 5 }, { id: 'c', label: 'C', value: 7 }], display: 'both', name: 'Wren', level: 3, xp: 20, equipment: [{ slot: 'Weapon', name: 'Bow', rarity: 'rare' }] },
+  MEquipmentPanel: { slots: [{ id: 'head', label: 'Head', side: 'start' }, { id: 'main', label: 'Main', side: 'bottom' }], modelValue: { head: { id: 'h', name: 'Helm', rarity: 'rare' } } },
   MFilterBuilder: { fields: [{ key: 'name', label: 'Name' }, { key: 'n', label: 'N', type: 'number' }], modelValue: { id: 'g', combinator: 'and', rules: [{ id: 'r', field: 'n', operator: 'between', value: [1, 2] }] } },
 }
 

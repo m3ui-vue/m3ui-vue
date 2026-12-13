@@ -166,6 +166,8 @@ export {
   layoutConversationTree,
 } from './composables/conversationTree'
 export type { ConversationNode, ConversationLayout } from './composables/conversationTree'
+export { default as MTaskExecution } from './components/MTaskExecution.vue'
+export type { TaskStep } from './components/MTaskExecution.vue'
 export { default as MCheckbox } from './components/MCheckbox.vue'
 export { default as MChip } from './components/MChip.vue'
 // MCodeEditor — import from '@m3ui-vue/m3ui-vue/code-editor'

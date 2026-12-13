@@ -1495,6 +1495,10 @@ export interface M3Locale {
   weatherPrecip: string
   /** MWeatherStrip: a day's range read out ({min}, {max}) */
   weatherRange: string
+  /** MGitGraph: the commit list's accessible name */
+  gitGraphLabel: string
+  /** MGitGraph: shown without commits */
+  gitGraphEmpty: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2719,6 +2723,8 @@ export const defaultLocale: M3Locale = {
   weatherDaily: 'Daily forecast',
   weatherPrecip: '{value} chance of precipitation',
   weatherRange: 'Low {min}, high {max}',
+  gitGraphLabel: 'Commit history',
+  gitGraphEmpty: 'No commits yet',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

@@ -1234,4 +1234,6 @@ export const zhLocale: M3Locale = {
   weatherDaily: '每日预报',
   weatherPrecip: '降水概率 {value}',
   weatherRange: '最低 {min}，最高 {max}',
+  gitGraphLabel: '提交历史',
+  gitGraphEmpty: '暂无提交',
 }

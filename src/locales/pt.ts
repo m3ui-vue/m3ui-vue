@@ -1234,4 +1234,6 @@ export const ptLocale: M3Locale = {
   weatherDaily: 'Previsão diária',
   weatherPrecip: '{value} de chance de precipitação',
   weatherRange: 'Mínima {min}, máxima {max}',
+  gitGraphLabel: 'Histórico de commits',
+  gitGraphEmpty: 'Ainda não há commits',
 }

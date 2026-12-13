@@ -1234,4 +1234,6 @@ export const koLocale: M3Locale = {
   weatherDaily: '일별 예보',
   weatherPrecip: '강수 확률 {value}',
   weatherRange: '최저 {min}, 최고 {max}',
+  gitGraphLabel: '커밋 기록',
+  gitGraphEmpty: '아직 커밋이 없습니다',
 }

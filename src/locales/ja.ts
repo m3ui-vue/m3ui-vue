@@ -1234,4 +1234,6 @@ export const jaLocale: M3Locale = {
   weatherDaily: '日ごとの予報',
   weatherPrecip: '降水確率 {value}',
   weatherRange: '最低 {min}、最高 {max}',
+  gitGraphLabel: 'コミット履歴',
+  gitGraphEmpty: 'まだコミットがありません',
 }

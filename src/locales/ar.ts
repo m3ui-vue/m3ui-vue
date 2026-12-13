@@ -1239,4 +1239,6 @@ export const arLocale: M3Locale = {
   weatherDaily: 'التوقعات اليومية',
   weatherPrecip: 'احتمال هطول {value}',
   weatherRange: 'الصغرى {min}، العظمى {max}',
+  gitGraphLabel: 'سجل الإيداعات',
+  gitGraphEmpty: 'لا توجد إيداعات بعد',
 }

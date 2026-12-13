@@ -1234,4 +1234,6 @@ export const deLocale: M3Locale = {
   weatherDaily: 'Tägliche Vorhersage',
   weatherPrecip: '{value} Niederschlagswahrscheinlichkeit',
   weatherRange: 'Tief {min}, Hoch {max}',
+  gitGraphLabel: 'Commit-Verlauf',
+  gitGraphEmpty: 'Noch keine Commits',
 }

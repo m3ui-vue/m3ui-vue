@@ -1277,6 +1277,21 @@ export interface M3Locale {
   /** MShortcutEditor: between the steps of a sequence (g then i) */
   shortcutThen: string
   shortcutModified: string
+  /** Run status words shared by MPipelineViewer, MTestRunner */
+  runPassed: string
+  runFailed: string
+  runRunning: string
+  runPending: string
+  runSkipped: string
+  runCanceled: string
+  runManual: string
+  runTodo: string
+  runWarning: string
+  /** MPipelineViewer: the group's accessible name ({status}) */
+  pipelineLabel: string
+  pipelineRetry: string
+  pipelineRetryStage: string
+  pipelineRun: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2314,6 +2329,19 @@ export const defaultLocale: M3Locale = {
   shortcutEmpty: 'No commands match',
   shortcutThen: 'then',
   shortcutModified: 'Changed from the default',
+  runPassed: 'Passed',
+  runFailed: 'Failed',
+  runRunning: 'Running',
+  runPending: 'Pending',
+  runSkipped: 'Skipped',
+  runCanceled: 'Canceled',
+  runManual: 'Waiting for a manual start',
+  runTodo: 'To do',
+  runWarning: 'Passed with warnings',
+  pipelineLabel: 'Pipeline: {status}',
+  pipelineRetry: 'Retry {name}',
+  pipelineRetryStage: 'Retry the failed jobs of {name}',
+  pipelineRun: 'Run {name}',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

@@ -206,6 +206,7 @@ defineExpose({ focus, reset: () => { query.value = ''; active.value = props.mode
 .m3-model-list__row:not([aria-disabled]):hover .m3-model-list__layer,
 .m3-model-list__row[data-active] .m3-model-list__layer { opacity: 0.08; }
 .m3-model-list__row:not([aria-disabled]):active .m3-model-list__layer { opacity: 0.1; }
-.m3-model-list [role='listbox']:focus-visible .m3-model-list__row[data-active],
-.m3-model-list:has(input:focus-visible) .m3-model-list__row[data-active] { outline: 2px solid var(--color-secondary); outline-offset: -2px; }
+/* The active option while the list (or its search field) has focus: aria-activedescendant's visible cursor */
+.m3-model-list [role='listbox']:focus .m3-model-list__row[data-active],
+.m3-model-list:has(input:focus) .m3-model-list__row[data-active] { outline: 2px solid var(--color-secondary); outline-offset: -2px; }
 </style>

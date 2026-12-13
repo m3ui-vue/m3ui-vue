@@ -19,6 +19,7 @@ import MJsonEditor from '../components/MJsonEditor.vue'
 import MDiffViewer from '../components/MDiffViewer.vue'
 import MJsonViewer from '../components/MJsonViewer.vue'
 import MTerminal from '../components/MTerminal.vue'
+import MLogViewer from '../components/MLogViewer.vue'
 
 const withPlugin = (options: M3UIOptions) => ({ global: { plugins: [createM3UI(options)] } })
 
@@ -106,6 +107,7 @@ describe('createM3UI defaults', () => {
       [MDiffViewer, { original: '', modified: '' }],
       [MJsonViewer, { data: {} }],
       [MTerminal, {}],
+      [MLogViewer, {}],
     ]
     for (const [comp, props] of editors) {
       expect(mount(comp as any, { props, ...withPlugin({ expressive: true }) }).props('variant')).toBe('expressive')

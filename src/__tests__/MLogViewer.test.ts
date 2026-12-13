@@ -207,3 +207,39 @@ describe('MLogViewer', () => {
     expect(w.find('[data-log-message]').classes()).toContain('whitespace-pre-wrap')
   })
 })
+
+describe('MLogViewer variant', () => {
+  const lines = [{ level: 'error', message: 'boom', data: { a: 1 } }, { level: 'info', message: 'ok' }]
+
+  it('keeps the outlined look and text levels by default', async () => {
+    const w = await setup({ lines })
+    expect(w.classes()).toEqual(expect.arrayContaining(['rounded-md', 'border']))
+    expect(w.find('[data-log-level]').classes()).toContain('font-bold')
+    expect(shown(w)[0].classes()).toContain('bg-error-container/35')
+    expect(w.findComponent({ name: 'MIconButton' }).props('morph')).toBe(false)
+    w.unmount()
+  })
+
+  it('expressive: tonal tile, level pills, rounded lines carrying the level tone, morphing toggles', async () => {
+    const w = await setup({ lines, variant: 'expressive' })
+    expect(w.classes()).toEqual(expect.arrayContaining(['m3-log-viewer', 'm3-editor-x', 'rounded-xl']))
+    expect(w.classes()).not.toContain('border')
+    const pill = w.find('[data-log-level]')
+    expect(pill.classes()).toEqual(expect.arrayContaining(['rounded-full', 'bg-error-container']))
+    const row = shown(w)[0]
+    expect(row.classes()).toContain('px-1.5')
+    expect(row.element.firstElementChild!.className).toContain('rounded-md')
+    expect(row.element.firstElementChild!.className).toContain('bg-error-container/35')
+    expect(w.findComponent({ name: 'MIconButton' }).props('morph')).toBe(true)
+    await w.find('[data-log-toggle]').trigger('click')
+    expect(w.find('[data-log-data] .m3-editor-x').exists()).toBe(true)
+    w.unmount()
+  })
+
+  it('expressive-contained: the lines sit in a surface tile', async () => {
+    const w = await setup({ lines, variant: 'expressive-contained' })
+    expect(w.classes()).toContain('m3-editor-x-contained')
+    expect(scroller(w).element.parentElement!.className).toContain('rounded-lg-increased')
+    w.unmount()
+  })
+})

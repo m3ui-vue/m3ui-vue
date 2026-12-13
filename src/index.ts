@@ -256,6 +256,8 @@ export { default as MNetworkWaterfall } from './components/MNetworkWaterfall.vue
 export type { NetworkEntry, NetworkTimings, NetworkMarker, NetworkResourceType, NetworkSortKey } from './components/MNetworkWaterfall.vue'
 export { fromHar, resourceTypeOf } from './composables/networkHar'
 export { default as MApiResponse } from './components/MApiResponse.vue'
+export { default as MApiRequest } from './components/MApiRequest.vue'
+export type { ApiRequestTab } from './components/MApiRequest.vue'
 export type { ApiResponseTab } from './components/MApiResponse.vue'
 export { parseQuery, withQuery, syncParams, pathParamNames, syncPathParams, substituteVariables, resolveApiRequest, toCurl, parseSetCookie, headerPairs } from './composables/apiRequest'
 export type { HttpMethod, ApiKeyValue, ApiBodyMode, ApiBody, ApiAuth, ApiRequest, ResolvedApiRequest, ApiCookie } from './composables/apiRequest'

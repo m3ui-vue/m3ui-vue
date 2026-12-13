@@ -1369,6 +1369,42 @@ export interface M3Locale {
   apiCookieExpires: string
   apiSession: string
   apiNoCookies: string
+  /** MApiRequest: the group's accessible name */
+  apiRequestLabel: string
+  apiMethod: string
+  apiUrl: string
+  apiUrlPlaceholder: string
+  apiSend: string
+  apiCopyCurl: string
+  apiParams: string
+  apiAuth: string
+  apiQueryParams: string
+  apiPathVariables: string
+  apiKey: string
+  apiValue: string
+  /** MApiRequest: a value input's name ({name}) */
+  apiValueOf: string
+  apiInclude: string
+  apiIncludeRow: string
+  apiRemoveRow: string
+  apiBodyNone: string
+  apiBodyText: string
+  apiBodyUrlencoded: string
+  apiBodyForm: string
+  apiBodyNoneHint: string
+  apiBodyIgnored: string
+  /** MApiRequest: the JSON body doesn't parse ({message}) */
+  apiInvalidJson: string
+  apiBeautify: string
+  apiAuthNone: string
+  apiAuthBearer: string
+  apiAuthBasic: string
+  apiAuthApiKey: string
+  apiAuthNoneHint: string
+  apiToken: string
+  apiUsername: string
+  apiPassword: string
+  apiAddTo: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2488,6 +2524,39 @@ export const defaultLocale: M3Locale = {
   apiCookieExpires: 'Expires',
   apiSession: 'Session',
   apiNoCookies: 'No cookies',
+  apiRequestLabel: 'Request',
+  apiMethod: 'Method',
+  apiUrl: 'Request URL',
+  apiUrlPlaceholder: 'Enter the request URL',
+  apiSend: 'Send',
+  apiCopyCurl: 'Copy as cURL',
+  apiParams: 'Params',
+  apiAuth: 'Authorization',
+  apiQueryParams: 'Query parameters',
+  apiPathVariables: 'Path variables',
+  apiKey: 'Key',
+  apiValue: 'Value',
+  apiValueOf: 'Value of {name}',
+  apiInclude: 'Include',
+  apiIncludeRow: 'Send {name}',
+  apiRemoveRow: 'Remove',
+  apiBodyNone: 'None',
+  apiBodyText: 'Text',
+  apiBodyUrlencoded: 'URL-encoded',
+  apiBodyForm: 'Form data',
+  apiBodyNoneHint: 'This request has no body',
+  apiBodyIgnored: 'GET and HEAD requests are sent without a body',
+  apiInvalidJson: 'Invalid JSON: {message}',
+  apiBeautify: 'Format',
+  apiAuthNone: 'No auth',
+  apiAuthBearer: 'Bearer token',
+  apiAuthBasic: 'Basic',
+  apiAuthApiKey: 'API key',
+  apiAuthNoneHint: 'This request doesn\'t send credentials',
+  apiToken: 'Token',
+  apiUsername: 'Username',
+  apiPassword: 'Password',
+  apiAddTo: 'Add to',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

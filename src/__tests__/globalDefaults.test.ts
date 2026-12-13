@@ -21,6 +21,7 @@ import MJsonViewer from '../components/MJsonViewer.vue'
 import MTerminal from '../components/MTerminal.vue'
 import MLogViewer from '../components/MLogViewer.vue'
 import MRichTextEditor from '../components/MRichTextEditor.vue'
+import MSpreadsheet from '../components/MSpreadsheet.vue'
 
 const withPlugin = (options: M3UIOptions) => ({ global: { plugins: [createM3UI(options)] } })
 
@@ -110,6 +111,7 @@ describe('createM3UI defaults', () => {
       [MTerminal, {}],
       [MLogViewer, {}],
       [MRichTextEditor, { modelValue: '' }],
+      [MSpreadsheet, {}],
     ]
     for (const [comp, props] of editors) {
       expect(mount(comp as any, { props, ...withPlugin({ expressive: true }) }).props('variant')).toBe('expressive')

@@ -40,6 +40,8 @@ import {
   type SpreadsheetFunction, type SpreadsheetValue,
 } from '../composables/spreadsheetFormula'
 import { useLocale } from '../composables/useLocale'
+import { globalDefault } from '../composables/_useDefaults'
+import { editorSurfaceClasses, isExpressiveEditor, type EditorVariant } from '../composables/_editorSurface'
 
 const props = withDefaults(
   defineProps<{
@@ -77,10 +79,19 @@ const props = withDefaults(
     overscan?: number
     /** The grid's accessible name */
     label?: string
+    /**
+     * The look: `'standard'` (default) is the outlined sheet; `'expressive'` a tonal tile with a pill formula bar (a
+     * name pill, an fx badge, a rounded field) and the grid in a rounded surface tile, the selection a rounded range in
+     * PrimaryContainer with a round fill handle; `'expressive-contained'` the same inside a tonal frame. Not an M3 spec
+     * component: built from the M3 Expressive vocabulary. `createM3UI({ expressive: true })` makes `'expressive'` the
+     * default
+     */
+    variant?: EditorVariant
   }>(),
   {
     modelValue: () => [], rows: 100, cols: 26, defaultColumnWidth: 100, rowHeight: 32, frozenRows: 0, frozenColumns: 0,
     headers: true, formulaBar: true, formulas: true, overscan: 6,
+    variant: () => globalDefault('MSpreadsheet', 'variant', 'standard'),
   },
 )
 
@@ -93,6 +104,9 @@ const emit = defineEmits<{
 
 const locale = useLocale()
 const uid = useId()
+const x = computed(() => isExpressiveEditor(props.variant))
+const xc = computed(() => editorSurfaceClasses(props.variant))
+const contained = computed(() => props.variant === 'expressive-contained')
 
 // ── size ──
 const rowCount = computed(() => Math.max(props.rows, props.modelValue.length))
@@ -765,6 +779,12 @@ function cellStyle(r: number, c: number) {
   if (isActive(r, c) && (range.value.r1 !== range.value.r2 || range.value.c1 !== range.value.c2)) shadows.push(`inset 0 0 0 1px ${P}`)
   if (inFill(r, c)) shadows.push('inset 0 0 0 1px var(--color-outline)')
   if (shadows.length) s.boxShadow = shadows.join(', ')
+  // Expressive: the range's outer corners round (the outline and the tint follow)
+  if (x.value && inRange(r, c)) {
+    const { r1, r2, c1, c2 } = range.value
+    const R = '8px'
+    s.borderRadius = `${r === r1 && c === c1 ? R : 0} ${r === r1 && c === c2 ? R : 0} ${r === r2 && c === c2 ? R : 0} ${r === r2 && c === c1 ? R : 0}`
+  }
   return s
 }
 const isFillCorner = (r: number, c: number) => !props.readonly && r === range.value.r2 && c === range.value.c2
@@ -796,8 +816,28 @@ defineExpose({
 </script>
 
 <template>
-  <div class="m3-spreadsheet rounded-md border border-outline-variant bg-surface text-on-surface">
-    <div v-if="formulaBar" class="flex h-10 shrink-0 items-stretch border-b border-outline-variant bg-surface-container-low text-body-medium">
+  <div class="m3-spreadsheet text-on-surface" :class="x ? xc.root : 'rounded-md border border-outline-variant bg-surface'" :data-variant="x ? variant : undefined">
+    <!-- Expressive formula bar: name pill, fx badge, a rounded field -->
+    <div v-if="formulaBar && x" class="flex h-14 shrink-0 items-center gap-2 text-body-medium" :class="contained ? 'pb-2' : 'p-2'" data-sheet-bar>
+      <div :class="xc.titlePill" class="w-24 justify-center font-medium" role="status" :aria-label="locale.spreadsheetName">
+        <span class="truncate">{{ rangeName }}</span>
+      </div>
+      <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tertiary-container font-mono text-label-large italic text-on-tertiary-container" aria-hidden="true">fx</span>
+      <input
+        ref="barInput"
+        class="h-10 min-w-0 flex-1 rounded-full px-4 font-mono text-body-medium text-on-surface outline-none transition-shadow duration-150 focus:shadow-[inset_0_0_0_2px_var(--color-primary)]"
+        :class="contained ? 'bg-surface-container-highest' : 'bg-surface-container-high'"
+        :value="barValue"
+        :readonly="readonly"
+        :aria-label="locale.spreadsheetFormula"
+        spellcheck="false"
+        @focus="onBarFocus"
+        @input="editValue = ($event.target as HTMLInputElement).value"
+        @keydown="onEditorKeydown"
+        @blur="onEditorBlur"
+      >
+    </div>
+    <div v-else-if="formulaBar" class="flex h-10 shrink-0 items-stretch border-b border-outline-variant bg-surface-container-low text-body-medium">
       <div
         class="flex w-24 shrink-0 items-center border-r border-outline-variant px-3 font-medium text-on-surface-variant"
         role="status"
@@ -823,6 +863,7 @@ defineExpose({
     <div
       ref="scroller"
       class="m3-spreadsheet-scroller relative min-h-0 flex-1 select-none overflow-auto overscroll-contain outline-none focus-visible:outline-solid focus-visible:outline-3 focus-visible:-outline-offset-2 focus-visible:outline-secondary"
+      :class="x ? ['rounded-lg-increased bg-surface', !contained && (formulaBar ? 'mx-2 mb-2' : 'm-2')] : ''"
       tabindex="0"
       role="grid"
       :aria-label="label ?? locale.spreadsheet"
@@ -985,6 +1026,17 @@ defineExpose({
   background: var(--color-primary);
   cursor: crosshair;
   touch-action: none;
+}
+.m3-spreadsheet.m3-editor-x .m3-spreadsheet-selected {
+  background: color-mix(in srgb, var(--color-primary-container) 65%, var(--color-surface));
+}
+.m3-spreadsheet.m3-editor-x .m3-spreadsheet-fill {
+  right: -5px;
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  border-width: 2px;
+  border-radius: 9999px;
 }
 .m3-spreadsheet-cell:has(.m3-spreadsheet-fill) {
   z-index: 2;

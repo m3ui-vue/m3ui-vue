@@ -46,6 +46,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MGraph (`/math`): graph-theory nodes and edges (directed, weighted, loops) with force, circular, layered and tree layouts, draggable nodes, path highlighting; `graphShortestPath`, `graphLayoutForce`, `graphLayoutCircular`, `graphDegrees` exported. Not an M3 component
 - MProofSteps (`/math`): step-by-step solutions with their reasons, collapsible substeps, a stepwise reveal announced to screen readers and an `#expr` slot for MMath. Not an M3 component
 - `variant` on the editors (MCodeEditor, MJsonEditor, MDiffViewer, MJsonViewer, MTerminal, MLogViewer, MRichTextEditor, MSpreadsheet, MMarkdown): `'expressive'` (a tonal tile with extra-large corners and pill headers, no outline) and `'expressive-contained'` (a surface tile in a tonal frame); `createM3UI({ expressive: true })` turns them on and each can be set in `defaults`. Per editor: MCodeEditor language and cursor pills, a pill active line number and rounded tonal active line; MDiffViewer rounded hunks in the success / error containers, count pills, a connected split / unified toggle; MRichTextEditor a floating toolbar of toggles that morph; MLogViewer level pills and rounded tinted lines; MJsonViewer pill toggles with a spring chevron; MJsonEditor a validity pill and a connected Format / Minify group; MTerminal its canvas on the tonal surface; MSpreadsheet a pill formula bar and a rounded selection; MMarkdown tonal blocks and segmented tables. `EditorVariant` type
+- MModelSelector: a model picker for AI chats, grouped by provider and searchable, with capability chips, context size and speed / cost hints, as a dropdown button or an inline list; MPromptInput gets a `#model` slot for it
+- MTokenMeter: how full a model's context window is (system, history, attachments, output), as a bar with a legend or a compact ring with a breakdown tooltip, warning near the limit, localized compact numbers
+- MSourceCitation, MCitedText and MSourceList: `[1]` citation markers with a preview card, text whose markers turn into citations (while streaming too), and the sources list that lights up with the hovered marker
+- MApprovalRequest: an agent asking to run a tool, with risk level, arguments as a JSON tree (editable), Approve / Deny / Always allow and the outcome animated in
+- MResponseCompare: two or more responses side by side (stacked when narrow) to pick the better one, with an optional word diff and ratings
+- MConversationTree and MBranchNavigator: the map of a branching conversation and the "‹ 2/3 ›" version switch, with pure helpers (`conversationPath`, `switchBranch`, `branchFrom`, `layoutConversationTree`…)
+- MAgentGraph (`/flow`): a multi-agent run on MFlow with live node status, edges that animate while a message is in flight, a details panel; it fits no smaller than `minFitZoom` and starts at its first node
+- MTaskExecution: an agent's plan as a live checklist with substeps, elapsed times, collapsible logs, a progress header and optional retry / skip / mark done
+- MFlow `fitOptions`: options for the fits `fitView` makes on its own (`minZoom`, and `align: 'start'` to show the start of a graph that doesn't fit)
 
 ### Changed
 - Shared internals instead of copies (same DOM): the select family, the dropdown pickers and the text-like fields share their trailing end, message line, shell bindings, input classes, dropdown transition, picker plumbing and debounced search; MAudioPlayer / MVideoPlayer their v-models; MCreditCardInput's preview card, MMeterGroup's segment colors and MSparkline's sizing too
@@ -64,6 +73,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - Double-clicking MBar's window buttons or its slot content no longer emits `maximize`; only empty drag space does
 - MEmojiButton shows a changed `emoji` prop
 - MCheckbox sets the native indeterminate state (a partly checked MTree branch is announced as mixed), MBreadcrumbs marks the last item `aria-current="page"`, MJsonViewer's toggles expose `aria-expanded`, MJsonEditor's parse error is announced
+- MCircleProgressBar leaves out the percentage in a ring smaller than 32px, where it couldn't fit
 - MListItem outside a `<ul>` (in a consumer's own list, or MTransactionList's rows) no longer shows the browser's bullet beside each item
 - MSwipeActions: a long swipe on one side no longer shows the other side's actions at the far end
 - MContainer `maxWidth="xs"` had no limit (Tailwind v4 has no xs breakpoint): 480px

@@ -246,6 +246,8 @@ export type { SyntaxToken } from './composables/syntaxTokens'
 // DevTools (part 2)
 export { default as MMarquee } from './components/MMarquee.vue'
 export type { MarqueeDirection } from './components/MMarquee.vue'
+export { default as MShortcutEditor } from './components/MShortcutEditor.vue'
+export type { ShortcutCommand } from './components/MShortcutEditor.vue'
 export { default as MNotificationCenter } from './components/MNotificationCenter.vue'
 export type { InboxNotification } from './components/MNotificationCenter.vue'
 export type { MaskPreset } from './components/MMaskField.vue'

@@ -5,7 +5,7 @@
  * (`g n`: g, then n within a second, as on GitHub or Gmail).
  */
 import { onMounted, onBeforeUnmount } from 'vue'
-import { comboHasModifier, isMac, isTypingTarget, matchesCombo as matchesEvent, MODIFIER_KEYS, parseCombo } from '../composables/_hotkeys'
+import { comboHasModifier, isTypingTarget, keyLabel as formatKey, matchesCombo as matchesEvent, MODIFIER_KEYS, parseCombo, parseSteps } from '../composables/_hotkeys'
 
 export interface HotkeyBinding {
   /** A combination (`mod+k`) or a sequence separated by spaces (`g n`, `mod+k mod+s`) */
@@ -28,27 +28,6 @@ const props = withDefaults(
   { showOverlay: false },
 )
 
-function formatKey(raw: string): string {
-  return raw
-    .replace(/mod/gi, isMac ? '⌘' : 'Ctrl')
-    .replace(/ctrl/gi, isMac ? '⌃' : 'Ctrl')
-    .replace(/alt/gi, isMac ? '⌥' : 'Alt')
-    .replace(/shift/gi, isMac ? '⇧' : 'Shift')
-    .replace(/meta/gi, '⌘')
-    .replace(/enter/gi, '↵')
-    .replace(/escape/gi, 'Esc')
-    .replace(/backspace/gi, '⌫')
-    .replace(/delete/gi, '⌦')
-    .replace(/arrowup/gi, '↑')
-    .replace(/arrowdown/gi, '↓')
-    .replace(/arrowleft/gi, '←')
-    .replace(/arrowright/gi, '→')
-}
-
-// Steps of a sequence: spaces separate steps, `+` joins a combination (spaces around a `+` are allowed)
-function parseSteps(keys: string): string[] {
-  return keys.trim().replace(/\s*\+\s*/g, '+').split(/\s+/)
-}
 // The next step of a sequence has to come within this long
 const SEQUENCE_TIMEOUT = 1000
 

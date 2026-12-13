@@ -1260,6 +1260,23 @@ export interface M3Locale {
   marqueeLabel: string
   marqueePause: string
   marqueePlay: string
+  /** MShortcutEditor: the group's accessible name */
+  shortcutLabel: string
+  shortcutSearch: string
+  /** MShortcutEditor: shown while waiting for the new keys */
+  shortcutRecord: string
+  /** MShortcutEditor: a binding button's name ({name}) */
+  shortcutChange: string
+  shortcutReset: string
+  shortcutResetAll: string
+  shortcutRemove: string
+  shortcutNone: string
+  /** MShortcutEditor: the same keys are bound to other commands ({name}) */
+  shortcutConflict: string
+  shortcutEmpty: string
+  /** MShortcutEditor: between the steps of a sequence (g then i) */
+  shortcutThen: string
+  shortcutModified: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -2285,6 +2302,18 @@ export const defaultLocale: M3Locale = {
   marqueeLabel: 'Scrolling content',
   marqueePause: 'Pause',
   marqueePlay: 'Play',
+  shortcutLabel: 'Keyboard shortcuts',
+  shortcutSearch: 'Search commands or keys',
+  shortcutRecord: 'Press the keys…',
+  shortcutChange: 'Change shortcut for {name}',
+  shortcutReset: 'Reset to default',
+  shortcutResetAll: 'Reset all',
+  shortcutRemove: 'Remove shortcut',
+  shortcutNone: 'Not set',
+  shortcutConflict: 'Also used by {name}',
+  shortcutEmpty: 'No commands match',
+  shortcutThen: 'then',
+  shortcutModified: 'Changed from the default',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

@@ -47,3 +47,60 @@ export function isTypingTarget(target: EventTarget | null): boolean {
   if (!el?.tagName) return false
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable
 }
+
+/** How a key of a combination reads on this platform: `mod` → ⌘ on Apple, Ctrl elsewhere; arrows, Enter… as symbols */
+export function keyLabel(raw: string, mac = isMac): string {
+  return raw
+    .replace(/mod/gi, mac ? '⌘' : 'Ctrl')
+    .replace(/ctrl/gi, mac ? '⌃' : 'Ctrl')
+    .replace(/alt/gi, mac ? '⌥' : 'Alt')
+    .replace(/shift/gi, mac ? '⇧' : 'Shift')
+    .replace(/meta/gi, '⌘')
+    .replace(/enter/gi, '↵')
+    .replace(/escape/gi, 'Esc')
+    .replace(/backspace/gi, '⌫')
+    .replace(/delete/gi, '⌦')
+    .replace(/arrowup/gi, '↑')
+    .replace(/arrowdown/gi, '↓')
+    .replace(/arrowleft/gi, '←')
+    .replace(/arrowright/gi, '→')
+}
+
+/** Steps of a sequence: spaces separate steps, `+` joins a combination (spaces around a `+` are allowed) */
+export function parseSteps(keys: string): string[] {
+  return keys.trim().replace(/\s*\+\s*/g, '+').split(/\s+/).filter(Boolean)
+}
+
+const MODIFIER_ORDER = ['mod', 'ctrl', 'alt', 'shift', 'meta']
+
+/** A combination in canonical form (modifiers in a fixed order, lowercase), so two spellings compare equal */
+export function normalizeCombo(keys: string, mac = isMac): string {
+  return parseSteps(keys)
+    .map((step) => {
+      const parts = parseCombo(step).map((p) => (p === 'cmd' || p === 'command' ? 'meta' : p === 'control' ? 'ctrl' : p === 'option' ? 'alt' : p))
+      // `mod` is the platform's own key: on Apple it's meta, elsewhere ctrl, so `ctrl+k` and `mod+k` clash off Apple
+      const mods = new Set(parts.filter((p) => MODIFIER_ORDER.includes(p)).map((p) => (p === 'mod' ? (mac ? 'meta' : 'ctrl') : p)))
+      const key = parts.find((p) => !MODIFIER_ORDER.includes(p)) ?? ''
+      return [...MODIFIER_ORDER.filter((m) => mods.has(m)), key].filter(Boolean).join('+')
+    })
+    .join(' ')
+}
+
+/**
+ * The combination a keydown is (`null` while only modifiers are down). With `useMod`, the platform's command key
+ * (⌘ on Apple, Ctrl elsewhere) is written `mod`, so the binding means the same thing on every platform
+ */
+export function comboFromEvent(e: KeyboardEvent, useMod = true, mac = isMac): string | null {
+  if (MODIFIER_KEYS.includes(e.key)) return null
+  const parts: string[] = []
+  const modKey = mac ? e.metaKey : e.ctrlKey
+  if (useMod && modKey) parts.push('mod')
+  if (e.ctrlKey && !(useMod && !mac)) parts.push('ctrl')
+  if (e.altKey) parts.push('alt')
+  if (e.shiftKey) parts.push('shift')
+  if (e.metaKey && !(useMod && mac)) parts.push('meta')
+  let key = e.key === ' ' ? 'space' : e.key.toLowerCase()
+  if (key === '+') key = 'plus'
+  parts.push(key)
+  return parts.join('+')
+}

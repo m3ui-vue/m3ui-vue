@@ -5,6 +5,37 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.2.0] - 2026-12-15
+
+### Added
+- Commerce: MPrice (an amount in the app's language and currency, a struck previous price, a discount, `free`), MQuantityStepper, MProductCard (image, badges, rating, favorite, add to cart, sold out), MCartItem (a cart line with its stepper, save for later and remove) and MOrderSummary (subtotal, discount, shipping and tax lines, coupon, total, checkout). `ProductBadge` / `OrderSummaryLine` types exported; their text comes from new `commerce*` locale keys. Not M3 spec components
+- `useFullscreen(target?)`: fullscreen for an element, with a writable `isFullscreen`; Escape leaves it unless a dialog inside used it. While an element is in fullscreen, overlays (menus, dialogs, tooltips, toasts, confetti, reactions) go inside it, the only part of the page drawn
+- MFloorPlan: `floorDrag` (`pan` or `select`) and `fitDragSelect`; Space + drag pans from anywhere; a double-click on the floor zooms in (Shift: out); Alt leaves the grid while dragging or resizing; `showGrid="always"`; `step`; `v-model:fullscreen` shows a fullscreen button next to the zoom controls; a compact zoom pill and a `#zoom-controls` slot for controls of your own. The zoom buttons, "whole plan", `centerOn` and `focusTable` move the view on a spring
+- MFloorPlanInspector: a header naming what's picked with its actions as icon buttons (lock, flip, duplicate, delete, close), sizes in the plan's `measure`, `placement` (`inline`, `side`, `overlay`: a floating card over the plan) and `mobile`
+- `useFloorPlanContext(plan?)`: the context of the MFloorPlan around a component or the one passed, for toolbars and inspectors of your own; `FloorPlanTarget` type exported
+- MTopAppBar `contentWidth` (the bar's content in a centered column, the bar still full width; also `--m3-app-bar-content-width`), `colors` (`containerColor`, `scrolledContainerColor`, as Compose's `TopAppBarColors`; also `--m3-app-bar-container` / `--m3-app-bar-scrolled-container`), and a `data-scrolled` attribute once content scrolls under it
+- MNavigationSuite `contentShape="panel"` (the rail, the top bar and the edges are one frame and the content a surface panel with its corner by the rail rounded, as Google's web apps do), a `#top-bar` slot outside the content's scroll, a `topBar` selector in the default slot for a page's own bar, and `scrollEl` exposed. Inside it an MTopAppBar follows the content's scroll without `scrollTarget`
+- MNumberField `localized`: shows and takes the number with the app language's decimal separator (`6,4` in Spanish), accepting `,` and `.` as you type, with the phone's decimal keypad
+- MWindow `width` / `height` take a number of px or any CSS length (`'32rem'`, `'60%'`, `'min(32rem, 90vw)'`)
+- MTabs items `badgeMax`; MBadge's `max` can be set app-wide with `defaults.MBadge.max`, and the badges of MTabs, MNavigationBar and the rest follow it
+
+### Changed
+- **MFloorPlan: a drag on empty floor pans the view, as in MFlow and design tools; Shift + drag (or a finger held still, then dragged) selects with a rectangle. `floorDrag="select"` keeps the old behavior**
+- **MFloorPlan: `minScale` is the scale the plan starts at, no longer a floor: the user can zoom out to the whole plan (zoom below 1) and Fit shows it whole**
+- **MMenu follows its trigger when the page scrolls instead of closing**
+- **Tooltips open on focus only when it comes from keyboard navigation (Tab, arrows), not when a script focuses their trigger (a dialog opening with Enter focuses its first button)**
+- **MTabs: a label wider than its tab wraps to two lines, then ends in "…", instead of spilling onto the next tab**
+- **MTopAppBar outside the element it follows (above it, as in MNavigationSuite's `#top-bar`) isn't sticky: the element gets a top padding as large as the bar has collapsed, as Compose's Scaffold does**
+- **MTopAppBar: a `bg-*` class of yours wins over the bar's own container color**
+- MFloorPlan: size labels write the unit once ("6,4 × 2,2 m") and move off tables they would cover; the plan's edge is always marked; the root isolates its layers so they don't cover siblings, and has no focus ring
+- MFloorPlanInspector: the header wraps below 360px; with no tables on the plan, the empty text doesn't mention them (new key `floorNothingPickedNoTables`)
+- MNavigationSuite: the frame color shows only while a rail or drawer does (a phone stays on plain surface), the content's corner rounds once the bar is scrolled, and `railDivider` is off by default with `contentShape="panel"`
+- Currency formatting shared by MAnimatedNumber and the commerce components (AR$, MX$, US$ for the dollar-sign currencies)
+
+### Fixed
+- **MRating `readonly` keeps its colors (it showed dimmed, as if disabled)**
+- A filled or tonal field without a label centers its value (it sat 8dp low)
+
 ## [2.1.1] - 2026-12-13
 
 ### Fixed

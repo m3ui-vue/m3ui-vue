@@ -90,6 +90,8 @@ const validation = useFieldValidation({
 })
 /** Its own `disabled` or its MForm's */
 const isDisabled = validation.disabled
+// Readonly takes no input (validation treats it as disabled) but keeps its colors: it shows a rating, it isn't off
+const dimmed = computed(() => (props.readonly ? props.disabled : isDisabled.value))
 const { hasError, message: errorMessage, messageId } = validation
 const onFocusOut = useFocusLeave(() => rootEl.value, () => {
   validation.onBlur()
@@ -230,7 +232,7 @@ defineExpose({
     :aria-valuemax="readonly ? undefined : max"
     :aria-valuenow="readonly ? undefined : clamp(modelValue || 0)"
     :aria-valuetext="readonly ? undefined : valueText"
-    :aria-disabled="isDisabled || undefined"
+    :aria-disabled="dimmed || undefined"
     :aria-invalid="hasError || undefined"
     :aria-describedby="errorMessage ? messageId : undefined"
     @focusout="onFocusOut"
@@ -262,7 +264,7 @@ defineExpose({
             :name="icon"
             :size="size"
             class="absolute end-0 top-0"
-            :class="isDisabled ? 'text-on-surface/38' : 'text-on-surface-variant'"
+            :class="dimmed ? 'text-on-surface/38' : 'text-on-surface-variant'"
           />
         </span>
         <!-- Filled part (FILL 1 glyph), clipped from the start side — this is what renders
@@ -272,8 +274,8 @@ defineExpose({
             :name="icon"
             :size="size"
             class="absolute start-0 top-0"
-            :class="isDisabled ? 'text-on-surface/38' : colorClass"
-            :style="[isDisabled ? undefined : customStyle, { fontVariationSettings: `'FILL' 1` }]"
+            :class="dimmed ? 'text-on-surface/38' : colorClass"
+            :style="[dimmed ? undefined : customStyle, { fontVariationSettings: `'FILL' 1` }]"
           />
         </span>
       </span>

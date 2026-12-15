@@ -1,4 +1,4 @@
-import { inject, type ComputedRef, type InjectionKey, type Ref } from 'vue'
+import { computed, inject, toValue, type ComputedRef, type InjectionKey, type MaybeRefOrGetter, type Ref } from 'vue'
 import type { M3Locale } from './useLocale'
 import type { FloorArea, FloorDecor, FloorDecorKind, FloorMeasure, FloorMerge, FloorPick, FloorStatus, FloorTable, FloorWall } from '../components/MFloorPlan.vue'
 
@@ -61,6 +61,21 @@ export interface FloorPlanContext {
   highlight: Ref<(string | number)[] | null>
   /** Counts for a legend or a summary: tables and seats per status, seats taken (`activeSeats`) */
   stats: ComputedRef<FloorPlanStats>
+  /** The zoom level (1: the whole plan), and whether the plan zooms at all (`zoomable`) */
+  zoom: ComputedRef<number>
+  zoomable: ComputedRef<boolean>
+  canZoomIn: ComputedRef<boolean>
+  canZoomOut: ComputedRef<boolean>
+  /** Zoomed in, or drawn bigger than its box (`minScale`): "whole plan" has something to do */
+  canFit: ComputedRef<boolean>
+  /** The zoom buttons' actions, on a spring: in / out about the middle, back to the whole plan */
+  zoomIn(): void
+  zoomOut(): void
+  fitView(): void
+  /** v-model:fullscreen's value (false when unbound) */
+  fullscreen: ComputedRef<boolean>
+  /** Flips v-model:fullscreen: your app decides what grows (useFullscreen) */
+  toggleFullscreen(): void
 }
 
 /** An edge or center line `align` lines tables up by: left / center / right edges, or top / middle / bottom */
@@ -87,6 +102,23 @@ export function useFloorPlan(): FloorPlanContext {
   const ctx = inject(FLOOR_PLAN_KEY, null)
   if (!ctx) throw new Error('useFloorPlan() must be called inside <MFloorPlan> (or pass the plan to your component)')
   return ctx
+}
+
+/** A plan as controls of yours take it: its template ref (or that ref's value), its `context`, or nothing */
+export type FloorPlanTarget = { context: FloorPlanContext } | FloorPlanContext | null | undefined
+
+/**
+ * The context of a plan, for controls of your own wherever they are: the plan given (its template ref, or its
+ * `context`), else the enclosing one (inside its slots), else null until there is one. What MFloorPlanToolbar,
+ * MFloorPlanInspector and MFloorPlanLegend use for their `plan` prop. Call it in `setup`.
+ */
+export function useFloorPlanContext(plan?: MaybeRefOrGetter<FloorPlanTarget>): ComputedRef<FloorPlanContext | null> {
+  const injected = inject(FLOOR_PLAN_KEY, null)
+  return computed(() => {
+    const p = toValue(plan)
+    if (p && 'context' in p) return p.context
+    return (p as FloorPlanContext | null | undefined) ?? injected
+  })
 }
 
 const BUILTIN_NAMES: Record<string, keyof M3Locale> = {

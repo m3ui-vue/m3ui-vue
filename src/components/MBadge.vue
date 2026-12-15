@@ -6,6 +6,7 @@
  * @slot content Short custom content for a large badge (an icon, styled text), like Compose's `Badge(content)`;
  *   shows the badge on its own, in place of `text`/`count`
  */
+import { globalDefault } from '../composables/_useDefaults'
 import { computed, useSlots } from 'vue'
 
 export type BadgePosition =
@@ -23,7 +24,7 @@ const props = withDefaults(
     dot?: boolean
     /** Badge color */
     color?: 'primary' | 'error' | 'secondary' | 'tertiary'
-    /** Max value before showing "N+" */
+    /** Max value before showing "N+" (app-wide with `defaults.MBadge.max`; MTabs, MNavigationBar… badges follow it) */
     max?: number
     /** Corner where the badge is placed. `start`/`end` follow the reading direction (`top-end` is the top right, or the top left in a right-to-left page); `left`/`right` don't */
     position?: BadgePosition
@@ -32,7 +33,7 @@ const props = withDefaults(
   }>(),
   {
     color: 'error',
-    max: 99,
+    max: () => globalDefault('MBadge', 'max', 99),
     position: 'top-end',
     overlap: 'edge',
   },

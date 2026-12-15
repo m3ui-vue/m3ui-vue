@@ -3,7 +3,7 @@
  *
  * Input as Compose's BasicTooltip: a mouse shows it on hover after `delay`; touch and pen on a long press, which
  * also swallows the click it would end in (a long-pressed button doesn't fire) and hides it TOUCH_DURATION after
- * the finger lifts (BasicTooltipDefaults.TooltipDuration); focus only from the keyboard. Escape hides it (and
+ * the finger lifts (BasicTooltipDefaults.TooltipDuration); focus only from keyboard navigation (Tab, arrows: not a script focusing it, as a dialog does on open). Escape hides it (and
  * stops there, so a dialog around it stays open), and so does any scroll. A rich tooltip closes a moment after
  * the pointer leaves (so it can move onto the tooltip), and after a long press stays until a touch outside it.
  *
@@ -14,6 +14,23 @@
 
 import { safeBounds } from './_popupPosition'
 import { isRtl } from './_rtl'
+
+/*
+ * Whether focus is moving by keyboard navigation (Tab, arrows…). :focus-visible alone isn't enough: browsers also match
+ * it when a script focuses something after a key (a dialog opened with Enter focusing its first button) or with no
+ * interaction yet, and a tooltip popping up there, unasked, reads as a glitch. Tracked once for the whole page.
+ */
+const NAV_KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', 'F6'])
+let navigating = false
+let tracking = false
+function trackNavigation() {
+  if (tracking || typeof window === 'undefined') return
+  tracking = true
+  window.addEventListener('keydown', (e) => { navigating = NAV_KEYS.has(e.key) }, true)
+  window.addEventListener('pointerdown', () => { navigating = false }, true)
+}
+/** @internal tests */
+export function _resetTooltipNavigation(v = false) { navigating = v }
 
 export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right' | 'start' | 'end'
 /** The side of the trigger a tooltip ended up on, after `start`/`end` and a flip */
@@ -225,7 +242,7 @@ export function createTooltipTrigger(el: HTMLElement, o: TooltipTriggerOptions) 
     if (!input()) return
     let keyboard = true
     try { keyboard = (e.target as Element).matches(':focus-visible') } catch { /* no :focus-visible: show */ }
-    if (keyboard) {
+    if (keyboard && navigating) {
       focusShown = true
       show()
     }
@@ -254,6 +271,7 @@ export function createTooltipTrigger(el: HTMLElement, o: TooltipTriggerOptions) 
   el.addEventListener('pointerdown', onPointerDown)
   el.addEventListener('click', onClickCapture, true)
   el.addEventListener('contextmenu', onContextMenu)
+  trackNavigation()
   el.addEventListener('focusin', onFocusIn)
   el.addEventListener('focusout', onFocusOut)
   el.addEventListener('keydown', onKeyDown)

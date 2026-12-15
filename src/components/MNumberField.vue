@@ -88,9 +88,16 @@ const props = withDefaults(
     fieldBg?: string
     /** Delay (ms) before firing the @debounced event */
     debounce?: number
+    /**
+     * Shows and takes the number with the app language's decimal separator (`6,4` in Spanish, as the rest of the
+     * library formats numbers), instead of the browser's number input (which follows the browser's own language, `6.4`).
+     * Typing accepts both `,` and `.`; the phone shows its decimal keypad. Default false (the native number input)
+     */
+    localized?: boolean
   }>(),
   {
     tonal: () => globalDefault('MNumberField', 'tonal', false),
+    localized: () => globalDefault('MNumberField', 'localized', false),
     variant: 'filled',
     step: 1,
     stepper: true,
@@ -143,14 +150,32 @@ function clamp(val: number): number {
   return val
 }
 
+// `localized`: the value in the app language's digits (no grouping, so it edits as typed), and the text being typed
+// kept as is while the field has focus (a trailing "6," isn't reformatted away under the caret)
+const draft = ref<string | null>(null)
+const decimalSep = computed(() => new Intl.NumberFormat(locale.lang).formatToParts(1.5).find((p) => p.type === 'decimal')?.value ?? '.')
+const shown = computed(() => {
+  if (props.modelValue === null || props.modelValue === undefined) return ''
+  if (!props.localized) return props.modelValue
+  if (draft.value !== null) return draft.value
+  return new Intl.NumberFormat(locale.lang, { useGrouping: false, maximumFractionDigits: 20 }).format(props.modelValue)
+})
+/** The typed text as a number: both separators read as the decimal point (NaN if it isn't one) */
+function parseTyped(raw: string): number {
+  if (!props.localized) return Number(raw)
+  const t = raw.trim().replace(/\s/g, '').replace(decimalSep.value, '.').replace(',', '.').replace('−', '-')
+  return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : NaN
+}
+
 function onInput(e: Event) {
   const raw = (e.target as HTMLInputElement).value
+  if (props.localized) draft.value = raw
   if (raw === '') {
     emit('update:modelValue', null)
     if (props.debounce > 0) emitDebounced(null)
     return
   }
-  const n = Number(raw)
+  const n = parseTyped(raw)
   if (!Number.isNaN(n)) {
     const v = clamp(n)
     emit('update:modelValue', v)
@@ -160,6 +185,7 @@ function onInput(e: Event) {
 
 function increment() {
   if (isDisabled.value) return
+  draft.value = null
   const v = clamp((props.modelValue ?? 0) + props.step)
   emit('update:modelValue', v)
   if (props.debounce > 0) emitDebounced(v)
@@ -167,6 +193,7 @@ function increment() {
 
 function decrement() {
   if (isDisabled.value) return
+  draft.value = null
   const v = clamp((props.modelValue ?? 0) - props.step)
   emit('update:modelValue', v)
   if (props.debounce > 0) emitDebounced(v)
@@ -218,9 +245,14 @@ defineExpose({
         :aria-invalid="hasError || undefined"
         :aria-describedby="describedBy()"
         :id="id"
-        type="number"
+        :type="localized ? 'text' : 'number'"
+        :inputmode="localized ? 'decimal' : undefined"
+        :role="localized ? 'spinbutton' : undefined"
+        :aria-valuenow="localized ? (modelValue ?? undefined) : undefined"
+        :aria-valuemin="localized ? min : undefined"
+        :aria-valuemax="localized ? max : undefined"
         :name="name"
-        :value="modelValue ?? ''"
+        :value="shown"
         :disabled="isDisabled"
         :required="required"
         :min="min"
@@ -231,6 +263,7 @@ defineExpose({
         :style="boxStyle"
         v-overflow-title
         @input="onInput"
+        @blur="draft = null"
         @keydown="onKeydown"
       />
     </template>

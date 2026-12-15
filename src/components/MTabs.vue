@@ -9,6 +9,8 @@ export type TabItem = {
   badge?: number
   /** A small dot badge instead of a number */
   badgeDot?: boolean
+  /** Past this the badge reads "max+" (default: MBadge's, app-wide with `defaults.MBadge.max`) */
+  badgeMax?: number
   /** The tab element's id (default: generated), for a panel's `aria-labelledby` */
   id?: string
   /** Id of the panel this tab shows, set as `aria-controls` */
@@ -475,15 +477,17 @@ const rippleColor = computed(() => (props.variant === 'primary' ? 'var(--color-p
             <slot name="tab" :tab="tab" :index="i" :selected="tab.value === modelValue">
               <template v-if="tab.icon">
                 <!-- The badge sits on the label (Compose's sample wraps the Text in a BadgedBox), on the icon without one -->
-                <MBadge v-if="!tab.label && (tab.badge != null || tab.badgeDot)" :count="tab.badge" :dot="tab.badgeDot">
+                <MBadge v-if="!tab.label && (tab.badge != null || tab.badgeDot)" :count="tab.badge" :dot="tab.badgeDot" :max="tab.badgeMax">
                   <MIcon :name="tab.icon" :size="24" />
                 </MBadge>
                 <MIcon v-else :name="tab.icon" :size="24" />
               </template>
-              <MBadge v-if="tab.label && (tab.badge != null || tab.badgeDot)" :count="tab.badge" :dot="tab.badgeDot">
-                <span class="text-center">{{ tab.label }}</span>
+              <!-- A label wider than a fixed tab wraps to two lines (Compose's two-line tab), breaking a long word,
+                   then ends in "…", rather than spilling onto the next tab -->
+              <MBadge v-if="tab.label && (tab.badge != null || tab.badgeDot)" :count="tab.badge" :dot="tab.badgeDot" :max="tab.badgeMax" class="min-w-0 max-w-full">
+                <span class="m3-tab-label line-clamp-2 text-center [overflow-wrap:anywhere]">{{ tab.label }}</span>
               </MBadge>
-              <span v-else-if="tab.label" class="text-center">{{ tab.label }}</span>
+              <span v-else-if="tab.label" class="m3-tab-label line-clamp-2 min-w-0 max-w-full text-center [overflow-wrap:anywhere]">{{ tab.label }}</span>
             </slot>
           </span>
         </button>

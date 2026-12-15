@@ -13,8 +13,8 @@ export type FloorTablePreset = Partial<FloorTable> & { name?: string }
  * @slot default More controls at the start
  * @slot end More controls at the end
  */
-import { computed, inject } from 'vue'
-import { FLOOR_PLAN_KEY, floorDecorName, type FloorPlanContext, type FloorTool } from '../composables/useFloorPlan'
+import { computed } from 'vue'
+import { useFloorPlanContext, floorDecorName, type FloorPlanContext, type FloorTool } from '../composables/useFloorPlan'
 import { useLocale } from '../composables/useLocale'
 import MIcon from './MIcon.vue'
 import MIconButton from './MIconButton.vue'
@@ -49,12 +49,7 @@ const props = withDefaults(defineProps<{
   arrange: true,
 })
 
-const injected = inject(FLOOR_PLAN_KEY, null)
-const ctx = computed<FloorPlanContext | null>(() => {
-  const p = props.plan
-  if (p && 'context' in p) return p.context
-  return (p as FloorPlanContext | null) ?? injected
-})
+const ctx = useFloorPlanContext(() => props.plan)
 const locale = useLocale()
 const decorKinds = computed(() => {
   const all = ctx.value?.kinds.value ?? {}

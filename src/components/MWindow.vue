@@ -47,10 +47,10 @@ const props = withDefaults(
     title?: string
     /** Material Symbol icon in the title bar */
     icon?: string
-    /** Initial width */
-    width?: string
-    /** Initial height */
-    height?: string
+    /** Initial width: px (`400` or `'400px'`) or any CSS length (`'32rem'`, `'60%'` of the parent, `'min(32rem, 90vw)'`) */
+    width?: string | number
+    /** Initial height, as `width` */
+    height?: string | number
     /** Minimum width in px */
     minWidth?: number
     /** Minimum height in px */
@@ -117,8 +117,12 @@ const emit = defineEmits<{
 // ---- State ----
 const posX = ref(props.x)
 const posY = ref(props.y)
-const winWidth = ref(parseInt(props.width) || 400)
-const winHeight = ref(parseInt(props.height) || 300)
+// Plain px right away; any other CSS length (rem, %, vh, min()…) is measured once there's a parent (resolveSize)
+const PX = /^\s*\d+(\.\d+)?(px)?\s*$/
+const plainPx = (v: string | number | undefined, fallback: number) =>
+  typeof v === 'number' ? v : v && PX.test(v) ? parseFloat(v) : fallback
+const winWidth = ref(plainPx(props.width, 400))
+const winHeight = ref(plainPx(props.height, 300))
 const minimized = ref(false)
 const maximized = ref(false)
 const zIndex = ref(sharedZIndex)
@@ -402,8 +406,8 @@ function close() {
   if (props.resetPosition) {
     posX.value = props.x
     posY.value = props.y
-    winWidth.value = parseInt(props.width) || 400
-    winHeight.value = parseInt(props.height) || 300
+    winWidth.value = resolveSize(props.width, 'width', 400)
+    winHeight.value = resolveSize(props.height, 'height', 300)
     minimized.value = false
     maximized.value = false
     tiled.value = null
@@ -494,8 +498,22 @@ function watchParent() {
   resizeObserver.observe(parent)
 }
 
+/** A CSS length in px, as the parent would size a child with it (a probe, measured and removed) */
+function resolveSize(v: string | number | undefined, axis: 'width' | 'height', fallback: number): number {
+  if (v === undefined || typeof v === 'number' || PX.test(v)) return plainPx(v, fallback)
+  const parent = parentEl.value ?? windowRef.value?.parentElement ?? document.body
+  const probe = document.createElement('div')
+  probe.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;top:0;left:0;${axis}:${v}`
+  parent.appendChild(probe)
+  const px = axis === 'width' ? probe.offsetWidth : probe.offsetHeight
+  probe.remove()
+  return px > 0 ? px : fallback
+}
+
 onMounted(() => {
   watchParent()
+  winWidth.value = resolveSize(props.width, 'width', winWidth.value)
+  winHeight.value = resolveSize(props.height, 'height', winHeight.value)
   clampToParent()
   if (props.modelValue) bringToFront()
 })

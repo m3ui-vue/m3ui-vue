@@ -8,8 +8,8 @@
  * @slot item One status: `{ statusKey, status, tables, seats, active }`
  * @slot end After the statuses (after the seats summary)
  */
-import { computed, inject } from 'vue'
-import { FLOOR_PLAN_KEY, type FloorPlanContext } from '../composables/useFloorPlan'
+import { computed } from 'vue'
+import { useFloorPlanContext, type FloorPlanContext } from '../composables/useFloorPlan'
 import { useLocale, formatMessage } from '../composables/useLocale'
 import type { FloorStatus } from './MFloorPlan.vue'
 import MIcon from './MIcon.vue'
@@ -40,12 +40,7 @@ const emit = defineEmits<{
   select: [key: string | null]
 }>()
 
-const injected = inject(FLOOR_PLAN_KEY, null)
-const ctx = computed<FloorPlanContext | null>(() => {
-  const p = props.plan
-  if (p && 'context' in p) return p.context
-  return (p as FloorPlanContext | null) ?? injected
-})
+const ctx = useFloorPlanContext(() => props.plan)
 const locale = useLocale()
 
 const ROLES = new Set(['primary', 'secondary', 'tertiary', 'error', 'success'])

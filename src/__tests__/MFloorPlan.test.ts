@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import MFloorPlan, { type FloorTable } from '../components/MFloorPlan.vue'
@@ -14,6 +14,22 @@ function setup(props: Record<string, unknown> = {}) {
   })
   return w
 }
+/** requestAnimationFrame run by hand: `step()` runs one 16ms frame, `flush()` frames until none is asked for */
+function manualFrames() {
+  const q = new Map<number, FrameRequestCallback>()
+  let id = 0
+  let now = 1000
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => (q.set(++id, cb), id))
+  vi.stubGlobal('cancelAnimationFrame', (i: number) => q.delete(i))
+  const step = () => {
+    now += 16
+    const due = [...q.values()]
+    q.clear()
+    due.forEach((f) => f(now))
+  }
+  return { step, flush: (max = 400) => { for (let i = 0; i < max && q.size; i++) step() } }
+}
+afterEach(() => vi.unstubAllGlobals())
 const table = (w: ReturnType<typeof setup>, label: string) => w.findAll('[role="button"]').find((b) => b.attributes('aria-label')!.startsWith(label))!
 
 describe('MFloorPlan', () => {
@@ -488,8 +504,11 @@ describe('MFloorPlan 1.3.6', () => {
     moveUp(40, 0)
     await nextTick()
     expect(w.props('tables')[0].x).toBe(120)
-    // The buttons: back to the whole plan
+    // The buttons: back to the whole plan (on a spring: the zoom is set once it settles)
+    const frames = manualFrames()
     await w.find('[aria-label="Whole plan"]').trigger('click')
+    frames.flush()
+    await nextTick()
     expect(w.props('zoom')).toBe(1)
   })
   it('a background image sits under the plan, in plan units', () => {
@@ -499,8 +518,8 @@ describe('MFloorPlan 1.3.6', () => {
     expect(img.style.width).toBe('300px')
     expect(img.style.opacity).toBe('0.3')
   })
-  it('a mouse drag on empty floor selects the tables it touches', async () => {
-    const w = plan()
+  it("floorDrag select: a mouse drag on empty floor selects the tables it touches", async () => {
+    const w = plan({ floorDrag: 'select' })
     down(w.find('.m3-floor-view').element, 50, 50)
     move(250, 200)
     await nextTick()
@@ -546,7 +565,7 @@ describe('MFloorPlan 1.3.6', () => {
   })
   it('a double-click on a zone gives it a corner; corners drag, snap to walls, and Delete removes them', async () => {
     const w = plan({ tables: [], areas: [{ id: 'z', x: 100, y: 100, width: 200, height: 100 }], walls: [{ id: 'w', points: [[403, 97], [500, 97]] }], picked: { kind: 'area', id: 'z' } })
-    const zone = w.find('.m3-floor-view > div.absolute.rounded-lg')
+    const zone = w.find('.m3-floor-view > div.m3-floor-zone')
     zone.element.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 200, clientY: 100 }))
     await nextTick()
     let a = (w.props('areas') as any[])[0]
@@ -684,6 +703,30 @@ describe('MFloorPlan 1.3.6', () => {
   it('measure: the picked wall\'s sides in your unit', () => {
     const w = plan({ measure: { unit: 'm', per: 100 }, walls: [{ id: 'w', points: [[0, 0], [300, 0], [300, 150]] }], picked: { kind: 'wall', id: 'w' } })
     expect(w.findAll('.m3-floor-measure').map((m: any) => m.text())).toEqual(['3.00 m', '1.50 m'])
+  })
+  it("measure: a size says its unit once, and its label moves off a table it would cover", () => {
+    // The plant's label would go under it, on table 1: it goes above instead
+    const w = plan({
+      measure: { unit: 'm', per: 100, decimals: 1 },
+      tables: [{ id: 1, label: '1', x: 100, y: 160, seats: 0 }],
+      decor: [{ id: 'p', kind: 'plant', x: 100, y: 100, width: 40, height: 40 }],
+      picked: { kind: 'decor', id: 'p' },
+    })
+    const m = w.find('.m3-floor-measure')
+    expect(m.text()).toBe('0.4 × 0.4 m')
+    expect(parseFloat((m.element as HTMLElement).style.top)).toBeLessThan(100)
+  })
+  it('v-model:fullscreen: bound, the zoom pill gets a button that flips it; unbound, none', async () => {
+    const w = plan({ zoomable: true })
+    expect(w.find('[data-floor-fullscreen]').exists()).toBe(false)
+    await w.setProps({ fullscreen: false, 'onUpdate:fullscreen': (v: boolean) => w.setProps({ fullscreen: v }) })
+    const b = w.find('[data-floor-fullscreen]')
+    expect(b.attributes('aria-label')).toBe('Full screen')
+    await b.trigger('click')
+    expect(w.emitted('update:fullscreen')![0]).toEqual([true])
+    expect(w.find('[data-floor-fullscreen]').attributes('aria-label')).toBe('Exit full screen')
+    // The pill sits above the measure labels (z-20)
+    expect(w.find('.m3-floor-zoom').classes()).toContain('z-30')
   })
   it('toSVG draws zones, walls, decor and tables', () => {
     const w = plan({ areas: [{ id: 'z', x: 0, y: 0, width: 100, height: 100, label: 'Hall' }], walls: [{ id: 'w', points: [[0, 0], [100, 0]] }], decor: [{ id: 'd', kind: 'door', x: 50, y: 0 }] })
@@ -984,6 +1027,22 @@ describe('MFloorPlan on a phone: minScale and touch targets', () => {
     // Sideways drags pan the plan, upright ones scroll the page
     expect((w.element as HTMLElement).style.touchAction).toBe('pan-y pinch-zoom')
   })
+  it('minScale is where the plan starts, not a floor: zoomable, it zooms out to the whole plan, and Fit goes there', async () => {
+    const w = await phone({ minScale: 0.6, zoomable: true, viewHeight: 360 })
+    const pill = w.find('.m3-floor-zoom [role="toolbar"]')
+    const [, out, fit] = pill.findAll('button')
+    // At minScale the plan is bigger than the box: it can zoom out and fit
+    expect(out!.attributes('disabled')).toBeUndefined()
+    expect(fit!.attributes('disabled')).toBeUndefined()
+    w.setProps({ zoom: 0.1 })
+    await nextTick()
+    await nextTick()
+    // Held at the whole plan: 0.3 px per unit (the width's fit), half of minScale
+    expect(w.emitted('update:zoom')?.at(-1)?.[0] ?? w.props('zoom')).toBeGreaterThanOrEqual(0.1)
+    expect((table(w, 'T1').element as HTMLElement).style.width).toBe('21.6px')
+    expect(pill.findAll('button')[1]!.attributes('disabled')).toBeDefined()
+    expect(pill.findAll('button')[2]!.attributes('disabled')).toBeDefined()
+  })
   it('minScale: a component wide enough fits the plan as before', async () => {
     const w = await phone({ minScale: 0.6 }, 800)
     expect((table(w, 'T1').element.parentElement as HTMLElement).style.left).toBe('80px')
@@ -1035,16 +1094,20 @@ describe('MFloorPlan on a phone: minScale and touch targets', () => {
   it('minScale: focusTable and the arrows bring a table out of view into it', async () => {
     const w = await phone({ minScale: 0.6, tables: far() })
     expect(panOf(w)).toEqual({ x: 0, y: 0 })
+    const frames = manualFrames()
     await w.vm.focusTable(3)
+    frames.flush()
     await nextTick()
     // T3's middle is at 540px: centered (150 - 540) and kept within the plan
     expect(panOf(w).x).toBe(-300)
     // A table in view stays where it is
     await w.vm.focusTable(3)
+    frames.flush()
     await nextTick()
     expect(panOf(w).x).toBe(-300)
     // Home goes back to the first table, off view to the left now
     table(w, 'T3').element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+    frames.flush()
     await nextTick()
     expect(panOf(w).x).toBe(0)
   })
@@ -1077,5 +1140,283 @@ describe('MFloorPlan on a phone: minScale and touch targets', () => {
     // On a table itself, that table
     await tap(table(w, 'A').element, 110)
     expect(w.emitted('table-click')!.at(-1)![0]).toMatchObject({ id: 'a' })
+  })
+})
+
+describe('MFloorPlan 2.2.0: floorDrag, animated view, grid always, bounds, no scrolling', () => {
+  // A 500px-wide component: the 1000 × 600 plan is drawn at 0.5 px per unit, 500 × 300
+  async function plan(props: Record<string, unknown> = {}) {
+    const cw = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList?.contains('m3-floor-plan') ? 500 : 0
+    })
+    const w: any = mount(MFloorPlan, {
+      props: {
+        editable: true,
+        tables: base(),
+        ...props,
+        ...Object.fromEntries(['tables', 'selection', 'picked', 'zoom'].map((k) => [`onUpdate:${k}`, (v: unknown) => w.setProps({ [k]: v })])),
+      },
+      attachTo: document.body,
+    })
+    cw.mockRestore()
+    Object.defineProperty(w.element, 'clientWidth', { value: 500, configurable: true })
+    await nextTick()
+    return w
+  }
+  const view = (w: any) => w.find('.m3-floor-view').element as HTMLElement
+  const panOf = (w: any) => {
+    const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(view(w).style.transform)
+    return m ? { x: Number(m[1]), y: Number(m[2]) } : { x: 0, y: 0 }
+  }
+  const ev = (type: string, x: number, y: number, o: Record<string, unknown> = {}) =>
+    new PointerEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y, pointerId: 9, ...o })
+  const drag = (el: Element, from: [number, number], to: [number, number], o: Record<string, unknown> = {}) => {
+    el.dispatchEvent(ev('pointerdown', ...from, o))
+    window.dispatchEvent(ev('pointermove', (from[0] + to[0]) / 2, (from[1] + to[1]) / 2, o))
+    window.dispatchEvent(ev('pointermove', ...to, o))
+    window.dispatchEvent(ev('pointerup', ...to, o))
+  }
+
+  it('floorDrag pan (default): a mouse drag on the floor pans the view instead of selecting; a click deselects', async () => {
+    const w = await plan({ zoomable: true, zoom: 2, selection: [2] })
+    const p0 = panOf(w)
+    drag(view(w), [200, 150], [140, 110])
+    await nextTick()
+    expect(panOf(w)).toEqual({ x: p0.x - 60, y: p0.y - 40 })
+    expect(w.find('.m3-floor-marquee').exists()).toBe(false)
+    expect(w.props('selection')).toEqual([2])
+    // A click without moving clears the selection
+    view(w).dispatchEvent(ev('pointerdown', 100, 100))
+    window.dispatchEvent(ev('pointerup', 100, 100))
+    await nextTick()
+    expect(w.props('selection')).toEqual([])
+  })
+  it('floorDrag pan: Shift + drag adds to the selection with a rectangle; the cursor says which', async () => {
+    const w = await plan({ floorDrag: 'pan', zoomable: true, zoom: 1, selection: [2] })
+    // Nothing to pan at zoom 1: no grab cursor, and a plain drag does nothing; with fitDragSelect it selects
+    expect(w.classes()).not.toContain('cursor-grab')
+    drag(view(w), [10, 10], [80, 80])
+    await nextTick()
+    expect(w.props('selection')).toEqual([2])
+    expect(w.emitted('update:selection')).toBeUndefined()
+    await w.setProps({ fitDragSelect: true })
+    drag(view(w), [10, 10], [80, 80])
+    await nextTick()
+    expect(w.props('selection')).toEqual([1])
+    await w.setProps({ selection: [2] })
+    // T1 sits at (100, 100) plan units: 50px
+    view(w).dispatchEvent(ev('pointerdown', 10, 10, { shiftKey: true }))
+    window.dispatchEvent(ev('pointermove', 80, 80))
+    await nextTick()
+    expect(w.find('.m3-floor-marquee').exists()).toBe(true)
+    expect(w.classes()).toContain('cursor-crosshair')
+    window.dispatchEvent(ev('pointerup', 80, 80))
+    await nextTick()
+    expect(w.props('selection')).toEqual([2, 1])
+    expect(w.find('.m3-floor-marquee').exists()).toBe(false)
+    await w.setProps({ zoom: 2 })
+    expect(w.classes()).toContain('cursor-grab')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', shiftKey: true }))
+    await nextTick()
+    expect(w.classes()).toContain('cursor-crosshair')
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift' }))
+    await nextTick()
+    expect(w.classes()).toContain('cursor-grab')
+  })
+  it('floorDrag pan: a finger held still then dragged selects with a rectangle; moving first pans', async () => {
+    vi.useFakeTimers()
+    try {
+      const w = await plan({ floorDrag: 'pan', zoomable: true, zoom: 2, pan: undefined })
+      const touch = { pointerType: 'touch' }
+      view(w).dispatchEvent(ev('pointerdown', 10, 10, touch))
+      vi.advanceTimersByTime(460)
+      await nextTick()
+      // The long press shows a dot at once
+      expect(w.find('.m3-floor-marquee').exists()).toBe(true)
+      window.dispatchEvent(ev('pointermove', 400, 280, touch))
+      window.dispatchEvent(ev('pointerup', 400, 280, touch))
+      await nextTick()
+      expect(w.props('selection')!.length).toBeGreaterThan(0)
+      expect(w.find('.m3-floor-marquee').exists()).toBe(false)
+      // Moving before the long press pans, and no rectangle comes later
+      const p0 = panOf(w)
+      view(w).dispatchEvent(ev('pointerdown', 200, 150, touch))
+      window.dispatchEvent(ev('pointermove', 170, 150, touch))
+      vi.advanceTimersByTime(600)
+      window.dispatchEvent(ev('pointerup', 170, 150, touch))
+      await nextTick()
+      expect(panOf(w).x).toBe(p0.x - 30)
+      expect(w.find('.m3-floor-marquee').exists()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+  it("floorDrag select (before 2.2.0's default): a mouse drag on the floor selects", async () => {
+    const w = await plan({ zoomable: true, zoom: 2, floorDrag: 'select' })
+    view(w).dispatchEvent(ev('pointerdown', 5, 5))
+    window.dispatchEvent(ev('pointermove', 60, 60))
+    await nextTick()
+    expect(w.find('.m3-floor-marquee').exists()).toBe(true)
+    window.dispatchEvent(ev('pointerup', 60, 60))
+  })
+  it('the zoom buttons spring: the plan layer scales until it settles, then the zoom is set once', async () => {
+    const frames = manualFrames()
+    const w = await plan({ zoomable: true, zoom: 1, editable: false })
+    await w.find('[aria-label="Zoom in"]').trigger('click')
+    frames.step()
+    frames.step()
+    frames.step()
+    await nextTick()
+    // Halfway: the zoom not set yet, the layer scaled over the plan as laid out, its edge kept 1px on screen
+    expect(w.props('zoom')).toBe(1)
+    expect(view(w).style.transform).toMatch(/scale\(1\.\d+\)/)
+    expect(view(w).style.getPropertyValue('--m3-floor-k')).not.toBe('')
+    // A second click goes on from where the first was headed: 1.5 × 1.5
+    await w.find('[aria-label="Zoom in"]').trigger('click')
+    frames.flush()
+    await nextTick()
+    expect(w.props('zoom')).toBeCloseTo(2.25, 5)
+    expect(view(w).style.transform).not.toContain('scale')
+    expect(w.emitted('update:zoom')).toHaveLength(1)
+  })
+  it('a gesture stops the animation where it was', async () => {
+    const frames = manualFrames()
+    const w = await plan({ zoomable: true, zoom: 1, editable: false })
+    await w.find('[aria-label="Zoom in"]').trigger('click')
+    frames.step()
+    frames.step()
+    frames.step()
+    const wheel = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX: 10 })
+    w.element.dispatchEvent(wheel)
+    await nextTick()
+    const z = w.props('zoom')
+    expect(z).toBeGreaterThan(1)
+    expect(z).toBeLessThan(1.5)
+    frames.flush()
+    await nextTick()
+    expect(w.props('zoom')).toBe(z)
+  })
+  it('with reduced motion the buttons zoom at once', async () => {
+    document.documentElement.dataset.m3Motion = 'reduce'
+    try {
+      manualFrames()
+      const w = await plan({ zoomable: true, zoom: 1, editable: false })
+      await w.find('[aria-label="Zoom in"]').trigger('click')
+      expect(w.props('zoom')).toBe(1.5)
+    } finally {
+      delete document.documentElement.dataset.m3Motion
+    }
+  })
+  it("showGrid 'always' draws the grid in service too; true only while editing", async () => {
+    const grid = (w: any) => view(w).style.backgroundImage
+    expect(grid(await plan({ editable: false, grid: 50 }))).toBe('')
+    expect(grid(await plan({ editable: false, grid: 50, showGrid: 'always' }))).toContain('radial-gradient')
+    expect(grid(await plan({ editable: true, grid: 50 }))).toContain('radial-gradient')
+    expect(grid(await plan({ editable: true, grid: 50, showGrid: false }))).toBe('')
+  })
+  it('a zone that is not picked is floor: a drag pans and leaves it put, a click picks it, then it drags', async () => {
+    const room = { id: 'z', x: 0, y: 0, width: 1000, height: 600 }
+    const w = await plan({ zoomable: true, zoom: 2, tables: [], areas: [room], 'onUpdate:areas': (v: unknown) => w.setProps({ areas: v }) })
+    const zone = w.find('[data-floor-zone="z"]')
+    expect(zone.classes()).not.toContain('touch-none')
+    const p0 = panOf(w)
+    drag(zone.element, [200, 150], [150, 150])
+    await nextTick()
+    expect(panOf(w).x).toBe(p0.x - 50)
+    expect(w.props('areas')[0]).toEqual(room)
+    await new Promise((r) => setTimeout(r))
+    await zone.trigger('click')
+    expect(w.props('picked')).toEqual({ kind: 'area', id: 'z' })
+    expect(w.find('[data-floor-zone="z"]').classes()).toContain('touch-none')
+    expect(w.find('[data-floor-zone="z"] .m3-floor-sel').exists()).toBe(true)
+  })
+  it('keys: + / − / 0 zoom, V / W / Z / P pick a tool; Space + drag pans over a table', async () => {
+    const frames = manualFrames()
+    const w = await plan({ zoomable: true, zoom: 1, tool: 'select', 'onUpdate:tool': (v: unknown) => w.setProps({ tool: v }) })
+    const key = (k: string, o: Record<string, unknown> = {}) => w.element.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }))
+    key('+')
+    frames.flush()
+    await nextTick()
+    expect(w.props('zoom')).toBe(1.5)
+    key('0')
+    frames.flush()
+    await nextTick()
+    expect(w.props('zoom')).toBe(1)
+    key('w')
+    await nextTick()
+    expect(w.props('tool')).toBe('wall')
+    key('v')
+    await nextTick()
+    expect(w.props('tool')).toBe('select')
+    await w.setProps({ zoom: 2 })
+    w.element.dispatchEvent(new PointerEvent('pointerenter'))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }))
+    await nextTick()
+    expect(w.classes()).toContain('cursor-grab')
+    const p0 = panOf(w)
+    drag(table(w, 'T1').element, [50, 50], [20, 50])
+    await nextTick()
+    expect(panOf(w).x).toBe(p0.x - 30)
+    expect(w.props('tables')[0]).toMatchObject({ x: 100, y: 100 })
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' }))
+  })
+  it('Alt while dragging leaves the grid', async () => {
+    const w = await plan({ grid: 20 })
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', altKey: true }))
+    drag(table(w, 'T1').element, [50, 50], [57.5, 50])
+    await nextTick()
+    expect(w.props('tables')[0].x).toBeCloseTo(115, 5)
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt' }))
+    drag(table(w, 'T1').element, [50, 50], [57.5, 50])
+    await nextTick()
+    expect(w.props('tables')[0].x % 20).toBe(0)
+  })
+  it('a double-click on the floor zooms in about the pointer (Shift: out)', async () => {
+    const frames = manualFrames()
+    const w = await plan({ zoomable: true, zoom: 1, editable: false })
+    view(w).dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 100, clientY: 100 }))
+    frames.flush()
+    await nextTick()
+    expect(w.props('zoom')).toBe(2)
+    view(w).dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 100, clientY: 100, shiftKey: true }))
+    frames.flush()
+    await nextTick()
+    expect(w.props('zoom')).toBe(1)
+  })
+  it("tables' corners scale with the plan; the selection ring is the plan's own", async () => {
+    const w = await plan({ zoomable: true, zoom: 1, selection: [1] })
+    const el = table(w, 'T1').element as HTMLElement
+    expect(el.classList.contains('m3-floor-table-corners')).toBe(true)
+    const short1 = parseFloat(el.style.getPropertyValue('--m3-floor-short'))
+    await w.setProps({ zoom: 2 })
+    expect(parseFloat((table(w, 'T1').element as HTMLElement).style.getPropertyValue('--m3-floor-short'))).toBeCloseTo(short1 * 2, 5)
+    expect(table(w, 'T1').find('.m3-floor-sel').exists()).toBe(true)
+    expect(table(w, 'T2').find('.m3-floor-sel').exists()).toBe(false)
+  })
+  it('#zoom-controls replaces the zoom toolbar, and the context zooms too', async () => {
+    const frames = manualFrames()
+    const w = await plan({ zoomable: true, zoom: 1 }, )
+    expect(w.find('.m3-floor-zoom [aria-label="Zoom in"]').exists()).toBe(true)
+    const custom: any = mount(MFloorPlan, {
+      props: { zoomable: true, tables: base() },
+      slots: { 'zoom-controls': `<template #zoom-controls="z"><button class="mine" :disabled="!z.canZoomIn" @click="z.zoomIn">{{ z.zoom }}</button></template>` },
+      attachTo: document.body,
+    })
+    expect(custom.find('.mine').text()).toBe('1')
+    expect(custom.find('.m3-floor-zoom [aria-label="Zoom in"]').exists()).toBe(false)
+    w.vm.context.zoomIn()
+    frames.flush()
+    await nextTick()
+    expect(w.props('zoom')).toBe(1.5)
+    expect(w.vm.context.canZoomOut.value).toBe(true)
+  })
+  it('the plan is never scrolled: a scroll the browser makes to show something focused is put back', async () => {
+    const w = await plan({ zoomable: true, zoom: 2 })
+    const el = w.element as HTMLElement
+    el.scrollTop = 219
+    el.scrollLeft = 64
+    el.dispatchEvent(new Event('scroll'))
+    expect(el.scrollTop).toBe(0)
+    expect(el.scrollLeft).toBe(0)
   })
 })

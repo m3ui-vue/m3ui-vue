@@ -742,7 +742,6 @@ html.theme-transitioning *::after {
   .m3-automaton-field:focus-visible,
   .m3-availability__day:focus-visible,
   .m3-candles:focus-visible,
-  .m3-floor-zoom-btn:focus-visible,
   .m3-graph:focus-visible,
   .m3-heatmap-cell:focus-visible,
   .m3-math-key:focus-visible,

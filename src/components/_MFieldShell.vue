@@ -101,9 +101,12 @@ const labelPos = computed<FieldLabelPosition>(() => {
   const p = props.labelPosition ?? (props.variant === 'outlined' && !props.tonal ? 'cutout' : 'inside')
   return p === 'cutout' && props.variant !== 'outlined' ? 'inside' : p
 })
-/** Where the label and the padding put the value: filled = under an inside label, outlined = centered */
+/**
+ * Where the label and the padding put the value: filled = under an inside label, outlined = centered. A filled or
+ * tonal field without a label has no room to keep for one: its value is centered (it sat 8dp low, under nothing)
+ */
 const layout = computed<FieldVariant>(() =>
-  labelPos.value === 'inside' ? fieldLayoutVariant(props.variant, true) : 'outlined',
+  labelPos.value === 'inside' && props.label ? fieldLayoutVariant(props.variant, true) : 'outlined',
 )
 const labelAbove = computed(() => labelPos.value === 'above')
 // No label to expand (Compose's showExpandedLabel = label != null && …): placeholder and affixes always shown

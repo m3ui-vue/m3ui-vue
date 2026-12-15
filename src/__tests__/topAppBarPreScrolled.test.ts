@@ -18,7 +18,7 @@ describe('MTopAppBar over a pre-scrolled list', () => {
   it('pinned: the scrolled color from the start', async () => {
     const w = mount(MTopAppBar, { props: { title: 'Inbox', scrollBehavior: 'pinned', scrollTarget: preScrolled(300) }, attachTo: document.body })
     await nextTick()
-    expect(w.find('header').classes()).toContain('bg-surface-container')
+    expect(w.find('header').element.className).toContain('m3-app-bar-scrolled-container')
     w.unmount()
   })
 

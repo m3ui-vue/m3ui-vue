@@ -1,4 +1,5 @@
 import { shouldReduceMotion } from './motion'
+import { overlayRoot } from './_overlayRoot'
 // One canvas over the page shared by the canvas effects (useConfetti, useFireworks): created when the first one
 // starts, removed when the last one ends. It never takes pointer events and assistive technology ignores it. Each
 // effect is a layer stepped once per frame in one rAF loop, after the canvas has been cleared.
@@ -22,11 +23,16 @@ function resize() {
 }
 
 function ensureCanvas() {
-  if (canvas) return ctx
+  if (canvas) {
+    // Fullscreen came or went since: follow it, or it would draw where nothing is shown (_overlayRoot)
+    const root = overlayRoot()
+    if (canvas.parentNode !== root) root.appendChild(canvas)
+    return ctx
+  }
   canvas = document.createElement('canvas')
   canvas.setAttribute('aria-hidden', 'true')
   canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483000'
-  document.body.appendChild(canvas)
+  overlayRoot().appendChild(canvas)
   ctx = canvas.getContext('2d')
   if (!ctx) {
     teardown()

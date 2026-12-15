@@ -43,6 +43,11 @@ export function useMenuRoot(opts: {
   onDocKeydown?: (e: KeyboardEvent) => void
   /** The slot content (the default slot's props: MMenu passes `{ close }`) */
   slotProps?: () => Record<string, unknown>
+  /**
+   * A scroll outside the menu closes it (default). MMenu turns it off and follows its trigger instead
+   * (useFollowAnchor), as Compose's DropdownMenu does; MContextMenu, opened at a point, keeps closing
+   */
+  closeOnScroll?: boolean
 }) {
   const { props, panel, isOpen, close } = opts
   const slots = useSlots()
@@ -112,7 +117,7 @@ export function useMenuRoot(opts: {
 
   // Scrolling inside any panel of this menu tree isn't an "outside" scroll
   function onScroll(e: Event) {
-    if (!isOpen() || inTree(e.target as Node)) return
+    if (opts.closeOnScroll === false || !isOpen() || inTree(e.target as Node)) return
     close()
   }
 

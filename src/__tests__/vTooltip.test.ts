@@ -85,6 +85,24 @@ describe('vTooltip', () => {
     expect(document.querySelector('[role="tooltip"]')).toBeNull()
   })
 
+  it('focus shows it after Tab or arrows, not when a script focuses it after Enter or a click (a dialog opening)', () => {
+    const { el } = host(() => 'Save changes')
+    // :focus-visible as a browser has it once the focus moved (happy-dom has none)
+    const matches = el.matches.bind(el)
+    el.matches = (sel: string) => sel === ':focus-visible' || matches(sel)
+    const focus = () => { el.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); vi.advanceTimersByTime(700) }
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    focus()
+    expect(shown(el)).toBeNull()
+    el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    window.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse' }))
+    focus()
+    expect(shown(el)).toBeNull()
+    el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
+    focus()
+    expect(shown(el)!.textContent).toBe('Save changes')
+  })
   it('Escape hides it', () => {
     const { el } = host(() => 'Save')
     el.dispatchEvent(pointer('pointerenter', 'mouse'))

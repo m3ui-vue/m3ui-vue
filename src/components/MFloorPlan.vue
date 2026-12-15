@@ -93,6 +93,8 @@ export interface FloorMeasure {
   per: number
   /** Decimals shown (default 2) */
   decimals?: number
+  /** Step of MFloorPlanInspector's size fields, in `unit` (default: the smallest the decimals show, 0.01 for 2) */
+  step?: number
 }
 /** What's picked on the plan besides tables: a zone, a wall (and one of its corners, as a zone of any shape) or a decor item */
 export type FloorPick = { kind: 'area' | 'wall' | 'decor'; id: string | number; vertex?: number } | null
@@ -119,7 +121,20 @@ let floorClipboard: { tables: FloorTable[]; decor: FloorDecor[]; areas: FloorAre
  * double-click a wall for a new corner) and decor (resize by its corner); rotate the picked table or decor by the handle
  * above it (15° steps, Shift for free). Arrows nudge, Delete removes what's picked (a wall's picked corner, or the
  * selected tables), Ctrl+D duplicates, Ctrl+Z / Ctrl+Shift+Z undo and redo. `v-model:picked` says which zone, wall or
- * decor is picked, for an inspector of your own.
+ * decor is picked, for an inspector of your own. The floor drags like a canvas (`floorDrag`, as MFlow): a drag on empty
+ * floor pans the view, Shift + drag (Ctrl / ⌘ to toggle) or a finger held still then dragged selects with a rectangle.
+ *
+ * A zone that isn't picked is floor too (a click picks it, a drag pans or selects), so zones covering the room leave
+ * it workable; once picked it drags and resizes.
+ *
+ * The zoom buttons, "whole plan", `centerOn` and `focusTable` move the view on a spring (the app's motion scheme;
+ * at once with reduced motion); the wheel, a pinch and `v-model:zoom` follow at once. Shapes (tables' corners, zones,
+ * chairs) scale with the plan; rings, handles and badges keep their size on screen.
+ *
+ * Keys (with the plan focused): + / − / 0 zoom in, out, to the whole plan; a double-click on the floor zooms in
+ * (Shift: out); Space + drag pans from anywhere. Editing: V / W / Z / P pick the select, wall, zone and any-shape zone
+ * tools; Alt while dragging or resizing leaves the grid; arrows nudge (Shift: 5 steps), R turns, Delete removes,
+ * Ctrl+A / C / V / D / Z / Shift+Z select all, copy, paste, duplicate, undo and redo; Escape lets go.
  *
  * @slot table The inside of a table: `{ table, status, selected }`
  * @slot merge-label The text of a merge's label: `{ merge, tables }`. The plan places it (`mergeLabelPlacement`) and
@@ -129,18 +144,24 @@ let floorClipboard: { tables: FloorTable[]; decor: FloorDecor[]; areas: FloorAre
  *   is dragged
  * @slot merge Anything of yours on a merge (kept for compatibility: prefer `#merge-label` / `#merge-actions`): `{ merge,
  *   tables }`, in a box the size of the merge's outline, drawn over the tables
+ * @slot zoom-controls Controls of your own in place of the zoom pill (bottom right): `{ zoom, canZoomIn, canZoomOut,
+ *   canFit, zoomIn, zoomOut, fitView, fullscreen, toggleFullscreen }`
  * @event table-click A table was clicked or opened with Enter (not after a drag)
  * @event move Tables moved by a drag or the arrows, with their new positions (`{ id, x, y }[]`), to save them
  */
 import { haptic } from '../composables/haptics'
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useLocale, formatMessage } from '../composables/useLocale'
-import { FLOOR_PLAN_KEY, type FloorAlign, type FloorItemKind, type FloorPlanContext, type FloorPlanStats } from '../composables/useFloorPlan'
+import { FLOOR_PLAN_KEY, type FloorAlign, type FloorItemKind, type FloorPlanContext, type FloorPlanStats, type FloorTool } from '../composables/useFloorPlan'
 import MIcon from './MIcon.vue'
 import MContextualToolbar from './MContextualToolbar.vue'
+import MIconButton from './MIconButton.vue'
+import { vTooltip } from '../directives/vTooltip'
 import { clampViewport, zoomAround } from '../composables/_useZoomPan'
 import { TOUCH_TARGET } from '../composables/_touchTarget'
 import { edgeSpeed, marqueeHits, marqueeOp, rectFromPoints, resolveSelection } from '../composables/_useMarquee'
+import { shouldReduceMotion } from '../composables/motion'
+import { DEFAULT_SPATIAL } from '../composables/_useSpring'
 
 const props = withDefaults(defineProps<{
   /** The plan's size in plan units */
@@ -152,8 +173,8 @@ const props = withDefaults(defineProps<{
   editable?: boolean
   /** Grid step in plan units (0: no snapping) */
   grid?: number
-  /** Draw the grid while editing */
-  showGrid?: boolean
+  /** Draw the grid: while editing (`true`, default), also outside editing (`'always'`: the room on its tiles), or never */
+  showGrid?: boolean | 'always'
   /**
    * Where a table's middle snaps: `point` a grid point (default), `cell` the middle of a grid square, so tables sit in
    * the squares between the points while walls, zones and decor snap to the points (a plan of cells)
@@ -190,11 +211,26 @@ const props = withDefaults(defineProps<{
   zoomable?: boolean
   maxZoom?: number
   /**
+   * What a drag on empty floor does while editing with the select tool. `pan` (default), as a canvas and as MFlow: a
+   * drag pans the view (zoomed in, or drawn at `minScale`; with the whole plan in view there is nothing to pan, see
+   * `fitDragSelect`), Shift + drag selects with a rectangle (adding; Ctrl / ⌘ toggles), and a finger held still for
+   * a moment then dragged selects with a rectangle too. `select` (before 2.2.0): a mouse drag on the floor selects with a rectangle, a finger pans. A click or tap on
+   * the floor deselects
+   */
+  floorDrag?: 'select' | 'pan'
+  /**
+   * With `floorDrag` `pan` and the whole plan in view (nothing to pan), a plain mouse drag on the floor selects with a
+   * rectangle, as `select` does, instead of doing nothing. Zoomed in, it pans again
+   */
+  fitDragSelect?: boolean
+  /**
    * The smallest scale the plan is drawn at, in px per plan unit (0.6 suits a phone). When fitting the plan to the
    * component's width would draw it smaller, it is drawn at this scale instead and the view pans: a drag on empty floor
    * (outside editing, or with a finger), the wheel or a middle-button drag, as when zoomed in; the component is then as
    * tall as the plan at this scale (a height of yours wins), and a table focused or reached with the arrows comes into
-   * view. Default: none, the plan always fits the width
+   * view. It's the scale the plan starts at, not a floor: with `zoomable` the user can still zoom out to the whole plan
+   * (the zoom goes below 1), and Fit (the zoom toolbar's button, the 0 key) shows it whole. Default: none, the plan
+   * always fits the width
    */
   minScale?: number
   /**
@@ -285,6 +321,8 @@ const props = withDefaults(defineProps<{
   tableOrigin: 'center',
   zoomable: false,
   maxZoom: 4,
+  floorDrag: 'pan',
+  fitDragSelect: false,
   zoomControls: true,
   fit: 'width',
   align: 'center',
@@ -437,6 +475,16 @@ const base = computed(() => {
   if (props.minScale) b = Math.max(b, props.minScale)
   return b
 })
+/**
+ * The zoom that shows the whole plan. `minScale` is the scale the plan starts at (readable on a phone), not a floor:
+ * when it draws the plan bigger than the box, the user can zoom out below 1, down to this, and Fit goes here
+ */
+const fitZoom = computed(() => {
+  if (!props.zoomable || !props.minScale) return 1
+  const fit = props.maxScale ? Math.min(fitTarget.value, props.maxScale) : fitTarget.value
+  // A box that takes the plan's height at minScale (fit width): the width decides
+  return Math.min(1, fit / base.value)
+})
 /** The box follows the plan's shape exactly (`fit="width"` at the width's own scale): box and plan are one */
 const boxIsPlan = computed(() => props.fit === 'width' && base.value === fitScale.value && !boxHeight.value)
 /** More plan than box at zoom 1 (drawn at `minScale`, or bigger than a box of yours): it pans */
@@ -446,14 +494,13 @@ const overflow = computed(() => {
   const v = viewSize()
   return p.w > v.w + 0.5 || p.h > v.h + 0.5
 })
-/** Less plan than box: the floor goes on around it, and its real edge is marked */
-const roomy = computed(() => {
-  if (boxIsPlan.value) return false
-  const p = planSize()
-  const v = viewSize()
-  return p.w * zoomed.value < v.w - 1 || p.h * zoomed.value < v.h - 1
-})
-function measure() {
+/**
+ * The plan's edge is marked whenever the box isn't the plan itself. Always, not only while there's floor around it:
+ * marked only then, it blinked on and off as a zoom crossed the box's size (and once an animated zoom settled); where
+ * the plan covers the box, the mark sits on its edge and is clipped
+ */
+const roomy = computed(() => !boxIsPlan.value)
+function measureBox() {
   const el = root.value
   if (!el) return
   fitScale.value = (el.clientWidth || props.width) / props.width
@@ -466,13 +513,27 @@ const boxHeight = computed(() => {
   if (typeof props.viewHeight === 'number') return `${props.viewHeight}px`
   return props.viewHeight || ''
 })
-/** Zoom (1: the whole plan; up to `maxZoom`), with `zoomable` */
+/**
+ * Fullscreen (v-model:fullscreen). Bound, a button for it shows with the zoom controls; the plan doesn't go
+ * fullscreen itself (a toolbar or inspector beside it would be left out): your app decides what grows, e.g. with
+ * useFullscreen(). Unbound (undefined), no button
+ */
+const fullscreen = defineModel<boolean | undefined>('fullscreen', { default: undefined })
+function toggleFullscreen() {
+  fullscreen.value = !fullscreen.value
+}
+/** Zoom (1: drawn at the fit, or at `minScale`, then below 1 down to the whole plan; up to `maxZoom`), with `zoomable` */
 const zoom = defineModel<number>('zoom', { default: 1 })
 /** Where the zoomed plan sits in the component, px (0 or less: the plan covers the view) */
 const pan = ref({ x: 0, y: 0 })
-const zoomed = computed(() => (props.zoomable ? Math.min(Math.max(zoom.value, 1), props.maxZoom) : 1))
-/** More plan than view: zoomed in, or drawn at `minScale` */
-const pannable = computed(() => zoomed.value > 1 || overflow.value)
+const zoomed = computed(() => (props.zoomable ? Math.min(Math.max(zoom.value, fitZoom.value), props.maxZoom) : 1))
+/** More plan than view at the current zoom: zoomed in, or drawn at `minScale` and not zoomed out to the whole plan */
+const pannable = computed(() => {
+  const p = planSize()
+  const v = viewSize()
+  const z = zoomed.value
+  return p.w * z > v.w + 0.5 || p.h * z > v.h + 0.5
+})
 /** Px per plan unit, zoom included: everything is drawn and measured with it */
 const scale = computed(() => base.value * zoomed.value)
 /**
@@ -490,12 +551,14 @@ onBeforeUnmount(() => clearTimeout(rescaleTimer))
 let ro: ResizeObserver | null = null
 onMounted(() => {
   ro = new ResizeObserver(() => {
-    measure()
+    measureBox()
     pan.value = clampPan(pan.value)
   })
   ro.observe(root.value!)
-  measure()
+  measureBox()
   root.value!.addEventListener('wheel', onWheel, { passive: false })
+  // Space + drag: before what's under the pointer (a table) takes the press
+  root.value!.addEventListener('pointerdown', onPlanPointerCapture, true)
   // Added by hand rather than in the template: a Vue listener on the way down would stamp the event, and Vue skips
   // handlers attached the same instant (the tables' own pointerdown, under a frozen test clock)
   root.value!.addEventListener('pointerdown', onFingerDown, { capture: true })
@@ -538,38 +601,131 @@ const rootSize = computed((): { height?: string; aspectRatio?: string } => {
 })
 // A change of scale or placement that doesn't resize the box (maxScale, align, fit) still re-places the plan
 watch([base, () => props.align, () => props.fit], () => { pan.value = clampPan(pan.value) })
-/** "Fit": back to the scale the box gives, the plan placed by `align` */
+/** "Fit": back to the scale the box gives, the plan placed by `align` (animated) */
 function recenter() {
-  zoomTo(1)
   const p = planSize()
   const v = viewSize()
-  pan.value = clampPan({ x: (v.w - p.w) / 2, y: (v.h - p.h) / 2 })
+  // The whole plan: zoom 1, or below it when minScale draws the plan bigger than the box
+  const z = fitZoom.value
+  setView({ ...clampPan({ x: (v.w - p.w * z) / 2, y: (v.h - p.h * z) / 2 }, z), zoom: z }, true)
 }
 // The zoom the pan was last worked out for (a v-model change from outside zooms about the middle)
 let panZoom = 1
-/** Zooms to `z`, keeping the plan point under (px, py) (px in the component; default its middle) where it is */
-function zoomTo(z: number, px?: number, py?: number) {
+/**
+ * Zooms to `z`, keeping the plan point under (px, py) (px in the component; default its middle) where it is. At once
+ * (the wheel, a pinch: they already move with the hand), or with `animate` on a spring (the buttons)
+ */
+function zoomTo(z: number, px?: number, py?: number, animate = false) {
   if (!props.zoomable) return
-  const next = Math.min(Math.max(z, 1), props.maxZoom)
+  const next = Math.min(Math.max(z, fitZoom.value), props.maxZoom)
   const { w, h } = viewSize()
   // (a pointer without coordinates, as some synthetic events come, zooms about the middle)
   const ax = Number.isFinite(px) ? px! : w / 2
   const ay = Number.isFinite(py) ? py! : h / 2
-  pan.value = clampPan(zoomAround({ ...pan.value, zoom: panZoom }, next, ax, ay), next)
-  panZoom = next
-  zoom.value = next
+  // Clicked again while moving: on from where the view is headed (MFlow's zoomAt), not from halfway
+  const from = animate && viewAnim ? { x: viewAnim.x.t, y: viewAnim.y.t, zoom: viewAnim.z.t } : { ...pan.value, zoom: panZoom }
+  setView({ ...clampPan(zoomAround(from, next, ax, ay), next), zoom: next }, animate)
 }
 watch(zoomed, (z) => {
   if (z !== panZoom) zoomTo(z)
 })
-/** Centers the view on a plan point (in plan units), zooming to `z` if given */
+/** Centers the view on a plan point (in plan units), zooming to `z` if given (animated) */
 function centerOn(x: number, y: number, z = zoomed.value) {
-  zoomTo(z)
+  const to = Math.min(Math.max(props.zoomable ? z : 1, fitZoom.value), props.maxZoom)
   const { w, h } = viewSize()
-  pan.value = clampPan({ x: w / 2 - x * scale.value, y: h / 2 - y * scale.value })
+  const s = base.value * to
+  setView({ ...clampPan({ x: w / 2 - x * s, y: h / 2 - y * s }, to), zoom: to }, true)
 }
+/** The + / − buttons: by `factor` from where the view is headed, animated */
+function zoomBy(factor: number) {
+  zoomTo((viewAnim ? viewAnim.z.t : zoomed.value) * factor, undefined, undefined, true)
+}
+
+// ── Animated view changes (zoom buttons, fit, centering), as MFlow's viewport ──
+// A spring on x, y and zoom (the app's defaultSpatial; 4ms substeps, so a dropped frame stays stable), its velocity
+// kept when a new target comes mid-flight. While it runs the plan stays drawn at the scale it started from and only
+// its layer moves (`viewPreview`: translate + scale, composited, nothing re-laid out); when it settles, or a gesture
+// stops it, the real zoom and pan are set once, where the layer already shows them
+type Spring1 = { p: number; v: number; t: number }
+let viewAnim: { x: Spring1; y: Spring1; z: Spring1 } | null = null
+let viewRaf = 0
+let viewLast = 0
+const SUBSTEP = 0.004
+/** The view being animated, drawn as a transform over the plan as it was last laid out */
+const viewPreview = shallowRef<{ x: number; y: number; zoom: number } | null>(null)
+/** Sets zoom and pan at once, as the plan is laid out from now on */
+function commitView(v: { x: number; y: number; zoom: number }) {
+  viewPreview.value = null
+  pan.value = clampPan({ x: v.x, y: v.y }, v.zoom)
+  panZoom = v.zoom
+  zoom.value = v.zoom
+}
+/** A gesture takes over: the view stays where the animation had it */
+function stopViewAnim() {
+  if (viewRaf) cancelAnimationFrame(viewRaf)
+  viewRaf = 0
+  const a = viewAnim
+  viewAnim = null
+  if (a) commitView({ x: a.x.p, y: a.y.p, zoom: a.z.p })
+}
+onBeforeUnmount(() => cancelAnimationFrame(viewRaf))
+function setView(target: { x: number; y: number; zoom: number }, animate: boolean) {
+  if (!animate || shouldReduceMotion() || typeof requestAnimationFrame === 'undefined') {
+    stopViewAnim()
+    commitView(target)
+    return
+  }
+  const cur = viewAnim
+  const at = cur ? { x: cur.x.p, y: cur.y.p, zoom: cur.z.p } : { ...pan.value, zoom: panZoom }
+  viewAnim = {
+    x: { p: at.x, v: cur?.x.v ?? 0, t: target.x },
+    y: { p: at.y, v: cur?.y.v ?? 0, t: target.y },
+    z: { p: at.zoom, v: cur?.z.v ?? 0, t: target.zoom },
+  }
+  if (!viewRaf) {
+    viewLast = 0
+    viewRaf = requestAnimationFrame(stepView)
+  }
+}
+function stepView(now: number) {
+  const a = viewAnim
+  if (!a) return void (viewRaf = 0)
+  // The first frame only takes the time: no step measured from before it was asked
+  const dt = viewLast ? Math.min(0.064, (now - viewLast) / 1000) : 0
+  viewLast = now
+  const { stiffness, dampingRatio } = DEFAULT_SPATIAL
+  const damp = 2 * dampingRatio * Math.sqrt(stiffness)
+  let done = true
+  for (const s of [a.x, a.y, a.z]) {
+    for (let t = 0; t < dt; t += SUBSTEP) {
+      const h = Math.min(SUBSTEP, dt - t)
+      s.v += (-stiffness * (s.p - s.t) - damp * s.v) * h
+      s.p += s.v * h
+    }
+    const eps = s === a.z ? 0.0005 : 0.1
+    if (Math.abs(s.p - s.t) < eps && Math.abs(s.v) < eps * 10) {
+      s.p = s.t
+      s.v = 0
+    } else done = false
+  }
+  if (done) {
+    viewAnim = null
+    viewRaf = 0
+    commitView({ x: a.x.t, y: a.y.t, zoom: a.z.t })
+    return
+  }
+  viewPreview.value = { x: a.x.p, y: a.y.p, zoom: a.z.p }
+  viewRaf = requestAnimationFrame(stepView)
+}
+/** The plan layer's transform: the pan, or while animating the view being shown over the plan as laid out */
+const viewTransform = computed(() => {
+  const v = viewPreview.value
+  if (v) return `translate(${v.x}px, ${v.y}px) scale(${v.zoom / zoomed.value})`
+  return pan.value.x || pan.value.y ? `translate(${pan.value.x}px, ${pan.value.y}px)` : undefined
+})
 function onWheel(e: WheelEvent) {
   if (!props.zoomable && !overflow.value) return
+  stopViewAnim()
   const r = root.value!.getBoundingClientRect()
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? r.height : 1
   const zooming = e.ctrlKey || e.metaKey
@@ -581,7 +737,7 @@ function onWheel(e: WheelEvent) {
   } else if (zoomed.value > 1) {
     e.preventDefault()
     pan.value = next()
-  } else if (overflow.value && !zooming) {
+  } else if (pannable.value && !zooming) {
     // Drawn at minScale: the wheel pans while there's somewhere to go, else the page scrolls
     const p = next()
     if (p.x === pan.value.x && p.y === pan.value.y) return
@@ -590,8 +746,9 @@ function onWheel(e: WheelEvent) {
   }
 }
 /** A drag that pans the view */
-function startPan(e: PointerEvent) {
+function startPan(e: PointerEvent, done?: () => void) {
   e.preventDefault()
+  stopViewAnim()
   const p0 = { ...pan.value }
   let moved = false
   const mv = (ev: PointerEvent) => {
@@ -606,6 +763,7 @@ function startPan(e: PointerEvent) {
       suppressClick = true
       setTimeout(() => (suppressClick = false))
     }
+    done?.()
     window.removeEventListener('pointermove', mv)
     window.removeEventListener('pointerup', up)
     window.removeEventListener('pointercancel', up)
@@ -630,6 +788,7 @@ function onFingerDown(e: PointerEvent) {
   if (fingers.size === 2) startGesture()
 }
 function startGesture() {
+  stopViewAnim()
   const [a, b] = [...fingers.values()]
   const r = root.value!.getBoundingClientRect()
   const mid = { x: (a!.x + b!.x) / 2 - r.left, y: (a!.y + b!.y) / 2 - r.top }
@@ -652,7 +811,7 @@ function onFingerMove(e: PointerEvent) {
   const [a, b] = [...fingers.values()]
   const r = root.value!.getBoundingClientRect()
   const mid = { x: (a!.x + b!.x) / 2 - r.left, y: (a!.y + b!.y) / 2 - r.top }
-  const z = Math.min(Math.max(gesture.z * (Math.hypot(a!.x - b!.x, a!.y - b!.y) / gesture.d), 1), props.maxZoom)
+  const z = Math.min(Math.max(gesture.z * (Math.hypot(a!.x - b!.x, a!.y - b!.y) / gesture.d), fitZoom.value), props.maxZoom)
   // The plan point first under the fingers' middle stays under it: zoomed about where they started, moved with them
   const at = zoomAround({ ...gesture.pan, zoom: gesture.z }, z, gesture.mid.x, gesture.mid.y)
   pan.value = clampPan({ x: at.x + mid.x - gesture.mid.x, y: at.y + mid.y - gesture.mid.y }, z)
@@ -684,7 +843,7 @@ function onTouchMove(e: TouchEvent) {
 const touchAction = computed(() => {
   if (props.editable && tool.value !== 'select') return 'none'
   if (zoomed.value > 1) return 'none'
-  if (overflow.value) return planSize().h > viewSize().h + 0.5 ? 'none' : props.zoomable ? 'pan-y' : 'pan-y pinch-zoom'
+  if (pannable.value) return planSize().h * zoomed.value > viewSize().h + 0.5 ? 'none' : props.zoomable ? 'pan-y' : 'pan-y pinch-zoom'
   return !props.zoomable ? undefined : 'pan-x pan-y'
 })
 /**
@@ -772,7 +931,7 @@ function chairsOf(t: FloorTable, s: FloorBox): { x: number; y: number; r: number
   const per = [0, 0, 0, 0]
   for (let i = 0; i < n; i++) {
     if (square) per[i % 4]!++
-    else if (n > 2 && i >= n - 2 && n % 2 === 0 && n >= 6) per[i === n - 2 ? 2 : 3]!++
+    else if (i >= n - 2 && n % 2 === 0 && n >= 6) per[i === n - 2 ? 2 : 3]!++
     else per[i % 2]!++
   }
   const list = sides.flatMap((side, k) => Array.from({ length: per[k]! }, (_, i) => side.at((i + 1) / (per[k]! + 1))))
@@ -934,18 +1093,20 @@ let drag: { id: number; sx: number; sy: number; start: Map<string | number, { x:
 let suppressClick = false
 /** The step walls, zones and decor snap to: the grid, or a part of it (`subgrid`) */
 const step = computed(() => (props.grid ? props.grid / Math.max(1, Math.round(props.subgrid)) : 0))
-const snap = (v: number) => (step.value ? Math.round(v / step.value) * step.value : v)
+/** Alt held: drop and resize off the grid (as in design tools) */
+const free = ref(false)
+const snap = (v: number) => (step.value && !free.value ? Math.round(v / step.value) * step.value : v)
 /** The step a table moves by: its cell, or the grid */
 const tableStep = computed(() => props.cellSize || props.grid)
 /** A table's middle: on a grid point, or with `tableSnap="cell"` (or `cellSize`) in the middle of a grid square */
 const snapTable = (v: number) => {
   const g = tableStep.value
-  if (!g) return v
+  if (!g || free.value) return v
   if (props.tableSnap !== 'cell' && !props.cellSize) return Math.round(v / g) * g
   return Math.round((v - g / 2) / g) * g + g / 2
 }
 /** The step a resize handle moves by (0: free) */
-const resizeStep = computed(() => (props.resizeSnap === 'grid' ? props.grid || 0 : props.resizeSnap === 'subgrid' ? step.value : 0))
+const resizeStep = computed(() => (free.value ? 0 : props.resizeSnap === 'grid' ? props.grid || 0 : props.resizeSnap === 'subgrid' ? step.value : 0))
 /** A size changed by `delta`, in whole steps of `unit` (0: as is), never below `min` */
 function steppedSize(size: number, delta: number, unit: number, min: number) {
   if (!unit) return Math.max(min, size + delta)
@@ -1288,10 +1449,26 @@ const toPlan = (e: { clientX: number; clientY: number }) => {
   const r = root.value!.getBoundingClientRect()
   return { x: (e.clientX - r.left - pan.value.x) / scale.value, y: (e.clientY - r.top - pan.value.y) / scale.value }
 }
+/** A double-click ends a wall being drawn; on the floor (zoomable) it zooms in about the pointer, Shift: out */
+function onPlanDblclick(e: MouseEvent) {
+  if (drawing.value) return finishWall()
+  if (!props.zoomable || (props.editable && tool.value !== 'select') || !isFloor(e)) return
+  const r = root.value!.getBoundingClientRect()
+  const to = (viewAnim ? viewAnim.z.t : zoomed.value) * (e.shiftKey ? 1 / 2 : 2)
+  zoomTo(to, e.clientX - r.left, e.clientY - r.top, true)
+}
+/** A click (or tap) on a zone that isn't picked picks it; one ending a pan or a rectangle doesn't */
+function onZoneClick(e: MouseEvent, a: FloorArea) {
+  if (!props.editable || tool.value !== 'select' || suppressClick || isPicked('area', a.id)) return
+  if (e.shiftKey || e.ctrlKey || e.metaKey) return
+  picked.value = { kind: 'area', id: a.id }
+  selection.value = []
+}
 /** A generic drag in plan units: `move` gets the offset from where it started, `end` runs once if it moved */
 function follow(e: PointerEvent, move: (dx: number, dy: number) => void, end: () => void, opts: { tap?: () => void; cancel?: () => void } = {}) {
-  // Keys (Delete, Enter) reach the plan while something on it is being edited
-  root.value?.focus({ preventScroll: true })
+  // Keys (Delete, Enter) reach the plan while something on it is being edited. Without a focus ring: the pointer
+  // put it there, and Chrome would otherwise ring the whole plan after a click (focusVisible: false)
+  root.value?.focus({ preventScroll: true, focusVisible: false } as FocusOptions)
   const sx = e.clientX
   const sy = e.clientY
   let moved = false
@@ -1436,6 +1613,9 @@ function onAreaVertexDown(e: PointerEvent, a: FloorArea, vertex: number) {
 }
 function onAreaDown(e: PointerEvent, a: FloorArea, corner: Corner | null) {
   if (!props.editable || tool.value !== 'select' || e.button !== 0) return
+  // A zone not picked is floor: a drag on it pans or selects as on the floor, a click picks it (onZoneClick). Zones
+  // often cover the whole room, and one moved by every drag left no floor to work on
+  if (!corner && !isPicked('area', a.id)) return
   e.stopPropagation()
   picked.value = { kind: 'area', id: a.id }
   selection.value = []
@@ -1604,11 +1784,173 @@ const isFloor = (e: Event) => {
   const el = e.target as Element
   return el === e.currentTarget || el === viewEl.value || el === svgEl.value || el === zoneSvg.value || el.hasAttribute?.('data-floor-bg')
 }
+/** Drags out a rectangle from where `e` went down, selecting the tables it covers (`op`: replace, add or toggle) */
+function startMarquee(e: PointerEvent, op: ReturnType<typeof marqueeOp>) {
+  const p0 = toPlan(e)
+  const before = selection.value
+  if (op === 'replace') {
+    selection.value = []
+    picked.value = null
+  }
+  // A finger's rectangle shows from the start (a dot), so the long press is seen to have worked
+  if (e.pointerType === 'touch') marquee.value = { x: p0.x, y: p0.y, w: 0, h: 0 }
+  const done = () => {
+    marquee.value = null
+    marqueeing.value = false
+  }
+  marqueeing.value = true
+  follow(e, (dx, dy) => {
+    const box = rectFromPoints(p0, { x: p0.x + dx, y: p0.y + dy })
+    marquee.value = { x: box.x, y: box.y, w: box.width, h: box.height }
+    const hit = placed.value.filter((p) => {
+      const b = boxOf(p)
+      return marqueeHits({ x: b.x1, y: b.y1, width: b.x2 - b.x1, height: b.y2 - b.y1 }, box)
+    }).map((p) => p.t.id)
+    const next = resolveSelection(before, hit, op)
+    if (next.length !== selection.value.length || next.some((id, i) => id !== selection.value[i])) selection.value = next
+  }, () => {
+    done()
+    suppressClick = true
+    setTimeout(() => (suppressClick = false))
+  }, { tap: done, cancel: done })
+}
+/** True while the view is dragged by the floor (`floorDrag="pan"`): the cursor grabs */
+const floorPanning = ref(false)
+/** True while a rectangle is dragged out */
+const marqueeing = ref(false)
+/** Shift held over the plan (`floorDrag="pan"`): the cursor shows a drag would select */
+const shiftHeld = ref(false)
+/**
+ * `floorDrag="pan"`: a drag on the floor pans (when there's anything to pan), a click deselects. With a finger, held
+ * still for LONG_PRESS it turns into a rectangle that adds to the selection; moving first pans (or scrolls the page)
+ */
+function floorDragPan(e: PointerEvent) {
+  const touch = e.pointerType === 'touch'
+  const canPan = (props.zoomable || overflow.value) && pannable.value
+  // A finger on a plan with nothing to pan leaves the page to scroll (touch-action): keep the browser's gesture
+  if (!touch) e.preventDefault()
+  stopViewAnim()
+  const p0 = { ...pan.value }
+  const slop = touch ? 8 : 4
+  // A second finger (a pinch) takes over: letting go then neither deselects nor starts a rectangle
+  const run = gestureRun
+  let moved = false
+  let timer = 0
+  const stop = () => {
+    clearTimeout(timer)
+    floorPanning.value = false
+    window.removeEventListener('pointermove', mv)
+    window.removeEventListener('pointerup', up)
+    window.removeEventListener('pointercancel', up)
+  }
+  const mv = (ev: PointerEvent) => {
+    if (ev.pointerId !== e.pointerId || gesture) return
+    if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < slop) return
+    moved = true
+    clearTimeout(timer)
+    if (!canPan) return
+    floorPanning.value = true
+    pan.value = clampPan({ x: p0.x + ev.clientX - e.clientX, y: p0.y + ev.clientY - e.clientY })
+  }
+  const up = (ev: PointerEvent) => {
+    if (ev.pointerId !== e.pointerId) return
+    stop()
+    if (ev.type === 'pointercancel' || run !== gestureRun) return
+    if (moved) {
+      suppressClick = true
+      setTimeout(() => (suppressClick = false))
+    } else {
+      selection.value = []
+      picked.value = null
+    }
+  }
+  if (touch) {
+    timer = window.setTimeout(() => {
+      if (moved || gesture || run !== gestureRun) return
+      stop()
+      haptic('longPress')
+      startMarquee(e, 'add')
+    }, LONG_PRESS)
+  }
+  window.addEventListener('pointermove', mv)
+  window.addEventListener('pointerup', up)
+  window.addEventListener('pointercancel', up)
+}
+/**
+ * The plan moves by its pan, never by scrolling: its box is `overflow: hidden`, but the browser still scrolls it to
+ * bring something focused into view (a table at the edge while zoomed, Tab, scrollIntoView), and then everything in
+ * it, the zoom buttons too, sits off by that much. Put back at once
+ */
+function unscroll(e: Event) {
+  const el = e.currentTarget as HTMLElement
+  if (el.scrollTop || el.scrollLeft) {
+    el.scrollTop = 0
+    el.scrollLeft = 0
+  }
+}
+/** Space held over the plan: a drag anywhere pans (as in design tools) */
+const spaceHeld = ref(false)
+/** The pointer is over the plan: Space is ours only then (else it scrolls the page) */
+let hovering = false
+function onShiftKey(e: KeyboardEvent) {
+  shiftHeld.value = e.shiftKey
+  free.value = e.altKey && !!props.editable
+  if (e.key === ' ' && (props.zoomable || overflow.value)) {
+    const typing = (e.target as HTMLElement | null)?.closest?.('input, textarea, select, button, [contenteditable]:not([contenteditable="false"])')
+    if (e.type === 'keyup') spaceHeld.value = false
+    else if (hovering && !typing) {
+      e.preventDefault()
+      spaceHeld.value = true
+    }
+  }
+}
+// (Keys let go in another window never send their keyup here)
+const forgetShift = () => {
+  shiftHeld.value = false
+  free.value = false
+  spaceHeld.value = false
+}
+onMounted(() => {
+  window.addEventListener('keydown', onShiftKey)
+  window.addEventListener('keyup', onShiftKey)
+  window.addEventListener('blur', forgetShift)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onShiftKey)
+  window.removeEventListener('keyup', onShiftKey)
+  window.removeEventListener('blur', forgetShift)
+})
+/** The plan's cursor while editing: crosshair to draw; with `floorDrag="pan"`, grab / grabbing, or crosshair with Shift */
+const planCursor = computed(() => {
+  if (spaceHeld.value && pannable.value) return floorPanning.value ? 'cursor-grabbing' : 'cursor-grab'
+  if (!props.editable) return undefined
+  if (tool.value !== 'select') return 'cursor-crosshair'
+  if (props.floorDrag !== 'pan') return undefined
+  if (floorPanning.value) return 'cursor-grabbing'
+  if (shiftHeld.value || marqueeing.value) return 'cursor-crosshair'
+  return (props.zoomable || overflow.value) && pannable.value ? 'cursor-grab' : undefined
+})
+/** Space + drag pans from anywhere, over tables too: caught before what's under the pointer takes it */
+function onPlanPointerCapture(e: PointerEvent) {
+  if (!spaceHeld.value || e.button !== 0 || gesture || !(props.zoomable || overflow.value) || !pannable.value) return
+  e.stopPropagation()
+  floorPanning.value = true
+  startPan(e, () => (floorPanning.value = false))
+}
 function onPlanPointer(e: PointerEvent) {
   // The second finger of a pinch only zooms
   if (gesture) return
-  const floor = isFloor(e)
+  // A zone that isn't picked counts as floor (onAreaDown let it through)
+  const floor = isFloor(e) || (props.editable && !!(e.target as Element).closest?.('[data-floor-zone]'))
   const onTable = !!(e.target as Element).closest?.('[data-floor-table]')
+  // As a canvas: a drag on the floor pans, Shift (or Ctrl / ⌘) + drag or a finger's long press selects. With nothing
+  // to pan (the whole plan in view) a mouse drag selects with fitDragSelect
+  if (props.editable && props.floorDrag === 'pan' && tool.value === 'select' && floor && e.button === 0) {
+    const canPan = (props.zoomable || overflow.value) && pannable.value
+    if (e.pointerType !== 'touch' && (e.shiftKey || e.ctrlKey || e.metaKey || (!canPan && props.fitDragSelect))) startMarquee(e, marqueeOp(e))
+    else floorDragPan(e)
+    return
+  }
   // Panning: the middle button anywhere; on empty floor (or, outside editing, on a table) once zoomed in or drawn at
   // minScale, outside editing or with a finger picking (while drawing, one finger draws and two pan)
   if ((props.zoomable || overflow.value) && (e.button === 1 || (e.button === 0 && pannable.value && (floor || (!props.editable && onTable && !props.transferable)) && (!props.editable || (e.pointerType === 'touch' && tool.value === 'select'))))) {
@@ -1625,24 +1967,8 @@ function onPlanPointer(e: PointerEvent) {
     }
     // A mouse or a pen drags out a rectangle (a finger scrolls, or holds a table down to add it)
     if (e.pointerType === 'touch' || e.button !== 0) return
-    const p0 = toPlan(e)
     // Shift adds to the selection, Ctrl / ⌘ toggles what the box covers (MSelectionBox's and MFlow's rules)
-    const before = selection.value
-    const op = marqueeOp(e)
-    follow(e, (dx, dy) => {
-      const box = rectFromPoints(p0, { x: p0.x + dx, y: p0.y + dy })
-      marquee.value = { x: box.x, y: box.y, w: box.width, h: box.height }
-      const hit = placed.value.filter((p) => {
-        const b = boxOf(p)
-        return marqueeHits({ x: b.x1, y: b.y1, width: b.x2 - b.x1, height: b.y2 - b.y1 }, box)
-      }).map((p) => p.t.id)
-      const next = resolveSelection(before, hit, op)
-      if (next.length !== selection.value.length || next.some((id, i) => id !== selection.value[i])) selection.value = next
-    }, () => {
-      marquee.value = null
-      suppressClick = true
-      setTimeout(() => (suppressClick = false))
-    })
+    startMarquee(e, marqueeOp(e))
     return
   }
   const p = toPlan(e)
@@ -1750,11 +2076,32 @@ function onPlanKey(e: KeyboardEvent) {
     else drawing.value = null
     return
   }
-  if (!props.editable) return
   // Keys typed into a field of yours (a slot, an overlay) are its own
   if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return
   const mod = e.ctrlKey || e.metaKey
   const key = e.key.toLowerCase()
+  // Zoom: + / − about the middle, 0 the whole plan (also in service)
+  if (props.zoomable && !mod && !e.altKey) {
+    const z = e.key === '+' || e.key === '=' ? 1.5 : e.key === '-' || e.key === '_' ? 1 / 1.5 : 0
+    if (z) {
+      e.preventDefault()
+      zoomBy(z)
+      return
+    }
+    if (e.key === '0') {
+      e.preventDefault()
+      recenter()
+      return
+    }
+  }
+  if (!props.editable) return
+  // Tools: V select, W wall, Z zone, P zone of any shape (not while drawing one)
+  const toolKey = ({ v: 'select', w: 'wall', z: 'area', p: 'polygon' } as Record<string, FloorTool>)[key]
+  if (toolKey && !mod && !e.altKey && !e.shiftKey && !drawing.value) {
+    e.preventDefault()
+    tool.value = toolKey
+    return
+  }
   if (e.key === 'Escape' && (selection.value.length || picked.value)) {
     e.preventDefault()
     e.stopPropagation()
@@ -2104,7 +2451,7 @@ const stats = computed<FloorPlanStats>(() => {
 // ── Editing: lining tables up, copy and paste, turning by keys ──
 const boxesOf = (ids: (string | number)[]) => placed.value.filter((p) => ids.includes(p.t.id)).map((p) => ({ p, b: boxOf(p) }))
 /** Lines tables up by an edge or their centers (their turned boxes); locked ones stay, and count as where to line up */
-function align(edge: FloorAlign, ids: (string | number)[] = selection.value) {
+function alignTables(edge: FloorAlign, ids: (string | number)[] = selection.value) {
   const list = boxesOf(ids)
   if (list.length < 2) return
   const x1 = Math.min(...list.map((i) => i.b.x1))
@@ -2143,6 +2490,7 @@ function distribute(axis: 'x' | 'y', ids: (string | number)[] = selection.value)
 let pointerPlan: { x: number; y: number } | null = null
 const forgetPointer = () => {
   pointerPlan = null
+  hovering = false
 }
 /** Copies the selected tables, or the picked zone or decor (also Ctrl+C); false when nothing is picked */
 function copy(): boolean {
@@ -2300,12 +2648,34 @@ const context: FloorPlanContext = {
   duplicate,
   merge,
   split,
-  align,
+  align: alignTables,
   distribute,
   highlight,
   stats,
+  zoom: zoomed,
+  zoomable: computed(() => !!props.zoomable),
+  canZoomIn: computed(() => !!props.zoomable && zoomed.value < props.maxZoom),
+  canZoomOut: computed(() => !!props.zoomable && zoomed.value > fitZoom.value + 1e-3),
+  canFit: computed(() => pannable.value),
+  zoomIn: () => zoomBy(1.5),
+  zoomOut: () => zoomBy(1 / 1.5),
+  fitView: recenter,
+  fullscreen: computed(() => !!fullscreen.value),
+  toggleFullscreen,
 }
 provide(FLOOR_PLAN_KEY, context)
+/** What #zoom-controls gets, to draw controls of your own */
+const zoomScope = computed(() => ({
+  zoom: zoomed.value,
+  fullscreen: fullscreen.value,
+  toggleFullscreen,
+  canZoomIn: context.canZoomIn.value,
+  canZoomOut: context.canZoomOut.value,
+  canFit: context.canFit.value,
+  zoomIn: context.zoomIn,
+  zoomOut: context.zoomOut,
+  fitView: context.fitView,
+}))
 
 defineExpose({
   /** Everything above and more, for MFloorPlanToolbar / MFloorPlanInspector outside the plan (`:plan="plan"`) */
@@ -2326,16 +2696,19 @@ defineExpose({
   duplicate,
   /** Remove tables, taking them out of their merges (Delete does it for the selection) */
   removeTables,
-  /** Zoom (with `zoomable`): to a level, keeping the plan point under (px, py) in place; and centering on a plan point */
+  /**
+   * Zoom (with `zoomable`): to a level, keeping the plan point under (px, py) in place (at once; `animate`, the 4th
+   * argument, springs there as the + / − buttons do); and centering on a plan point, zooming to `z` if given (animated)
+   */
   zoomTo,
   centerOn,
   /** The plan as a standalone SVG string, or a PNG Blob (`pixelRatio` px per plan unit) */
   toSVG,
   toPNG,
-  /** Points a table out: zoomed in on it (with `zoomable`), a pulse around it, the focus */
+  /** Points a table out: zoomed in on it (with `zoomable`; the view springs there), a pulse around it, the focus */
   focusTable,
   /** Line the selected tables up by an edge or their centers / space three or more evenly (locked ones stay) */
-  align,
+  align: alignTables,
   distribute,
   /** Copy what's selected or picked / paste it at a plan point (default: the pointer); also Ctrl+C / Ctrl+V */
   copy,
@@ -2454,10 +2827,34 @@ async function toPNG(pixelRatio = 2): Promise<Blob> {
 }
 
 // ── Measurements: lengths in your unit while editing ──
-const measured = (v: number) => {
+const measuredNumber = (v: number) => {
   const m = props.measure!
   const d = m.decimals ?? 2
-  return `${new Intl.NumberFormat(locale.lang, { minimumFractionDigits: d, maximumFractionDigits: d }).format(v / m.per)} ${m.unit}`
+  return new Intl.NumberFormat(locale.lang, { minimumFractionDigits: d, maximumFractionDigits: d }).format(v / m.per)
+}
+const measured = (v: number) => `${measuredNumber(v)} ${props.measure!.unit}`
+/** A size, its unit once: "6,4 × 2,2 m" */
+const measuredSize = (w: number, h: number) => `${measuredNumber(w)} × ${measuredNumber(h)} ${props.measure!.unit}`
+/**
+ * Where a size label goes around something (its box in plan units, `gap` px away): below, else above, right or left,
+ * the first spot whose label covers no other table (its size guessed from the text: it's one line of label-small)
+ */
+function labelSpot(box: { x1: number; y1: number; x2: number; y2: number }, text: string, gap: number, skip?: string | number) {
+  const k = scale.value
+  const hw = (text.length * 6.5 + 12) / 2 / k
+  const hh = 18 / 2 / k
+  const g = gap / k
+  const cx = (box.x1 + box.x2) / 2
+  const cy = (box.y1 + box.y2) / 2
+  const spots = [
+    { x: cx, y: box.y2 + g },
+    { x: cx, y: box.y1 - g },
+    { x: box.x2 + g + hw, y: cy },
+    { x: box.x1 - g - hw, y: cy },
+  ]
+  const others = placed.value.filter((p) => p.t.id !== skip).map(boxOf)
+  const free = spots.find((s) => !others.some((b) => s.x - hw < b.x2 && s.x + hw > b.x1 && s.y - hh < b.y2 && s.y + hh > b.y1))
+  return free ?? spots[0]!
 }
 const measureLabels = computed(() => {
   const out: { x: number; y: number; text: string }[] = []
@@ -2482,11 +2879,16 @@ const measureLabels = computed(() => {
     const d = shownDecor.value.find((x) => x.id === pk.id)
     if (d) {
       const sz = decorSize(d)
-      out.push({ x: d.x, y: d.y + Math.max(sz.w, sz.h) / 2 + 14 / scale.value, text: `${measured(sz.w)} × ${measured(sz.h)}` })
+      const r = Math.max(sz.w, sz.h) / 2
+      const text = measuredSize(sz.w, sz.h)
+      out.push({ ...labelSpot({ x1: d.x - r, y1: d.y - r, x2: d.x + r, y2: d.y + r }, text, 14), text })
     }
   } else if (selection.value.length === 1) {
     const p = placed.value.find((x) => x.t.id === selection.value[0])
-    if (p) out.push({ x: p.x, y: boxOf(p).y2 + (props.chairs && p.t.seats ? CHAIR + 12 : 12) / scale.value, text: `${measured(p.size.w)} × ${measured(p.size.h)}` })
+    if (p) {
+      const text = measuredSize(p.size.w, p.size.h)
+      out.push({ ...labelSpot(boxOf(p), text, props.chairs && p.t.seats ? CHAIR + 12 : 12, p.t.id), text })
+    }
   }
   if (drawing.value && hover.value) {
     const last = drawing.value[drawing.value.length - 1]!
@@ -2499,7 +2901,8 @@ const ariaOf = (p: (typeof placed.value)[number]) =>
 // A radial gradient draws its dot in the middle of each tile: moved back half a tile so the dots sit on the points.
 // Drawn on the plan only (its opaque floor would hide one on the box): outside its edge nothing can be placed anyway
 const gridStyle = computed(() => {
-  if (!props.editable || !props.showGrid || !props.grid) return {}
+  // The grid: while editing (true), also in service ('always': the room drawn on its tiles), or never
+  if (!props.showGrid || !props.grid || (!props.editable && props.showGrid !== 'always')) return {}
   const g = (props.grid >= 10 ? props.grid : props.grid * Math.ceil(10 / Math.max(1, props.grid))) * scale.value
   const dot = 'radial-gradient(circle, var(--color-outline-variant) 1px, transparent 1.2px)'
   const sub = Math.max(1, Math.round(props.subgrid))
@@ -2522,19 +2925,21 @@ const gridStyle = computed(() => {
     role="group"
     tabindex="-1"
     :aria-label="label ?? locale.floorPlan"
-    :class="editable && tool !== 'select' && 'cursor-crosshair'"
+    :class="planCursor"
     @pointerdown="onPlanPointer"
     @pointermove="onPlanMove"
-    @dblclick="drawing && finishWall()"
+    @dblclick="onPlanDblclick"
+    @pointerenter="hovering = true"
     @keydown="onPlanKey"
     @pointerleave="forgetPointer"
+    @scroll="unscroll"
   >
     <!-- Everything on the plan, as big as the zoom makes it, moved by the pan -->
     <div
       ref="viewEl"
       class="m3-floor-view absolute top-0 left-0"
       :class="roomy && 'm3-floor-bounds'"
-      :style="{ width: `${width * scale}px`, height: `${height * scale}px`, transform: pan.x || pan.y ? `translate(${pan.x}px, ${pan.y}px)` : undefined, ...gridStyle }"
+      :style="{ width: `${width * scale}px`, height: `${height * scale}px`, transform: viewTransform, transformOrigin: viewPreview ? '0 0' : undefined, '--m3-floor-k': viewPreview ? viewPreview.zoom / zoomed : undefined, ...gridStyle }"
     >
     <img
       v-if="backgroundImage"
@@ -2555,12 +2960,15 @@ const gridStyle = computed(() => {
     <div
       v-for="a in shownAreas.filter((x) => !x.points)"
       :key="`a${a.id}`"
-      class="absolute rounded-lg border"
-      :class="[editable && tool === 'select' ? 'cursor-move touch-none' : 'pointer-events-none', isPicked('area', a.id) && 'ring-2 ring-primary']"
-      :style="{ left: `${a.x * scale}px`, top: `${a.y * scale}px`, width: `${a.width * scale}px`, height: `${a.height * scale}px`, ...areaLook(a.color) }"
+      class="m3-floor-zone absolute border"
+      :class="[!editable || tool !== 'select' ? 'pointer-events-none' : isPicked('area', a.id) && !a.locked && 'cursor-move touch-none']"
+      :data-floor-zone="a.id"
+      :style="{ left: `${a.x * scale}px`, top: `${a.y * scale}px`, width: `${a.width * scale}px`, height: `${a.height * scale}px`, '--m3-floor-s': scale, ...areaLook(a.color) }"
       @pointerdown="onAreaDown($event, a, null)"
+      @click="onZoneClick($event, a)"
       @dblclick="onAreaDblclick($event, a)"
     >
+      <span v-if="isPicked('area', a.id)" class="m3-floor-sel" aria-hidden="true" />
       <slot name="area" :area="a" :picked="isPicked('area', a.id)" :scale="scale">
         <span v-if="a.label" class="absolute top-1 left-2 text-label-medium text-on-surface-variant">{{ a.label }}</span>
       </slot>
@@ -2585,9 +2993,11 @@ const gridStyle = computed(() => {
           stroke-width="1"
           stroke-linejoin="round"
           :style="areaSvgLook(a.color)"
-          :class="[editable && tool === 'select' && 'pointer-events-auto cursor-move touch-none', isPicked('area', a.id) && 'm3-floor-zone-picked']"
+          :class="[editable && tool === 'select' && 'pointer-events-auto', isPicked('area', a.id) && !a.locked && 'cursor-move touch-none', isPicked('area', a.id) && 'm3-floor-zone-picked']"
           :data-zone="a.id"
+          :data-floor-zone="a.id"
           @pointerdown="onAreaDown($event, a, null)"
+          @click="onZoneClick($event, a)"
           @dblclick="onAreaDblclick($event, a)"
         />
         <template v-if="editable && isPicked('area', a.id) && !a.locked">
@@ -2715,7 +3125,6 @@ const gridStyle = computed(() => {
       class="absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center text-on-surface-variant"
       :class="[
         editable && tool === 'select' ? 'cursor-move touch-none' : 'pointer-events-none',
-        isPicked('decor', d.id) && 'ring-2 ring-primary',
       ]"
       :style="{ left: `${d.x * scale}px`, top: `${d.y * scale}px`, width: `${decorSize(d).w * scale}px`, height: `${decorSize(d).h * scale}px`, rotate: `${rotationOf('decor', d.id, d.rotation)}deg`, ...decorLook(kindOf(d)) }"
       :aria-label="d.label ?? kindOf(d).label ?? d.kind"
@@ -2743,6 +3152,7 @@ const gridStyle = computed(() => {
         <MIcon v-else-if="kindOf(d).icon && kindOf(d).shape !== 'bar'" :name="kindOf(d).icon!" :size="Math.max(12, Math.min(decorSize(d).w, decorSize(d).h) * 0.6 * scale)" />
         <span v-if="kindOf(d).shape === 'text'" class="truncate text-title-small text-on-surface-variant" :style="{ fontSize: `${Math.max(10, 16 * scale)}px` }">{{ d.label }}</span>
       </slot>
+      <span v-if="isPicked('decor', d.id)" class="m3-floor-sel" aria-hidden="true" />
       <span v-if="editable && d.locked && isPicked('decor', d.id)" class="m3-floor-lock absolute -top-2.5 -left-2.5" role="img" :aria-label="locale.floorLocked"><MIcon name="lock" :size="14" /></span>
       <span
         v-if="editable && isPicked('decor', d.id) && !d.locked"
@@ -2782,8 +3192,8 @@ const gridStyle = computed(() => {
       <div
         v-for="(b, i) in ms!.clusters"
         :key="i"
-        class="m3-floor-merge pointer-events-none absolute rounded-2xl border-2 border-dashed"
-        :style="{ left: `${b.x * scale}px`, top: `${b.y * scale}px`, width: `${b.w * scale}px`, height: `${b.h * scale}px` }"
+        class="m3-floor-merge pointer-events-none absolute border-2 border-dashed"
+        :style="{ left: `${b.x * scale}px`, top: `${b.y * scale}px`, width: `${b.w * scale}px`, height: `${b.h * scale}px`, '--m3-floor-s': scale }"
       />
     </template>
 
@@ -2815,11 +3225,12 @@ const gridStyle = computed(() => {
       <span
         v-for="(ch, i) in p.chairs"
         :key="i"
-        class="m3-floor-chair absolute flex items-center justify-center rounded-md"
+        class="m3-floor-chair absolute flex items-center justify-center"
         :class="[seatNumbers && !editable ? ['cursor-pointer', TOUCH_TARGET] : 'pointer-events-none', p.t.activeSeats?.includes(i + 1) && 'm3-floor-chair-taken']"
         :style="{
           width: `${CHAIR * scale}px`,
           height: `${CHAIR * 0.75 * scale}px`,
+          '--m3-floor-s': scale,
           left: `${ch.x * scale}px`,
           top: `${ch.y * scale}px`,
           transform: `translate(-50%, -50%) rotate(${ch.r}deg)`,
@@ -2842,16 +3253,14 @@ const gridStyle = computed(() => {
         class="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-0.5 text-center shadow-elevation-1 outline-none transition-[box-shadow] duration-150 focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:outline-offset-2"
         :class="[
           TOUCH_TARGET,
-          (p.t.shape ?? 'square') === 'round' ? 'rounded-full' : 'rounded-lg',
+          (p.t.shape ?? 'square') === 'round' ? 'rounded-full' : 'm3-floor-table-corners',
           editable ? (p.t.locked ? 'cursor-default' : 'cursor-grab touch-none active:cursor-grabbing') : 'cursor-pointer hover:shadow-elevation-2',
           pulse === p.t.id && 'm3-floor-pulse',
-          selection.includes(p.t.id) && 'ring-2 ring-primary',
           draft?.has(p.t.id) && 'shadow-elevation-3',
           transferDrag?.id === p.t.id && 'opacity-50',
           overlapping.has(p.t.id) && 'm3-floor-overlap',
-          transferDrag?.over === p.t.id && (transferDrag.ok ? 'ring-4 ring-primary' : 'ring-4 ring-error'),
         ]"
-        :style="{ width: `${p.size.w * scale}px`, height: `${p.size.h * scale}px`, ...look(p.status), fontSize: `${Math.max(9, 14 * scale)}px` }"
+        :style="{ width: `${p.size.w * scale}px`, height: `${p.size.h * scale}px`, '--m3-floor-short': `${Math.min(p.size.w, p.size.h) * scale}px`, ...look(p.status), fontSize: `${Math.max(9, 14 * scale)}px` }"
         :aria-label="ariaOf(p)"
         :aria-pressed="editable ? selection.includes(p.t.id) : undefined"
         @pointerdown="onDown($event, p.t)"
@@ -2860,6 +3269,7 @@ const gridStyle = computed(() => {
         @keydown="onKey($event, p.t)"
         @focus="activeId = p.t.id"
       >
+        <span v-if="selection.includes(p.t.id) || transferDrag?.over === p.t.id" class="m3-floor-sel" :class="transferDrag?.over === p.t.id && (transferDrag.ok ? 'm3-floor-sel-drop' : 'm3-floor-sel-refused')" aria-hidden="true" />
         <span v-if="editable && p.t.locked" class="m3-floor-lock absolute -top-2.5 -left-2.5" role="img" :aria-label="locale.floorLocked" :style="{ rotate: `${-rotationOf('table', p.t.id, p.t.rotation)}deg` }"><MIcon name="lock" :size="14" /></span>
         <!-- The inside stays upright however the table turns -->
         <span class="flex flex-col items-center justify-center gap-0.5" :style="{ transform: `rotate(${-rotationOf('table', p.t.id, p.t.rotation)}deg)` }">
@@ -2870,7 +3280,7 @@ const gridStyle = computed(() => {
         </span>
         <span
           v-if="p.t.badge !== undefined"
-          class="absolute -top-2 -right-2 min-w-5 rounded-full bg-error px-1.5 text-center text-label-small leading-5 text-on-error"
+          class="m3-floor-badge absolute -top-2 -right-2 min-w-5 rounded-full bg-error px-1.5 text-center text-label-small leading-5 text-on-error"
           :style="{ transform: `rotate(${-rotationOf('table', p.t.id, p.t.rotation)}deg)` }"
         >{{ p.t.badge }}</span>
       </div>
@@ -2961,10 +3371,33 @@ const gridStyle = computed(() => {
       <slot v-if="openMergeData" name="merge-actions" :merge="openMergeData" :tables="openMergeData.tables" :close="closeActions" />
     </MContextualToolbar>
     <!-- Zoom: in, out, the whole plan (they don't move with the pan) -->
-    <div v-if="zoomable && zoomControls" class="m3-floor-zoom absolute right-2 bottom-2 flex flex-col overflow-hidden rounded-full shadow-elevation-1" @pointerdown.stop>
-      <button type="button" class="m3-floor-zoom-btn" :aria-label="locale.floorZoomIn" :disabled="zoomed >= maxZoom" @click="zoomTo(zoomed * 1.5)"><MIcon name="add" :size="20" /></button>
-      <button type="button" class="m3-floor-zoom-btn" :aria-label="locale.floorZoomOut" :disabled="zoomed <= 1" @click="zoomTo(zoomed / 1.5)"><MIcon name="remove" :size="20" /></button>
-      <button type="button" class="m3-floor-zoom-btn" :aria-label="locale.floorZoomFit" :disabled="zoomed <= 1 && !overflow" @click="recenter()"><MIcon name="fit_screen" :size="20" /></button>
+    <!-- Above the measure labels and the carried table (z-20): the controls stay usable over whatever is under them -->
+    <div v-if="(zoomable && zoomControls) || fullscreen !== undefined" class="m3-floor-zoom absolute right-3 bottom-3 z-30" @pointerdown.stop @dblclick.stop>
+      <slot name="zoom-controls" v-bind="zoomScope">
+        <!-- A compact pill, light over the plan: 40dp icon buttons (their 48dp touch margins pad it) on surface-container-high -->
+        <div
+          role="toolbar"
+          aria-orientation="vertical"
+          :aria-label="locale.floorZoomControls"
+          class="flex flex-col items-center rounded-full bg-surface-container-high text-on-surface-variant shadow-elevation-1"
+        >
+          <template v-if="zoomable && zoomControls">
+            <MIconButton v-tooltip="{ text: `${locale.floorZoomIn} (+)`, placement: 'left' }" icon="add" :label="locale.floorZoomIn" :disabled="!context.canZoomIn.value" @click="zoomBy(1.5)" />
+            <MIconButton v-tooltip="{ text: `${locale.floorZoomOut} (−)`, placement: 'left' }" icon="remove" :label="locale.floorZoomOut" :disabled="!context.canZoomOut.value" @click="zoomBy(1 / 1.5)" />
+            <MIconButton v-tooltip="{ text: `${locale.floorZoomFit} (0)`, placement: 'left' }" icon="fit_screen" :label="locale.floorZoomFit" :disabled="!context.canFit.value" @click="recenter()" />
+          </template>
+          <template v-if="fullscreen !== undefined">
+            <span v-if="zoomable && zoomControls" class="my-1 h-px w-6 bg-outline-variant" aria-hidden="true" />
+            <MIconButton
+              v-tooltip="{ text: fullscreen ? locale.floorExitFullscreen : locale.floorFullscreen, placement: 'left' }"
+              :icon="fullscreen ? 'fullscreen_exit' : 'fullscreen'"
+              :label="fullscreen ? locale.floorExitFullscreen : locale.floorFullscreen"
+              data-floor-fullscreen
+              @click="toggleFullscreen()"
+            />
+          </template>
+        </div>
+      </slot>
     </div>
   </div>
 </template>
@@ -2983,13 +3416,24 @@ const gridStyle = computed(() => {
     position: relative;
     overflow: hidden;
     width: 100%;
+    /* Its own stacking context: its layers (zoom controls, measure labels) never cover a sibling laid over it, such as
+       MFloorPlanInspector's overlay card */
+    isolation: isolate;
     border-radius: var(--radius-xl, 12px);
     background-color: var(--color-surface-container-low);
   }
+  /* Focused only from code (tabindex -1), so keys reach the plan after a click: never a ring around the whole plan
+     (the keyboard moves between the tables, which have their own) */
+  .m3-floor-plan:focus {
+    outline: none;
+  }
   /* The plan's real edge, when there's floor around it (fit="contain", maxScale) */
   .m3-floor-bounds {
-    outline: 1px solid color-mix(in srgb, var(--color-outline-variant) 70%, transparent);
-    border-radius: 4px;
+    /* A spread shadow rather than an outline: while an animated zoom scales the layer (--m3-floor-k: that scale) the
+       line is drawn 1/k px thin to stay 1px on screen, and an outline is never thinner than 1px */
+    outline: none;
+    box-shadow: 0 0 0 calc(1px / var(--m3-floor-k, 1)) color-mix(in srgb, var(--color-outline-variant) 70%, transparent);
+    border-radius: calc(4px / var(--m3-floor-k, 1));
   }
 }
 @layer base {
@@ -3032,6 +3476,44 @@ const gridStyle = computed(() => {
   }
   .m3-floor-wall {
     stroke: var(--m3-floor-wall);
+  }
+  /* Shapes scale with the plan (zoom included), so a table looks the same at any zoom and an animated zoom never
+     snaps its corners at the end. Restyle with --m3-floor-table-round (a share of the table's shorter side),
+     --m3-floor-zone-radius and --m3-floor-merge-radius (plan units) */
+  .m3-floor-table-corners {
+    border-radius: calc(var(--m3-floor-short, 48px) * var(--m3-floor-table-round, 0.3));
+  }
+  .m3-floor-zone {
+    border-radius: calc(var(--m3-floor-zone-radius, 20) * var(--m3-floor-s, 1) * 1px);
+  }
+  .m3-floor-merge {
+    border-radius: calc(var(--m3-floor-merge-radius, 30) * var(--m3-floor-s, 1) * 1px);
+  }
+  .m3-floor-chair {
+    border-radius: calc(var(--m3-floor-chair-radius, 6) * var(--m3-floor-s, 1) * 1px);
+  }
+  /* What's picked: a ring that stays 2dp on screen, also while an animated zoom scales the plan (--m3-floor-k) */
+  .m3-floor-sel {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: 0 0 0 calc(var(--m3-floor-sel-width, 2px) / var(--m3-floor-k, 1)) var(--m3-floor-sel, var(--color-primary));
+  }
+  .m3-floor-sel-drop {
+    --m3-floor-sel-width: 4px;
+  }
+  .m3-floor-sel-refused {
+    --m3-floor-sel-width: 4px;
+    --m3-floor-sel: var(--color-error);
+  }
+  /* Controls keep their size on screen while an animated zoom scales the plan under them */
+  .m3-floor-handle,
+  .m3-floor-lock,
+  .m3-floor-badge,
+  .m3-floor-merge-label,
+  .m3-floor-measure {
+    scale: calc(1 / var(--m3-floor-k, 1));
   }
   .m3-floor-guide {
     stroke: var(--m3-floor-guide, var(--color-primary));
@@ -3113,35 +3595,6 @@ const gridStyle = computed(() => {
   .m3-floor-marquee {
     border-color: var(--color-primary);
     background: color-mix(in srgb, var(--color-primary) 8%, transparent);
-  }
-  .m3-floor-zoom {
-    background: var(--color-surface-container-high);
-  }
-  .m3-floor-zoom-btn {
-    display: flex;
-    width: 40px;
-    height: 40px;
-    align-items: center;
-    justify-content: center;
-    color: var(--color-on-surface-variant);
-    transition: background-color 150ms;
-  }
-  /* A finger gets M3's 48px minimum (the column clips, so no touch target can reach past the buttons) */
-  @media (pointer: coarse) {
-    .m3-floor-zoom-btn {
-      width: 48px;
-      height: 48px;
-    }
-  }
-  .m3-floor-zoom-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--color-on-surface) 8%, transparent);
-  }
-  .m3-floor-zoom-btn:focus-visible {
-    outline: 3px solid var(--color-secondary);
-    outline-offset: -3px;
-  }
-  .m3-floor-zoom-btn:disabled {
-    color: color-mix(in srgb, var(--color-on-surface) 38%, transparent);
   }
   .m3-floor-chair {
     background: var(--m3-floor-chair);

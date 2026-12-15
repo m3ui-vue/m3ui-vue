@@ -1,6 +1,7 @@
 import type { Directive } from 'vue'
 import { applySchemeOf } from '../composables/_schemeScope'
 import { CARET_SIZE, caretStyle, createTooltipTrigger, placeTooltip, type TooltipPlacement } from '../composables/_tooltipTrigger'
+import { overlayRoot } from '../composables/_overlayRoot'
 
 /** Options for `v-tooltip`. */
 export interface TooltipOptions {
@@ -55,7 +56,7 @@ function open(el: HTMLElement, state: TooltipState) {
     tip.setAttribute('role', 'tooltip')
     // Appended to <body>: it keeps the colors of the MScheme the element is in
     applySchemeOf(el, tip)
-    document.body.appendChild(tip)
+    overlayRoot().appendChild(tip)
     state.tip = tip
     tip.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 150 })
   }

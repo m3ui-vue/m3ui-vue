@@ -303,3 +303,36 @@ describe('MWindow', () => {
     w.unmount()
   })
 })
+
+describe('MWindow sizes', () => {
+  it('takes px as a number or a string, and measures any other CSS length (rem, %, min()) in its parent', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    // happy-dom has no layout: a probe reports the px its inline size would give
+    const realW = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!
+    const realH = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!
+    const px = (v: string) => (v === '32rem' ? 512 : v === '40vh' ? 480 : 0)
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get(this: HTMLElement) { return px(this.style.width) } })
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get(this: HTMLElement) { return px(this.style.height) } })
+    try {
+      const hostB = document.createElement('div')
+      document.body.appendChild(hostB)
+      mount(MWindow, { props: { modelValue: true, width: 500, height: '320px' }, attachTo: host })
+      mount(MWindow, { props: { modelValue: true, width: '32rem', height: '40vh' }, attachTo: hostB })
+      await nextTick()
+      const size = (root: HTMLElement) => {
+        const win = [...root.querySelectorAll<HTMLElement>('*')].find((e) => e.style.left && e.style.width)!
+        return [win.style.width, win.style.height]
+      }
+      expect(size(host)).toEqual(['500px', '320px'])
+      expect(size(hostB)).toEqual(['512px', '480px'])
+      hostB.remove()
+      // The probe is gone
+      expect(host.querySelectorAll('div[style*="visibility:hidden"], div[style*="visibility: hidden"]')).toHaveLength(0)
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, 'offsetWidth', realW)
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', realH)
+      host.remove()
+    }
+  })
+})

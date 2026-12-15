@@ -25,7 +25,7 @@ describe('MTopAppBar with a reversed list', () => {
     const { w, header, to } = chat()
     to(-200) // toward older messages: the finger moves down, the bar stays
     await nextTick()
-    expect(w.find('header').classes()).toContain('bg-surface-container')
+    expect(w.find('header').element.className).toContain('m3-app-bar-scrolled-container')
     expect(header.style.height).toBe('')
     to(-170) // back toward the newest: the finger moves up, the bar hides by as much
     expect(header.style.height).toBe('34px')
@@ -33,13 +33,13 @@ describe('MTopAppBar with a reversed list', () => {
     expect(header.style.height).toBe('54px')
     to(0)
     await nextTick()
-    expect(w.find('header').classes()).toContain('bg-surface')
+    expect(w.find('header').element.className).toContain('bg-[var(--m3-app-bar-container')
     w.unmount()
   })
 })
 
 describe('MTopAppBar with a reversed list: the room', () => {
-  it('the list takes the hidden bar room (no margin), a normal list keeps it', () => {
+  it('the list takes the hidden bar room (no margin), a normal list beside the bar is padded by it', () => {
     const { header, to } = chat()
     to(-200)
     to(-170)
@@ -50,6 +50,8 @@ describe('MTopAppBar with a reversed list: the room', () => {
     document.body.innerHTML = ''
     const n = chat({}, false)
     n.to(30)
-    expect(n.header.style.marginBottom).toBe('30px')
+    // The bar sits outside the list (beside it): no sticky margin, the list is padded by what the bar hid
+    expect(n.header.style.marginBottom).toBe('')
+    expect((document.querySelector('div[style*="display: flex"], div[style*="display:flex"]') as HTMLElement).style.paddingTop).toBe('30px')
   })
 })

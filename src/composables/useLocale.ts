@@ -941,6 +941,11 @@ export interface M3Locale {
   floorZoomIn: string
   floorZoomOut: string
   floorZoomFit: string
+  floorZoomControls: string
+  /** Fullscreen button of the floor plan */
+  floorFullscreen: string
+  /** Fullscreen button, on */
+  floorExitFullscreen: string
   floorOverlaps: string
   floorSeatN: string
   floorDrawShape: string
@@ -952,6 +957,8 @@ export interface M3Locale {
   floorMerge: string
   floorSplit: string
   floorNothingPicked: string
+  /** MFloorPlanInspector with nothing picked, on a plan without tables */
+  floorNothingPickedNoTables: string
   floorLocked: string
   floorArrange: string
   floorAlignLeft: string
@@ -969,6 +976,13 @@ export interface M3Locale {
   floorZone: string
   floorWall: string
   floorDeleteCorner: string
+  floorLock: string
+  floorUnlock: string
+  floorLockedHint: string
+  floorUnnamed: string
+  floorTurnLeft: string
+  floorTurnRight: string
+  floorWallHint: string
   floorFinishWall: string
   floorCancel: string
   floorDecorDoor: string
@@ -1037,6 +1051,49 @@ export interface M3Locale {
   receiptTotal: string
   receiptPaid: string
   receiptChange: string
+  // Commerce: MPrice, MQuantityStepper, MProductCard, MCartItem, MOrderSummary
+  /** An amount of 0 (MPrice `free`) */
+  commerceFree: string
+  /** Read before a struck-through previous price */
+  commercePreviousPrice: string
+  /** A discount, `{n}` the percentage or amount: '{n} off' */
+  commerceOff: string
+  /** The quantity a stepper holds */
+  commerceQuantity: string
+  /** Stepper + button */
+  commerceIncrease: string
+  /** Stepper − button */
+  commerceDecrease: string
+  /** Product card add button */
+  commerceAddToCart: string
+  /** A product out of stock */
+  commerceSoldOut: string
+  /** Favorite toggle, off */
+  commerceFavorite: string
+  /** Favorite toggle, on */
+  commerceUnfavorite: string
+  /** Review count, `{count}` (plural block allowed) */
+  commerceReviews: string
+  /** Cart line action */
+  commerceSaveForLater: string
+  /** Unit price of a cart line, `{price}`: '{price} each' */
+  commerceEach: string
+  /** Order summary discount line */
+  commerceDiscount: string
+  /** Order summary shipping line */
+  commerceShipping: string
+  /** Order summary taxes line */
+  commerceTax: string
+  /** Coupon field label */
+  commerceCoupon: string
+  /** Coupon apply button */
+  commerceApply: string
+  /** Coupon chip remove, `{code}` */
+  commerceRemoveCoupon: string
+  /** Item count, `{count}` (plural block allowed) */
+  commerceItems: string
+  /** Order summary main button */
+  commerceCheckout: string
   // MProductConfigurator ({n} is replaced at runtime)
   configRequired: string
   configOptional: string
@@ -2656,6 +2713,9 @@ export const defaultLocale: M3Locale = {
   floorZoomIn: 'Zoom in',
   floorZoomOut: 'Zoom out',
   floorZoomFit: 'Whole plan',
+  floorZoomControls: 'Zoom',
+  floorFullscreen: 'Full screen',
+  floorExitFullscreen: 'Exit full screen',
   floorOverlaps: 'Overlaps another table',
   floorSeatN: 'Seat {n}',
   floorDrawShape: 'Zone of any shape',
@@ -2667,6 +2727,7 @@ export const defaultLocale: M3Locale = {
   floorMerge: 'Merge tables',
   floorSplit: 'Split',
   floorNothingPicked: 'Pick a table, a zone, a wall or decor to change it',
+  floorNothingPickedNoTables: 'Pick a zone, a wall or decor to change it',
   floorLocked: 'Locked',
   floorArrange: 'Arrange',
   floorAlignLeft: 'Align left edges',
@@ -2684,6 +2745,13 @@ export const defaultLocale: M3Locale = {
   floorZone: 'Zone',
   floorWall: 'Wall',
   floorDeleteCorner: 'Delete the corner',
+  floorLock: 'Lock',
+  floorUnlock: 'Unlock',
+  floorLockedHint: 'Locked: it doesn\'t move or resize on the plan',
+  floorUnnamed: 'No name',
+  floorTurnLeft: 'Turn {n}° left',
+  floorTurnRight: 'Turn {n}° right',
+  floorWallHint: 'Tap a corner to pick it; double-click a segment for a new corner',
   floorFinishWall: 'Finish the wall',
   floorCancel: 'Cancel',
   floorDecorDoor: 'Door',
@@ -2746,6 +2814,27 @@ export const defaultLocale: M3Locale = {
   receiptTotal: 'Total',
   receiptPaid: 'Paid',
   receiptChange: 'Change',
+  commerceFree: 'Free',
+  commercePreviousPrice: 'Previous price',
+  commerceOff: '{n} off',
+  commerceQuantity: 'Quantity',
+  commerceIncrease: 'Increase quantity',
+  commerceDecrease: 'Decrease quantity',
+  commerceAddToCart: 'Add to cart',
+  commerceSoldOut: 'Sold out',
+  commerceFavorite: 'Add to favorites',
+  commerceUnfavorite: 'Remove from favorites',
+  commerceReviews: '{count, plural, one {# review} other {# reviews}}',
+  commerceSaveForLater: 'Save for later',
+  commerceEach: '{price} each',
+  commerceDiscount: 'Discount',
+  commerceShipping: 'Shipping',
+  commerceTax: 'Taxes',
+  commerceCoupon: 'Coupon code',
+  commerceApply: 'Apply',
+  commerceRemoveCoupon: 'Remove coupon {code}',
+  commerceItems: '{count, plural, one {# item} other {# items}}',
+  commerceCheckout: 'Check out',
   configRequired: 'Required',
   configOptional: 'Optional',
   configChooseUpTo: 'Choose up to {n}',

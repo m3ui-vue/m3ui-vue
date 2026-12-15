@@ -6,6 +6,7 @@
 // A render function, not a template: a compiled v-if/v-else around <slot> inside <Teleport> renders differently on
 // the server and in the browser, and hydration reported a mismatch (MFab, MContainerTransform).
 import { Teleport, defineComponent, h, inject, type Component, type PropType } from 'vue'
+import { fullscreenRoot, trackFullscreen } from '../composables/_overlayRoot'
 import { SCHEME_SCOPE_KEY } from '../composables/_schemeScope'
 
 export default defineComponent({
@@ -18,12 +19,14 @@ export default defineComponent({
   },
   setup(props, { slots }) {
     const scope = inject(SCHEME_SCOPE_KEY, null)
+    trackFullscreen()
     return () => {
       const content = slots.default?.()
       const s = scope?.value
       return h(
         Teleport as unknown as Component,
-        { to: props.to, disabled: props.disabled, defer: props.defer },
+        // To <body>, unless an element is in fullscreen: then into it, the only part of the page drawn (_overlayRoot)
+        { to: props.to === 'body' && fullscreenRoot.value ? fullscreenRoot.value : props.to, disabled: props.disabled, defer: props.defer },
         s
           ? [h('div', { class: ['m3-scheme', s.class], 'data-palette': s.palette, style: [s.style, { display: 'contents' }] }, content)]
           : content,

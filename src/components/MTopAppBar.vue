@@ -13,7 +13,9 @@
  * @event navigation Emitted when the default navigation icon button is clicked (not emitted when the
  *   #navigation slot is overridden — that content is fully custom)
  */
-import { computed, onMounted, onUnmounted, ref, useSlots, watch } from 'vue'
+import { computed, inject, onMounted, onUnmounted, ref, useSlots, watch } from 'vue'
+import { colorOf } from '../composables/_colorRole'
+import { SUITE_SCROLL_KEY } from '../composables/_suiteScroll'
 import MIconButton from './MIconButton.vue'
 import { useLocale } from '../composables/useLocale'
 import { DEFAULT_EFFECTS } from '../composables/_useSpring'
@@ -56,11 +58,29 @@ const props = withDefaults(defineProps<{
    * (a medium/large bar collapses to the small one) while the content scrolls down and comes back as soon as
    * it scrolls up; `exit-until-collapsed` collapses a medium/large bar as the content scrolls and expands it
    * only back at the top. The last two make the bar sticky over the content: put it at the top of the
-   * scrolling element (or of the page)
+   * scrolling element (or of the page). A bar outside the element it follows (above it, as in MNavigationSuite's
+   * `#top-bar`) isn't sticky: the element gets a top padding as large as the bar has collapsed, so the content
+   * still moves one-to-one with the finger while the bar shrinks, as Compose's Scaffold does
    */
   scrollBehavior?: 'pinned' | 'enter-always' | 'exit-until-collapsed'
-  /** What `scrollBehavior` follows: an element or a CSS selector for it. Defaults to the window */
+  /**
+   * Caps the bar's content (navigation, titles, actions) to a centered column of this width (a number is px), while
+   * the bar itself, its color and its shadow, still spans the whole width: for a page whose content is a centered
+   * column on wide screens. Not in M3. Also settable as `--m3-app-bar-content-width` on the bar or any parent
+   */
+  contentWidth?: string | number
+  /**
+   * What `scrollBehavior` follows: an element or a CSS selector for it. Defaults to the content of the
+   * MNavigationSuite it's in, or else the window
+   */
   scrollTarget?: HTMLElement | string | null
+  /**
+   * The bar's container colors (Compose's `TopAppBarColors`): `containerColor` at rest and `scrolledContainerColor`
+   * once content scrolls under it (a medium/large bar blends between them as it collapses). Each an M3 role
+   * (`surface-container`) or any CSS color; unset ones keep surface / surface-container. Also settable as
+   * `--m3-app-bar-container` / `--m3-app-bar-scrolled-container` on the bar or any parent
+   */
+  colors?: { containerColor?: string; scrolledContainerColor?: string }
   /**
    * Pads the bar by the top and side safe areas (status bar, notch), as Compose's `windowInsets` does, when the page
    * draws under them (viewport-fit=cover, Capacitor). Turn it off for a bar that doesn't sit at the top of the screen
@@ -141,6 +161,14 @@ const smallTitleEl = ref<HTMLElement>()
 const bigTitleEl = ref<HTMLElement>()
 const scrolled = ref(false)
 const collapsedHalf = ref(false)
+/** A two-row bar fully collapsed: its color is the scrolled one (data-scrolled, for a layout around it) */
+const collapsedFull = ref(false)
+/** The bar sits outside the element it follows (above it): not sticky, the element is padded instead (write) */
+const outside = ref(false)
+// The followed element's own top padding and scroll anchoring, put back on detach
+let savedPad: string | null = null
+let basePad = 0
+const suiteScroll = inject(SUITE_SCROLL_KEY, null)
 
 let offset = 0
 let vel = 0
@@ -177,12 +205,18 @@ function measureInset() {
 function write() {
   const f = offset === 0 ? 0 : offset / limit()
   collapsedHalf.value = f >= 0.5
+  collapsedFull.value = f >= 1
   if (barEl.value) {
     barEl.value.style.height = props.scrollBehavior && offset !== 0 ? `${insetTop + expandedH.value + offset}px` : ''
     // A reversed list keeps no room for it: it takes the room itself, as Compose's Scaffold content does, and since
     // its content is anchored to its bottom, growing upward doesn't move what's on screen (a top-anchored list
     // would move twice as fast as the finger, so the others keep the room)
-    barEl.value.style.marginBottom = overlay.value && !reverse && offset !== 0 ? `${-offset}px` : ''
+    barEl.value.style.marginBottom = overlay.value && !outside.value && !reverse && offset !== 0 ? `${-offset}px` : ''
+  }
+  // Outside its scroll element: the bar shrinking by d moves the element up by d, and d of padding moves its content
+  // back down, so what's on screen follows the scroll alone and the scroll range doesn't change (no bounce)
+  if (outside.value && !reverse && target instanceof HTMLElement && savedPad !== null) {
+    target.style.paddingTop = offset !== 0 ? `${basePad - offset}px` : savedPad
   }
   if (!twoRow.value) return
   if (bottomRowEl.value) bottomRowEl.value.style.height = `${expandedH.value - collapsedH.value + offset}px`
@@ -192,7 +226,7 @@ function write() {
   if (barEl.value) {
     barEl.value.style.backgroundColor = props.elevated || f === 0
       ? ''
-      : `color-mix(in srgb, var(--color-surface-container) ${(fastOutLinearIn(f) * 100).toFixed(1)}%, var(--color-surface))`
+      : `color-mix(in srgb, var(--m3-app-bar-scrolled-container, var(--color-surface-container)) ${(fastOutLinearIn(f) * 100).toFixed(1)}%, var(--m3-app-bar-container, var(--color-surface)))`
   }
 }
 
@@ -356,7 +390,7 @@ function onTouchEnd() {
 
 function resolveTarget(): HTMLElement | Window | null {
   if (typeof window === 'undefined') return null
-  if (!props.scrollTarget) return window
+  if (!props.scrollTarget) return suiteScroll?.value ?? window
   if (typeof props.scrollTarget === 'string') return document.querySelector<HTMLElement>(props.scrollTarget)
   return props.scrollTarget
 }
@@ -369,6 +403,15 @@ function attach() {
   measureInset()
   window.addEventListener('resize', measureInset)
   reverse = target instanceof HTMLElement && getComputedStyle(target).flexDirection === 'column-reverse'
+  outside.value = overlay.value && target instanceof HTMLElement && !!barEl.value && !target.contains(barEl.value)
+  if (outside.value && !reverse) {
+    const t = target as HTMLElement
+    savedPad = t.style.paddingTop
+    basePad = parseFloat(getComputedStyle(t).paddingTop) || 0
+    // Chrome's scroll anchoring would answer the padding by moving scrollTop, which collapses the bar further: a loop
+    savedAnchor = t.style.overflowAnchor
+    t.style.overflowAnchor = 'none'
+  }
   if (reverse && props.scrollBehavior === 'enter-always') {
     savedAnchor = (target as HTMLElement).style.overflowAnchor
     ;(target as HTMLElement).style.overflowAnchor = 'none'
@@ -398,6 +441,9 @@ function detach() {
   touching = false
   if (savedAnchor !== null && target instanceof HTMLElement) target.style.overflowAnchor = savedAnchor
   savedAnchor = null
+  if (savedPad !== null && target instanceof HTMLElement) target.style.paddingTop = savedPad
+  savedPad = null
+  outside.value = false
   if (typeof window !== 'undefined') window.removeEventListener('resize', measureInset)
   target = null
   clearTimeout(settleTimer)
@@ -413,7 +459,7 @@ onMounted(() => {
   attach()
 })
 onUnmounted(detach)
-watch(() => [props.scrollBehavior, props.scrollTarget], attach)
+watch(() => [props.scrollBehavior, props.scrollTarget, suiteScroll?.value], attach)
 watch(() => props.safeArea, () => {
   measureInset()
   write()
@@ -433,6 +479,7 @@ const titleInset = computed(() => (props.navigationIcon || slots.navigation ? ''
   <!-- Direct children are the rows (consumers target `header > div > button` for the navigation button) -->
   <header
     ref="barEl"
+    :data-scrolled="elevated || (twoRow ? collapsedFull : scrolled) || undefined"
     class="flex w-full flex-col"
     :class="[
       // A two-row bar's color follows the collapse frame by frame in write(): a transition would make it lag
@@ -441,16 +488,22 @@ const titleInset = computed(() => (props.navigationIcon || slots.navigation ? ''
       // OnScrollContainerColor=SurfaceContainer/OnScrollContainerElevation=Level2 together once
       // scrolled — `elevated` swaps both, not just the shadow. Scrolling only changes the color, as
       // Compose's TopAppBarColors do.
-      scrolledLook ? 'bg-surface-container' : 'bg-surface',
+      // Both through variables a parent can set too (MNavigationSuite's panel frame), surface / surface-container else
+      scrolledLook ? 'bg-[var(--m3-app-bar-scrolled-container,var(--color-surface-container))]' : 'bg-[var(--m3-app-bar-container,var(--color-surface))]',
       elevated ? 'shadow-elevation-2' : '',
       bordered ? 'border-b border-outline-variant' : '',
       // Clipped only while it can shrink, so nothing that overflows a static bar today gets cut
       scrollBehavior ? 'overflow-hidden' : '',
-      overlay ? 'sticky top-0 z-10' : '',
+      overlay && !outside ? 'sticky top-0 z-10' : '',
       // The bar's own drag is along the page's scroll axis: it takes the touch whole
       dragOn ? 'touch-none' : '',
       safeArea ? 'pt-(--m3-safe-top) ps-(--m3-safe-start) pe-(--m3-safe-end)' : '',
     ]"
+    :style="{
+      '--m3-app-bar-content-width': typeof contentWidth === 'number' ? `${contentWidth}px` : contentWidth,
+      '--m3-app-bar-container': colorOf(colors?.containerColor),
+      '--m3-app-bar-scrolled-container': colorOf(colors?.scrolledContainerColor),
+    }"
   >
     <!-- Top row — 64dp per M3's TopAppBarSmall/collapsed-Medium/collapsed-Large tokens.
          px-1: TopAppBarHorizontalPadding (4dp) at both ends. IconButton()s take a 48dp box
@@ -464,7 +517,7 @@ const titleInset = computed(() => (props.navigationIcon || slots.navigation ? ''
          navigation icon or the actions need more room (as TopAppBarMeasurePolicy shifts the title then).
          A single-row bar's row is capped by the (shrinking) bar, keeping its content centered as it hides. -->
     <div
-      class="shrink-0 items-center px-1"
+      class="mx-auto w-full max-w-(--m3-app-bar-content-width) shrink-0 items-center px-1"
       :class="[twoRow ? '' : 'max-h-full', centered ? 'grid grid-cols-[1fr_auto_1fr] justify-items-start' : 'flex']"
       :style="{ height: `${collapsedH}px` }"
     >
@@ -531,10 +584,11 @@ const titleInset = computed(() => (props.navigationIcon || slots.navigation ? ''
     <div
       v-if="twoRow"
       ref="bottomRowEl"
-      class="flex shrink-0 items-end overflow-hidden px-4"
+      class="mx-auto flex w-full max-w-(--m3-app-bar-content-width) shrink-0 items-end overflow-hidden px-4"
       :class="centered ? 'justify-center text-center' : ''"
     >
-      <div class="flex min-w-0 shrink-0 flex-col justify-end" :style="{ height: `${expandedH - collapsedH}px` }">
+      <!-- max-w-full: a long title or subtitle ends in "…" at the row's edge instead of widening the block past it -->
+      <div class="flex min-w-0 max-w-full shrink-0 flex-col justify-end" :style="{ height: `${expandedH - collapsedH}px` }">
         <div ref="bigTitleEl" class="min-w-0 shrink-0" :aria-hidden="collapsedHalf || undefined">
           <h1 class="truncate text-on-surface" :class="titleClass">
             <slot name="title" :expanded="true">{{ title }}</slot>

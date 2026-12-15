@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import MFloorPlan, { type FloorTable } from '../components/MFloorPlan.vue'
-import { floorDecorName, useFloorPlan, type FloorPlanContext } from '../composables/useFloorPlan'
+import { floorDecorName, useFloorPlan, useFloorPlanContext, type FloorPlanContext } from '../composables/useFloorPlan'
 import { defaultLocale } from '../composables/useLocale'
 import { esLocale } from '../locales'
 
@@ -115,5 +115,26 @@ describe('floorDecorName', () => {
     expect(floorDecorName('door', { door: { label: 'Main entrance' } as never }, defaultLocale)).toBe('Main entrance')
     expect(floorDecorName('bar', { bar: { label: 'Bar counter' } as never }, defaultLocale)).toBe('Bar counter')
     expect(floorDecorName('unknown', {}, defaultLocale)).toBe('unknown')
+  })
+})
+
+describe('useFloorPlanContext', () => {
+  it("finds the plan from its ref outside it, or the enclosing one inside its slots; null until there's one", async () => {
+    let outside: ReturnType<typeof useFloorPlanContext> | undefined
+    let inside: ReturnType<typeof useFloorPlanContext> | undefined
+    const Mine = defineComponent({ props: { plan: Object }, setup(p) { const c = useFloorPlanContext(() => p.plan as never); if (p.plan === undefined) inside = c; return () => null } })
+    const App = defineComponent({
+      setup() {
+        const plan = ref()
+        outside = useFloorPlanContext(plan)
+        return () => h(MFloorPlan, { ref: plan, tables: base() }, { overlay: () => h(Mine) })
+      },
+    })
+    const w = mount(App)
+    await nextTick()
+    expect(inside!.value!.tables.value).toHaveLength(2)
+    expect(outside!.value).toBe(inside!.value)
+    expect(mount(defineComponent({ setup() { const c = useFloorPlanContext(); return () => h('i', String(c.value)) } })).text()).toBe('null')
+    w.unmount()
   })
 })

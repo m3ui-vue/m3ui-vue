@@ -22,13 +22,23 @@ type CalendarDefaults = { variant?: 'standard' | 'expressive' }
 type EditorDefaults = { variant?: 'standard' | 'expressive' | 'expressive-contained' }
 
 /** Defaults by component name. Only the props listed here can be set app-wide. */
+/** How amounts are written (MPrice, and so every commerce component, which draws its prices with it) */
+export interface MoneyDefaults {
+  /** ISO 4217 code (`USD`, `ARS`, `EUR`…); `''` for a plain number */
+  currency?: string
+  /** `auto`: the dollar-sign currencies say their country (AR$, MX$); else Intl's `currencyDisplay` (`narrowSymbol`: a plain $ for any dollar or peso) */
+  currencyDisplay?: 'auto' | 'symbol' | 'narrowSymbol' | 'code' | 'name'
+  /** Drop the decimals of whole amounts */
+  trimZeros?: boolean
+}
+
 export interface M3ComponentDefaults {
   MButton?: { morph?: boolean }
   MIconButton?: { morph?: boolean; vibrant?: boolean }
   MMenu?: MenuDefaults
   MContextMenu?: MenuDefaults
   MTextField?: TonalDefaults
-  MNumberField?: TonalDefaults
+  MNumberField?: TonalDefaults & { localized?: boolean }
   MMaskField?: TonalDefaults
   MPhoneInput?: TonalDefaults
   MPinInput?: TonalDefaults
@@ -53,6 +63,8 @@ export interface M3ComponentDefaults {
   MDataTable?: TableDefaults
   MVirtualTable?: TableDefaults
   MTreeTable?: TableDefaults
+  MPrice?: MoneyDefaults
+  MBadge?: { max?: number }
   MCalendar?: CalendarDefaults
   MScheduler?: CalendarDefaults
   MCodeEditor?: EditorDefaults

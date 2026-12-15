@@ -3,6 +3,7 @@
 // with the first, removed after the last; no pointer events, hidden from assistive technology), moved by a Web
 // Animation, which the compositor runs. Under reduced motion it only fades in and out where it starts.
 import { originPoint, reducedMotion, type EffectOrigin } from './_effectCanvas'
+import { overlayRoot } from './_overlayRoot'
 
 /** What floats up: any text (an emoji, `'+1'`), or a Material Symbol (`{ icon: 'favorite' }`, filled by default). */
 export type ReactionContent = string | { icon: string; filled?: boolean; color?: string }
@@ -27,11 +28,16 @@ let layer: HTMLElement | null = null
 let alive = 0
 
 function ensureLayer() {
-  if (layer) return layer
+  if (layer) {
+    // Fullscreen came or went since: follow it, or it would draw where nothing is shown (_overlayRoot)
+    const root = overlayRoot()
+    if (layer.parentNode !== root) root.appendChild(layer)
+    return layer
+  }
   layer = document.createElement('div')
   layer.setAttribute('aria-hidden', 'true')
   layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2147483000'
-  document.body.appendChild(layer)
+  overlayRoot().appendChild(layer)
   return layer
 }
 

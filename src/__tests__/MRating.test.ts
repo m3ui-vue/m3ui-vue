@@ -70,3 +70,14 @@ describe('MRating', () => {
     expect(dis.emitted('update:modelValue')).toBeUndefined()
   })
 })
+
+describe('MRating readonly look', () => {
+  it('keeps its color when readonly (it shows a rating, it is not disabled); disabled still dims', () => {
+    const ro = mount(MRating, { props: { modelValue: 4, readonly: true, color: 'tertiary' } })
+    expect(ro.find('.text-tertiary').exists()).toBe(true)
+    expect(ro.find('.text-on-surface\\/38').exists()).toBe(false)
+    expect(ro.attributes('aria-disabled')).toBeUndefined()
+    const off = mount(MRating, { props: { modelValue: 4, disabled: true, color: 'tertiary' } })
+    expect(off.find('.text-on-surface\\/38').exists()).toBe(true)
+  })
+})

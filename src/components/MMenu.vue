@@ -18,6 +18,7 @@ import type { MenuItemData } from '../composables/_menuItemData'
 import { useMenuRoot } from '../composables/_useMenuRoot'
 import { POPUP_MARGIN, dropdownX, safeX, popupMaxWidth, safeY } from '../composables/_popupPosition'
 import { isRtl } from '../composables/_rtl'
+import { useFollowAnchor } from '../composables/_useFollowAnchor'
 
 defineOptions({ inheritAttrs: false })
 
@@ -113,6 +114,24 @@ const {
   focusFirst: () => focusFirstItem(),
   inside: (t) => !!triggerEl.value?.contains(t),
   slotProps: () => ({ close }),
+  closeOnScroll: false,
+})
+
+// A scroll (the page's, a container's, a scrollIntoView before opening, a fling still running, a live list) moves
+// the panel with its trigger instead of closing it, as Compose's DropdownMenu stays on its anchor; it closes once
+// the trigger is out of sight. Scrolls inside the menu are its own
+useFollowAnchor({
+  open: () => open.value,
+  anchor: triggerEl,
+  popup: dropdownEl,
+  place: () => {
+    const el = dropdownEl.value
+    if (!el || !triggerEl.value) return
+    anchorRect = triggerEl.value.getBoundingClientRect()
+    placeY(el)
+    placeX(el)
+  },
+  close,
 })
 
 function panelEnter(el: Element, done: () => void) {
@@ -231,6 +250,8 @@ function toggle() {
     releaseSibling()
   }
   open.value = !open.value
+  // Now, so the trigger says it right after a click (the watcher below also covers v-model)
+  syncTrigger()
   if (open.value) focusFirstItem()
 }
 
@@ -239,6 +260,7 @@ function close() {
   // Closed from inside (an item, Escape, Tab): the focus goes back to the trigger instead of being lost
   if (open.value && focusInMenu()) triggerTarget()?.focus({ preventScroll: true })
   open.value = false
+  syncTrigger()
 }
 
 defineExpose({

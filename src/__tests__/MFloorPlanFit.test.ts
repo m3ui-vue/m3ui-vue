@@ -62,7 +62,9 @@ describe('MFloorPlan fit', () => {
   it('contain + minScale: a small box draws the plan at minScale and it pans', async () => {
     const w = await box({ fit: 'contain', minScale: 0.8 }, 300, 400)
     expect(leftOf(w, 'T1')).toBe('80px')
-    expect(w.find('.m3-floor-bounds').exists()).toBe(false)
+    // Its edge stays marked though the plan covers the box (it sits on the box's edge, clipped): it no longer blinks
+    // on and off as a zoom crosses the box's size
+    expect(w.find('.m3-floor-bounds').exists()).toBe(true)
   })
 
   it('viewHeight sets the box height', async () => {

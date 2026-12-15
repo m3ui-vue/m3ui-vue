@@ -7,13 +7,17 @@
  * has no default size, so give it the app's height, e.g. `class="h-dvh"`.
  *
  * @slot default The app content. It scrolls on its own and keeps its state when the navigation swaps. layout is
- *   the navigation in use
+ *   the navigation in use; topBar the selector of the `#top-bar` area, for a page's own bar (a Teleport with `defer`
+ *   and `to` topBar)
+ * @slot top-bar A top app bar above the content, outside its scroll: an MTopAppBar there follows the content's
+ *   scroll on its own (no `scrollTarget`), and with `contentShape="panel"` takes the frame's color
  * @slot fab Primary action, e.g. an MFab: in the rail's (or drawer's) header, or floating above the bar (`fabAlign`)
  * @event update:modelValue Emitted when a destination is picked (v-model)
  * @event update:expanded Emitted when the rail expands or collapses (v-model:expanded): its modal panel closing
  *   on the scrim, Escape or a pick, or the rail giving way to the bar
  */
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, provide, ref, useId, watch } from 'vue'
+import { SUITE_SCROLL_KEY } from '../composables/_suiteScroll'
 import MNavigationRail from './MNavigationRail.vue'
 import MShortNavigationBar from './MShortNavigationBar.vue'
 import MNavigationBar from './MNavigationBar.vue'
@@ -23,7 +27,7 @@ import { useSpring } from '../composables/_useSpring'
 import { isHydrating } from '../composables/_hydration'
 import { initialState } from '../composables/_ssrState'
 import type { ItemLink } from '../composables/_useItemLink'
-import { containerColorStyle } from '../composables/_colorRole'
+import { colorOf, containerColorStyle } from '../composables/_colorRole'
 
 export interface NavigationSuiteItem {
   value: string | number
@@ -80,7 +84,7 @@ const props = withDefaults(defineProps<{
   // (`navigationSuiteType`): compact width → short bar; compact height (a phone in landscape)
   // → short bar with icons beside labels; anything else → collapsed rail. Set it to force one.
   layout?: 'auto' | NavigationSuiteLayout
-  /** The line between the rail and the content (MNavigationRail's `divider`). M3 draws none */
+  /** The line between the rail and the content (MNavigationRail's `divider`). M3 draws none. Default: on, off with `contentShape="panel"` (the panel is the edge) */
   railDivider?: boolean
   /**
    * Expands the rail (v-model:expanded), e.g. from a menu button in `#menu`: items get their labels beside the
@@ -121,13 +125,22 @@ const props = withDefaults(defineProps<{
   contentColor?: string
   /** The navigations' container and content colors (Compose's `navigationSuiteColors`, see `NavigationSuiteColors`) */
   colors?: NavigationSuiteColors
-}>(), { layout: 'auto', railDivider: true, expanded: false, modal: false, visible: true, fabAlign: 'end', railAlignment: 'top', fillSelected: false })
+  /**
+   * How the content sits next to a rail or drawer. `'flat'` (default): on the scaffold, edge to edge. `'panel'`: the
+   * rail, the `#top-bar` and what's around the content are one frame (`containerColor`, default surface-container)
+   * and the content is a surface panel with its corner by the rail rounded (28dp), as Google's web apps do. With the
+   * bar at the bottom (phones) it stays flat. Not in Compose
+   */
+  contentShape?: 'flat' | 'panel'
+}>(), { contentShape: 'flat', layout: 'auto', railDivider: undefined, expanded: false, modal: false, visible: true, fabAlign: 'end', railAlignment: 'top', fillSelected: false })
 
 const emit = defineEmits<{ 'update:modelValue': [string | number]; 'update:expanded': [boolean] }>()
 
 defineSlots<{
-  /** The app's content. Scrolls on its own, next to or above the navigation. */
-  default?: (props: { layout: NavigationSuiteLayout }) => unknown
+  /** The app's content. Scrolls on its own, next to or above the navigation. `topBar`: where a page's own bar teleports */
+  default?: (props: { layout: NavigationSuiteLayout; topBar: string }) => unknown
+  /** A top app bar above the content, outside its scroll (it follows the content's scroll on its own) */
+  'top-bar'?: () => unknown
   /** A menu button over the FAB in the rail's header (the rail only: the bar has none). `expanded`: whether this copy is in an expanded rail (a modal rail renders it in the collapsed rail and in its panel) */
   menu?: (props: { expanded: boolean }) => unknown
   /** Primary action (e.g. a FAB): the rail's header, or floating above the bar at the bottom end. `expanded` as in `menu`: bind it to an extended MFab's `expanded` */
@@ -143,7 +156,39 @@ const resolved = computed<NavigationSuiteLayout>(() => {
   if (heightClass.value === 'compact') return 'bar-medium'
   return 'rail'
 })
-const rootColorStyle = computed(() => containerColorStyle(props.containerColor, props.contentColor))
+// The panel's frame: the scaffold, the rail and the top bar in one color, the content a surface panel inside it
+const panel = computed(() => props.contentShape === 'panel' && (isRail.value || isDrawer.value || allLayouts.value))
+const frameColor = computed(() => props.containerColor ?? (props.contentShape === 'panel' ? 'surface-container' : undefined))
+// The frame color only while there's a frame (a rail or drawer beside the content): with the bar at the bottom the
+// scaffold is the plain one. While the server's size is a guess, the rail's media query paints it (--m3-suite-frame)
+const rootColorStyle = computed(() => {
+  const framed = panel.value && !allLayouts.value
+  const style: Record<string, string | undefined> = containerColorStyle(framed ? frameColor.value : props.containerColor, props.contentColor)
+  if (allLayouts.value && props.contentShape === 'panel') style['--m3-suite-frame'] = colorOf(frameColor.value)
+  return style
+})
+const railColor = computed(() => c.value.navigationRailContainerColor ?? (props.contentShape === 'panel' ? frameColor.value : undefined))
+const drawerColor = computed(() => c.value.navigationDrawerContainerColor ?? (props.contentShape === 'panel' ? frameColor.value : undefined))
+// A bar in #top-bar is part of the panel at rest (surface, no corner) and joins the frame once content scrolls under it
+// (its scrolled color is the frame's): the content's corner then rounds (CSS below, from the bar's data-scrolled)
+const topBarStyle = computed(() => {
+  if (!panel.value || allLayouts.value) return undefined
+  return { '--m3-app-bar-scrolled-container': colorOf(frameColor.value) }
+})
+
+// The content's scroll, for an MTopAppBar inside the suite (or teleported into #top-bar) without a scrollTarget
+const scrollEl = ref<HTMLElement | null>(null)
+provide(SUITE_SCROLL_KEY, scrollEl)
+const topBarId = `m3-suite-top-bar-${useId()}`
+const topBar = `#${topBarId}`
+
+defineExpose({
+  /** The element the content scrolls in */
+  scrollEl,
+  /** Selector of the `#top-bar` area, for a deferred Teleport's `to` */
+  topBar,
+})
+
 const c = computed(() => props.colors ?? {})
 
 const isRail = computed(() => resolved.value === 'rail' || resolved.value === 'rail-expanded' || resolved.value === 'rail-classic')
@@ -203,7 +248,7 @@ watch(resolved, () => nextTick(applyNav))
 </script>
 
 <template>
-  <div ref="root" class="flex overflow-hidden bg-surface" :style="rootColorStyle" :class="allLayouts ? 'm3-suite-guess' : isBar ? 'flex-col' : 'flex-row'">
+  <div ref="root" class="flex overflow-hidden bg-surface" :style="rootColorStyle" :class="[allLayouts ? 'm3-suite-guess' : isBar ? 'flex-col' : 'flex-row', allLayouts && contentShape === 'panel' && 'm3-suite-framed']">
     <!-- No default size: give it the app's height (e.g. h-dvh) so the bar sits at the bottom. -->
     <div
       v-if="allLayouts || isRail || isDrawer"
@@ -217,7 +262,7 @@ watch(resolved, () => nextTick(applyNav))
         v-if="isDrawer"
         :model-value="true"
         :fill-selected="fillSelected"
-        :container-color="c.navigationDrawerContainerColor"
+        :container-color="drawerColor"
         :content-color="c.navigationDrawerContentColor"
         :modal="false"
         :selected="modelValue"
@@ -231,11 +276,11 @@ watch(resolved, () => nextTick(applyNav))
         :model-value="modelValue"
         :fill-selected="fillSelected"
         :items="items"
-        :container-color="c.navigationRailContainerColor"
+        :container-color="railColor"
         :content-color="c.navigationRailContentColor"
         :expanded="railExpanded"
         :modal="modal"
-        :divider="railDivider"
+        :divider="railDivider ?? contentShape !== 'panel'"
         :alignment="railAlignment"
         :variant="resolved === 'rail-classic' ? 'classic' : 'wide'"
         @update:model-value="emit('update:modelValue', $event)"
@@ -248,8 +293,17 @@ watch(resolved, () => nextTick(applyNav))
 
     <!-- Same element in every layout, so the content keeps its state when the navigation swaps. -->
     <div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
-      <div class="min-h-0 flex-1 overflow-auto">
-        <slot :layout="resolved" />
+      <!-- #top-bar, and where pages teleport their own bar: above the content, outside its scroll -->
+      <div :id="topBarId" data-suite-top-bar class="shrink-0" :class="panel && !allLayouts && 'm3-suite-panel-bar'" :style="topBarStyle">
+        <slot name="top-bar" />
+      </div>
+      <div
+        ref="scrollEl"
+        data-suite-content
+        class="min-h-0 flex-1 overflow-auto"
+        :class="panel && (allLayouts ? 'm3-suite-panel' : 'm3-suite-panel-content bg-surface text-on-surface')"
+      >
+        <slot :layout="resolved" :top-bar="topBar" />
       </div>
       <div v-if="(allLayouts || !(isRail || isDrawer)) && $slots.fab" class="absolute bottom-4" :class="[fabClass, allLayouts && 'm3-suite-float']">
         <slot name="fab" :expanded="false" />
@@ -303,6 +357,16 @@ watch(resolved, () => nextTick(applyNav))
 </template>
 
 <style>
+/* contentShape panel: a top bar at rest is part of the panel (surface, flush with the content, no corner); once
+   content scrolls under it the bar takes the frame's color and the content's corner by the rail rounds. Without a
+   bar the content's corner is always round */
+.m3-suite-panel-content {
+  border-start-start-radius: var(--radius-xl, 28px);
+  transition: border-start-start-radius 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+.m3-suite-panel-bar:has(header:not([data-scrolled])) + .m3-suite-panel-content {
+  border-start-start-radius: 0;
+}
 /* Only while the server's size was a guess (see `guessing`): the size classes of useWindowSizeClass as media
    queries on the window, compact width (< 600px) → bar, else compact height (< 480px) → bar with icons beside the
    labels, else the rail */
@@ -310,6 +374,16 @@ watch(resolved, () => nextTick(applyNav))
   flex-direction: row;
 }
 @media (min-width: 600px) and (min-height: 480px) {
+  /* Guessing a rail: the frame and the panel are drawn already */
+  .m3-suite-guess.m3-suite-framed {
+    background-color: var(--m3-suite-frame);
+  }
+  .m3-suite-panel {
+    border-start-start-radius: var(--radius-xl, 28px);
+    transition: border-start-start-radius 200ms cubic-bezier(0.2, 0, 0, 1);
+    background-color: var(--color-surface);
+    color: var(--color-on-surface);
+  }
   .m3-suite-guess > .m3-suite-bar,
   .m3-suite-guess > .m3-suite-bar-medium,
   .m3-suite-guess .m3-suite-float {

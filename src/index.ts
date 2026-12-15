@@ -280,7 +280,7 @@ export { default as MLoadingIndicator } from './components/MLoadingIndicator.vue
 export { default as MLoadingOverlay } from './components/MLoadingOverlay.vue'
 // MMarkdown — import from '@m3ui-vue/m3ui-vue/markdown'
 export { default as MMascot } from './components/MMascot.vue'
-export type { MascotMood } from './components/MMascot.vue'
+export type { MascotMood, MascotEyes, MascotMouth, MascotAction } from './components/MMascot.vue'
 export { default as MMasonry } from './components/MMasonry.vue'
 export { default as MMenu } from './components/MMenu.vue'
 export { default as MMenuDivider } from './components/MMenuDivider.vue'

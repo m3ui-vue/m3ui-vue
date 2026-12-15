@@ -5,6 +5,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.2.1] - 2026-12-15
+
+### Added
+- MMascot: eleven new moods, for sixteen in all: `excited` (stars for eyes, sparkles, bobbing), `love` (heart eyes, floating hearts), `sad` (a tear), `cry` (eyes squeezed shut, a wailing mouth, streams of tears, sobs), `angry`, `scared` (a sweat drop, a tremble), `dizzy` (spiral eyes, swaying), `curious` (a head tilt), `playful` (a wink and a tongue), `music` (headphones on, notes floating, nodding to the beat) and `dance` (dancing, notes floating). Each mood has its own entrance: a hop, a jump, a shake, a nod, a wiggle, a spin, a squish or a droop
+- MMascot `eyes`, `mouth` and `blush`: set apart from the mood (new eyes: wink, star, heart, dizzy, sad, angry, curious, cry; new mouths: wavy, tongue, frown, smirk, wail). `MascotEyes`, `MascotMouth` and `MascotAction` types exported
+- MMascot reactions from a template ref: `express(mood, { duration, action })` shows a mood for a moment and goes back quietly, `play(action)` plays a movement, plus `poke()` and `wake()`
+- MMascot `talking` (the mouth moves, e.g. while the bubble types), `lively` (beats of its own: a glance, a wink, a yawn, a wiggle), `dancing`, `sleepAfter` (dozes off without activity on the page and wakes with a start; `doze` / `wake` events) and `interactive` (a button that squishes when pressed and reacts to pokes; `poke` event)
+
 ## [2.2.0] - 2026-12-15
 
 ### Added

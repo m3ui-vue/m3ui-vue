@@ -124,8 +124,8 @@ describe('MTabs reorderable', () => {
     first.focus()
     first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', ctrlKey: true, shiftKey: true, bubbles: true }))
     expect(lastTabs(w)).toEqual(['b', 'a', 'c', 'd'])
-    await nextTick()
-    expect(w.text()).toContain('Moved to position 2 of 4.')
+    await new Promise((r) => setTimeout(r, 120))
+    expect(document.querySelector('[data-m3-announcer="assertive"]')?.textContent).toContain('Moved to position 2 of 4.')
     first.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', ctrlKey: true, shiftKey: true, bubbles: true }))
     expect(w.emitted('reorder')!.at(-1)![0]).toMatchObject({ from: 0, to: 3 })
     // Plain arrows still only move focus

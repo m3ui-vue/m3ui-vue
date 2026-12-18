@@ -56,7 +56,8 @@ export interface ResizableEvent extends ResizableSize {
  * @event resize The size changed during it: `ResizableEvent`
  * @event resize-end It ended: `ResizableEvent` (with `cancelled`)
  */
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { announce } from '../composables/useAnnounce'
 import { handleOrientation, isCorner, useResize, type ResizeRect } from '../composables/_useResize'
 import { useLocale } from '../composables/useLocale'
 
@@ -161,7 +162,6 @@ const currentRect = (): ResizeRect => {
   }
 }
 
-const announcement = ref('')
 const toEvent = (r: ResizeRect, handle: ResizeHandle, source: 'pointer' | 'keyboard', cancelled?: boolean): ResizableEvent =>
   ({ width: r.width, height: r.height, x: r.x, y: r.y, handle, source, ...(cancelled === undefined ? {} : { cancelled }) })
 
@@ -199,12 +199,9 @@ const { resizing, onPointerDown, onKeydown } = useResize({
     emit('resize', toEvent(r, handle, source))
     // Edge handles report their own value; a corner says both
     if (source === 'keyboard' && isCorner(handle)) {
-      announcement.value = ''
-      nextTick(() => {
-        announcement.value = t.resizeSize
-          .replace('{width}', String(Math.round(r.width)))
-          .replace('{height}', String(Math.round(r.height)))
-      })
+      announce(t.resizeSize
+        .replace('{width}', String(Math.round(r.width)))
+        .replace('{height}', String(Math.round(r.height))))
     }
   },
   onEnd: (r, handle, cancelled, source) => emit('resize-end', toEvent(r, handle, source, cancelled)),
@@ -314,7 +311,6 @@ const CORNER_MARK: Partial<Record<ResizeHandle, string>> = {
           </span>
         </slot>
       </div>
-      <span class="sr-only" aria-live="polite">{{ announcement }}</span>
     </template>
   </div>
 </template>

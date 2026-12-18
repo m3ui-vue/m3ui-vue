@@ -3,6 +3,13 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import MResizable from '../components/MResizable.vue'
 
+// What the shared live region says once it has settled
+const announced = async (politeness = 'assertive') => {
+  await new Promise((r) => setTimeout(r, 120))
+  return (document.querySelector(`[data-m3-announcer="${politeness}"]`)?.textContent ?? '').replace(/\u00a0$/, '')
+}
+
+
 let wrapper: VueWrapper | undefined
 afterEach(() => {
   wrapper?.unmount()
@@ -188,7 +195,7 @@ describe('MResizable', () => {
     expect(corner.attributes('role')).toBe('button')
     await corner.trigger('keydown', { key: 'ArrowRight' })
     await nextTick()
-    expect(wrapper!.find('[aria-live]').text()).toBe('210 by 100 pixels')
+    expect(await announced('polite')).toBe('210 by 100 pixels')
     expect(end.attributes('aria-valuenow')).toBe('210')
   })
 

@@ -511,7 +511,6 @@ const rippleColor = computed(() => (props.variant === 'primary' ? 'var(--color-p
     </div>
     <template v-if="reorderable">
       <span :id="tabsHintId" class="sr-only">{{ t.reorderTabsHint }}</span>
-      <span class="sr-only" aria-live="assertive" aria-atomic="true">{{ reorder.announcement.value }}</span>
     </template>
   </div>
 </template>

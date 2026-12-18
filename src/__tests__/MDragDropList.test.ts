@@ -4,6 +4,13 @@ import { nextTick } from 'vue'
 import MDragDropList from '../components/MDragDropList.vue'
 import type { DragDropItem } from '../components/MDragDropList.vue'
 
+// What the shared live region says once it has settled
+const announced = async (politeness = 'assertive') => {
+  await new Promise((r) => setTimeout(r, 120))
+  return (document.querySelector(`[data-m3-announcer="${politeness}"]`)?.textContent ?? '').replace(/\u00a0$/, '')
+}
+
+
 const items = (): DragDropItem[] => [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }]
 
 // happy-dom has no layout: give each row a 56px slot.
@@ -106,10 +113,10 @@ describe('MDragDropList', () => {
     const w = mount(MDragDropList, { props: { modelValue: items() }, attachTo: document.body })
     const row = () => w.findAll('[role="listitem"]')[0]!
     await row().trigger('keydown', { key: ' ' })
-    expect(w.find('[aria-live]').text()).toContain('position 1 of 4')
+    expect(await announced('assertive')).toContain('position 1 of 4')
     await row().trigger('keydown', { key: 'ArrowDown' })
     expect(order(w)).toEqual(['b', 'a', 'c', 'd'])
-    expect(w.find('[aria-live]').text()).toContain('Moved to position 2 of 4')
+    expect(await announced('assertive')).toContain('Moved to position 2 of 4')
   })
 
   it('restores the original order on Escape', async () => {
@@ -126,7 +133,7 @@ describe('MDragDropList', () => {
     expect(order(w)).toEqual(['b', 'c', 'a', 'd'])
     await rowOf('a').trigger('keydown', { key: 'Escape' })
     expect(order(w)).toEqual(['a', 'b', 'c', 'd'])
-    expect(w.find('[aria-live]').text()).toBe('Reorder cancelled.')
+    expect(await announced('assertive')).toBe('Reorder cancelled.')
     w.unmount()
   })
 })
@@ -188,7 +195,7 @@ describe('MDragDropList bare', () => {
     expect(order(w)).toEqual(['b', 'a', 'c', 'd'])
     // keyboard on the custom grip
     await w.findAll('.grip')[1]!.trigger('keydown', { key: ' ' })
-    expect(w.find('[aria-live]').text()).toContain('position 2 of 4')
+    expect(await announced('assertive')).toContain('position 2 of 4')
     w.unmount()
   })
 })

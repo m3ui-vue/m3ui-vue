@@ -8,6 +8,7 @@
  * @event end Emitted with the values when every die has landed
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { announce } from '../composables/useAnnounce'
 import { formatMessage, useLocale } from '../composables/useLocale'
 import { shouldReduceMotion } from '../composables/motion'
 import { SAMPLE_MS } from '../composables/_springAnimation'
@@ -47,7 +48,6 @@ const rolling = ref(false)
 const clamp = (v: number) => Math.min(6, Math.max(1, Math.round(v) || 1))
 
 const colors = computed(() => resolveColor(props.color, props.pipColor)!)
-const announcement = ref('')
 const cubes = ref<HTMLElement[]>([])
 const hops = ref<HTMLElement[]>([])
 
@@ -89,7 +89,7 @@ function roll(to?: number[]): Promise<number[]> {
   const target = Array.from({ length: n.value }, (_, i) => (to?.[i] != null ? clamp(to[i]!) : randomInt(6) + 1))
   const reduce = shouldReduceMotion()
   rolling.value = true
-  announcement.value = locale.diceRolling
+  announce(locale.diceRolling)
   emit('roll-start', target)
   anims = []
   cubes.value.forEach((el, i) => {
@@ -129,7 +129,7 @@ function roll(to?: number[]): Promise<number[]> {
     angles.forEach((a, i) => { angles[i] = [a[0] % 360, FACE[target[i]!]![0], FACE[target[i]!]![1]]; place(i) })
     rolling.value = false
     current = null
-    announcement.value = formatMessage(locale.diceResult, { values: target.join(', '), total: String(target.reduce((s, v) => s + v, 0)) }, locale.lang)
+    announce(formatMessage(locale.diceResult, { values: target.join(', '), total: String(target.reduce((s, v) => s + v, 0)) }, locale.lang))
     emit('update:modelValue', target)
     emit('end', target)
     return target
@@ -176,7 +176,6 @@ const label = computed(() => formatMessage(locale.diceShowing, { values: values.
         </span>
       </span>
     </span>
-    <span class="sr-only" aria-live="polite">{{ announcement }}</span>
   </component>
 </template>
 

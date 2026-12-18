@@ -431,7 +431,6 @@ defineExpose({ next, prev })
     </div>
     <template v-if="reorderable">
       <span :id="hintId" class="sr-only">{{ locale.reorderTabsHint }}</span>
-      <span class="sr-only" aria-live="assertive" aria-atomic="true">{{ reorder.announcement.value }}</span>
     </template>
   </div>
 </template>

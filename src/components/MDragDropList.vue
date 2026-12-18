@@ -94,7 +94,7 @@ const engine = useReorder<DragDropItem>({
     emit('reorder', { from, to, items: origin })
   },
 })
-const { draggingId, grabbedId, announcement, isLifted, onContextMenu, say } = engine
+const { draggingId, grabbedId, isLifted, onContextMenu, say } = engine
 const setRowEl = engine.setEl
 
 function onPointerDown(e: PointerEvent, index: number, fromHandle: boolean) {
@@ -256,7 +256,6 @@ function handlePropsFor(index: number, id: Id): Record<string, unknown> {
       </div>
     </div>
 
-    <div class="sr-only" aria-live="assertive" aria-atomic="true">{{ announcement }}</div>
   </div>
 </template>
 

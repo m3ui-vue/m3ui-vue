@@ -12,6 +12,7 @@
 // pointer delta convert to physical pixels.
 import { ref, onBeforeUpdate, onUpdated, onMounted, onBeforeUnmount, type Ref } from 'vue'
 import { isRtl } from './_rtl'
+import { announce } from './useAnnounce'
 import { useDragPress } from './_useDragPress'
 
 export type ReorderId = string | number
@@ -82,7 +83,6 @@ export function useReorder<T>(o: ReorderOptions<T>) {
   const draggingId = ref<ReorderId | null>(null)
   const settlingId = ref<ReorderId | null>(null)
   const grabbedId = ref<ReorderId | null>(null)
-  const announcement = ref('')
 
   let drag: DragState | null = null
   let suppressClick = false
@@ -350,9 +350,9 @@ export function useReorder<T>(o: ReorderOptions<T>) {
 
   /** Announces `template` in the aria-live region, with `{pos}`/`{total}` filled in */
   function say(template: string, index?: number) {
-    announcement.value = template
+    announce(template
       .replace('{pos}', String((index ?? 0) + 1))
-      .replace('{total}', String(o.items().length))
+      .replace('{total}', String(o.items().length)), { politeness: 'assertive' })
   }
 
   /** Picks up the item at `index` for keyboard moves */
@@ -418,7 +418,6 @@ export function useReorder<T>(o: ReorderOptions<T>) {
     draggingId,
     settlingId,
     grabbedId,
-    announcement,
     say,
     grab,
     drop,

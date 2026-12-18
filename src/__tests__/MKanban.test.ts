@@ -4,6 +4,13 @@ import { nextTick } from 'vue'
 import MKanban from '../components/MKanban.vue'
 import type { KanbanColumn } from '../components/MKanban.vue'
 
+// What the shared live region says once it has settled
+const announced = async (politeness = 'assertive') => {
+  await new Promise((r) => setTimeout(r, 120))
+  return (document.querySelector(`[data-m3-announcer="${politeness}"]`)?.textContent ?? '').replace(/\u00a0$/, '')
+}
+
+
 const board = (): KanbanColumn[] => [
   { id: 'todo', title: 'To do', cards: [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }] },
   { id: 'doing', title: 'Doing', cards: [{ id: 'e' }], limit: 1 },
@@ -92,7 +99,7 @@ describe('MKanban', () => {
     expect(ids(w)[0]).toBe('bacd')
     await card(w, 'a').trigger('keydown', { key: 'ArrowRight' })
     expect(ids(w)).toEqual(['bcd', 'ea', ''])
-    expect(w.find('[aria-live]').text()).toBe('Moved to Doing, position 2 of 2.')
+    expect(await announced('assertive')).toBe('Moved to Doing, position 2 of 2.')
     await card(w, 'a').trigger('keydown', { key: 'Escape' })
     expect(ids(w)).toEqual(['abcd', 'e', ''])
     w.unmount()

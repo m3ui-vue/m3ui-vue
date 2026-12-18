@@ -212,7 +212,8 @@ describe('MDice', () => {
     await finishAll(w.element)
     expect(await p).toEqual([3, 6])
     expect(w.emitted('update:modelValue')?.[0]).toEqual([[3, 6]])
-    expect(w.text()).toContain('total 9')
+    await new Promise((r) => setTimeout(r, 120))
+    expect(document.querySelector('[data-m3-announcer="polite"]')?.textContent).toContain('total 9')
   })
 })
 

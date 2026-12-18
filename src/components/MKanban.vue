@@ -16,6 +16,7 @@
  * @event cardClick Emitted when a card is clicked or Enter is pressed on it. Not emitted at the end of a drag
  */
 import { ref, onBeforeUpdate, onUpdated, onBeforeUnmount } from 'vue'
+import { announce } from '../composables/useAnnounce'
 import MIcon from './MIcon.vue'
 import { useLocale } from '../composables/useLocale'
 import { logicalKey } from '../composables/_rtl'
@@ -128,7 +129,6 @@ const draggingId = ref<Id | null>(null)
 const settlingId = ref<Id | null>(null)
 const grabbedId = ref<Id | null>(null)
 const targetColumn = ref<Id | null>(null)
-const announcement = ref('')
 
 interface DragState {
   id: Id
@@ -527,10 +527,10 @@ function locate(cardId: Id) {
 }
 
 function say(template: string, columnTitle: string, index: number, total: number) {
-  announcement.value = template
+  announce(template
     .replace('{column}', columnTitle)
     .replace('{pos}', String(index + 1))
-    .replace('{total}', String(total))
+    .replace('{total}', String(total)), { politeness: 'assertive' })
 }
 
 function focusCard(id: Id) {
@@ -616,7 +616,7 @@ function cancelKeyboard(id: Id, currentColumn: Id, currentIndex: number) {
     emit('update:modelValue', origin)
     emit('cardMove', { cardId: id, fromColumn: currentColumn, toColumn: from.column, toIndex: from.index })
   }
-  announcement.value = locale.reorderCancelled
+  announce(locale.reorderCancelled, { politeness: 'assertive' })
 }
 
 function onCardBlur(card: KanbanCard) {
@@ -758,6 +758,5 @@ onBeforeUnmount(() => {
       </footer>
     </section>
 
-    <div class="sr-only" aria-live="assertive" aria-atomic="true">{{ announcement }}</div>
   </div>
 </template>

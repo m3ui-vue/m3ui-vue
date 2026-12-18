@@ -104,4 +104,50 @@ describe('MExpansionPanel', () => {
     wrapper = mount(MExpansionPanel, { props: { title: 'List', flush: true }, slots: { default: () => h('ul', { class: 'list' }) } })
     expect(wrapper.find('.list').element.parentElement!.className).not.toContain('px-5')
   })
+
+  describe('expressive', () => {
+    const radii = (el: Element) => [(el as HTMLElement).style.getPropertyValue('--m3-xpanel-rt'), (el as HTMLElement).style.getPropertyValue('--m3-xpanel-rb')]
+
+    it('a tonal tile with extra-large corners, secondary-container once open', async () => {
+      wrapper = mount(MExpansionPanel, { props: { title: 'Details', icon: 'info', variant: 'expressive' }, slots: { default: () => 'Body' }, attachTo: document.body })
+      const root = wrapper.element as HTMLElement
+      expect(root.hasAttribute('data-m3-xpanel')).toBe(true)
+      expect(root.className).toContain('bg-surface-container')
+      expect(radii(root)).toEqual(['28px', '28px'])
+      expect(wrapper.find('[data-xpanel-icon]').exists()).toBe(true)
+      await wrapper.find('button').trigger('click')
+      expect(root.dataset.open).toBe('true')
+      expect(root.className).toContain('bg-secondary-container')
+      expect(wrapper.find('[data-xpanel-body]').text()).toBe('Body')
+    })
+
+    it('panels side by side join into a group; an open one stands apart', async () => {
+      vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
+      const open = [false, false, false]
+      wrapper = mount({
+        render: () => h('div', [0, 1, 2].map((i) => h(MExpansionPanel, {
+          key: i, title: `P${i}`, variant: 'expressive', modelValue: open[i], 'onUpdate:modelValue': (v: boolean) => { open[i] = v; wrapper!.vm.$forceUpdate() },
+        }))),
+      }, { attachTo: document.body })
+      const panels = () => [...wrapper!.element.children] as HTMLElement[]
+      expect(panels().map(radii)).toEqual([['28px', '4px'], ['4px', '4px'], ['4px', '28px']])
+      expect(panels()[0]!.style.marginTop).toBe('')
+      expect(panels()[1]!.style.marginTop).toBe('2px')
+
+      await panels()[1]!.querySelector('button')!.click()
+      await nextTick()
+      await nextTick() // the neighbors' observers
+      vi.advanceTimersByTime(1000)
+      expect(panels()[1]!.dataset.open).toBe('true')
+      expect(panels().map(radii)).toEqual([['28px', '28px'], ['20px', '20px'], ['28px', '28px']])
+      expect(panels()[1]!.style.marginTop).toBe('8px')
+      expect(panels()[2]!.style.marginTop).toBe('8px')
+    })
+
+    it('is the default with createM3UI({ expressive: true })', async () => {
+      const { createM3UI } = await import('../plugin')
+      wrapper = mount(MExpansionPanel, { props: { title: 'X' }, global: { plugins: [createM3UI({ expressive: true })] } })
+      expect(wrapper.element.hasAttribute('data-m3-xpanel')).toBe(true)
+    })
+  })
 })

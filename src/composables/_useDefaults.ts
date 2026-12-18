@@ -82,6 +82,7 @@ export interface M3ComponentDefaults {
   MRichTextEditor?: EditorDefaults
   MSpreadsheet?: EditorDefaults
   MMarkdown?: EditorDefaults
+  MExpansionPanel?: { variant?: 'outlined' | 'filled' | 'elevated' | 'expressive' }
 }
 
 /** Defaults shared by a group of components; a component's own entry wins over its group's. */
@@ -138,6 +139,7 @@ export const EXPRESSIVE_DEFAULTS: M3Defaults = {
   MRichTextEditor: { variant: 'expressive' },
   MSpreadsheet: { variant: 'expressive' },
   MMarkdown: { variant: 'expressive' },
+  MExpansionPanel: { variant: 'expressive' },
 }
 
 export interface M3DefaultsContext {

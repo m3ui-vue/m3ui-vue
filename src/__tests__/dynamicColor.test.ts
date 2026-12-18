@@ -207,3 +207,32 @@ describe('createM3UI themeColor', () => {
     expect(document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content).toBe('#6750a4')
   })
 })
+
+describe('paletteCss', () => {
+  it('writes light, dark and both contrast levels under the palette id', async () => {
+    const { paletteCss } = await import('../color')
+    const css = await paletteCss('brand', '#0f766e')
+    for (const sel of [
+      "[data-palette='brand'] {",
+      "[data-palette='brand'].dark {",
+      "[data-palette='brand'][data-contrast='medium']:not(.dark) {",
+      "[data-palette='brand'][data-contrast='medium'].dark {",
+      "[data-palette='brand'][data-contrast='high']:not(.dark) {",
+      "[data-palette='brand'][data-contrast='high'].dark {",
+    ]) expect(css).toContain(sel)
+    // Every block sets the full role set, status extensions included
+    expect(css.match(/--color-primary:/g)).toHaveLength(6)
+    expect(css.match(/--color-on-success-container:/g)!.length).toBeGreaterThanOrEqual(6)
+    // Contrast spreads the tones: high contrast's primary isn't the standard one
+    const primary = (sel: string) => css.split(sel)[1]!.match(/--color-primary: (#[0-9a-f]{6})/i)![1]
+    expect(primary("[data-palette='brand'][data-contrast='high']:not(.dark) {")).not.toBe(primary("[data-palette='brand'] {"))
+  })
+
+  it('can skip the contrast levels and take a scheme variant', async () => {
+    const { paletteCss } = await import('../color')
+    const plain = await paletteCss('brand', '#0f766e', { contrast: false })
+    expect(plain).not.toContain("[data-contrast='")
+    const vibrant = await paletteCss('brand', '#0f766e', { contrast: false, variant: 'vibrant' })
+    expect(vibrant).not.toBe(plain)
+  })
+})

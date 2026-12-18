@@ -127,6 +127,42 @@ export function schemeToCss(scheme: GeneratedScheme, id: string): string {
   return css
 }
 
+export interface PaletteCssOptions {
+  /** How the seed spreads into the scheme (`'tonal-spot'` by default) */
+  variant?: SchemeVariant
+  /**
+   * Also write the medium and high contrast levels, for `data-contrast="medium" | "high"` on `<html>`
+   * (`createM3UI({ contrast })`, `useColorPalette().setContrast()`). Default `true`
+   */
+  contrast?: boolean
+}
+
+/** M3's contrast levels as DynamicScheme contrast amounts */
+const CONTRAST_LEVELS = [['medium', 0.5], ['high', 1]] as const
+
+/**
+ * The whole stylesheet of a palette made from a seed color, as a static file: light and dark (`schemeToCss`), plus
+ * the medium and high contrast levels, under `[data-palette='<id>']` like the built-in palettes. With this CSS
+ * loaded, a `createM3UI({ customPalettes: [{ id, label, seed }] })` entry uses it instead of generating the scheme
+ * in the browser (no color library downloaded, nothing to wait for on the first paint). Runs in Node too (the
+ * `@m3ui-vue/m3ui-vue/color` entry); `pnpm create @m3ui-vue palette` writes it to a file.
+ */
+export async function paletteCss(id: string, seed: string, options: PaletteCssOptions = {}): Promise<string> {
+  const { variant, contrast = true } = options
+  const block = (selector: string, tokens: Record<string, string>, dark = false) =>
+    `${selector} {\n${dark ? '  color-scheme: dark;\n' : ''}${Object.entries(tokens).map(([k, v]) => `  --color-${k}: ${v};`).join('\n')}\n}\n`
+  let css = schemeToCss(await generateScheme(seed, { variant }), id)
+  if (contrast) {
+    for (const [level, amount] of CONTRAST_LEVELS) {
+      const scheme = await generateScheme(seed, { variant, contrast: amount })
+      // Light blocks exclude .dark: otherwise they'd tie with the dark block on specificity
+      css += block(`[data-palette='${id}'][data-contrast='${level}']:not(.dark)`, scheme.light)
+      css += block(`[data-palette='${id}'][data-contrast='${level}'].dark`, scheme.dark, true)
+    }
+  }
+  return css
+}
+
 /**
  * The seed color of an image's pixels (RGBA bytes, as `ImageData.data`): its colors quantized and scored the way
  * Android picks a wallpaper's source color (QuantizerCelebi + Score). Fully transparent pixels are skipped.

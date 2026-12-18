@@ -48,6 +48,7 @@ const entries = [
   ['src/math-tex.ts', `${PKG}/math-tex`],
   ['src/science.ts', `${PKG}/science`],
   ['src/testing.ts', `${PKG}/testing`],
+  ['src/color.ts', `${PKG}/color`],
   ['src/index.ts', PKG],
 ]
 

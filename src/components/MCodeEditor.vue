@@ -54,11 +54,16 @@ const props = withDefaults(
     wrap?: boolean
     /**
      * The look: `'standard'` (default) is the outlined editor; `'expressive'` a tonal tile with extra-large corners, a
-     * language pill, a cursor-position pill and a rounded active line; `'expressive-contained'` puts the code in a
+     * language pill, a cursor-position pill (`cursorPosition`) and a rounded active line (not when `readonly`); `'expressive-contained'` puts the code in a
      * surface tile inside a tonal frame. Not an M3 spec component (M3 has no code editor): built from the M3
      * Expressive vocabulary. `createM3UI({ expressive: true })` makes `'expressive'` the default
      */
     variant?: EditorVariant
+    /**
+     * Expressive variants: show the cursor-position pill (`Ln 1, Col 1`) in the header. Defaults to shown when the
+     * code can be edited and hidden when `readonly`, where it only adds noise to a code sample
+     */
+    cursorPosition?: boolean
   }>(),
   {
     language: 'javascript',
@@ -69,6 +74,7 @@ const props = withDefaults(
     maxHeight: '600px',
     wrap: true,
     variant: () => globalDefault('MCodeEditor', 'variant', 'standard'),
+    cursorPosition: undefined,
   },
 )
 
@@ -107,6 +113,7 @@ const x = computed(() => isExpressiveEditor(props.variant))
 const xc = computed(() => editorSurfaceClasses(props.variant, { error: hasError.value, focusRing: !props.readonly }))
 /** Where the main cursor is (1-based), for the expressive cursor pill */
 const cursor = ref({ line: 1, col: 1 })
+const showCursor = computed(() => props.cursorPosition ?? !props.readonly)
 const cursorLabel = computed(() => t.codeCursor.replace('{line}', String(cursor.value.line)).replace('{col}', String(cursor.value.col)))
 
 async function copyCode() {
@@ -279,8 +286,8 @@ function buildExtensions(mods: any) {
       to: t.codeLineRangeTo,
     }),
     viewMod.drawSelection(),
-    viewMod.highlightActiveLine(),
-    viewMod.highlightActiveLineGutter(),
+    // Read-only code is a sample to read: no line marked as the current one, even before anyone clicks into it
+    ...(props.readonly ? [] : [viewMod.highlightActiveLine(), viewMod.highlightActiveLineGutter()]),
     languageMod.syntaxHighlighting(m3Style),
     languageMod.syntaxHighlighting(languageMod.defaultHighlightStyle, { fallback: true }),
     getLangExtension(mods),
@@ -366,7 +373,7 @@ defineExpose({
         <MIcon name="code" :size="18" />
         {{ langLabel }}
       </span>
-      <span :class="xc.pill" data-code-cursor>{{ cursorLabel }}</span>
+      <span v-if="showCursor" :class="xc.pill" data-code-cursor>{{ cursorLabel }}</span>
       <div class="ms-auto flex items-center gap-1">
         <slot name="actions" />
         <MIconButton

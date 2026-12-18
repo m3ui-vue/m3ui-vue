@@ -129,6 +129,19 @@ describe('MCodeEditor variant', () => {
     w.unmount()
   })
 
+  it('read-only: no cursor pill and no active line, unless the pill is asked for', async () => {
+    const w = await setup({ variant: 'expressive', readonly: true, modelValue: 'ab\ncd' })
+    expect(w.find('[data-code-language]').exists()).toBe(true)
+    expect(w.find('[data-code-cursor]').exists()).toBe(false)
+    expect(w.find('.cm-activeLine').exists()).toBe(false)
+    await w.setProps({ cursorPosition: true })
+    expect(w.find('[data-code-cursor]').exists()).toBe(true)
+
+    const editable = await setup({ variant: 'expressive', cursorPosition: false })
+    expect(editable.find('[data-code-cursor]').exists()).toBe(false)
+    expect(editable.find('.cm-activeLine').exists()).toBe(true)
+  })
+
   it('expressive-contained: the code sits in a surface tile inside a tonal frame', async () => {
     const w = await setup({ variant: 'expressive-contained' })
     expect(w.find('div[dir="ltr"]').classes()).toEqual(expect.arrayContaining(['m3-editor-x-contained', 'bg-surface-container', 'rounded-xl-increased']))

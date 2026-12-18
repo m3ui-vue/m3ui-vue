@@ -18,8 +18,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - `useRouteTransition(router?)`: the app-wide `preset`, the last navigation's `direction` and the registered `presets`; given the router it tells forward from back by the history position and honors a route's `meta.transition`. `defineTransitionPreset(name, { enter, leave, top, perspective })` adds your own
 - `useFormat()` and `createFormatter(lang)`: `number`, `money` (AR$/MX$/US$ like MPrice), `percent`, `compact`, `bytes`, `unit`, `date` (presets or Intl options), `relative`, `duration` (short/long/narrow/digital), `list` and `plural`, in the app's language and following a change of it; `createFormatter` works outside Vue. Built on cached Intl formatters, a language Intl doesn't know falls back to English
 - `useAnnounce()` / `announce(message, { politeness, clearAfter })`: messages for screen readers through two live regions the whole app shares, created ahead so the first message is read, moved into an open dialog (VoiceOver ignores what's outside an aria-modal one), the same message twice read twice and fast ones settled to the last. Safe outside components and on the server
+- `useReducedMotion()`: `mode` (`'system'` | `'always'`), switchable while the app runs and stored like the theme, and `reduced`, also true when the device's setting is on. With the forced mode, CSS transitions end at once (keyframe animations, like loading indicators, keep going)
 
 ### Changed
+- **`createM3UI({ reducedMotion })` is now the app's default: a choice the user made with `useReducedMotion().mode` wins over it** (it used to force reduced motion on every boot)
 - MDragDropList, MKanban, MTabs, MEditorTabs, MResizable and MDice announce through `announce()` instead of a live region each (their own `aria-live` elements are gone)
 - **MCodeEditor `readonly`: no line is marked as the active one, and the expressive cursor-position pill is hidden unless `cursorPosition` is set** (a code sample no longer shows `Ln 1, Col 1` and a highlighted first line)
 

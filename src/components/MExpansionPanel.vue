@@ -218,7 +218,7 @@ onUnmounted(() => observer?.disconnect())
       @after-open="emit('after-open')"
       @after-close="emit('after-close')"
     >
-      <div class="px-2 pb-2">
+      <div class="px-2 pt-2 pb-2">
         <div
           class="overflow-hidden rounded-[16px] bg-surface-container-lowest text-on-surface"
           :class="flush ? '' : 'px-4 py-4'"

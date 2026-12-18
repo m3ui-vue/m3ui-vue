@@ -150,5 +150,35 @@ export function useCalendarMonth(
     viewDate.value = new Date(year, month, 1)
   }
 
-  return { weekdays, weekdayNames, firstDay, monthLabel, days, isOutOfRange, isUnselectable, isToday, prevMonth, nextMonth, years, showYear }
+  // The month grid (`monthPicker`, not in M3): the twelve months of the year on view, the ones min/max leave no day
+  // in, or the whole year when selectableYears leaves it out, disabled. Short names shown, the full ones read
+  const months = computed(() => {
+    const y = viewDate.value.getFullYear()
+    const min = opts.min()
+    const max = opts.max()
+    const selectableYear = opts.selectableYears?.()
+    const yearOut = !!selectableYear && !selectableYear(y)
+    const short = new Intl.DateTimeFormat(opts.locale(), { month: 'short' })
+    const long = new Intl.DateTimeFormat(opts.locale(), { month: 'long' })
+    return Array.from({ length: 12 }, (_, m) => {
+      const first = new Date(y, m, 1)
+      return {
+        month: m,
+        label: short.format(first).replace(/\.$/, ''),
+        name: long.format(first),
+        disabled: yearOut || (!!min && isoDate(y, m + 1, 0) < min) || (!!max && isoDate(y, m, 1) > max),
+      }
+    })
+  })
+
+  /** Shows a month (0-based) of the year on view */
+  function showMonth(month: number) {
+    viewDate.value = new Date(viewDate.value.getFullYear(), month, 1)
+  }
+
+  // The header's two buttons with `monthPicker`: the month's name and the year apart
+  const monthName = computed(() => new Intl.DateTimeFormat(opts.locale(), { month: 'long' }).format(viewDate.value))
+  const yearName = computed(() => new Intl.DateTimeFormat(opts.locale(), { year: 'numeric' }).format(viewDate.value))
+
+  return { weekdays, weekdayNames, firstDay, monthLabel, days, isOutOfRange, isUnselectable, isToday, prevMonth, nextMonth, years, showYear, months, showMonth, monthName, yearName }
 }

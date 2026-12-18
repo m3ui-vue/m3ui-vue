@@ -45,6 +45,7 @@ export const plLocale: M3Locale = {
   dateToggleInput: 'Przełącz na wpisywanie',
   dateToggleCalendar: 'Przełącz na kalendarz',
   dateSwitchToYear: 'Przełącz na wybór roku',
+  dateSwitchToMonth: 'Przełącz na wybór miesiąca',
   dateSwitchToDay: 'Przełącz na wybór dnia',
   heatmapLess: 'Mniej',
   heatmapMore: 'Więcej',

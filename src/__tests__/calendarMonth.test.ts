@@ -146,7 +146,7 @@ describe('useCalendarMonth (the date pickers\' shared month grid)', () => {
     w.unmount()
   })
 
-  // The other three pickers share the grid (_MYearGrid) and the menu button (_MMonthYearButton)
+  // The other three pickers share the grid (_MPickGrid) and the menu button (_MMonthYearButton)
   const openYearsAndPick = async (year: string) => {
     const toggle = document.querySelector<HTMLElement>('[aria-expanded]:not([aria-haspopup])')!
     toggle.click()
@@ -172,6 +172,81 @@ describe('useCalendarMonth (the date pickers\' shared month grid)', () => {
     await nextTick()
     await openYearsAndPick('1995')
     expect(document.body.textContent).toContain('March 1995')
+    w.unmount()
+  })
+
+  it('lists the twelve months of the year on view, disabling the ones min/max leave no day in', () => {
+    const view = ref(new Date('2026-03-12T00:00:00'))
+    const { months, showMonth, monthLabel, monthName, yearName } = useCalendarMonth(view, { locale: () => 'en-US', min: () => '2026-02-15', max: () => '2026-10-01' })
+    expect(months.value).toHaveLength(12)
+    expect(months.value[8]).toEqual({ month: 8, label: 'Sep', name: 'September', disabled: false })
+    expect(months.value.filter((m) => m.disabled).map((m) => m.month)).toEqual([0, 10, 11])
+    expect([monthName.value, yearName.value]).toEqual(['March', '2026'])
+    showMonth(9)
+    expect(monthLabel.value).toBe('October 2026')
+    view.value = new Date('2025-05-01T00:00:00')
+    expect(months.value.every((m) => m.disabled)).toBe(true)
+  })
+
+  it('without monthPicker the title stays one button (Compose\'s), with it a month and a year button', async () => {
+    const plain = mount(MDatePickerModal, { props: { modelValue: '2026-03-12', show: true, locale: 'en-US' }, attachTo: document.body })
+    await nextTick()
+    expect(document.querySelectorAll('[aria-expanded]:not([aria-haspopup])')).toHaveLength(1)
+    plain.unmount()
+    document.body.innerHTML = ''
+    const w = mount(MDatePickerModal, { props: { modelValue: '2026-03-12', show: true, locale: 'en-US', monthPicker: true }, attachTo: document.body })
+    await nextTick()
+    const [month, year] = Array.from(document.querySelectorAll<HTMLElement>('[aria-expanded]:not([aria-haspopup])'))
+    expect(month!.textContent).toContain('March')
+    expect(year!.textContent).toContain('2026')
+    w.unmount()
+  })
+
+  it.each([
+    ['MDatePickerModal', () => import('../components/MDatePickerModal.vue'), { modelValue: '2026-03-12', show: true }, false],
+    ['MDatePicker', () => import('../components/MDatePicker.vue'), { modelValue: '2026-03-12' }, true],
+    ['MDateRangePicker', () => import('../components/MDateRangePicker.vue'), { modelValue: { start: '2026-03-12', end: null } }, true],
+    ['MDatePickerInline', () => import('../components/MDatePickerInline.vue'), { modelValue: '2026-03-12' }, false],
+  ])('%s with monthPicker jumps to a month from the month grid', async (_name, load, extra, docked) => {
+    const C = (await load()).default
+    const w = mount(C as never, { props: { locale: 'en-US', max: '2026-10-31', monthPicker: true, ...extra }, attachTo: document.body })
+    if (docked) await w.find('button').trigger('click')
+    await nextTick()
+    const monthToggle = document.querySelector<HTMLElement>('[aria-expanded]:not([aria-haspopup])')!
+    expect(monthToggle.getAttribute('aria-label')).toBe('March, Switch to selecting a month')
+    monthToggle.click()
+    await nextTick()
+    await nextTick()
+    const grid = document.querySelector<HTMLElement>('[role="radiogroup"]')!
+    expect(grid.getAttribute('aria-label')).toBe('Switch to selecting a month')
+    expect(document.querySelector('[aria-label="Next month"]')).toBeNull()
+    const buttons = Array.from(grid.querySelectorAll<HTMLButtonElement>('button'))
+    expect(buttons.map((b) => b.textContent!.trim())).toEqual(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])
+    // After max: disabled; the month on view checked and focused, read by its full name
+    expect(buttons[10]!.disabled).toBe(true)
+    const checked = grid.querySelector<HTMLElement>('[aria-checked="true"]')!
+    expect(checked.getAttribute('aria-label')).toBe('March')
+    expect(document.activeElement).toBe(checked)
+    checked.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(document.activeElement!.textContent!.trim()).toBe('Jun')
+    buttons[7]!.click()
+    await nextTick()
+    expect(document.querySelector('[role="radiogroup"]')).toBeNull()
+    expect(document.activeElement).toBe(monthToggle)
+    expect(monthToggle.textContent).toContain('August')
+    expect(document.querySelector('[aria-label="Next month"]')).toBeTruthy()
+    // The year button still opens the year grid, and the two don't stack
+    const yearToggle = document.querySelectorAll<HTMLElement>('[aria-expanded]:not([aria-haspopup])')[1]!
+    monthToggle.click()
+    await nextTick()
+    yearToggle.click()
+    await nextTick()
+    await nextTick()
+    expect(document.querySelectorAll('[role="radiogroup"]')).toHaveLength(1)
+    Array.from(document.querySelectorAll<HTMLButtonElement>('[role="radiogroup"] button')).find((b) => b.textContent!.trim() === '1995')!.click()
+    await nextTick()
+    expect(monthToggle.textContent).toContain('August')
+    expect(yearToggle.textContent).toContain('1995')
     w.unmount()
   })
 

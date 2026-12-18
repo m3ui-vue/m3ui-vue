@@ -48,6 +48,7 @@ export const deLocale: M3Locale = {
   dateToggleInput: 'Zur Texteingabe wechseln',
   dateToggleCalendar: 'Zum Kalender wechseln',
   dateSwitchToYear: 'Zur Jahresauswahl wechseln',
+  dateSwitchToMonth: 'Zur Monatsauswahl wechseln',
   dateSwitchToDay: 'Zur Tagesauswahl wechseln',
   heatmapLess: 'Weniger',
   heatmapMore: 'Mehr',

@@ -13,6 +13,7 @@
 import { computed } from 'vue'
 import MDatePickerContent, { type DatePickerDisplayMode } from './_MDatePickerContent.vue'
 import { useLocale } from '../composables/useLocale'
+import { globalDefault } from '../composables/_useDefaults'
 
 const props = withDefaults(defineProps<{
   /** Selected date in YYYY-MM-DD format (v-model) */
@@ -41,13 +42,18 @@ const props = withDefaults(defineProps<{
    * `[from, to]`. Default 1900–2100, as Compose's DatePickerDefaults.YearRange
    */
   yearRange?: [number, number]
+  /**
+   * Split the month's title into a month button, which lays a grid of the twelve months over the days, and a year
+   * button (the year grid), to jump to a month in one tap. Not in M3, whose pickers only jump by year
+   */
+  monthPicker?: boolean
   /** Locale for month/day names and the typed date's order. Falls back to the app's configured locale */
   locale?: string
   /** Aria label for the previous-month button — defaults to the current locale's string */
   prevMonthLabel?: string
   /** Aria label for the next-month button — defaults to the current locale's string */
   nextMonthLabel?: string
-}>(), { modelValue: null, displayMode: 'picker', showModeToggle: true, showHeadline: true, title: undefined })
+}>(), { modelValue: null, monthPicker: () => globalDefault('MDatePickerInline', 'monthPicker', false), displayMode: 'picker', showModeToggle: true, showHeadline: true, title: undefined })
 
 const emit = defineEmits<{
   'update:modelValue': [string | null]
@@ -74,6 +80,7 @@ function change(start: string | null) {
       :min="min"
       :max="max"
       :year-range="yearRange"
+      :month-picker="monthPicker"
       :selectable-dates="selectableDates"
       :selectable-years="selectableYears"
       :locale="resolvedLocale"

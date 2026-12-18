@@ -36,6 +36,11 @@ const props = withDefaults(defineProps<PickerFieldBaseProps & {
    */
   yearRange?: [number, number]
   /**
+   * Split the month's title into a month button, which lays a grid of the twelve months over the days, and a year
+   * button (the year grid), to jump to a month in one tap (the docked panel; the dialog's months scroll). Not in M3, whose pickers only jump by year
+   */
+  monthPicker?: boolean
+  /**
    * Which days can be picked, on top of min/max (Compose's `SelectableDates.isSelectableDate`): called with each day
    * as YYYY-MM-DD; false shows it disabled
    */
@@ -77,7 +82,7 @@ const props = withDefaults(defineProps<PickerFieldBaseProps & {
   fullscreen?: boolean | 'auto'
   /** The dialog's confirm button text (`mode="modal"`) — defaults to the current locale's "Save" */
   confirmText?: string
-}>(), { tonal: () => globalDefault('MDateRangePicker', 'tonal', false), displayMode: 'picker', showModeToggle: true, fullscreen: 'auto' })
+}>(), { tonal: () => globalDefault('MDateRangePicker', 'tonal', false), monthPicker: () => globalDefault('MDateRangePicker', 'monthPicker', false), displayMode: 'picker', showModeToggle: true, fullscreen: 'auto' })
 
 const localeStrings = useLocale()
 
@@ -180,6 +185,7 @@ defineExpose({
             :min="min"
             :max="max"
             :year-range="yearRange"
+            :month-picker="monthPicker"
             :selectable-dates="selectableDates"
             :selectable-years="selectableYears"
             :locale="resolvedLocale"

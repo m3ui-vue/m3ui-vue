@@ -48,6 +48,7 @@ export const koLocale: M3Locale = {
   dateToggleInput: '텍스트 입력으로 전환',
   dateToggleCalendar: '달력으로 전환',
   dateSwitchToYear: '연도 선택으로 전환',
+  dateSwitchToMonth: '월 선택으로 전환',
   dateSwitchToDay: '날짜 선택으로 전환',
   heatmapLess: '적음',
   heatmapMore: '많음',

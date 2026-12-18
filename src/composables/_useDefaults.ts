@@ -15,6 +15,10 @@ type SelectDefaults = TonalDefaults & {
   /** The docked list in M3 Expressive's look (already the default) */
   expressiveMenu?: boolean
 }
+type DateDefaults = {
+  /** The month grid next to the year grid (not in M3) */
+  monthPicker?: boolean
+}
 type MenuDefaults = { variant?: 'standard' | 'expressive' }
 type VibrantDefaults = { vibrant?: boolean }
 type TableDefaults = { variant?: 'standard' | 'expressive' | 'expressive-contained' }
@@ -43,8 +47,10 @@ export interface M3ComponentDefaults {
   MPhoneInput?: TonalDefaults
   MPinInput?: TonalDefaults
   MTagInput?: TonalDefaults
-  MDatePicker?: TonalDefaults
-  MDateRangePicker?: TonalDefaults
+  MDatePicker?: TonalDefaults & DateDefaults
+  MDateRangePicker?: TonalDefaults & DateDefaults
+  MDatePickerModal?: DateDefaults
+  MDatePickerInline?: DateDefaults
   MTimePicker?: TonalDefaults & VibrantDefaults
   MColorPicker?: TonalDefaults
   MSelect?: SelectDefaults

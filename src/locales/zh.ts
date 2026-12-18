@@ -48,6 +48,7 @@ export const zhLocale: M3Locale = {
   dateToggleInput: '切换到文本输入',
   dateToggleCalendar: '切换到日历',
   dateSwitchToYear: '切换到年份选择',
+  dateSwitchToMonth: '切换到月份选择',
   dateSwitchToDay: '切换到日期选择',
   heatmapLess: '少',
   heatmapMore: '多',

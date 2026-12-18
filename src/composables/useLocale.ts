@@ -56,6 +56,8 @@ export interface M3Locale {
   dateToggleCalendar: string
   /** The date pickers' month/year button: opens the year grid */
   dateSwitchToYear: string
+  /** The month button of a date picker with `monthPicker` */
+  dateSwitchToMonth: string
   /** The same button while the year grid is open: back to the days */
   dateSwitchToDay: string
   /** Calendar heatmap legend, low end */
@@ -1989,6 +1991,7 @@ export const defaultLocale: M3Locale = {
   dateToggleInput: 'Switch to text input',
   dateToggleCalendar: 'Switch to calendar',
   dateSwitchToYear: 'Switch to selecting a year',
+  dateSwitchToMonth: 'Switch to selecting a month',
   dateSwitchToDay: 'Switch to selecting a day',
   heatmapLess: 'Less',
   heatmapMore: 'More',

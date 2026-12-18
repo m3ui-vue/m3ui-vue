@@ -52,6 +52,7 @@ export const arLocale: M3Locale = {
   dateToggleInput: 'التبديل إلى الإدخال النصي',
   dateToggleCalendar: 'التبديل إلى التقويم',
   dateSwitchToYear: 'التبديل إلى اختيار السنة',
+  dateSwitchToMonth: 'التبديل إلى اختيار الشهر',
   dateSwitchToDay: 'التبديل إلى اختيار اليوم',
   heatmapLess: 'أقل',
   heatmapMore: 'أكثر',

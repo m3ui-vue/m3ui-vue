@@ -1,36 +1,47 @@
 <script setup lang="ts">
 /*
- * Internal (not exported from index.ts): the year grid of the four date pickers, Compose's YearPicker. Laid over
- * the weekday row and the days (the parent wraps them in a `relative` box), as tall as them: 72x36dp pills, 3 per
- * row, 16dp apart (DatePickerModalTokens SelectionYear*, YearsInRow, YearsVerticalPadding). The year on view is
- * filled, the current one outlined, the ones min/max leave no day in disabled (OnSurfaceVariant at 38%).
+ * Internal (not exported from index.ts): the pill grid the date pickers lay over the weekday row and the days (the
+ * parent wraps them in a `relative` box), as tall as them. The years are Compose's YearPicker: 72x36dp pills, 3 per
+ * row, 16dp apart (DatePickerModalTokens SelectionYear*, YearsInRow, YearsVerticalPadding). The months (`monthPicker`,
+ * not in M3) reuse the same pills, their four rows spread over the height. The item on view is filled, the current
+ * one outlined, the disabled ones OnSurfaceVariant at 38%.
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import { logicalKey } from '../composables/_rtl'
 
+export interface PickGridItem {
+  value: number
+  /** What the pill shows */
+  label: string
+  /** What it reads, when the label is short ("Sep" → "September") */
+  ariaLabel?: string
+  disabled: boolean
+}
+
 const props = defineProps<{
   open: boolean
-  years: { year: number; disabled: boolean }[]
-  /** The year on view: the selected pill */
-  viewYear: number
-  locale: string
+  items: PickGridItem[]
+  /** The item on view: the selected pill */
+  selected: number
+  /** Today's year or month: the outlined pill */
+  current?: number
+  /** Spread the rows over the whole height (a few items, the months) instead of stacking them from the top */
+  spread?: boolean
   /** The radiogroup's accessible name */
   label: string
 }>()
 
-const emit = defineEmits<{ pick: [year: number] }>()
+const emit = defineEmits<{ pick: [value: number] }>()
 
 const el = ref<HTMLElement>()
-const currentYear = new Date().getFullYear()
-const yearFormat = computed(() => new Intl.NumberFormat(props.locale, { useGrouping: false }))
 
-// The grid's Tab stop (and first focus): the year on view, else the first enabled one
+// The grid's Tab stop (and first focus): the item on view, else the first enabled one
 const tabStop = computed(() => {
-  const on = props.years.find((y) => y.year === props.viewYear && !y.disabled)
-  return (on ?? props.years.find((y) => !y.disabled))?.year
+  const on = props.items.find((i) => i.value === props.selected && !i.disabled)
+  return (on ?? props.items.find((i) => !i.disabled))?.value
 })
 
-// Opens on the year on view, in the middle of the grid, with the focus on it (Compose requests it too)
+// Opens on the item on view, in the middle of the grid, with the focus on it (Compose requests it too)
 watch(() => props.open, async (open) => {
   if (!open) return
   await nextTick()
@@ -40,7 +51,7 @@ watch(() => props.open, async (open) => {
   btn.focus({ preventScroll: true })
 }, { immediate: true })
 
-// Arrows move the focus across the enabled years (a row is 3), Home/End to the ends; Enter/Space pick
+// Arrows move the focus across the enabled items (a row is 3), Home/End to the ends; Enter/Space pick
 function onKey(e: KeyboardEvent) {
   const buttons = Array.from(el.value?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])
   const i = buttons.indexOf(document.activeElement as HTMLElement)
@@ -58,32 +69,34 @@ function onKey(e: KeyboardEvent) {
     <div
       v-if="open"
       ref="el"
-      class="absolute inset-0 grid auto-rows-min grid-cols-3 justify-items-center gap-y-4 overflow-y-auto bg-surface-container-high py-2"
+      class="absolute inset-0 grid grid-cols-3 justify-items-center overflow-y-auto bg-surface-container-high py-2"
+      :class="spread ? 'content-evenly' : 'auto-rows-min gap-y-4'"
       role="radiogroup"
       :aria-label="label"
       @keydown="onKey"
     >
       <button
-        v-for="{ year: y, disabled } in years"
-        :key="y"
+        v-for="item in items"
+        :key="item.value"
         type="button"
         role="radio"
-        :aria-checked="y === viewYear"
-        :disabled="disabled"
-        :tabindex="y === tabStop ? 0 : -1"
-        class="flex h-9 w-[72px] items-center justify-center rounded-full text-body-large outline-none transition-colors focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:outline-offset-2"
+        :aria-checked="item.value === selected"
+        :aria-label="item.ariaLabel"
+        :disabled="item.disabled"
+        :tabindex="item.value === tabStop ? 0 : -1"
+        class="flex h-9 w-[72px] items-center justify-center rounded-full text-body-large capitalize outline-none transition-colors focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-secondary focus-visible:outline-offset-2"
         :class="
-          y === viewYear
-            ? disabled ? 'bg-primary/38 text-on-primary' : 'cursor-pointer bg-primary text-on-primary'
-            : disabled
-              ? 'cursor-not-allowed text-on-surface-variant/38' + (y === currentYear ? ' border border-primary/38' : '')
-              : y === currentYear
+          item.value === selected
+            ? item.disabled ? 'bg-primary/38 text-on-primary' : 'cursor-pointer bg-primary text-on-primary'
+            : item.disabled
+              ? 'cursor-not-allowed text-on-surface-variant/38' + (item.value === current ? ' border border-primary/38' : '')
+              : item.value === current
                 ? 'cursor-pointer border border-primary text-primary hover:bg-primary/8'
                 : 'cursor-pointer text-on-surface-variant hover:bg-on-surface-variant/8'
         "
-        @click="emit('pick', y)"
+        @click="emit('pick', item.value)"
       >
-        {{ yearFormat.format(y) }}
+        {{ item.label }}
       </button>
     </div>
   </Transition>

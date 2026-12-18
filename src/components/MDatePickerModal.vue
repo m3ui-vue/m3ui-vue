@@ -14,6 +14,7 @@
 import { computed, ref, watch } from 'vue'
 import MButton from './MButton.vue'
 import MDialog from './MDialog.vue'
+import { globalDefault } from '../composables/_useDefaults'
 import MDatePickerContent, { type DatePickerDisplayMode } from './_MDatePickerContent.vue'
 import { useLocale } from '../composables/useLocale'
 
@@ -47,6 +48,11 @@ const props = withDefaults(defineProps<{
    */
   yearRange?: [number, number]
   /**
+   * Split the month's title into a month button, which lays a grid of the twelve months over the days, and a year
+   * button (the year grid), to jump to a month in one tap. Not in M3, whose pickers only jump by year
+   */
+  monthPicker?: boolean
+  /**
    * The mode it opens in: the month grid (`picker`) or the typed date (`input`, Compose's
    * `initialDisplayMode = DisplayMode.Input`); v-model:display-mode keeps the toggle's choice for the next time
    */
@@ -56,6 +62,7 @@ const props = withDefaults(defineProps<{
 }>(), {
   modelValue: null,
   show: false,
+  monthPicker: () => globalDefault('MDatePickerModal', 'monthPicker', false),
   displayMode: 'picker',
   showModeToggle: true,
 })
@@ -111,6 +118,7 @@ function onDialog(open: boolean) {
       :min="min"
       :max="max"
       :year-range="yearRange"
+      :month-picker="monthPicker"
       :selectable-dates="selectableDates"
       :selectable-years="selectableYears"
       :locale="resolvedLocale"

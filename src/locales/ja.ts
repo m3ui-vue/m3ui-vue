@@ -48,6 +48,7 @@ export const jaLocale: M3Locale = {
   dateToggleInput: 'テキスト入力に切り替え',
   dateToggleCalendar: 'カレンダーに切り替え',
   dateSwitchToYear: '年の選択に切り替え',
+  dateSwitchToMonth: '月の選択に切り替え',
   dateSwitchToDay: '日の選択に切り替え',
   heatmapLess: '少ない',
   heatmapMore: '多い',

@@ -38,6 +38,8 @@ const props = withDefaults(defineProps<{
   min?: string
   max?: string
   yearRange?: [number, number]
+  /** The month grid next to the year grid (_MCalendarMonth's monthPicker) */
+  monthPicker?: boolean
   selectableDates?: (iso: string) => boolean
   selectableYears?: (year: number) => boolean
   /** The resolved BCP 47 locale */
@@ -194,6 +196,7 @@ const endText = computed(() => fmt(props.end))
         :min="min"
         :max="max"
         :year-range="yearRange"
+        :month-picker="monthPicker"
         :selectable-dates="selectableDates"
         :selectable-years="selectableYears"
         :locale="locale"

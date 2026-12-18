@@ -26,6 +26,7 @@ export default defineConfig({
         math: resolve(import.meta.dirname, 'src/math.ts'),
         'math-tex': resolve(import.meta.dirname, 'src/math-tex.ts'),
         science: resolve(import.meta.dirname, 'src/science.ts'),
+        testing: resolve(import.meta.dirname, 'src/testing.ts'),
         particles: resolve(import.meta.dirname, 'src/particles.ts'),
         'locales/index': resolve(import.meta.dirname, 'src/locales/index.ts'),
       },
@@ -48,6 +49,7 @@ export default defineConfig({
         'pdf-lib',
         /^@tsparticles\//,
         /^katex(\/|$)/,
+        '@vue/test-utils',
       ],
       output: {
         globals: { vue: 'Vue' },

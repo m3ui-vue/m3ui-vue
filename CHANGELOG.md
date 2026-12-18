@@ -21,6 +21,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - MCodeEditor: long code (taller than `maxHeight`) could scroll into a blank gap after a click, or show no code at all when created inside a closed panel
+- Shortcuts on a symbol (`?`, `+`) never fired in MHotkeys, MCooldown's `listenHotkey` or `useHotkeys` when Shift was needed to type it (`?` is Shift+/ on a US keyboard); Shift is now only compared when the binding names it
 
 ## [2.2.2] - 2026-12-17
 

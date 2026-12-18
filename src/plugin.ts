@@ -29,6 +29,7 @@ import type { Theme } from './composables/useTheme'
 import { installFocusRingExit } from './composables/_focusRingExit'
 import { CONTRAST_KEY, PALETTE_KEY, SEED_PALETTE } from './composables/useColorPalette'
 import { M3_DEFAULTS_KEY, type M3Defaults } from './composables/_useDefaults'
+import { __setReducedMotionDefault } from './composables/useReducedMotion'
 
 export interface M3UIOptions {
   palette?: PaletteId | (string & {})
@@ -146,6 +147,7 @@ export interface M3UIOptions {
   /**
    * `'always'` cuts animations down as if the user had turned on "reduce motion", whatever the device says (an
    * in-app setting, a kiosk). `'system'` (default) follows the device. Same as `data-m3-motion="reduce"` on `<html>`.
+   * The app's default: a choice made with `useReducedMotion().mode` (stored) wins over it.
    */
   reducedMotion?: 'system' | 'always'
   /**
@@ -228,7 +230,7 @@ export function createM3UI(options: M3UIOptions = {}) {
         }
         scheme(options.motionScheme, 'm3MotionScheme')
         scheme(options.colorScheme, 'm3ColorScheme')
-        if (options.reducedMotion === 'always') root.m3Motion = 'reduce'
+        if (options.reducedMotion) __setReducedMotionDefault(options.reducedMotion)
         if (options.focusRing === 'inset') root.m3Focus = 'inset'
         // The inset ring's shrink on blur (CSS can't animate a rule that stops matching); also serves
         // data-m3-focus="inset" set on part of the page

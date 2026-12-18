@@ -658,6 +658,14 @@ html.theme-transitioning *::after {
 :root[data-m3-motion='reduce'] .m3-skeleton-shimmer::after { animation: none; }
 /* Tailwind's motion-safe: variant only reads the OS setting; the forced mode turns those animations off too */
 :root[data-m3-motion='reduce'] [class*='motion-safe:'] { animation: none !important; transition: none !important; }
+/* The forced mode (an app setting the app chose to offer): CSS transitions end at once, so things change in place
+   (state colors, expanding panels, menus). Keyframe animations are left alone: a spinner standing still would say
+   nothing is loading; the ones that only decorate check shouldReduceMotion() themselves */
+:root[data-m3-motion='reduce'] *, :root[data-m3-motion='reduce'] *::before, :root[data-m3-motion='reduce'] *::after {
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
 
 
 @keyframes m3-ctx-in {

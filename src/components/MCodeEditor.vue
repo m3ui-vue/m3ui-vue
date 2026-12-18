@@ -332,6 +332,17 @@ async function createEditor() {
 
 onMounted(createEditor)
 
+// CodeMirror skips measuring while it thinks it's off screen. Created clipped to nothing (in a collapsed panel that
+// then opens) it can keep a stale idea of what's visible: measure again once the editor's box shows up
+let shown: IntersectionObserver | null = null
+onMounted(() => {
+  if (typeof IntersectionObserver !== 'function' || !containerRef.value) return
+  shown = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting && e.intersectionRatio > 0)) view?.requestMeasure()
+  }, { threshold: [0, 0.01, 0.5, 1] })
+  shown.observe(containerRef.value)
+})
+
 watch(() => props.modelValue, (val) => {
   if (view && view.state.doc.toString() !== val) {
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: val } })
@@ -343,6 +354,7 @@ watch([() => props.language, () => props.theme, () => props.readonly, () => prop
 let disposed = false
 onBeforeUnmount(() => {
   disposed = true
+  shown?.disconnect()
   view?.destroy()
   releaseTips(true)
   view = null
@@ -452,12 +464,10 @@ defineExpose({
      laid-out height for .cm-gutters to stretch against below. */
   flex: 1 !important;
   min-height: 0;
-  /* .cm-scroller lays out .cm-gutters/.cm-content in a row (gutter | content),
-     so .cm-gutters' height comes from cross-axis stretch, not flex-grow —
-     CodeMirror's own base theme sets align-items: flex-start !important here,
-     which is exactly what stops the gutter from stretching to full height in
-     the first place. */
-  align-items: stretch !important;
+  /* .cm-scroller lays out .cm-gutters/.cm-content in a row (gutter | content). CodeMirror's base theme keeps
+     align-items: flex-start here, and it has to stay: stretching every item pinned .cm-content to the editor's own
+     height (max-height) instead of its lines', and CodeMirror reads that height to place the lines, so after a
+     measure (a click) a long document scrolled into a blank gap. Only the gutter stretches (align-self below). */
   /* Set here, not on .cm-editor: CodeMirror's base theme declares
      font-family: monospace and line-height: 1.4 on .cm-scroller itself,
      which beats inheritance */

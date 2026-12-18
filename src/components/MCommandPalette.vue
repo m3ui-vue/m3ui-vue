@@ -15,6 +15,7 @@ import { containWheel, useScrollLock } from '../composables/_useScrollLock'
 import { useEscapeStack } from '../composables/_useEscapeStack'
 import { useFocusTrap } from '../composables/_useFocusTrap'
 import { useModalLayer } from '../composables/_useModalLayer'
+import { useHotkeyRegistry } from '../composables/useHotkeys'
 
 const locale = useLocale()
 
@@ -46,9 +47,15 @@ const props = withDefaults(
     selectHint?: string
     /** Footer hint text for Escape — falls back to the locale's own string when unset */
     closeHint?: string
+    /**
+     * Also list the shortcuts registered with `useHotkeys` (or `MHotkeys`) that have a `description`, after
+     * `items`, with their keys; choosing one runs it
+     */
+    hotkeys?: boolean
   }>(),
   {
     hotkey: 'k',
+    hotkeys: false,
   },
 )
 
@@ -61,10 +68,22 @@ const query = ref('')
 const activeIndex = ref(0)
 const inputRef = ref<HTMLInputElement | null>(null)
 
+const registry = useHotkeyRegistry()
+const allItems = computed<CommandItem[]>(() => props.hotkeys
+  ? [...props.items, ...registry.hotkeys.value.filter((h) => h.description).map((h) => ({
+      id: `hotkey:${h.id}`,
+      label: h.description!,
+      icon: h.icon,
+      shortcut: h.label,
+      group: h.group,
+      onSelect: h.run,
+    }))]
+  : props.items)
+
 const filtered = computed(() => {
-  if (!query.value) return props.items.filter(i => !i.disabled)
+  if (!query.value) return allItems.value.filter(i => !i.disabled)
   const q = query.value.toLowerCase()
-  return props.items.filter(
+  return allItems.value.filter(
     i => !i.disabled && (i.label.toLowerCase().includes(q) || i.group?.toLowerCase().includes(q)),
   )
 })

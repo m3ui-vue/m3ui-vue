@@ -4,8 +4,8 @@
  * them grouped by category. A binding is a combination (`mod+k`, `shift+/`) or a sequence of them separated by spaces
  * (`g n`: g, then n within a second, as on GitHub or Gmail).
  */
-import { onMounted, onBeforeUnmount } from 'vue'
-import { comboHasModifier, isTypingTarget, keyLabel as formatKey, matchesCombo as matchesEvent, MODIFIER_KEYS, parseCombo, parseSteps } from '../composables/_hotkeys'
+import { useHotkeys, type HotkeyOptions } from '../composables/useHotkeys'
+import { keyLabel as formatKey, parseSteps } from '../composables/_hotkeys'
 
 export interface HotkeyBinding {
   /** A combination (`mod+k`) or a sequence separated by spaces (`g n`, `mod+k mod+s`) */
@@ -28,59 +28,14 @@ const props = withDefaults(
   { showOverlay: false },
 )
 
-// The next step of a sequence has to come within this long
-const SEQUENCE_TIMEOUT = 1000
-
-// How many steps of each sequence binding have been typed, and when the last key came
-let progress = new Map<HotkeyBinding, number>()
-let lastKeyAt = 0
-
-function onKeydown(e: KeyboardEvent) {
-  // Pressing Shift on its way to `shift+/` isn't a step, nor does it break a sequence
-  if (MODIFIER_KEYS.includes(e.key)) return
-  const editable = isTypingTarget(e.target)
-  const now = Date.now()
-  if (now - lastKeyAt > SEQUENCE_TIMEOUT) progress = new Map()
-  lastKeyAt = now
-
-  const next = new Map<HotkeyBinding, number>()
-  let completed: HotkeyBinding | null = null
-  let continued = false
-  const singles: HotkeyBinding[] = []
-  for (const binding of props.bindings) {
-    if (binding.disabled) continue
-    const steps = parseSteps(binding.keys).map(parseCombo)
-    // A key without a modifier is text in a field: the shortcut doesn't fire there
-    if (editable && steps.some(c => !comboHasModifier(c))) continue
-    if (steps.length === 1) {
-      if (matchesEvent(steps[0]!, e)) singles.push(binding)
-      continue
-    }
-    const done = progress.get(binding) ?? 0
-    let reached = 0
-    if (done > 0 && matchesEvent(steps[done]!, e)) { reached = done + 1; continued = true }
-    else if (matchesEvent(steps[0]!, e)) reached = 1
-    if (reached === steps.length) completed ??= binding
-    else if (reached > 0) next.set(binding, reached)
-  }
-
-  if (completed) {
-    progress = new Map()
-    e.preventDefault()
-    completed.handler()
-    return
-  }
-  progress = next
-  // A key that carries a sequence on (the n of `g n`) belongs to it, not to a single-key binding
-  if (continued) { e.preventDefault(); return }
-  if (singles[0]) {
-    e.preventDefault()
-    singles[0].handler()
-  }
-}
-
-onMounted(() => document.addEventListener('keydown', onKeydown))
-onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
+// The same engine as useHotkeys (sequences, fields, the newest registration first), so these also show up in
+// useHotkeyRegistry(). `global`: MHotkeys always listened on the whole document, modal surfaces or not
+useHotkeys(() => Object.fromEntries(props.bindings.map((b): [string, HotkeyOptions] => [b.keys, {
+  run: () => b.handler(),
+  description: b.label,
+  group: b.group,
+  disabled: b.disabled,
+}])), { global: true })
 
 const grouped = () => {
   const map = new Map<string, HotkeyBinding[]>()

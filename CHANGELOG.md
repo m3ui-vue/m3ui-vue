@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.2.2] - 2026-12-17
+
+### Added
+- Date pickers `monthPicker` (MDatePicker, MDatePickerModal, MDatePickerInline, and MDateRangePicker's docked panel): the month's title splits into a month button, which lays a grid of the twelve months over the days to jump to one in a tap, and a year button (the year grid). The month on view is filled, this month outlined, months with no day inside `min`/`max` disabled; arrow keys move through the grid. Off by default (M3's pickers only jump by year); settable app-wide with `createM3UI({ defaults: { MDatePicker: { monthPicker: true } } })`. New `dateSwitchToMonth` locale key
+
 ## [2.2.1] - 2026-12-15
 
 ### Added

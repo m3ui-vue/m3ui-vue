@@ -136,6 +136,21 @@ describe('MRouteTransition', () => {
     expect(events.filter((e) => e.startsWith('end')).length).toBe(2)
   })
 
+  it('going on to another view before it ends plays forward, not back', async () => {
+    const { w, page } = setup({ preset: 'bloom' })
+    page.value = 'b'
+    await nextTick()
+    const b = w.findAll('.page').find((p) => p.text() === 'b')!.element as HTMLElement
+    b.getAnimations().forEach((a) => { a.pause(); a.currentTime = 300 })
+    page.value = 'c'
+    await nextTick()
+    const all = w.findAll('.page').flatMap((p) => (p.element as HTMLElement).getAnimations())
+    expect(all.length).toBeGreaterThan(0)
+    expect(all.every((a) => a.playbackRate > 0)).toBe(true)
+    await settle()
+    expect(w.findAll('.page').map((p) => p.text())).toEqual(['c'])
+  })
+
   it('the view coming in stays on top until the one leaving has ended too', async () => {
     defineTransitionPreset('uneven', {
       enter: (el) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 100 }),

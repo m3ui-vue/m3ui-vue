@@ -121,9 +121,14 @@ function run(el: HTMLElement, which: 'enter' | 'leave', done: () => void) {
   const t = begin()
   t.pending++
   if (which === 'enter') keyOf.set(el, shownKey)
+  // Only coming back to the view being replaced sends a transition back: the view still coming in leaves the way it
+  // came, and the one it replaced returns from where it had got to. Going on to another view before it ends (deeper
+  // and deeper, fast) plays forward again
+  const reversal = which === 'leave'
+    ? prev?.which === 'enter' && unfinished(prev) && !!prev.run.leaving && keyOf.get(prev.run.leaving.el) === shownKey
+    : !!reversing?.leaving && unfinished(reversing.leaving) && keyOf.get(reversing.leaving.el) === keyOf.get(el)
   if (props.restoreScroll) {
     const key = keyOf.get(el)
-    const reversal = which === 'leave' ? prev?.which === 'enter' && unfinished(prev) : !!reversing?.leaving && unfinished(reversing.leaving)
     if (which === 'leave' && !reversal && t.ctx.direction === 'forward') {
       scrolls.delete(key)
       scrolls.set(key, scrollState(el))
@@ -136,12 +141,12 @@ function run(el: HTMLElement, which: 'enter' | 'leave', done: () => void) {
     }
   }
   let anims: Animation[]
-  if (which === 'leave' && prev?.which === 'enter' && unfinished(prev)) {
+  if (which === 'leave' && reversal && prev) {
     // This view was still coming in: send it back the way it came
     reversing = prev.run
     anims = prev.anims
     for (const a of anims) a.reverse()
-  } else if (which === 'enter' && reversing?.leaving && unfinished(reversing.leaving)) {
+  } else if (which === 'enter' && reversal && reversing?.leaving) {
     // ...and the view it was replacing (a new element: Vue removed the old one) comes back from the same point
     const from = reversing.leaving
     el.style.zIndex = from.z

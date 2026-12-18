@@ -51,6 +51,13 @@ describe('useHotkeys', () => {
     expect(anywhere).toHaveBeenCalledTimes(1)
   })
 
+  it('a symbol key fires however Shift was needed to type it', async () => {
+    const help = vi.fn()
+    host({ '?': help })
+    await press('?', { shift: true, target: document.body })
+    expect(help).toHaveBeenCalledTimes(1)
+  })
+
   it('the newest registration wins, and enabled / target limit a call', async () => {
     const page = vi.fn()
     const panel = vi.fn()

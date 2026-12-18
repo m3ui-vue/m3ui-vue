@@ -26,9 +26,12 @@ export function matchesCombo(combo: string[], e: KeyboardEvent): boolean {
     else if (part in wanted) wanted[part as keyof typeof wanted] = true
     else key = part
   }
+  // A symbol (`?`, `+`, `!`) already says whether Shift was needed to type it, on each keyboard layout: `?` is
+  // Shift+/ on a US keyboard and Shift+' on a Spanish one, so Shift isn't compared unless the binding asks for it
+  const symbol = key.length === 1 && !/[\p{L}\p{N}]/u.test(key)
   return e.ctrlKey === wanted.ctrl
     && e.altKey === wanted.alt
-    && e.shiftKey === wanted.shift
+    && (e.shiftKey === wanted.shift || (symbol && !wanted.shift))
     && e.metaKey === wanted.meta
     && e.key.toLowerCase() === key
 }

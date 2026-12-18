@@ -9,18 +9,9 @@
  * customers all pay in one currency.
  */
 
-const cache = new Map<string, Intl.NumberFormat>()
+import { intlNumber } from './_intl'
 
-function formatter(lang: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
-  const key = `${lang}|${JSON.stringify(options)}`
-  let f = cache.get(key)
-  if (!f) {
-    try { f = new Intl.NumberFormat(lang, options) } catch { f = new Intl.NumberFormat('en', options) }
-    if (cache.size > 200) cache.clear()
-    cache.set(key, f)
-  }
-  return f
-}
+const formatter = intlNumber
 
 /** `formatToParts`, with the dollar-sign currencies saying their country (see above) */
 export function numberParts(value: number, lang: string, options: Intl.NumberFormatOptions = {}): Intl.NumberFormatPart[] {

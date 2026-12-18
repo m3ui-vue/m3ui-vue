@@ -12,9 +12,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MCodeEditor `cursorPosition`: show or hide the expressive cursor-position pill
 - `paletteCss(id, seed, { variant, contrast })`: the whole stylesheet of a palette made from one color (light, dark, medium and high contrast, under `[data-palette='<id>']` like the built-in palettes), to ship as a static file so a `customPalettes` entry needs no generation in the browser. Also in the new `@m3ui-vue/m3ui-vue/color` entry (no Vue, no DOM: runs in Node), which `pnpm create @m3ui-vue palette <id> <color>` (`@m3ui-vue/create`) uses to write the file
 - MExpansionPanel `variant="expressive"`: a tonal tile with extra-large corners; expressive panels side by side join into a group (2dp apart, small inner corners) and an open one turns secondary-container and springs apart from its neighbors, its body in a tile of its own. `createM3UI({ expressive: true })` makes it the default. Not an M3 spec look (M3 has no expansion panel)
+- `useHotkeys(bindings, { enabled, target, group, global })`: keyboard shortcuts for a component, released when it unmounts. Combinations (`mod+k`) and sequences (`g i`); a plain key doesn't fire while typing in a field (`allowInInputs` to allow it); the newest registration wins; while a dialog or other modal surface is open only the shortcuts registered inside it (or `global`) fire. `useHotkeyRegistry()` lists the active ones (for a cheat sheet or a shortcut editor) and holds `overrides` to rebind them by id, live. MHotkeys runs on the same engine
+- MCommandPalette `hotkeys`: also lists the shortcuts registered with `useHotkeys` that have a description, with their keys; choosing one runs it
 
 ### Changed
 - **MCodeEditor `readonly`: no line is marked as the active one, and the expressive cursor-position pill is hidden unless `cursorPosition` is set** (a code sample no longer shows `Ln 1, Col 1` and a highlighted first line)
+
+### Fixed
+
+- MCodeEditor: long code (taller than `maxHeight`) could scroll into a blank gap after a click, or show no code at all when created inside a closed panel
 
 ## [2.2.2] - 2026-12-17
 

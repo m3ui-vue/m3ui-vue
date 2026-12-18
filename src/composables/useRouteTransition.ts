@@ -96,8 +96,27 @@ function strips(ctx: PageTransitionContext, open: (i: number) => number, count: 
   return `polygon(${pts.join(', ')})`
 }
 
+/** Where `el` and everything scrollable in it are scrolled to: [index among `el` and its descendants, top, left] */
+export function scrollState(el: Element): [number, number, number][] {
+  const out: [number, number, number][] = []
+  ;[el, ...el.querySelectorAll('*')].forEach((n, i) => {
+    if (n.scrollTop || n.scrollLeft) out.push([i, n.scrollTop, n.scrollLeft])
+  })
+  return out
+}
+/** Scrolls `el` and its descendants back to a `scrollState()` (of the same view, or of the element it was copied from) */
+export function applyScroll(el: Element, state: [number, number, number][]) {
+  if (!state.length) return
+  const all = [el, ...el.querySelectorAll('*')]
+  for (const [i, top, left] of state) {
+    const n = all[i]
+    if (n) { n.scrollTop = top; n.scrollLeft = left }
+  }
+}
+
 /** Two copies of `el` split down the middle, laid over it, for the doors */
 function halves(el: HTMLElement, ctx: PageTransitionContext): [HTMLElement, HTMLElement] {
+  const state = scrollState(el)
   const make = (left: boolean) => {
     const copy = el.cloneNode(true) as HTMLElement
     copy.setAttribute('aria-hidden', 'true')
@@ -110,6 +129,8 @@ function halves(el: HTMLElement, ctx: PageTransitionContext): [HTMLElement, HTML
     copy.style.backfaceVisibility = 'hidden'
     copy.style.visibility = ''
     el.after(copy)
+    // A copy starts scrolled to the top: show it where the page was
+    applyScroll(copy, state)
     return copy
   }
   void ctx
@@ -142,6 +163,7 @@ function layer(ctx: PageTransitionContext, background: string, z = 3): HTMLEleme
 
 /** Copies of `el`, each clipped to one cell of a `cols` × `rows` grid, laid over it (shatter, fold) */
 function tiles(el: HTMLElement, cols: number, rows: number) {
+  const state = scrollState(el)
   const out: { tile: HTMLElement; col: number; row: number }[] = []
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
@@ -157,6 +179,7 @@ function tiles(el: HTMLElement, cols: number, rows: number) {
       tile.style.pointerEvents = 'none'
       tile.style.visibility = ''
       el.after(tile)
+      applyScroll(tile, state)
       out.push({ tile, col, row })
     }
   }

@@ -154,6 +154,70 @@ describe('MRouteTransition', () => {
     expect(b!.style.zIndex).toBe('')
   })
 
+  it('going back scrolls the view to where it was left, finished or not; copies keep the scroll', async () => {
+    const direction = ref<'forward' | 'back'>('forward')
+    const page = ref('list')
+    const w = mount(defineComponent({
+      setup() {
+        return () => h(MRouteTransition, { preset: 'fold', direction: direction.value }, () =>
+          h('section', { key: page.value, class: 'page' }, [h('div', { class: 'scroller' }, page.value)]))
+      },
+    }), { attachTo: document.body, global: { stubs: { transition: false } } })
+    const scroller = () => w.findAll('.scroller').map((s) => s.element as HTMLElement)
+    scroller()[0]!.scrollTop = 240
+
+    // Forward: the fold's slats are copies of the list, scrolled like it
+    page.value = 'detail'
+    await nextTick()
+    const copies = [...document.querySelectorAll('.scroller')].slice(1) as HTMLElement[]
+    expect(copies.some((c) => c.textContent === 'list' && c.scrollTop === 240)).toBe(true)
+    await settle()
+    // Back, all the way: the list is where it was
+    direction.value = 'back'
+    page.value = 'list'
+    await nextTick()
+    await settle()
+    expect(scroller()[0]!.scrollTop).toBe(240)
+
+    // Forward again, and back before it ends
+    direction.value = 'forward'
+    page.value = 'detail'
+    await nextTick()
+    direction.value = 'back'
+    page.value = 'list'
+    await nextTick()
+    const list = w.findAll('.scroller').find((s) => s.text() === 'list')!.element as HTMLElement
+    expect(list.scrollTop).toBe(240)
+    await settle()
+  })
+
+  it('going back several levels at once finds that view\'s own scroll', async () => {
+    const direction = ref<'forward' | 'back'>('forward')
+    const page = ref('root')
+    const w = mount(defineComponent({
+      setup() {
+        return () => h(MRouteTransition, { preset: 'fade', direction: direction.value }, () =>
+          h('section', { key: page.value, class: 'page' }, [h('div', { class: 'scroller' }, page.value)]))
+      },
+    }), { attachTo: document.body, global: { stubs: { transition: false } } })
+    const shown = () => w.findAll('.scroller').map((s) => s.element as HTMLElement).find((s) => s.textContent === page.value)!
+    const go = async (to: string, dir: 'forward' | 'back') => {
+      direction.value = dir
+      page.value = to
+      await nextTick()
+      await settle()
+    }
+    shown().scrollTop = 300
+    await go('a', 'forward')
+    shown().scrollTop = 120
+    await go('b', 'forward')
+    await go('root', 'back')
+    expect(shown().scrollTop).toBe(300)
+    // a was skipped over and opened anew: from the top
+    await go('a', 'forward')
+    expect(shown().scrollTop).toBe(0)
+  })
+
   it('reduced motion turns every preset into a fade', async () => {
     document.documentElement.dataset.m3Motion = 'reduce'
     const spy = vi.fn()

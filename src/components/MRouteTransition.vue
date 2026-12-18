@@ -19,9 +19,9 @@
  *
  * @slot default The current view; give it a `key` that changes with it
  */
-import { onMounted, ref } from 'vue'
+import { Comment, onMounted, ref, useSlots, type VNode } from 'vue'
 import {
-  lastPress, listenForPresses, resolveTransitionPreset, takeTransitionPreset, useRouteTransition,
+  applyScroll, lastPress, listenForPresses, scrollState, resolveTransitionPreset, takeTransitionPreset, useRouteTransition,
   type PageTransitionContext, type PageTransitionDirection, type PageTransitionPreset,
 } from '../composables/useRouteTransition'
 import { isRtl } from '../composables/_rtl'
@@ -33,7 +33,12 @@ const props = withDefaults(defineProps<{
   direction?: PageTransitionDirection
   /** Animate the first view too */
   appear?: boolean
-}>(), { preset: undefined, direction: undefined, appear: false })
+  /**
+   * Going back, scroll the view to where it was left (itself and anything scrollable inside it), as the browser's
+   * back button does, also when going back before the transition ends. Views going forward start at the top
+   */
+  restoreScroll?: boolean
+}>(), { preset: undefined, direction: undefined, appear: false, restoreScroll: true })
 
 const emit = defineEmits<{
   /** A transition started, with the preset playing */
@@ -89,6 +94,23 @@ function begin(): Run {
 }
 
 const running = new WeakMap<Element, Playing>()
+// Where each view left going forward was scrolled to, by its key: going back to it (one level or several at once,
+// as from a breadcrumb) finds its own. Only the last 50 views are kept
+const scrolls = new Map<unknown, [number, number, number][]>()
+const keyOf = new WeakMap<Element, unknown>()
+const slots = useSlots()
+let shownKey: unknown
+/** The view to show, remembering its key for the hooks (they only get the element) */
+function view(): VNode | undefined {
+  const nodes = slots.default?.() ?? []
+  const v = nodes.find((n) => n.type !== Comment)
+  shownKey = v?.key ?? undefined
+  return v
+}
+onMounted(() => {
+  const first = root.value?.firstElementChild
+  if (first) keyOf.set(first, shownKey)
+})
 const normalize = (played: unknown) =>
   (Array.isArray(played) ? played : [played]).filter((a): a is Animation => !!a && typeof (a as Animation).cancel === 'function')
 const unfinished = (p: Playing | undefined) => !!p && p.anims.some((a) => a.playState === 'running' || a.playState === 'paused')
@@ -98,6 +120,21 @@ function run(el: HTMLElement, which: 'enter' | 'leave', done: () => void) {
   const prev = running.get(el)
   const t = begin()
   t.pending++
+  if (which === 'enter') keyOf.set(el, shownKey)
+  if (props.restoreScroll) {
+    const key = keyOf.get(el)
+    const reversal = which === 'leave' ? prev?.which === 'enter' && unfinished(prev) : !!reversing?.leaving && unfinished(reversing.leaving)
+    if (which === 'leave' && !reversal && t.ctx.direction === 'forward') {
+      scrolls.delete(key)
+      scrolls.set(key, scrollState(el))
+      if (scrolls.size > 50) scrolls.delete(scrolls.keys().next().value)
+    } else if (which === 'leave' && t.ctx.direction === 'back' && !reversal) {
+      // Left going back: next time it's opened anew, from the top
+      scrolls.delete(key)
+    } else if (which === 'enter' && (reversal || t.ctx.direction === 'back')) {
+      applyScroll(el, scrolls.get(key) ?? [])
+    }
+  }
   let anims: Animation[]
   if (which === 'leave' && prev?.which === 'enter' && unfinished(prev)) {
     // This view was still coming in: send it back the way it came
@@ -177,7 +214,7 @@ function onCancel(el: Element) {
       @enter-cancelled="onCancel"
       @leave-cancelled="onCancel"
     >
-      <slot />
+      <component :is="view()" />
     </Transition>
   </div>
 </template>

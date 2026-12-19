@@ -19,6 +19,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - `useFormat()` and `createFormatter(lang)`: `number`, `money` (AR$/MX$/US$ like MPrice), `percent`, `compact`, `bytes`, `unit`, `date` (presets or Intl options), `relative`, `duration` (short/long/narrow/digital), `list` and `plural`, in the app's language and following a change of it; `createFormatter` works outside Vue. Built on cached Intl formatters, a language Intl doesn't know falls back to English
 - `useAnnounce()` / `announce(message, { politeness, clearAfter })`: messages for screen readers through two live regions the whole app shares, created ahead so the first message is read, moved into an open dialog (VoiceOver ignores what's outside an aria-modal one), the same message twice read twice and fast ones settled to the last. Safe outside components and on the server
 - `useReducedMotion()`: `mode` (`'system'` | `'always'`), switchable while the app runs and stored like the theme, and `reduced`, also true when the device's setting is on. With the forced mode, CSS transitions end at once (keyframe animations, like loading indicators, keep going)
+- Dev-mode checks: while developing, the console warns once (with the component trace) about a stylesheet that isn't loaded, the library loaded twice, controls without an accessible name (MIconButton, icon-only MFab and MToggleButton, fields without `label`, MDialog without `title`), an unknown palette, locale keys or `defaults` entries, and options, tabs, rows, cards or tree nodes that share an id. Production builds run none of them; `createM3UI({ devChecks: false })` silences them
 
 ### Changed
 - **`createM3UI({ reducedMotion })` is now the app's default: a choice the user made with `useReducedMotion().mode` wins over it** (it used to force reduced motion on every boot)
@@ -29,6 +30,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - MCodeEditor: long code (taller than `maxHeight`) could scroll into a blank gap after a click, or show no code at all when created inside a closed panel
+- A press that started inside a dialog and ended on the scrim (dragging a slider out of it, selecting text past its edge) closed the dialog; same in MCommandPalette, MSpotlightSearch and the selects' modal list
 - MSimpleCarousel: right to left, the next arrow (and the dots, keys and autoplay) jumped to the last item instead of the next one
 - Shortcuts on a symbol (`?`, `+`) never fired in MHotkeys, MCooldown's `listenHotkey` or `useHotkeys` when Shift was needed to type it (`?` is Shift+/ on a US keyboard); Shift is now only compared when the binding names it
 

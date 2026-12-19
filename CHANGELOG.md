@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.3.1] - 2026-12-19
+
+### Fixed
+- MDataTable and MTable `checkboxes="hover"` in the expressive variants: with nothing selected the whole checkbox cell was transparent, so each row's tile (and the header) started cut short with no rounded start corner until hovered. Now only the checkbox fades; the cell keeps painting its part of the row
+
 ## [2.3.0] - 2026-12-18
 
 ### Added

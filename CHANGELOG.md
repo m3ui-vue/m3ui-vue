@@ -5,7 +5,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [2.3.0] - Unreleased
+## [2.3.0] - 2026-12-18
 
 ### Added
 - `@m3ui-vue/m3ui-vue/testing`: helpers for testing apps built on the library with `@vue/test-utils` (a new optional peer dependency) under happy-dom or jsdom, any test runner. `mountM3` (the plugin installed, attached to the body, with `palette`, `locale`, `dir`, `dark`, `expressive`, `transitions`) and `resetM3`; `finishAnimations` (ends the Web Animations enter/exit motion plays as, so closed panels unmount), `nextFrame`, `runFrames`; `mockRect`, `mockStack`, `mockViewport` for the layout a test DOM lacks; `drag`, `tap`, `longPress`, `swipe` (pointer events, TouchEvents or both interleaved, pinned time stamps for release velocity, `keepDown` to check mid-gesture) and `press`. Never part of the main entry

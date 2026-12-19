@@ -23,11 +23,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 - **`createM3UI({ reducedMotion })` is now the app's default: a choice the user made with `useReducedMotion().mode` wins over it** (it used to force reduced motion on every boot)
 - MDragDropList, MKanban, MTabs, MEditorTabs, MResizable and MDice announce through `announce()` instead of a live region each (their own `aria-live` elements are gone)
+- **With reduced motion, more components jump to the end of a move the user didn't make with a finger: MShape's morph (and what uses it, like the calendars' day marks), MToggleButton's corners, MCarousel and MSimpleCarousel arrows, keys and autoplay, MEmojiSelector's category jump, the navigation drawer's subgroups, keyboard and parent-driven reorders in MDragDropList, MTabs, MEditorTabs and MKanban, MBottomSheetScaffold's handle and `v-model`, MScrollField's clicks, wheel, keys and `v-model`. The settle after a finger's release still plays. MShader holds one frame (as `paused`) and plays again when reduced motion goes off**
 - **MCodeEditor `readonly`: no line is marked as the active one, and the expressive cursor-position pill is hidden unless `cursorPosition` is set** (a code sample no longer shows `Ln 1, Col 1` and a highlighted first line)
 
 ### Fixed
 
 - MCodeEditor: long code (taller than `maxHeight`) could scroll into a blank gap after a click, or show no code at all when created inside a closed panel
+- MSimpleCarousel: right to left, the next arrow (and the dots, keys and autoplay) jumped to the last item instead of the next one
 - Shortcuts on a symbol (`?`, `+`) never fired in MHotkeys, MCooldown's `listenHotkey` or `useHotkeys` when Shift was needed to type it (`?` is Shift+/ on a US keyboard); Shift is now only compared when the binding names it
 
 ## [2.2.2] - 2026-12-17

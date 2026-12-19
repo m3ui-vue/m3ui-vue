@@ -62,3 +62,28 @@ describe('MDialog dismissOnScrim / dismissOnEscape (DialogProperties)', () => {
     expect(d.closed()).toBe(false)
   })
 })
+
+// A press that starts inside and ends on the scrim (a slider dragged out of the dialog, text selected past its edge)
+// makes the browser fire `click` on the scrim, the element both points share: it closed the dialog
+describe('MDialog scrim: only a click that started on it', () => {
+  it('stays open after a drag from the content that ends on the scrim, closes on a click on the scrim', async () => {
+    wrapper = mount(MDialog, {
+      props: { modelValue: true, title: 'Volume' },
+      slots: { default: '<input type="range" class="slider" />' },
+      attachTo: document.body,
+      global: { stubs: { transition: false } },
+    })
+    const scrim = document.body.querySelector('[role="dialog"]')!.parentElement as HTMLElement
+    const slider = document.body.querySelector('.slider') as HTMLElement
+    const closed = () => (wrapper!.emitted('update:modelValue') ?? []).some((e) => e[0] === false)
+    slider.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    scrim.click()
+    await nextTick()
+    expect(closed()).toBe(false)
+    scrim.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    scrim.click()
+    await nextTick()
+    expect(closed()).toBe(true)
+  })
+})
+

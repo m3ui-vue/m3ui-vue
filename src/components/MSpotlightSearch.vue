@@ -10,6 +10,7 @@
  */
 import MPortal from './_MPortal.vue'
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { backdropClick } from '../composables/_backdropClick'
 import MIcon from './MIcon.vue'
 import MSpinner from './MSpinner.vue'
 import { useLocale } from '../composables/useLocale'
@@ -173,6 +174,9 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onGlobalKeydown)
   if (debounceTimer) clearTimeout(debounceTimer)
 })
+
+// The backdrop closes on a click that started on it, not on a drag that ended there (a slider dragged out)
+const backdrop = backdropClick(close)
 </script>
 
 <template>
@@ -181,7 +185,7 @@ onBeforeUnmount(() => {
       <div
         v-if="modelValue"
         class="fixed inset-0 flex items-start justify-center bg-scrim/32 pt-[12vh]" :style="{ zIndex: layer }" @wheel="containWheel"
-        @click.self="close"
+        v-on="backdrop"
       >
         <div ref="boxEl" role="dialog" aria-modal="true" :aria-label="placeholder || locale.search" class="spot-box flex w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-surface-container-high shadow-elevation-3">
           <!-- Search bar -->

@@ -6,6 +6,7 @@
  * inside the component's MPortal; the component keeps the open state, the scroll lock and Escape.
  */
 import { useId } from 'vue'
+import { backdropClick } from '../composables/_backdropClick'
 import MIcon from './MIcon.vue'
 import MIconButton from './MIconButton.vue'
 import { containWheel } from '../composables/_useScrollLock'
@@ -26,6 +27,9 @@ const emit = defineEmits<{ close: []; 'update:search': [string] }>()
 defineSlots<{ default(props: { titleId: string }): unknown }>()
 
 const titleId = `${useId()}-title`
+
+// The backdrop closes on a click that started on it, not on a drag that ended there (a slider dragged out)
+const backdrop = backdropClick(() => emit('close'))
 </script>
 
 <template>
@@ -35,7 +39,7 @@ const titleId = `${useId()}-title`
       class="fixed inset-0 flex items-center justify-center bg-scrim/32 p-4"
       :style="{ zIndex: layer }"
       @wheel="containWheel"
-      @click.self="emit('close')"
+      v-on="backdrop"
     >
       <div
         class="m3-select-modal-box flex max-h-[80vh] w-full max-w-sm flex-col overflow-hidden rounded-[28px] bg-surface-container-high shadow-elevation-3"

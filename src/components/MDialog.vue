@@ -21,6 +21,7 @@
  */
 import MPortal from './_MPortal.vue'
 import { computed, nextTick, onUnmounted, ref, useAttrs, useId, useSlots, watch } from 'vue'
+import { backdropClick } from '../composables/_backdropClick'
 import { DEV, checkAccessibleName } from '../composables/_devWarn'
 import MIconButton from './MIconButton.vue'
 import { useLocale } from '../composables/useLocale'
@@ -236,6 +237,9 @@ if (DEV) {
   const attrs = useAttrs()
   watch(() => props.modelValue, (open) => { if (open) checkAccessibleName('MDialog', hasTitle.value, attrs, 'title') }, { immediate: true })
 }
+
+// The backdrop closes on a click that started on it, not on a drag that ended there (a slider dragged out)
+const backdrop = backdropClick(onScrim)
 </script>
 
 <template>
@@ -248,7 +252,7 @@ if (DEV) {
         class="fixed inset-0 flex items-center justify-center bg-scrim/32"
         :style="{ zIndex: layer }" @wheel="containWheel"
         :class="safeArea ? 'pt-[calc(1rem+var(--m3-safe-top))] pb-[calc(1rem+var(--m3-safe-bottom))] ps-[calc(1rem+var(--m3-safe-start))] pe-[calc(1rem+var(--m3-safe-end))]' : 'p-4'"
-        @click.self="onScrim"
+        v-on="backdrop"
       >
         <div
           ref="surfaceEl"

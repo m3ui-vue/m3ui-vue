@@ -30,6 +30,8 @@ import { installFocusRingExit } from './composables/_focusRingExit'
 import { CONTRAST_KEY, PALETTE_KEY, SEED_PALETTE } from './composables/useColorPalette'
 import { M3_DEFAULTS_KEY, type M3Defaults } from './composables/_useDefaults'
 import { __setReducedMotionDefault } from './composables/useReducedMotion'
+import { DEV, __setDevChecks } from './composables/_devWarn'
+import { runInstallChecks } from './composables/_devChecks'
 
 export interface M3UIOptions {
   palette?: PaletteId | (string & {})
@@ -174,6 +176,13 @@ export interface M3UIOptions {
    * ref changes them live.
    */
   defaults?: MaybeRef<M3Defaults>
+  /**
+   * Development-only warnings in the console for misuses that don't throw: a stylesheet not imported, the library
+   * loaded twice, controls without an accessible name, an unknown palette, locale key or `defaults` entry, items
+   * that share an id. On by default while developing; a production build drops them whatever this says. `false`
+   * silences them.
+   */
+  devChecks?: boolean
 }
 
 function readStored(key: string): string | null {
@@ -204,6 +213,10 @@ function resolveInitialState(options: M3UIOptions): ResolvedInitialState {
 export function createM3UI(options: M3UIOptions = {}) {
   return {
     install(app: App) {
+      if (DEV) {
+        __setDevChecks(options.devChecks !== false)
+        if (options.devChecks !== false) runInstallChecks(options)
+      }
       app.directive('ripple', vRipple)
       app.directive('reveal', vReveal)
       app.directive('state-layer', vStateLayer)

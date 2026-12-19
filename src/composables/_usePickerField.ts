@@ -1,4 +1,5 @@
 import { computed, ref, watchEffect, type Ref } from 'vue'
+import { checkFieldName } from './_devWarn'
 import { useFieldValidation, useFocusLeave } from './_useFieldValidation'
 import type { ValidateOn, ValidationRule } from './validation'
 import { useDropdownPopup } from './_useDropdownPopup'
@@ -64,6 +65,7 @@ export function usePickerField<T>(
     escape?: () => void
   },
 ) {
+  checkFieldName(() => props.label)
   const rootEl = ref<HTMLElement | null>(null)
   const open = ref(false)
   const trigger = ref<InstanceType<typeof MPickerTrigger> | null>(null)

@@ -12,6 +12,7 @@
  *   the new order to a backend
  */
 import { ref, onUpdated } from 'vue'
+import { watchUnique } from '../composables/_devWarn'
 import MIcon from './MIcon.vue'
 import { useLocale } from '../composables/useLocale'
 import { useReorder } from '../composables/_useReorder'
@@ -175,6 +176,9 @@ function handlePropsFor(index: number, id: Id): Record<string, unknown> {
   }
 }
 
+
+// Dev mode: rows are told apart (and keyed) by their id
+watchUnique('MDragDropList', () => props.modelValue, (i) => i.id, 'id')
 </script>
 
 <template>

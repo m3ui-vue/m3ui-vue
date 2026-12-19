@@ -23,6 +23,7 @@ export interface TransferItem {
  * @event update:modelValue Emitted whenever items move between panes (v-model)
  */
 import { computed, ref } from 'vue'
+import { watchUnique } from '../composables/_devWarn'
 import MIconButton from './MIconButton.vue'
 import MTransferPane from './_MTransferPane.vue'
 import { useLocale } from '../composables/useLocale'
@@ -163,6 +164,9 @@ function activateTarget(value: Value) {
   s.delete(value)
   checkedTarget.value = s
 }
+
+// Dev mode: items are told apart by their value
+watchUnique('MTransferList', () => props.items, (i) => i.value)
 </script>
 
 <template>

@@ -37,6 +37,7 @@ export type TabItem = {
  * @event reorder With `reorderable`: emitted alongside update:tabs with the source and destination indices
  */
 import { computed, nextTick, onMounted, onUnmounted, onUpdated, ref, useId, watch } from 'vue'
+import { watchUnique } from '../composables/_devWarn'
 import { shouldReduceMotion } from '../composables/motion'
 import MIcon from './MIcon.vue'
 import MBadge from './MBadge.vue'
@@ -416,6 +417,9 @@ function onTabsFocusout(e: FocusEvent) {
 // Compose's Tab: a bounded ripple, and its hover/focus/press state layer, in the *selected* content color
 // (primary for primary tabs, on-surface for secondary ones) even on an unselected tab
 const rippleColor = computed(() => (props.variant === 'primary' ? 'var(--color-primary)' : 'var(--color-on-surface)'))
+
+// Dev mode: tabs are told apart by their value
+watchUnique('MTabs', () => props.tabs, (t) => t.value)
 </script>
 
 <template>

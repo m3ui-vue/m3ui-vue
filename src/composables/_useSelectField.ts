@@ -1,4 +1,5 @@
 import { computed, ref, useId, watchEffect } from 'vue'
+import { checkFieldName } from './_devWarn'
 import type MFieldShell from '../components/_MFieldShell.vue'
 import { useFieldValidation, useFocusLeave } from './_useFieldValidation'
 import type { ValidateOn, ValidationRule } from './validation'
@@ -146,6 +147,7 @@ export function useSelectField(
     width?: (anchor: DOMRect) => number
   },
 ) {
+  checkFieldName(() => props.label)
   const rootEl = ref<HTMLElement | null>(null)
   const fieldEl = ref<HTMLElement | null>(null)
   // The component's _MFieldShell (`ref="shellRef"`): its root and its box (the dropdown's anchor, focus-leave),

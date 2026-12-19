@@ -9,6 +9,7 @@
  * @event node-click Fires whenever a node row is clicked, alongside update:selected
  */
 import { computed, provide, ref, type Ref } from 'vue'
+import { watchUnique } from '../composables/_devWarn'
 import MTreeNode from './_MTreeNode.vue'
 import MIcon from './MIcon.vue'
 import { useLocale } from '../composables/useLocale'
@@ -151,6 +152,10 @@ function expandAll() { expandedIds.value = new Set(getAllIds(props.nodes)) }
 function collapseAll() { expandedIds.value = new Set() }
 
 defineExpose({ expandAll, collapseAll })
+
+// Dev mode: nodes are told apart by their id, across the whole tree
+const allNodes = (list: TreeNode[] | undefined): TreeNode[] => (Array.isArray(list) ? list.flatMap((n) => [n, ...allNodes(n.children)]) : [])
+watchUnique('MTree', () => allNodes(props.nodes), (n) => n.id, 'id')
 </script>
 
 <template>

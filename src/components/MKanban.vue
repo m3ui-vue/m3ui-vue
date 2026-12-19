@@ -16,6 +16,7 @@
  * @event cardClick Emitted when a card is clicked or Enter is pressed on it. Not emitted at the end of a drag
  */
 import { ref, onBeforeUpdate, onUpdated, onBeforeUnmount } from 'vue'
+import { watchUnique } from '../composables/_devWarn'
 import { announce } from '../composables/useAnnounce'
 import MIcon from './MIcon.vue'
 import { useLocale } from '../composables/useLocale'
@@ -659,6 +660,10 @@ onBeforeUnmount(() => {
   raf = 0
   drag = null
 })
+
+// Dev mode: columns and cards are told apart (and keyed) by their id, cards across every column
+watchUnique('MKanban', () => props.modelValue, (c) => c.id, 'id')
+watchUnique('MKanban', () => (Array.isArray(props.modelValue) ? props.modelValue.flatMap((c) => c.cards ?? []) : []), (c) => c.id, 'id')
 </script>
 
 <template>

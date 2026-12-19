@@ -10,7 +10,8 @@ import { globalDefault } from '../composables/_useDefaults'
  *
  * @event update:checked Emitted on click when `checked` is set — powers v-model:checked
  */
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, useAttrs } from 'vue'
+import { DEV, checkAccessibleName } from '../composables/_devWarn'
 import MIcon from './MIcon.vue'
 import { vRipple } from '../directives/vRipple'
 import { DEFAULT_EFFECTS, useSpring } from '../composables/_useSpring'
@@ -308,6 +309,12 @@ const variantClasses = computed(() => {
       return contentClasses.value
   }
 })
+
+// Dev mode: an icon button with no name is announced as just "button"
+if (DEV) {
+  const attrs = useAttrs()
+  onMounted(() => checkAccessibleName('MIconButton', props.label, attrs))
+}
 </script>
 
 <template>

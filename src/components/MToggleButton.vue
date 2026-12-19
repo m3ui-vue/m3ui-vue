@@ -8,7 +8,8 @@
  * @event update:checked Emitted when clicked — powers v-model:checked
  */
 import { toggleColorClasses, toggleDisabledClasses } from '../composables/_toggleColors'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, useAttrs, useSlots, watch } from 'vue'
+import { DEV, checkAccessibleName } from '../composables/_devWarn'
 import MIcon from './MIcon.vue'
 import { vRipple } from '../directives/vRipple'
 import { MIN_INTERACTIVE_BLOCK, minInteractiveVars } from '../composables/_touchTarget'
@@ -147,6 +148,13 @@ function animate() {
 watch(targetRadius, animate)
 onMounted(applyRadius)
 onUnmounted(() => cancelAnimationFrame(rafId))
+
+// Dev mode: an icon-only toggle with no name is announced as just "toggle button"
+if (DEV) {
+  const attrs = useAttrs()
+  const slots = useSlots()
+  onMounted(() => checkAccessibleName('MToggleButton', slots.default, attrs, 'aria-label'))
+}
 </script>
 
 <template>

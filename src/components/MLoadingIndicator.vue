@@ -46,7 +46,7 @@ function morphSequence(sm: ShapeMorph, shapes: ShapeName[] | typeof DETERMINATE_
     // its own list rather than importing _shapeName, which would pull it into the main bundle)
     polygons = shapes.map((n) => {
       if (sm.shapeNames.includes(n)) return sm.getShape(n);
-      console.warn(`[m3ui] MLoadingIndicator: unknown shape "${String(n)}", drawing a Circle`);
+      devWarn('MLoadingIndicator', `unknown shape "${String(n)}", drawing a Circle`);
       return sm.getShape('Circle');
     });
   }
@@ -75,6 +75,7 @@ import type { Cubic } from 'shape-morph';
 import { useSpring } from '../composables/_useSpring';
 import { shouldReduceMotion } from '../composables/motion';
 import { useLocale } from '../composables/useLocale';
+import { devWarn } from '../composables/_devWarn';
 
 const props = withDefaults(
   defineProps<{

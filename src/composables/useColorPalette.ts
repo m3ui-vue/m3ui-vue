@@ -3,6 +3,7 @@ import { generateScheme, schemeToCss, type SeedOptions } from './dynamicColor'
 import { themeTransition } from './_themeTransition'
 import { initialState, readCookie, ssrValue, writeCookie } from './_ssrState'
 import { STYLE_ID, onStoragePrefix, storageKey } from './_storageKeys'
+import { DEV, devWarn } from './_devWarn'
 
 export interface Palette {
   id: string
@@ -269,6 +270,13 @@ watch(activeContrast, async () => {
   })
 })
 
+/** Dev-mode check: a palette id nothing defines (not built in, not in `customPalettes`, no `[data-palette]` CSS of its own) */
+export function checkPalette(where: string, id: string) {
+  if (!DEV || id === SEED_PALETTE || palettes.some((p) => p.id === id)) return
+  if (typeof document !== 'undefined' && hasPaletteCss(id)) return
+  devWarn(where, `there's no palette "${id}", so the page keeps the default colors. Pick one of \`useColorPalette().palettes\`, or add it to \`createM3UI({ customPalettes })\` with its CSS or a seed`)
+}
+
 export function useColorPalette() {
   watchEffect(() => {
     const id = current.value
@@ -278,6 +286,7 @@ export function useColorPalette() {
 
   /** Switches to a palette by id. */
   function set(id: PaletteId | (string & {})) {
+    if (DEV) checkPalette('useColorPalette().set', id)
     void selectPalette(id)
   }
 

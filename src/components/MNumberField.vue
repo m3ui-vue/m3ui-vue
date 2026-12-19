@@ -13,6 +13,7 @@ import { globalDefault } from '../composables/_useDefaults'
  *   avatar, an icon button, a flag. A box at least 48dp wide where the icon sits; wider content moves the text past it
  */
 import { computed, ref, useId } from 'vue'
+import { checkFieldName } from '../composables/_devWarn'
 import { useFieldValidation, useFocusLeave } from '../composables/_useFieldValidation'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
@@ -105,6 +106,8 @@ const props = withDefaults(
     debounce: 0,
   },
 )
+// Dev mode: a field with no label reads as an unnamed text box
+checkFieldName(() => props.label)
 
 const emit = defineEmits<{ blur: []; 'update:modelValue': [number | null]; debounced: [number | null] }>()
 

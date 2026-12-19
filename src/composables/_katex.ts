@@ -1,3 +1,4 @@
+import { devWarn } from './_devWarn'
 // KaTeX plumbing shared by the math family (MMath, v-math in /math-tex) and MMarkdown's `math` mode (/markdown).
 // Nothing here imports katex: /math-tex hands its static import over, and /markdown only ever gets KaTeX from a
 // loader the app passes (`:math="() => import('katex')"`) or the one /math-tex registers when it's imported, so
@@ -72,9 +73,11 @@ export function loadKatex(loader?: KatexLoader | null): Promise<KatexLike | null
 function warnOnce() {
   if (warned) return
   warned = true
-  console.warn(
-    "[m3ui-vue] Math in MMarkdown needs KaTeX: install `katex`, then pass `:math=\"() => import('katex')\"` "
+  devWarn(
+    'MMarkdown',
+    "math needs KaTeX: install `katex`, then pass `:math=\"() => import('katex')\"` "
     + "(or import anything from '@m3ui-vue/m3ui-vue/math-tex' and use `math`). Showing the TeX source for now.",
+    null,
   )
 }
 

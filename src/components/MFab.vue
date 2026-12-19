@@ -11,7 +11,8 @@
  * @event update:checked The toggle FAB's (or the speed dial's/panel's) open state changed
  */
 import MPortal from './_MPortal.vue'
-import { computed, inject, nextTick, onMounted, onUnmounted, ref, useSlots, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, useAttrs, useSlots, watch } from 'vue'
+import { DEV, checkAccessibleName } from '../composables/_devWarn'
 import MIcon from './MIcon.vue'
 import { vRipple } from '../directives/vRipple'
 import { schemeSpring, useSpring, type SpringSpec } from '../composables/_useSpring'
@@ -674,6 +675,12 @@ onUnmounted(() => {
 // SmallFloatingActionButton is a 40dp FloatingActionButton, a Surface(onClick), so minimumInteractiveComponentSize
 // gives it 48x48 in the layout, centered (MIN_INTERACTIVE, a margin from theme.css). The others are 56dp and up
 const smallMinInteractive = computed(() => props.size === 'small' && !extended.value && !inToolbar)
+
+// Dev mode: an icon-only FAB with no name is announced as just "button"
+if (DEV) {
+  const attrs = useAttrs()
+  onMounted(() => checkAccessibleName('MFab', props.label || props.ariaLabel, attrs, 'ariaLabel'))
+}
 </script>
 
 <template>

@@ -18,6 +18,7 @@ import { SELECT_PANEL_EXPRESSIVE, SELECT_PANEL_STANDARD, SELECT_PANEL_TRANSITION
 import MSelectOption from './_MSelectOption.vue'
 import { useSelectField, sameValue, selectShellPadding, type SelectFieldBaseProps } from '../composables/_useSelectField'
 import { computed, ref, watch, nextTick } from 'vue'
+import { watchUnique } from '../composables/_devWarn'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import MSelectTrailing from './_MSelectTrailing.vue'
@@ -251,6 +252,9 @@ defineExpose({
   resetValidation: validation.resetValidation,
 })
 
+
+// Dev mode: options are told apart by their value
+watchUnique('MMultiAutocomplete', () => props.options, (o) => o.value)
 </script>
 
 <template>

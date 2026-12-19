@@ -20,7 +20,8 @@
  * @event update:modelValue Emitted when the dialog should open/close — powers v-model
  */
 import MPortal from './_MPortal.vue'
-import { computed, nextTick, onUnmounted, ref, useId, useSlots, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, useAttrs, useId, useSlots, watch } from 'vue'
+import { DEV, checkAccessibleName } from '../composables/_devWarn'
 import MIconButton from './MIconButton.vue'
 import { useLocale } from '../composables/useLocale'
 import { containWheel, useScrollLock } from '../composables/_useScrollLock'
@@ -229,6 +230,12 @@ watch(
 onUnmounted(() => {
   resizeObserver?.disconnect()
 })
+
+// Dev mode: a dialog with no name is announced as just "dialog"; checked when it opens
+if (DEV) {
+  const attrs = useAttrs()
+  watch(() => props.modelValue, (open) => { if (open) checkAccessibleName('MDialog', hasTitle.value, attrs, 'title') }, { immediate: true })
+}
 </script>
 
 <template>
@@ -435,6 +442,12 @@ onUnmounted(() => {
 </style>
 
 <style>
+/* Marks the component stylesheet (`@m3ui-vue/m3ui-vue/styles`) as loaded, for the dev-mode check in createM3UI. All
+   component CSS ships as one file, so this could sit in any component */
+:root {
+  --m3-styles: 1;
+}
+
 /* The surfaces' look, in the base layer so the consumer's classes on MDialog win (see MShape) */
 @layer base {
   .m3-dialog-surface {

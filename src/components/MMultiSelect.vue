@@ -19,6 +19,7 @@ import MSelectOption from './_MSelectOption.vue'
 import { useSelectField, sameValue, selectShellPadding, selectTriggerClasses, type SelectFieldBaseProps } from '../composables/_useSelectField'
 import { useListboxNav } from '../composables/_useListboxNav'
 import { computed, ref, nextTick, watch } from 'vue'
+import { watchUnique } from '../composables/_devWarn'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import MSelectTrailing from './_MSelectTrailing.vue'
@@ -202,6 +203,9 @@ defineExpose({
   resetValidation: validation.resetValidation,
 })
 
+
+// Dev mode: options are told apart by their value
+watchUnique('MMultiSelect', () => props.options, (o) => o.value)
 </script>
 
 <template>

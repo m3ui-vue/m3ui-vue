@@ -13,6 +13,7 @@ import { globalDefault } from '../composables/_useDefaults'
 import MPortal from './_MPortal.vue'
 import MSelectModal from './_MSelectModal.vue'
 import { computed, ref } from 'vue'
+import { watchUnique } from '../composables/_devWarn'
 import type { ValidateOn, ValidationRule } from '../composables/validation'
 import MIcon from './MIcon.vue'
 import MSelectTrailing from './_MSelectTrailing.vue'
@@ -149,6 +150,9 @@ defineExpose({
   resetValidation: validation.resetValidation,
 })
 
+
+// Dev mode: options are told apart by their value
+watchUnique('MSelect', () => props.options, (o) => o.value)
 </script>
 
 <template>

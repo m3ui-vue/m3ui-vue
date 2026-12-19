@@ -96,6 +96,8 @@ export const deLocale: M3Locale = {
   dateRangeInputInvalid: 'Ungültiger Zeitraum',
   previousMonth: 'Vorheriger Monat',
   nextMonth: 'Nächster Monat',
+  previousYear: 'Vorheriges Jahr',
+  nextYear: 'Nächstes Jahr',
   selectColor: 'Farbe auswählen',
   colorHue: 'Farbton',
   colorSaturation: 'Sättigung',

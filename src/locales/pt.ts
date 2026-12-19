@@ -96,6 +96,8 @@ export const ptLocale: M3Locale = {
   dateRangeInputInvalid: 'Intervalo de datas inválido',
   previousMonth: 'Mês anterior',
   nextMonth: 'Próximo mês',
+  previousYear: 'Ano anterior',
+  nextYear: 'Próximo ano',
   selectColor: 'Selecionar cor',
   colorHue: 'Matiz',
   colorSaturation: 'Saturação',

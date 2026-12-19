@@ -96,6 +96,8 @@ export const frLocale: M3Locale = {
   dateRangeInputInvalid: 'Plage de dates non valide',
   previousMonth: 'Mois précédent',
   nextMonth: 'Mois suivant',
+  previousYear: 'Année précédente',
+  nextYear: 'Année suivante',
   selectColor: 'Choisir une couleur',
   colorHue: 'Teinte',
   colorSaturation: 'Saturation',

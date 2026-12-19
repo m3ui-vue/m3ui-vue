@@ -96,6 +96,8 @@ export const jaLocale: M3Locale = {
   dateRangeInputInvalid: '無効な期間です',
   previousMonth: '前月',
   nextMonth: '翌月',
+  previousYear: '前年',
+  nextYear: '翌年',
   selectColor: '色を選択',
   colorHue: '色相',
   colorSaturation: '彩度',

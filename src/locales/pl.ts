@@ -93,6 +93,8 @@ export const plLocale: M3Locale = {
   dateRangeInputInvalid: 'Nieprawidłowy zakres dat',
   previousMonth: 'Poprzedni miesiąc',
   nextMonth: 'Następny miesiąc',
+  previousYear: 'Poprzedni rok',
+  nextYear: 'Następny rok',
   selectColor: 'Wybierz kolor',
   colorHue: 'Odcień',
   colorSaturation: 'Nasycenie',

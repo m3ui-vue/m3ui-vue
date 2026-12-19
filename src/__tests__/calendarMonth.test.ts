@@ -202,6 +202,33 @@ describe('useCalendarMonth (the date pickers\' shared month grid)', () => {
     w.unmount()
   })
 
+  it('over the month grid the arrows step the year, off past min/max', async () => {
+    const w = mount(MDatePickerModal, { props: { modelValue: '2026-03-12', show: true, locale: 'en-US', min: '2025-06-15', max: '2027-02-10', monthPicker: true }, attachTo: document.body })
+    await nextTick()
+    const [monthToggle, yearToggle] = Array.from(document.querySelectorAll<HTMLElement>('[aria-expanded]:not([aria-haspopup])'))
+    expect(document.querySelector('[aria-label="Next year"]')).toBeNull()
+    monthToggle!.click()
+    await nextTick()
+    const prev = () => document.querySelector<HTMLButtonElement>('[aria-label="Previous year"]')!
+    const next = () => document.querySelector<HTMLButtonElement>('[aria-label="Next year"]')!
+    expect(next().disabled).toBe(false)
+    next().click()
+    await nextTick()
+    // March 2027 is past max (10 February 2027): the month on view is brought inside it
+    expect(yearToggle!.textContent).toContain('2027')
+    expect(monthToggle!.textContent).toContain('February')
+    expect(next().disabled).toBe(true)
+    prev().click()
+    await nextTick()
+    prev().click()
+    await nextTick()
+    expect(yearToggle!.textContent).toContain('2025')
+    expect(prev().disabled).toBe(true)
+    // The month grid stays open, showing the new year's months
+    expect(document.querySelector('[role="radiogroup"]')).toBeTruthy()
+    w.unmount()
+  })
+
   it.each([
     ['MDatePickerModal', () => import('../components/MDatePickerModal.vue'), { modelValue: '2026-03-12', show: true }, false],
     ['MDatePicker', () => import('../components/MDatePicker.vue'), { modelValue: '2026-03-12' }, true],

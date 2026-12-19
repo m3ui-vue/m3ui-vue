@@ -4,7 +4,8 @@
  * dialogs), Compose's DatePickerContent: the month's title as a menu button that lays the year grid over the days
  * (YearPicker), the month arrows, the weekdays and the days (_MCalendarDays). A single date is `start` alone; a range also has `end`,
  * and with `preview` the days up to the hovered one are marked while its end is being picked. With `monthPicker` (not
- * in M3, whose pickers only jump by year) the title splits into a month button and a year button, each with its grid.
+ * in M3, whose pickers only jump by year) the title splits into a month button and a year button, each with its grid,
+ * and while the month grid is open the arrows step the year.
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import MIconButton from './MIconButton.vue'
@@ -89,6 +90,12 @@ const yearItems = computed(() => {
   const f = new Intl.NumberFormat(props.locale, { useGrouping: false })
   return years.value.map((y) => ({ value: y.year, label: f.format(y.year), disabled: y.disabled }))
 })
+// The arrows over the month grid step the year (showYear keeps the month on view inside min/max). Off past the last
+// year of yearRange or min/max that has a day to pick
+const year = computed(() => viewDate.value.getFullYear())
+const canPrevYear = computed(() => years.value.some((y) => y.year < year.value && !y.disabled))
+const canNextYear = computed(() => years.value.some((y) => y.year > year.value && !y.disabled))
+const stepYear = (by: number) => showYear(year.value + by)
 const monthItems = computed(() => months.value.map((m) => ({ value: m.month, label: m.label, ariaLabel: m.name, disabled: m.disabled })))
 </script>
 
@@ -124,6 +131,10 @@ const monthItems = computed(() => months.value.map((m) => ({ value: m.month, lab
     <div v-if="!grid" class="flex">
       <MIconButton icon="chevron_left" :label="prevLabel ?? t.previousMonth" @click="prevMonth" />
       <MIconButton icon="chevron_right" :label="nextLabel ?? t.nextMonth" @click="nextMonth" />
+    </div>
+    <div v-else-if="grid === 'month'" class="flex">
+      <MIconButton icon="chevron_left" :label="t.previousYear" :disabled="!canPrevYear" @click="stepYear(-1)" />
+      <MIconButton icon="chevron_right" :label="t.nextYear" :disabled="!canNextYear" @click="stepYear(1)" />
     </div>
   </div>
 

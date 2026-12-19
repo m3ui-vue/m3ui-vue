@@ -126,6 +126,8 @@ export interface M3Locale {
   dateRangeInputInvalid: string
   previousMonth: string
   nextMonth: string
+  previousYear: string
+  nextYear: string
 
   // Color picker
   selectColor: string
@@ -2039,6 +2041,8 @@ export const defaultLocale: M3Locale = {
   dateRangeInputInvalid: 'Invalid date range input',
   previousMonth: 'Previous month',
   nextMonth: 'Next month',
+  previousYear: 'Previous year',
+  nextYear: 'Next year',
   selectColor: 'Select color',
   colorHue: 'Hue',
   colorSaturation: 'Saturation',

@@ -100,6 +100,8 @@ export const arLocale: M3Locale = {
   dateRangeInputInvalid: 'نطاق التواريخ غير صالح',
   previousMonth: 'الشهر السابق',
   nextMonth: 'الشهر التالي',
+  previousYear: 'السنة السابقة',
+  nextYear: 'السنة التالية',
   selectColor: 'اختر لونًا',
   colorHue: 'درجة اللون',
   colorSaturation: 'التشبع',

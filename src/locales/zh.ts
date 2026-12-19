@@ -96,6 +96,8 @@ export const zhLocale: M3Locale = {
   dateRangeInputInvalid: '日期范围无效',
   previousMonth: '上个月',
   nextMonth: '下个月',
+  previousYear: '上一年',
+  nextYear: '下一年',
   selectColor: '选择颜色',
   colorHue: '色相',
   colorSaturation: '饱和度',

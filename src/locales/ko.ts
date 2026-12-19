@@ -96,6 +96,8 @@ export const koLocale: M3Locale = {
   dateRangeInputInvalid: '잘못된 기간입니다',
   previousMonth: '이전 달',
   nextMonth: '다음 달',
+  previousYear: '이전 연도',
+  nextYear: '다음 연도',
   selectColor: '색상 선택',
   colorHue: '색조',
   colorSaturation: '채도',

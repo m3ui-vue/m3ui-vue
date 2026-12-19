@@ -204,9 +204,11 @@ function scrollToItem(index: number) {
   const el = itemEls.value[index]
   if (!el || !trackEl.value) return
   const track = trackEl.value
-  const scrollLeft = el.offsetLeft - (track.clientWidth - el.offsetWidth) / 2
-  // Right to left, scrollLeft is 0 at the right end and negative toward the left
-  track.scrollTo({ left: dirSign() < 0 ? scrollLeft - (track.scrollWidth - track.clientWidth) : scrollLeft, behavior: glide() })
+  // From where it is on screen now, which holds both ways: right to left, offsetLeft isn't measured from the
+  // content's left end (Chrome counts it from the track's own edge), so "Next" used to land on the last item
+  const r = el.getBoundingClientRect()
+  const t = track.getBoundingClientRect()
+  track.scrollTo({ left: track.scrollLeft + (r.left + r.width / 2) - (t.left + t.width / 2), behavior: glide() })
 }
 
 function scrollToPage(page: number) {

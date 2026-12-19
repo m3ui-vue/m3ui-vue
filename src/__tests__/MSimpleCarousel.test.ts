@@ -21,9 +21,15 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
   vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(1200)
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(352)
-  vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
-    const i = [...(this.parentElement?.children ?? [])].indexOf(this)
-    return 24 + i * 360
+  // On screen: the track at 0–400, items from 24px every 360px; right to left they run from the right end leftward
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    const rect = (left: number, width: number) => ({ left, width, right: left + width, top: 0, bottom: 0, height: 0, x: left, y: 0, toJSON() {} }) as DOMRect
+    if (this.classList.contains('carousel-track')) return rect(0, 400)
+    if (this.parentElement?.classList.contains('carousel-track')) {
+      const i = [...this.parentElement.children].indexOf(this)
+      return rect(document.documentElement.dir === 'rtl' ? 24 - i * 360 : 24 + i * 360, 352)
+    }
+    return rect(0, 0)
   })
 })
 afterEach(() => {
@@ -82,9 +88,10 @@ describe('MSimpleCarousel', () => {
     document.documentElement.setAttribute('dir', 'rtl')
     scrollTo.mockClear()
     await root().trigger('keydown', { key: 'ArrowLeft' })
-    // ArrowLeft means next right to left; scrollLeft runs negative from the right end
+    // ArrowLeft means next right to left; scrollLeft runs negative from the right end, so the next item is the
+    // first one's mirror (it used to be 360 - (1200 - 400): the last item, as "Next" did in Chrome)
     expect(scrollTo).toHaveBeenCalledTimes(1)
-    expect(scrollTo.mock.calls[0]![0].left).toBe(360 - (1200 - 400))
+    expect(scrollTo.mock.calls[0]![0].left).toBe(-360)
   })
 
   it('page-based layouts scroll a page at a time', async () => {
@@ -110,7 +117,7 @@ describe('MSimpleCarousel', () => {
     vi.useFakeTimers()
     // Items 352 wide: item i's rect starts at 24 + i*360 - scrolled
     let scrolled = 0
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       if (this.classList.contains('carousel-track')) return { left: 0, right: 400, width: 400, top: 0, bottom: 320, height: 320 } as DOMRect
       const i = [...(this.parentElement?.children ?? [])].indexOf(this as HTMLElement)
       const left = 24 + i * 360 - scrolled

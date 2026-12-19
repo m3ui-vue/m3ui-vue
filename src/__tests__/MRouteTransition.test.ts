@@ -118,9 +118,10 @@ describe('MRouteTransition', () => {
     const { w, page, events } = setup({ preset: 'bloom' })
     page.value = 'b'
     await nextTick()
-    const [, b] = w.findAll('.page').map((p) => p.element as HTMLElement)
+    const [a, b] = w.findAll('.page').map((p) => p.element as HTMLElement)
     const forward = b!.getAnimations()
-    forward.forEach((a) => { a.pause(); a.currentTime = 300 })
+    // Both views held at 300ms: left running, the leaving one could end on a slow machine before going back
+    for (const anim of [...a!.getAnimations(), ...forward]) { anim.pause(); anim.currentTime = 300 }
     page.value = 'a'
     await nextTick()
     // The same animations, now running backward from 300ms

@@ -11,6 +11,7 @@ import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import MIcon from './MIcon.vue'
 import { useLocale, formatMessage } from '../composables/useLocale'
 import { isRtl, logicalKey } from '../composables/_rtl'
+import { shouldReduceMotion } from '../composables/motion'
 
 export interface SimpleCarouselItem {
   src: string
@@ -196,25 +197,28 @@ function imgStyle(i: number) {
 }
 
 // ── Navigation ─────────────────────────────────────────────────
+// Arrows, dots and autoplay jump with reduced motion (the slideshow still advances)
+const glide = (): ScrollBehavior => (shouldReduceMotion() ? 'auto' : 'smooth')
+
 function scrollToItem(index: number) {
   const el = itemEls.value[index]
   if (!el || !trackEl.value) return
   const track = trackEl.value
   const scrollLeft = el.offsetLeft - (track.clientWidth - el.offsetWidth) / 2
   // Right to left, scrollLeft is 0 at the right end and negative toward the left
-  track.scrollTo({ left: dirSign() < 0 ? scrollLeft - (track.scrollWidth - track.clientWidth) : scrollLeft, behavior: 'smooth' })
+  track.scrollTo({ left: dirSign() < 0 ? scrollLeft - (track.scrollWidth - track.clientWidth) : scrollLeft, behavior: glide() })
 }
 
 function scrollToPage(page: number) {
   if (!trackEl.value) return
   const track = trackEl.value
-  track.scrollTo({ left: page * track.clientWidth * dirSign(), behavior: 'smooth' })
+  track.scrollTo({ left: page * track.clientWidth * dirSign(), behavior: glide() })
 }
 
 function next() {
   if (isPageBased.value) {
     if (!trackEl.value) return
-    trackEl.value.scrollBy({ left: trackEl.value.clientWidth * dirSign(), behavior: 'smooth' })
+    trackEl.value.scrollBy({ left: trackEl.value.clientWidth * dirSign(), behavior: glide() })
   } else {
     const i = activeIndex.value < props.items.length - 1 ? activeIndex.value + 1 : 0
     scrollToItem(i)
@@ -224,7 +228,7 @@ function next() {
 function prev() {
   if (isPageBased.value) {
     if (!trackEl.value) return
-    trackEl.value.scrollBy({ left: -trackEl.value.clientWidth * dirSign(), behavior: 'smooth' })
+    trackEl.value.scrollBy({ left: -trackEl.value.clientWidth * dirSign(), behavior: glide() })
   } else {
     const i = activeIndex.value > 0 ? activeIndex.value - 1 : props.items.length - 1
     scrollToItem(i)

@@ -46,6 +46,7 @@ export type CarouselFlingBehavior = 'single-advance' | 'multi-browse' | 'no-snap
  * exponential friction curve, an approximation of Android's spline decay.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { shouldReduceMotion } from '../composables/motion'
 import { useLocale, formatMessage } from '../composables/useLocale'
 import {
   Strategy,
@@ -343,7 +344,8 @@ function scrollToItem(index: number, animate = true) {
   const i = clampIndex(index, props.items.length)
   const target = snaps.value[i]
   if (target === undefined) return
-  if (animate) {
+  // Arrows, keys and the API jump with reduced motion; a finger's release still settles (fling)
+  if (animate && !shouldReduceMotion()) {
     springTo(i)
   } else {
     stopAnimation()

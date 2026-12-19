@@ -82,4 +82,16 @@ describe('MScrollField', () => {
     wrapper = mount(MScrollField, { props: { modelValue: 1, count: 2, format: (i: number) => ['L', 'oz'][i]! } })
     expect(wrapper.find('[role="slider"]').attributes('aria-valuetext')).toBe('oz')
   })
+
+  it('jumps to an outside change with reduced motion', async () => {
+    document.documentElement.dataset.m3Motion = 'reduce'
+    try {
+      wrapper = mount(MScrollField, { props: { modelValue: 58, count: 60 }, attachTo: document.body })
+      await wrapper.setProps({ modelValue: 1 })
+      await wait(50)
+      expect(wrapper.emitted<[number]>('update:modelValue')!.map((e) => e[0])).toEqual([1])
+    } finally {
+      delete document.documentElement.dataset.m3Motion
+    }
+  })
 })

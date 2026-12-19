@@ -156,4 +156,16 @@ describe('MSimpleCarousel', () => {
     ;(wrapper!.vm as unknown as { focus: () => void }).focus()
     expect(document.activeElement).toBe(root().element)
   })
+
+  it('jumps instead of gliding with reduced motion', async () => {
+    document.documentElement.dataset.m3Motion = 'reduce'
+    try {
+      mountIt()
+      await nextTick()
+      await wrapper!.find('button[aria-label="Next"]').trigger('click')
+      expect(scrollTo).toHaveBeenLastCalledWith({ left: 360, behavior: 'auto' })
+    } finally {
+      delete document.documentElement.dataset.m3Motion
+    }
+  })
 })

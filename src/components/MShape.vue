@@ -12,6 +12,7 @@ export { shapeNames } from 'shape-morph'
 import { onUnmounted, ref, useId, watch } from 'vue'
 import { AnimatedMorph, getShape, toSvgPath, type ShapeName } from 'shape-morph'
 import { validShape as valid } from '../composables/_shapeName'
+import { shouldReduceMotion } from '../composables/motion'
 
 export type { ShapeName }
 
@@ -75,7 +76,7 @@ watch(() => props.shape, (name, prev) => {
   if (!prev || name === prev) return
   const next = valid(name)
   morph?.dispose()
-  if (!props.animate) {
+  if (!props.animate || shouldReduceMotion()) {
     pathD.value = toSvgPath(getShape(next), SIZE)
     settledShape = next
     return

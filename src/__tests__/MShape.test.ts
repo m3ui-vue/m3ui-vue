@@ -67,5 +67,17 @@ describe('MShape', () => {
     expect(warn).toHaveBeenCalled()
     warn.mockRestore()
   })
-})
 
+  it('jumps to the new shape with reduced motion', async () => {
+    const pathOf = (w: ReturnType<typeof mount>) => w.find('svg[viewBox] path').attributes('d')
+    const heart = pathOf(mount(MShape, { props: { shape: 'Heart' } }))
+    document.documentElement.dataset.m3Motion = 'reduce'
+    try {
+      const wrapper = mount(MShape, { props: { shape: 'Circle' } })
+      await wrapper.setProps({ shape: 'Heart' })
+      expect(pathOf(wrapper)).toBe(heart)
+    } finally {
+      delete document.documentElement.dataset.m3Motion
+    }
+  })
+})

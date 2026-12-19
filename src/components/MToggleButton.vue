@@ -12,6 +12,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import MIcon from './MIcon.vue'
 import { vRipple } from '../directives/vRipple'
 import { MIN_INTERACTIVE_BLOCK, minInteractiveVars } from '../composables/_touchTarget'
+import { shouldReduceMotion } from '../composables/motion'
 
 const props = withDefaults(
   defineProps<{
@@ -112,6 +113,14 @@ function applyRadius() {
 }
 
 function animate() {
+  if (shouldReduceMotion()) {
+    cancelAnimationFrame(rafId)
+    rafId = 0
+    currentRadius = targetRadius.value
+    velocity = 0
+    applyRadius()
+    return
+  }
   if (rafId) return
   let last = performance.now()
   const step = (now: number) => {

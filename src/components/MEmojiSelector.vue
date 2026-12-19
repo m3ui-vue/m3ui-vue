@@ -23,6 +23,7 @@ import { emojiCategories, toneableEmojis, withSkinTone, type EmojiCategory } fro
 import { storageKey } from '../composables/_storageKeys'
 import { logicalKey } from '../composables/_rtl'
 import { useEscapeStack } from '../composables/_useEscapeStack'
+import { shouldReduceMotion } from '../composables/motion'
 
 const props = withDefaults(
   defineProps<{
@@ -207,7 +208,7 @@ async function scrollToSection(id: string) {
   if (!grid || !el) return
   activeSection.value = id
   // scrollTo on the grid only: scrollIntoView() would scroll the page around it too.
-  grid.scrollTo({ top: el.offsetTop, behavior: 'smooth' })
+  grid.scrollTo({ top: el.offsetTop, behavior: shouldReduceMotion() ? 'auto' : 'smooth' })
 }
 
 watch(sections, () => nextTick(onScroll))

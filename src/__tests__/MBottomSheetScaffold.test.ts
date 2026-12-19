@@ -119,4 +119,16 @@ describe('MBottomSheetScaffold', () => {
     expect(content.style.touchAction).toBe('pan-y')
     vi.unstubAllGlobals()
   })
+
+  it('jumps from the handle with reduced motion', async () => {
+    document.documentElement.dataset.m3Motion = 'reduce'
+    try {
+      const sheet = setup()
+      expect(ty(sheet)).toBe(344)
+      await wrapper!.find('button').trigger('click')
+      expect(ty(sheet)).toBe(0)
+    } finally {
+      delete document.documentElement.dataset.m3Motion
+    }
+  })
 })

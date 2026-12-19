@@ -15,6 +15,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useLocale } from '../composables/useLocale'
 import { DEFAULT_SPATIAL, FAST_EFFECTS, type SpringSpec } from '../composables/_useSpring'
+import { shouldReduceMotion } from '../composables/motion'
 
 export type BottomSheetValue = 'hidden' | 'partial' | 'expanded'
 
@@ -128,11 +129,21 @@ function frame(now: number) {
   raf = requestAnimationFrame(frame)
 }
 
-function animateTo(value: BottomSheetValue, s: SpringSpec = DEFAULT_SPATIAL, velocity = vel) {
+// `release`: the move finishes a finger's drag, which settles even with reduced motion; the handle and v-model jump
+function animateTo(value: BottomSheetValue, s: SpringSpec = DEFAULT_SPATIAL, velocity = vel, release = false) {
   wanted = value
   value = resolve(value)
   settled.value = value
   target = anchors()[value]!
+  if (!release && shouldReduceMotion()) {
+    cancelAnimationFrame(raf)
+    raf = 0
+    y = target
+    target = null
+    vel = 0
+    write()
+    return
+  }
   spec = s
   vel = velocity
   if (!raf) {
@@ -142,13 +153,13 @@ function animateTo(value: BottomSheetValue, s: SpringSpec = DEFAULT_SPATIAL, vel
   write()
 }
 
-function settleTo(value: BottomSheetValue, velocity = vel) {
-  animateTo(value, DEFAULT_SPATIAL, velocity)
+function settleTo(value: BottomSheetValue, velocity = vel, release = false) {
+  animateTo(value, DEFAULT_SPATIAL, velocity, release)
   if (settled.value !== props.modelValue) emit('update:modelValue', settled.value)
 }
 
 watch(() => props.modelValue, (v) => {
-  if (resolve(v) !== settled.value || target !== null) animateTo(v, v === 'hidden' ? FAST_EFFECTS : DEFAULT_SPATIAL)
+  if (resolve(v) !== settled.value || target !== null) animateTo(v, v === 'hidden' ? FAST_EFFECTS : DEFAULT_SPATIAL, vel, resolve(v) === settled.value)
 })
 watch(() => [props.peekHeight, props.skipHiddenState], () => measure())
 
@@ -220,7 +231,7 @@ function onPointerUp(e: PointerEvent) {
   const lastSample = d.samples[d.samples.length - 1]!
   const dt = (lastSample.t - first.t) / 1000
   const velocity = dt > 0 && e.timeStamp - lastSample.t <= 40 ? (lastSample.y - first.y) / dt : 0
-  settleTo(pickTarget(d.from, velocity), velocity)
+  settleTo(pickTarget(d.from, velocity), velocity, true)
 }
 
 function pickTarget(from: number, velocity: number): BottomSheetValue {

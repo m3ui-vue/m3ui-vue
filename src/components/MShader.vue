@@ -15,6 +15,7 @@
 import { ref, shallowRef, onMounted, onBeforeUnmount, watch } from 'vue'
 import MSpinner from './MSpinner.vue'
 import { useLocale } from '../composables/useLocale'
+import { useReducedMotion } from '../composables/useReducedMotion'
 
 /** Thrown when a backend can't run at all in this browser (no API, no adapter, no context) — as
  *  opposed to a shader authoring error — so the component can show #fallback instead of #error. */
@@ -402,10 +403,29 @@ function startLoop() {
 }
 
 function stopLoop(keepElapsed = true) {
+  const wasRunning = rafId !== 0
   if (rafId) cancelAnimationFrame(rafId)
   rafId = 0
-  if (keepElapsed && startTime) {
+  if (keepElapsed && wasRunning && startTime) {
     pausedElapsed += (performance.now() - startTime) / 1000
+  }
+}
+
+// Reduced motion holds the shader on one frame, as `paused` does; `playing` is what the props/expose ask for
+const { reduced } = useReducedMotion()
+let playing = !props.paused
+
+/** Draws the current frame once, for a shader that isn't running (paused, reduced motion, resized while still) */
+function still() {
+  if (status.value === 'ready' && !running) backend?.render(pausedElapsed, frameCount)
+}
+
+function apply() {
+  running = playing && !reduced.value
+  if (running) startLoop()
+  else {
+    stopLoop()
+    still()
   }
 }
 
@@ -431,8 +451,7 @@ async function setup() {
     activeRenderer.value = name
     resize()
     status.value = 'ready'
-    running = !props.paused
-    startLoop()
+    apply()
     emit('ready', name)
   }
 
@@ -474,6 +493,7 @@ function resize() {
     canvas.width = width
     canvas.height = height
     backend?.resize(width, height)
+    still()
   }
 }
 
@@ -544,11 +564,11 @@ watch(() => props.pixelRatio, () => resize())
 watch(
   () => props.paused,
   (isPaused) => {
-    running = !isPaused
-    if (running) startLoop()
-    else stopLoop()
+    playing = !isPaused
+    apply()
   },
 )
+watch(reduced, apply)
 
 defineExpose({
   canvas: canvasRef,
@@ -558,12 +578,12 @@ defineExpose({
   /** Raw WebGL2RenderingContext or GPUDevice, for consumers who want to go beyond the props API. */
   context: () => backend?.raw() ?? null,
   pause: () => {
-    running = false
-    stopLoop()
+    playing = false
+    apply()
   },
   play: () => {
-    running = true
-    startLoop()
+    playing = true
+    apply()
   },
   restart: async () => {
     pausedElapsed = 0

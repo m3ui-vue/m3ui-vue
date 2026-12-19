@@ -24,7 +24,7 @@ export interface ScrollFieldItem<V extends string | number = string | number> {
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useLocale } from '../composables/useLocale'
 import { splineFling } from '../composables/_useAppBarDrag'
-import type { SpringSpec } from '../composables/motion'
+import { shouldReduceMotion, type SpringSpec } from '../composables/motion'
 
 const props = withDefaults(defineProps<{
   /** The selected item (v-model): its index with `count`, its value with `items`, the number with `min`/`max` */
@@ -297,7 +297,18 @@ function kick() {
   raf = requestAnimationFrame(frame)
 }
 
-function animateTo(page: number, s = SCROLL_TO) {
+// `release`: the snap after a finger's drag, which plays even with reduced motion; clicks, wheel, keys and v-model jump
+function animateTo(page: number, s = SCROLL_TO, release = false) {
+  if (!release && shouldReduceMotion()) {
+    cancelAnimationFrame(raf)
+    raf = 0
+    pos = clampPage(page)
+    target = null
+    vel = 0
+    setSelected()
+    write()
+    return
+  }
   target = clampPage(page)
   spec = s
   kick()
@@ -315,6 +326,11 @@ function animateToIndex(index: number) {
 }
 
 watch(selectedPage, (page, prev) => {
+  if (shouldReduceMotion()) {
+    emphasis.clear()
+    write()
+    return
+  }
   // Both the item leaving and the one arriving animate their emphasis
   if (!emphasis.has(prev)) emphasis.set(prev, { f: 1, v: 0 })
   if (!emphasis.has(page)) emphasis.set(page, { f: 0, v: 0 })
@@ -405,7 +421,7 @@ function onPointerUp(e: PointerEvent) {
     const decayed = Math.round(pos + splineFling(-vy).distance / item())
     page = vy < 0 ? Math.max(next, Math.min(decayed, start + max)) : Math.min(next, Math.max(decayed, start - max))
   } else page = Math.round(pos)
-  animateTo(page, { ...SNAP, ...props.snapSpring })
+  animateTo(page, { ...SNAP, ...props.snapSpring }, true)
 }
 
 // ── Wheel and keys ──────────────────────────────────────────────────────────────────────────────

@@ -198,4 +198,33 @@ describe('MDragDropList bare', () => {
     expect(await announced('assertive')).toContain('position 2 of 4')
     w.unmount()
   })
+
+  it('moves rows at once from the keyboard with reduced motion, and slides them otherwise', async () => {
+    const moved = async () => {
+      const w = mount(MDragDropList, {
+        props: { modelValue: items(), 'onUpdate:modelValue': (v: DragDropItem[]) => w.setProps({ modelValue: v }) },
+        attachTo: document.body,
+      })
+      // Each row's natural place follows its place in the list, as the browser's layout would
+      w.findAll('[role="listitem"]').forEach((row) => {
+        const el = row.element as HTMLElement
+        Object.defineProperty(el, 'offsetTop', { get: () => Array.from(el.parentElement!.children).indexOf(el) * 56, configurable: true })
+        Object.defineProperty(el, 'offsetHeight', { value: 56, configurable: true })
+      })
+      const a = w.findAll('[role="listitem"]')[0]!
+      await a.trigger('keydown', { key: ' ' })
+      await a.trigger('keydown', { key: 'ArrowDown' })
+      await nextTick()
+      const t = (a.element as HTMLElement).style.transform
+      w.unmount()
+      return t
+    }
+    expect(await moved()).toMatch(/translateY/)
+    document.documentElement.dataset.m3Motion = 'reduce'
+    try {
+      expect(await moved()).toBe('')
+    } finally {
+      delete document.documentElement.dataset.m3Motion
+    }
+  })
 })

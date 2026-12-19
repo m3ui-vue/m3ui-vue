@@ -14,6 +14,7 @@ import { ref, onBeforeUpdate, onUpdated, onMounted, onBeforeUnmount, type Ref } 
 import { isRtl } from './_rtl'
 import { announce } from './useAnnounce'
 import { useDragPress } from './_useDragPress'
+import { shouldReduceMotion } from './motion'
 
 export type ReorderId = string | number
 type Spring = { pos: number; vel: number; target: number }
@@ -327,6 +328,8 @@ export function useReorder<T>(o: ReorderOptions<T>) {
     const b4 = before
     before = null
     if (!b4) return
+    // Keyboard moves and the parent's own changes jump with reduced motion; a pointer drop still settles
+    const jump = settlingId.value === null && shouldReduceMotion()
     let changed = false
     for (const [id, el] of els) {
       const b = b4.get(id)
@@ -334,13 +337,14 @@ export function useReorder<T>(o: ReorderOptions<T>) {
       const natural = logicalStart(el)
       if (Math.abs(b.natural - natural) < 0.5) continue
       const s = springOf(id)
-      s.pos = b.visual - natural
+      s.pos = jump ? 0 : b.visual - natural
+      s.vel = jump ? 0 : s.vel
       s.target = 0
       write(id, s)
       o.onRebase?.(id, b.phys, physStart(el))
       changed = true
     }
-    if (changed) kick()
+    if (changed && !jump) kick()
   })
 
   // ---------- Keyboard ----------

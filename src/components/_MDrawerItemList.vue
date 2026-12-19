@@ -8,6 +8,7 @@ import { vRipple } from '../directives/vRipple'
 import { useItemLink } from '../composables/_useItemLink'
 import type { TooltipPlacement } from '../composables/_tooltipTrigger'
 import { navIcon } from '../composables/_navIcon'
+import { shouldReduceMotion } from '../composables/motion'
 
 export default defineComponent({
   name: 'MDrawerItemList',
@@ -71,6 +72,7 @@ export default defineComponent({
       return item.labelClass ?? 'text-label-medium'
     },
     onEnter(el: Element, done: () => void) {
+      if (shouldReduceMotion()) return done()
       const e = el as HTMLElement
       e.style.overflow = 'hidden'
       const h = e.scrollHeight
@@ -80,6 +82,7 @@ export default defineComponent({
       ).onfinish = () => { e.style.overflow = ''; done() }
     },
     onLeave(el: Element, done: () => void) {
+      if (shouldReduceMotion()) return done()
       const e = el as HTMLElement
       e.style.overflow = 'hidden'
       const h = e.scrollHeight

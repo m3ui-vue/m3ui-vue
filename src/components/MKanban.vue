@@ -21,6 +21,7 @@ import MIcon from './MIcon.vue'
 import { useLocale } from '../composables/useLocale'
 import { logicalKey } from '../composables/_rtl'
 import { useDragPress } from '../composables/_useDragPress'
+import { shouldReduceMotion } from '../composables/motion'
 
 export interface KanbanCard {
   id: string | number
@@ -509,7 +510,8 @@ onBeforeUpdate(() => {
 onUpdated(() => {
   const before = beforeUpdate
   beforeUpdate = null
-  if (before) settleFrom(before)
+  // Keyboard moves and the parent's own changes jump with reduced motion; a pointer drop still settles
+  if (before && !(settlingId.value === null && shouldReduceMotion())) settleFrom(before)
   if (grabbedId.value !== null) focusCard(grabbedId.value)
 })
 

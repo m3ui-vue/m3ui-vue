@@ -294,6 +294,7 @@ const xc = computed(() => expressiveTableClasses(props.variant))
 
 const revealOnHover = computed(() => props.selectable && props.checkboxes === 'hover' && selected.value.length === 0)
 // Hidden until the row (or the header row) is hovered or holds the focus; always there without hover
+// On the checkbox, not its cell: in the expressive variant the cells paint the row's tile
 const hiddenCheck = 'opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100'
 
 // ── Compact layouts (mobileLayout) ─────────────────────────────────────────
@@ -427,9 +428,10 @@ function hasActions() { return !!slots['row-actions'] }
         <!-- Header -->
         <thead>
           <tr :class="x ? xc.headRow : 'group/row bg-surface-container-high'">
-            <th v-if="selectable" class="w-12 px-4 py-3" :class="revealOnHover && hiddenCheck">
+            <th v-if="selectable" class="w-12 px-4 py-3">
               <MCheckbox
                 class="flex!"
+                :class="revealOnHover && hiddenCheck"
                 :model-value="allOnPageSelected"
                 :indeterminate="someOnPageSelected"
                 @update:model-value="toggleAll"
@@ -523,9 +525,10 @@ function hasActions() { return !!slots['row-actions'] }
               ]"
               @click="onRowClick(row)"
             >
-              <td v-if="selectable" class="px-4 py-3" :class="revealOnHover && hiddenCheck" @click.stop>
+              <td v-if="selectable" class="px-4 py-3" @click.stop>
                 <MCheckbox
                   class="flex!"
+                  :class="revealOnHover && hiddenCheck"
                   :model-value="isSelected(row)"
                   @update:model-value="toggleRow(row)"
                 />

@@ -10,13 +10,15 @@ describe.each([
   ['MDataTable', MDataTable],
   ['MTable', MTable],
 ] as const)('%s checkboxes="hover"', (_, Table) => {
+  // The checkbox fades, not its cell: in the expressive variant the cells paint the row's tile (background,
+  // rounded start corner), and a transparent cell cut the row short until hovered.
   const cells = (w: ReturnType<typeof mount>) =>
-    w.findAll('tr').map((tr) => tr.find('th, td').classes().includes('opacity-0'))
+    w.findAll('tr').map((tr) => (tr.find('th, td').element.firstElementChild as HTMLElement).classList.contains('opacity-0'))
 
   it('hides the checkboxes until a row is hovered or focused, and shows them without hover', () => {
     const w = mount(Table as never, { props: { columns, rows, selectable: true, checkboxes: 'hover', modelValue: [] } })
     expect(cells(w)).toEqual([true, true, true])
-    const cls = w.find('tbody td').classes()
+    const cls = w.find('tbody td').element.firstElementChild!.classList.value.split(' ')
     expect(cls).toContain('group-hover/row:opacity-100')
     expect(cls).toContain('focus-within:opacity-100')
     expect(cls).toContain('[@media(hover:none)]:opacity-100')
@@ -26,6 +28,15 @@ describe.each([
   it('shows them all once anything is selected', () => {
     const w = mount(Table as never, { props: { columns, rows, selectable: true, checkboxes: 'hover', modelValue: [rows[0]] } })
     expect(cells(w)).toEqual([false, false, false])
+  })
+
+  it.each(['expressive', 'expressive-contained'])('keeps the cells painted in the %s variant', (variant) => {
+    const w = mount(Table as never, { props: { columns, rows, selectable: true, checkboxes: 'hover', modelValue: [], variant } })
+    for (const tr of w.findAll('tr')) {
+      const cell = tr.find('th, td')
+      expect(cell.classes()).not.toContain('opacity-0')
+      expect((cell.element.firstElementChild as HTMLElement).classList).toContain('opacity-0')
+    }
   })
 
   it('always shows them by default', () => {

@@ -378,6 +378,7 @@ const xc = computed(() => expressiveTableClasses(props.variant))
 
 const revealOnHover = computed(() => props.selectable && props.checkboxes === 'hover' && selected.value.length === 0)
 // Hidden until the row (or the header row) is hovered or holds the focus; always there without hover
+// On the checkbox, not its cell: in the expressive variant the cells paint the row's tile
 const hiddenCheck = 'opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100'
 function toggleRow(row: Record<string, any>) {
   if (isSelected(row)) selected.value = selected.value.filter(r => rowId(r) !== rowId(row))
@@ -622,8 +623,8 @@ function colStyle(col: DataTableColumn) {
         <thead :class="stickyHeader ? ['sticky top-0 z-1', x && xc.stickyHead] : ''">
           <tr :class="x ? xc.headRow : 'group/row bg-surface-container-high'">
             <th v-if="tableExpand()" class="w-10 px-2" :class="dense ? 'py-2' : 'py-3'" />
-            <th v-if="selectable" class="w-12 px-4" :class="[dense ? 'py-2' : 'py-3', revealOnHover && hiddenCheck]">
-              <MCheckbox class="flex!" :model-value="allOnPageSelected" :indeterminate="someOnPageSelected" @update:model-value="toggleAll" />
+            <th v-if="selectable" class="w-12 px-4" :class="dense ? 'py-2' : 'py-3'">
+              <MCheckbox class="flex!" :class="revealOnHover && hiddenCheck" :model-value="allOnPageSelected" :indeterminate="someOnPageSelected" @update:model-value="toggleAll" />
             </th>
             <th
               v-for="col in shownColumns"
@@ -726,8 +727,8 @@ function colStyle(col: DataTableColumn) {
                     @click="toggleExpand(row)"
                   />
                 </td>
-                <td v-if="selectable" :class="[dense ? 'px-4 py-1' : 'px-4 py-3', revealOnHover && hiddenCheck]" @click.stop>
-                  <MCheckbox class="flex!" :model-value="isSelected(row)" @update:model-value="toggleRow(row)" />
+                <td v-if="selectable" :class="dense ? 'px-4 py-1' : 'px-4 py-3'" @click.stop>
+                  <MCheckbox class="flex!" :class="revealOnHover && hiddenCheck" :model-value="isSelected(row)" @update:model-value="toggleRow(row)" />
                 </td>
                 <td
                   v-for="col in shownColumns"

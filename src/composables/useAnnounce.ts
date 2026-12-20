@@ -58,7 +58,8 @@ function region(politeness: AnnouncePoliteness): HTMLElement {
 function flush(politeness: AnnouncePoliteness) {
   const next = pending[politeness]
   delete pending[politeness]
-  if (!next) return
+  // The settle timer can outlive the page (a test environment torn down before it fires)
+  if (!next || typeof document === 'undefined') return
   const el = region(politeness)
   el.textContent = el.textContent === next.message ? next.message + NBSP : next.message
   clearTimeout(clearTimers[politeness])

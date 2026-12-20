@@ -39,6 +39,13 @@ function setup(props: Record<string, unknown> = {}) {
 }
 
 describe('MRouteTransition', () => {
+  it('clips with overflow: clip, so it is not a scroll container that breaks sticky children', () => {
+    const { w } = setup()
+    const root = w.find('.m3-route-transition')
+    expect(root.classes()).toContain('overflow-clip')
+    expect(root.classes()).not.toContain('overflow-hidden')
+  })
+
   it('plays the shared preset and removes the old view when it ends', async () => {
     const { w, page, events } = setup()
     page.value = 'b'

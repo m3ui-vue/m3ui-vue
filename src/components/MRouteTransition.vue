@@ -210,7 +210,7 @@ function onCancel(el: Element) {
 </script>
 
 <template>
-  <div ref="root" class="m3-route-transition isolate grid overflow-hidden">
+  <div ref="root" class="m3-route-transition isolate grid overflow-clip">
     <Transition
       :css="false"
       :appear="appear"

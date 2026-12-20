@@ -255,10 +255,29 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
       : thumbGeometry(clientWidth, scrollWidth, Math.abs(el.scrollLeft), o.thumbMinLength, o.thumbMaxLengthFraction, o.mainAxisInset)
   }
 
+  // The tracks live in the scrolled content at the current offset, so they reach (nearly) to the end of the visible
+  // area, and their extent counts as scrollable overflow. When the content shrinks under an offset near its end,
+  // they kept the old extent and the browser could only clamp the offset back by the inset (2px) per draw: a slow,
+  // stuttering scroll back up instead of an instant clamp (issue #3). Near an end, hide them while the offset is
+  // read, so it clamps to the content alone at once; elsewhere they can't hold the extent, so skip the extra layout.
+  const END_SLACK = 64
+  function clampOffset() {
+    const shown = (['v', 'h'] as Axis[]).flatMap((a) => (parts[a] && parts[a]!.track.style.display !== 'none' ? [parts[a]!.track] : []))
+    if (!shown.length) return
+    const nearEnd =
+      el.scrollHeight - el.clientHeight - el.scrollTop <= END_SLACK ||
+      el.scrollWidth - el.clientWidth - Math.abs(el.scrollLeft) <= END_SLACK
+    if (!nearEnd) return
+    for (const t of shown) t.style.display = 'none'
+    void el.scrollTop // forces the layout that clamps the offset
+    for (const t of shown) t.style.display = ''
+  }
+
   function draw() {
     if (destroyed) return
     // A :class binding on the element rewrites className: keep the native scrollbar hidden
     if (!el.classList.contains('m3-scrollable-hidden')) el.classList.add('m3-scrollable-hidden')
+    clampOffset()
     const { scrollTop, clientHeight, clientWidth } = el
     const thick = o.thickness
     const cross = o.crossAxisInset

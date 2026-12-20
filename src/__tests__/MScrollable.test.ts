@@ -36,6 +36,43 @@ describe('MScrollable indicator', () => {
     expect(thumb.style.transform).toBe('translateY(73.5px)')
   })
 
+  it('clamps the offset at once when the content shrinks under it, instead of creeping back 2px per draw', () => {
+    // A browser model: the track sits in the scrolled content, so its extent counts toward scrollHeight while
+    // shown, and a read of scrollTop clamps it to what's scrollable (issue #3: collapsing a panel at the bottom
+    // scrolled back up 2px a frame, the track holding the old extent)
+    wrapper = mount(MScrollable, {
+      props: { scrollbar: 'indicator', scrollbarFade: false },
+      slots: { default: () => h('div', 'Long content') },
+      attachTo: document.body,
+    })
+    const el = wrapper.element as HTMLElement
+    const track = () => wrapper!.find('.m3-scrollable-track').element as HTMLElement
+    let content = 800
+    let top = 0
+    const trackBottom = () => {
+      const t = track()
+      if (t.style.display === 'none' || !t.style.transform) return 0
+      return parseFloat(t.style.transform.split(',')[1]!) + parseFloat(t.style.height)
+    }
+    const scrollHeight = () => Math.max(content, trackBottom())
+    Object.defineProperty(el, 'clientHeight', { value: 200, configurable: true })
+    Object.defineProperty(el, 'clientWidth', { value: 100, configurable: true })
+    Object.defineProperty(el, 'scrollHeight', { get: scrollHeight, configurable: true })
+    Object.defineProperty(el, 'scrollTop', {
+      get: () => (top = Math.min(top, Math.max(0, scrollHeight() - 200))),
+      set: (v: number) => { top = v },
+      configurable: true,
+    })
+    el.scrollTop = 600
+    el.dispatchEvent(new Event('scroll'))
+    expect(el.scrollTop).toBe(600)
+    content = 400 // the panel at the bottom collapses
+    el.dispatchEvent(new Event('scroll'))
+    expect(el.scrollTop).toBe(200)
+    expect(track().style.display).toBe('')
+    expect(track().style.transform).toBe('translate(96px, 202px)')
+  })
+
   it('draws nothing when the content fits', async () => {
     wrapper = mount(MScrollable, { props: { scrollbar: 'indicator' }, slots: { default: () => h('div', 'Short') } })
     const el = wrapper.element as HTMLElement

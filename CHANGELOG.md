@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.3.2] - 2026-12-19
+
+### Fixed
+- MRouteTransition: `position: sticky` elements inside the routed pages stopped sticking, because the wrapper's `overflow: hidden` made it their scroll container (it grows with its content and never scrolls). It now clips with `overflow: clip`, which crops the animations the same way without becoming a scroll container
+
 ## [2.3.1] - 2026-12-19
 
 ### Fixed

@@ -131,7 +131,10 @@ function stepSpring(pos: number, vel: number, target: number, dt: number): [numb
 }
 
 function tick(now: number) {
-  const dt = Math.min((now - lastTime) / 1000, 1 / 30)
+  // Timed by the rAF clock alone: its first timestamp is the frame's start, often *before* the click that started
+  // the animation (measured in Chrome: up to -15ms against performance.now()), and a negative step made the
+  // indicator leap on the first frame. The first frame counts as one 60Hz frame instead.
+  const dt = lastTime ? Math.min(Math.max((now - lastTime) / 1000, 0), 1 / 30) : 1 / 60
   lastTime = now
   ;[offsetPos, offsetVel] = stepSpring(offsetPos, offsetVel, offsetTarget, dt)
   ;[widthPos, widthVel] = stepSpring(widthPos, widthVel, widthTarget, dt)
@@ -152,7 +155,7 @@ function tick(now: number) {
 
 function ensureRaf() {
   if (rafId) return
-  lastTime = performance.now()
+  lastTime = 0
   rafId = requestAnimationFrame(tick)
 }
 
@@ -206,6 +209,10 @@ function updateIndicator(animate = true, scroll: 'none' | 'instant' | 'smooth' =
   nextTick(() => {
     const m = measureTarget()
     if (!m) return
+    // Checked here, not when the call was made: a new `:tabs` array arriving in the same tick as the new value
+    // (an inline literal re-rendered by the v-model update) queues an instant scroll after the smooth one, and
+    // running it would cut the smooth scroll short, jumping the row while the indicator springs over (issue #4)
+    if (scroll === 'instant' && shownValue === props.modelValue) scroll = 'none'
     if (scroll !== 'none') {
       shownValue = props.modelValue
       if (scroll === 'smooth') manualScroll = false

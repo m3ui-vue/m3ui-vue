@@ -313,6 +313,47 @@ describe('MTabs', () => {
       expect(calls).toHaveLength(1)
     })
 
+    it('keeps the smooth scroll when a new tabs array arrives with the new modelValue (inline :tabs)', async () => {
+      // A parent with an inline `:tabs="[...]"` re-renders on the v-model update, so a fresh array arrives in the
+      // same tick as the new value. Its watcher used to follow up with an instant scroll that cut the smooth one
+      // short: the row jumped to its end while the indicator was still on the old tab (issue #4)
+      mockLayout(); mockReducedMotion(false)
+      // A real smooth scroll takes a while: scrollLeft hasn't moved yet when the next call comes
+      const calls: ScrollToOptions[] = []
+      vi.spyOn(proto, 'scrollTo').mockImplementation(function (this: HTMLElement, opts?: ScrollToOptions | number) {
+        if (typeof opts !== 'object') return
+        calls.push(opts)
+        if (opts.behavior !== 'smooth') this.scrollLeft = opts.left ?? 0
+      } as typeof proto.scrollTo)
+      const w = mount(MTabs, { props: { modelValue: 7, tabs: many, scrollable: true } })
+      await flushPromises()
+      calls.length = 0
+      await w.setProps({ modelValue: 0, tabs: many.map((t) => ({ ...t })) })
+      await flushPromises()
+      expect(calls).toEqual([{ left: 0, behavior: 'smooth' }])
+    })
+
+    it('starts the indicator spring with a 60Hz step even when the first rAF timestamp predates the click', async () => {
+      // Chrome stamps a rAF callback with its frame's start, often before the click that requested it (up to
+      // -15ms measured). The negative step used to leap the indicator ~16% of the way on its first frame (issue #4)
+      mockLayout(); mockReducedMotion(false)
+      const frames: FrameRequestCallback[] = []
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { frames.push(cb); return frames.length })
+      vi.stubGlobal('cancelAnimationFrame', () => {})
+      const w = mount(MTabs, { props: { modelValue: 5, tabs: many, variant: 'secondary' } })
+      await flushPromises()
+      const before = frames.length
+      await w.setProps({ modelValue: 0 })
+      await flushPromises()
+      expect(frames.length).toBe(before + 1)
+      const t0 = performance.now()
+      frames.at(-1)!(t0 - 15)
+      await flushPromises()
+      const left = parseFloat((w.find('.bg-primary.absolute').element as HTMLElement).style.left)
+      // From 600px to 0 on DefaultSpatial (0.9 / 700), one 1/60s semi-implicit Euler step: 600 - 700·600/3600
+      expect(left).toBeCloseTo(600 - (700 * 600) / 3600, 0)
+    })
+
     it('never scrolls a fixed (non-scrollable) row', async () => {
       mockLayout(); mockReducedMotion(false)
       const calls = spyScroll()

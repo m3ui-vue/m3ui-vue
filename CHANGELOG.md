@@ -5,6 +5,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.3.3] - 2026-12-20
+
+### Fixed
+- MTabs: in a `scrollable` row whose `tabs` array is recreated on every render (an inline `:tabs="[...]"` literal or such a computed), picking a tab far away made the row jump instantly instead of scrolling smoothly, so the indicator seemed to leap the wrong way before sliding back (#4). The new array arriving with the new value no longer cuts the smooth scroll short
+- MTabs: the indicator's first frame could leap ahead instead of easing off: the spring was timed against `performance.now()`, and the first animation frame is often stamped before the click (up to 15ms in Chrome), a negative step. It now runs on the animation-frame clock alone (#4)
+- MScrollable `scrollbar="indicator"`/`"interactive"` and `v-scrollbar`: when the content shrank under a scroll position near its end (collapsing a panel at the bottom), the area scrolled back 2px per frame, taking seconds, instead of clamping at once: the scrollbar's own track held the old scroll extent (#3)
+
 ## [2.3.2] - 2026-12-19
 
 ### Fixed

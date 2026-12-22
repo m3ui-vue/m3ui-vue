@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.3.4] - 2026-12-22
+
+### Fixed
+- MTextField: an outlined `multiline` field with its label inside the box (`tonal`, or `label-position="inside"`) had no top border: the transparent band that clips scrolled text below the label took the outline's top line with it. The outline is now drawn over the textarea, whole in every state (MMentionField's multiline too)
+
 ## [2.3.3] - 2026-12-20
 
 ### Fixed

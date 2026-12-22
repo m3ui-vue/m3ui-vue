@@ -20,6 +20,7 @@ import {
   FIELD_PADDING_END,
   FIELD_END_PX,
   fieldBoxClasses,
+  fieldOutlineClasses,
   fieldLabelClasses,
   fieldLabelSlides,
   fieldLabelColor,
@@ -195,6 +196,10 @@ const shifts = computed(() =>
   && !!props.label && !minimized.value && props.padding?.filled === undefined,
 )
 
+// Outlined, multiline, label inside: the textarea's top border is the band that clips its text below the label, so
+// the outline is drawn over it (fieldOutlineClasses) and its own border only keeps the geometry
+const outlineApart = computed(() => props.multiline && props.variant === 'outlined' && layout.value === 'filled')
+
 const boxClass = computed(() => [
   // m3-field-anim carries the transitions whether or not the text is shifted, so switching shifts eases too
   props.floated === 'peer' ? 'm3-field-anim' : '',
@@ -202,7 +207,9 @@ const boxClass = computed(() => [
   props.inlinePadding ? (!hasLeading.value ? 'ps-4' : leadingWide.value ? 'ps-[var(--m3-field-lead)]' : 'ps-13') : '',
   props.inlinePadding ? FIELD_PADDING_END[props.rightInset] : '',
   verticalPad.value,
-  fieldBoxClasses({ variant: props.variant, disabled: !!props.disabled, error: !!props.error, active: props.boxActive, tonal: props.tonal }),
+  outlineApart.value
+    ? `${props.tonal ? 'rounded-md' : 'rounded-xs'} border border-transparent bg-transparent`
+    : fieldBoxClasses({ variant: props.variant, disabled: !!props.disabled, error: !!props.error, active: props.boxActive, tonal: props.tonal }),
 ].join(' '))
 
 const boxStyle = computed(() => {
@@ -323,6 +330,14 @@ defineExpose({ root: rootEl, field: fieldBgEl, layout, labelPos })
       </div>
 
       <slot :box-class="boxClass" :box-style="boxStyle" :placeholder-class="placeholderClass" :layout="layout" />
+
+      <span
+        v-if="outlineApart"
+        data-field-outline
+        aria-hidden="true"
+        :class="fieldOutlineClasses({ error: !!error, tonal })"
+        :style="{ borderRadius: boxStyle.borderRadius }"
+      />
 
       <span v-if="hasPrefix" ref="prefixEl" aria-hidden="true" :class="[affixClasses, hasLeading ? leadStartClass : 'start-4']">{{ prefix }}</span>
       <span v-if="hasSuffix" ref="suffixEl" aria-hidden="true" :class="[affixClasses, rightInset]">{{ suffix }}</span>

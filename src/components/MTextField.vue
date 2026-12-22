@@ -268,8 +268,9 @@ const inputClasses = computed(() => fieldInputClasses(
     ? (props.autoGrow ? "resize-none min-h-[56px]" : "resize-y min-h-[56px]")
     : props.density === "compact" ? "h-10" : props.density === "comfortable" ? "h-12" : "h-14",
 ));
-// Multiline filled: the label's 24px band is a transparent top border rather than padding, so text scrolled up is
-// clipped below the label (at the padding box) instead of running behind it; the background still fills it
+// Multiline, label inside: the label's 24px band is a transparent top border rather than padding, so text scrolled up is
+// clipped below the label (at the padding box) instead of running behind it; the background still fills it.
+// Outlined, _MFieldShell draws the outline over the textarea, since this border can't be the visible line too
 const shellPadding = computed(() => (props.multiline ? { filled: "border-t-24 border-t-transparent pb-2", outlined: "py-4" } : undefined));
 
 // Ours (the message below the field) plus any the consumer passed

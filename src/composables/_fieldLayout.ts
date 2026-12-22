@@ -476,6 +476,30 @@ function tonalBoxClasses(o: FieldBoxOptions): string {
   return `${shape} ${o.error ? 'bg-error-container' : 'bg-surface-container'}`
 }
 
+/**
+ * The outline of an outlined multiline field whose label sits inside the box, drawn by an element over the textarea
+ * (its `.peer` sibling) instead of by the textarea's own border: that one's top is the transparent 24px band that
+ * clips scrolled text below the label (MTextField), so it can't also be the visible line. Same looks by state as
+ * `fieldBoxClasses` with `active: 'focus'`, read from the textarea
+ */
+export function fieldOutlineClasses(o: { error: boolean; tonal?: boolean }): string {
+  const e = o.error ? 1 : 0
+  const base = 'pointer-events-none absolute inset-0 border transition-[border-color,box-shadow] duration-150'
+  if (o.tonal) {
+    return [
+      base, 'rounded-md', ['border-outline-variant', 'border-error'][e],
+      ['peer-focus:shadow-[inset_0_0_0_1px_var(--color-outline-variant)]', 'peer-focus:shadow-[inset_0_0_0_1px_var(--color-error)]'][e],
+      'peer-disabled:shadow-none',
+    ].join(' ')
+  }
+  return [
+    base, 'rounded-xs',
+    ['border-outline peer-hover:border-on-surface', 'border-error peer-hover:border-on-error-container'][e],
+    ['peer-focus:border-primary peer-focus:shadow-[inset_0_0_0_1px_var(--color-primary)]', 'peer-focus:border-error peer-focus:shadow-[inset_0_0_0_1px_var(--color-error)]'][e],
+    'peer-disabled:border-on-surface/12',
+  ].join(' ')
+}
+
 export function fieldBoxClasses(o: FieldBoxOptions): string {
   if (o.tonal) return tonalBoxClasses(o)
   const css = o.active !== true && o.active !== false ? o.active : null

@@ -33,6 +33,26 @@ describe('MTextField tonal', () => {
     expect(w.find('input').element.parentElement!.classList.contains('mt-2')).toBe(false)
   })
 
+  // The label's band (a transparent 24px top border that clips scrolled text) took the outline's top line with it
+  it('outlined multiline with the label inside: a full outline over the textarea, whose band stays', async () => {
+    for (const props of [{ tonal: true }, { labelPosition: 'inside' as const }]) {
+      const w = mount(MTextField, { props: { modelValue: '', label: 'Notes', variant: 'outlined', multiline: true, ...props } })
+      const area = w.find('textarea')
+      expect(area.classes()).toEqual(expect.arrayContaining(['peer', 'border-t-24', 'border-t-transparent', 'border-transparent']))
+      const outline = w.find('textarea ~ [data-field-outline]')
+      expect(outline.exists()).toBe(true)
+      expect(outline.classes()).toEqual(expect.arrayContaining(['border', 'inset-0', 'pointer-events-none', props.tonal ? 'border-outline-variant' : 'border-outline']))
+      await w.setProps({ error: true })
+      expect(w.find('[data-field-outline]').classes()).toContain('border-error')
+    }
+  })
+
+  it('every other field keeps the outline on its own box', () => {
+    for (const props of [{ variant: 'outlined', multiline: true }, { variant: 'outlined', tonal: true }, { tonal: true, multiline: true }, { variant: 'outlined', tonal: true, multiline: true, label: undefined }] as const) {
+      expect(mount(MTextField, { props: { modelValue: '', label: 'Notes', ...props } }).find('[data-field-outline]').exists()).toBe(false)
+    }
+  })
+
   it('without a label the value is centered, not left under a label that isn\'t there', () => {
     for (const props of [{ tonal: true }, { variant: 'filled' }, { tonal: true, variant: 'outlined' }]) {
       const input = mount(MTextField, { props: { modelValue: 'x', placeholder: 'No name', ...props } }).find('input').classes()

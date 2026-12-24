@@ -5,7 +5,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [2.4.0] - Unreleased
+## [2.4.0] - 2026-12-24
 
 ### Added
 - MTour across pages: a step's `route` takes the tour there (the app's vue-router, or `navigate`) and waits for its target (`timeout`, `targetTimeout`; `onMissing` / `missingTarget`: `center`, `skip` or `stop`); Previous goes back through the pages. When the user goes elsewhere mid-step, `onRouteLeave` pauses it as a pill to resume from (default), follows them, closes or stays (`v-model:paused`)

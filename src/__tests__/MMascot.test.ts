@@ -124,11 +124,14 @@ describe('MMascot', () => {
     expect(w.find('.m3-mascot-blush').exists()).toBe(false)
   })
 
-  it('moves its mouth while talking', async () => {
+  it('moves the mood\'s own mouth while talking, drawing nothing over it', async () => {
     const w = mount(MMascot)
+    const mouth = w.get('.m3-mascot-mouth').html()
     expect(w.find('.m3-mascot-talk').exists()).toBe(false)
+    const shapes = w.findAll('.m3-mascot-face ellipse, .m3-mascot-face path').length
     await w.setProps({ talking: true })
-    expect(w.find('.m3-mascot-talk').exists()).toBe(true)
+    expect(w.get('.m3-mascot-talk').html().replace(' m3-mascot-talk', '')).toBe(mouth)
+    expect(w.findAll('.m3-mascot-face ellipse, .m3-mascot-face path')).toHaveLength(shapes)
   })
 
   it('plays the mood\'s entrance on a change', async () => {

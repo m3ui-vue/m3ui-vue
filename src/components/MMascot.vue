@@ -67,7 +67,7 @@ const props = withDefaults(
     look?: [number, number] | null
     /** Blinks every few seconds */
     blink?: boolean
-    /** Moves its mouth as if speaking (e.g. while the bubble types a line) */
+    /** Moves its mouth, in the mood's own shape, as if speaking (e.g. while the bubble types a line) */
     talking?: boolean
     /** Small beats of its own every few seconds: a glance aside, a wink, a yawn, a wiggle */
     lively?: boolean
@@ -471,20 +471,22 @@ const blinkClass = computed(() => ({ 'm3-mascot-eye': true, 'm3-mascot-eye-shut'
               />
             </template>
             <path v-else-if="face.extra === 'sweat'" class="m3-mascot-sweat" d="M74 24 Q69.5 31 74 34 Q78.5 31 74 24Z" stroke="none" />
-            <path v-if="mouth === 'smile'" d="M41 59 Q50 68 59 59" fill="none" />
-            <path v-else-if="mouth === 'grin'" d="M39 58 Q50 73 61 58 Z" />
-            <ellipse v-else-if="mouth === 'o'" cx="50" cy="62" rx="4" ry="5" stroke="none" />
-            <path v-else-if="mouth === 'flat'" d="M45 62 L55 61" fill="none" />
-            <path v-else-if="mouth === 'wavy'" d="M40 62 Q45 57 50 62 Q55 67 60 62" fill="none" />
-            <path v-else-if="mouth === 'frown'" d="M42 65 Q50 57 58 65" fill="none" />
-            <path v-else-if="mouth === 'wail'" class="m3-mascot-wail" d="M40 68 Q41 57 50 57 Q59 57 60 68 Q50 64 40 68Z" />
-            <path v-else-if="mouth === 'smirk'" d="M43 62 Q52 65 59 58" fill="none" />
-            <template v-else-if="mouth === 'tongue'">
-              <path d="M39 58 Q50 73 61 58 Z" />
-              <ellipse class="m3-mascot-tongue" cx="53" cy="66" rx="4" ry="3.2" stroke="none" />
-            </template>
-            <ellipse v-else cx="50" cy="62" rx="2.5" ry="2" stroke="none" />
-            <ellipse v-if="talking" class="m3-mascot-talk" cx="50" cy="63" rx="5" ry="4.5" stroke="none" />
+            <!-- Talking moves the mood's own mouth, whatever its shape -->
+            <g class="m3-mascot-mouth" :class="talking && 'm3-mascot-talk'">
+              <path v-if="mouth === 'smile'" d="M41 59 Q50 68 59 59" fill="none" />
+              <path v-else-if="mouth === 'grin'" d="M39 58 Q50 73 61 58 Z" />
+              <ellipse v-else-if="mouth === 'o'" cx="50" cy="62" rx="4" ry="5" stroke="none" />
+              <path v-else-if="mouth === 'flat'" d="M45 62 L55 61" fill="none" />
+              <path v-else-if="mouth === 'wavy'" d="M40 62 Q45 57 50 62 Q55 67 60 62" fill="none" />
+              <path v-else-if="mouth === 'frown'" d="M42 65 Q50 57 58 65" fill="none" />
+              <path v-else-if="mouth === 'wail'" class="m3-mascot-wail" d="M40 68 Q41 57 50 57 Q59 57 60 68 Q50 64 40 68Z" />
+              <path v-else-if="mouth === 'smirk'" d="M43 62 Q52 65 59 58" fill="none" />
+              <template v-else-if="mouth === 'tongue'">
+                <path d="M39 58 Q50 73 61 58 Z" />
+                <ellipse class="m3-mascot-tongue" cx="53" cy="66" rx="4" ry="3.2" stroke="none" />
+              </template>
+              <ellipse v-else cx="50" cy="62" rx="2.5" ry="2" stroke="none" />
+            </g>
             <g ref="eyesG">
               <template v-for="(cx, i) in EYE_X" :key="cx">
                 <ellipse v-if="eyes === 'open' || (eyes === 'wink' && i === 0)" :class="blinkClass" :cx="cx" cy="44" rx="4.5" ry="6.5" stroke="none" />
@@ -652,9 +654,6 @@ const blinkClass = computed(() => ({ 'm3-mascot-eye': true, 'm3-mascot-eye-shut'
 .m3-mascot-blush { fill: color-mix(in srgb, var(--color-error) 45%, transparent); }
 .m3-mascot-tongue { fill: color-mix(in srgb, var(--color-error) 60%, var(--m3-mascot-body)); }
 .m3-mascot-talk {
-  fill: var(--m3-mascot-body);
-  stroke: var(--m3-mascot-ink);
-  stroke-width: 3;
   animation: m3-mascot-talk 0.62s ease-in-out infinite;
 }
 .m3-mascot-tear { opacity: 0.8; animation: m3-mascot-tear 2.2s ease-in infinite; }
@@ -870,10 +869,10 @@ const blinkClass = computed(() => ({ 'm3-mascot-eye': true, 'm3-mascot-eye-shut'
   to { transform: rotate(360deg); }
 }
 @keyframes m3-mascot-talk {
-  0%, 100% { transform: scaleY(0.3); }
-  25% { transform: scaleY(1); }
-  45% { transform: scaleY(0.5); }
-  70% { transform: scaleY(0.9); }
+  0%, 100% { transform: scale(1); }
+  25% { transform: scale(0.88, 1.3); }
+  45% { transform: scale(1.04, 0.85); }
+  70% { transform: scale(0.92, 1.18); }
 }
 @keyframes m3-mascot-tear {
   0% { transform: translateY(0) scale(0.4); opacity: 0; }
@@ -915,7 +914,6 @@ const blinkClass = computed(() => ({ 'm3-mascot-eye': true, 'm3-mascot-eye-shut'
   .m3-mascot-sparkle { animation: none !important; }
   .m3-mascot-hopper { animation: none !important; }
   .m3-mascot-body { transition: none; }
-  .m3-mascot-talk { transform: scaleY(0.6); }
   .m3-mascot-tear { animation: none; opacity: 0.8; }
   .m3-mascot-stream { animation: none; opacity: 0.85; }
   .m3-mascot-z, .m3-mascot-heart, .m3-mascot-note { animation: none; opacity: 1; }

@@ -5,6 +5,25 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.4.0] - Unreleased
+
+### Added
+- MTour across pages: a step's `route` takes the tour there (the app's vue-router, or `navigate`) and waits for its target (`timeout`, `targetTimeout`; `onMissing` / `missingTarget`: `center`, `skip` or `stop`); Previous goes back through the pages. When the user goes elsewhere mid-step, `onRouteLeave` pauses it as a pill to resume from (default), follows them, closes or stays (`v-model:paused`)
+- MTour `mode="tutorial"`: the page stays usable and steps move on when the user does what they ask (`advanceOn`: `click`, `input`, any DOM event or a condition); steps already done are passed over, a `hint` shows only for who gets stuck (`hintAfter`), and the card can be minimized
+- MTour steps: `id`, `when` (left out of the tour and the count), `next` and `choices` (branches, with the `answers`), async `beforeEnter` / `afterLeave`, several targets, `image` / `video`, `padding`, `shape`, `blockTarget`, `placement` `start` / `end`. Events `skip` (with the reason), `later`, `choose` and `missing`; slots `media` and `paused`; props `mascot`, `snoozable`, `dismissOnScrim`, `compactLayout`; exposes `next`, `prev`, `goTo`, `pause`, `resume`, `close`
+- `useTour()`, `defineTour()` and MTourHost: tours registered once and started from any component, which go on while the pages change, resume after a reload and remember who has seen them (`version`; `setTourStorage` keeps it on your server). `auto` tours wait for a good moment (nothing open, no typing, a pause), one per visit, with a "Not now" that puts them off. `onTourEvent()` for analytics
+- MTourBeacon: a pulsing dot on something new that explains it when clicked and is gone once read
+- MTourChecklist: "Getting started", with the progress and a tour for each item
+- `v-tour-step="'name'"` (or `data-tour="name"`): names an element so steps target it as `'@name'`
+
+### Changed
+- **MTour lights the target through a hole in the scrim, which glides from step to step, instead of lifting the target itself (no more `m3-tour-highlight` class, `position` or `z-index` on it): targets inside a stacking context are no longer dimmed, and positioned ones no longer move**
+- **MTour docks its card to the bottom (or top) of the screen on windows narrower than 600px; `compact-layout="anchored"` keeps it beside the target**
+- **MTour traps keyboard focus in its card and gives it back on closing (not when `interactive`, nor in steps with `advanceOn`); the arrow keys move between steps**
+- **MTour only scrolls to targets that aren't fully in view, tries every side for the card before covering the target, and a tour with a single step has no "1 / 1"**
+- MTour takes its layer in opening order like the other modal surfaces, so it can point inside a dialog
+- **MMascot `talking` moves the mood's own mouth; the circle that opened and closed over it is gone**
+
 ## [2.3.4] - 2026-12-22
 
 ### Fixed

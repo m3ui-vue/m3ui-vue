@@ -42,6 +42,19 @@ export interface M3Locale {
 
   // Tour
   finish: string
+  tourSkipStep: string
+  tourNotNow: string
+  tourResume: string
+  tourMinimize: string
+  tourGotIt: string
+  tourPaused: string
+  /** `{step}`, `{total}` */
+  tourStepOf: string
+  /** MTourBeacon's name; `{title}` */
+  tourNew: string
+  tourChecklistTitle: string
+  /** `{done}`, `{total}` */
+  tourChecklistProgress: string
 
   // File upload
   dropText: string
@@ -1982,6 +1995,16 @@ export const defaultLocale: M3Locale = {
   noGroup: 'No group',
 
   finish: 'Finish',
+  tourSkipStep: 'Skip step',
+  tourNotNow: 'Not now',
+  tourResume: 'Resume',
+  tourMinimize: 'Minimize',
+  tourGotIt: 'Got it',
+  tourPaused: 'Tour paused',
+  tourStepOf: 'Step {step} of {total}',
+  tourNew: 'New: {title}',
+  tourChecklistTitle: 'Getting started',
+  tourChecklistProgress: '{done} of {total} done',
 
   dropText: 'Drop files here or',
   selectText: 'browse',

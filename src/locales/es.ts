@@ -35,6 +35,16 @@ export const esLocale: M3Locale = {
 
   // Tour
   finish: 'Finalizar',
+  tourSkipStep: 'Omitir paso',
+  tourNotNow: 'Ahora no',
+  tourResume: 'Continuar',
+  tourMinimize: 'Minimizar',
+  tourGotIt: 'Entendido',
+  tourPaused: 'Recorrido en pausa',
+  tourStepOf: 'Paso {step} de {total}',
+  tourNew: 'Nuevo: {title}',
+  tourChecklistTitle: 'Primeros pasos',
+  tourChecklistProgress: '{done} de {total} listos',
 
   // File upload
   dropText: 'Arrastra archivos aquí o',

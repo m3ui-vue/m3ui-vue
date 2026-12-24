@@ -34,6 +34,16 @@ export const plLocale: M3Locale = {
   noGroup: 'Bez grupy',
 
   finish: 'Zakończ',
+  tourSkipStep: 'Pomiń krok',
+  tourNotNow: 'Nie teraz',
+  tourResume: 'Wznów',
+  tourMinimize: 'Minimalizuj',
+  tourGotIt: 'Rozumiem',
+  tourPaused: 'Przewodnik wstrzymany',
+  tourStepOf: 'Krok {step} z {total}',
+  tourNew: 'Nowość: {title}',
+  tourChecklistTitle: 'Pierwsze kroki',
+  tourChecklistProgress: 'Ukończono {done} z {total}',
 
   dropText: 'Upuść pliki tutaj lub',
   selectText: 'przeglądaj',

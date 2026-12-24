@@ -35,6 +35,16 @@ export const koLocale: M3Locale = {
 
   // Tour
   finish: '완료',
+  tourSkipStep: '이 단계 건너뛰기',
+  tourNotNow: '나중에',
+  tourResume: '계속',
+  tourMinimize: '최소화',
+  tourGotIt: '확인',
+  tourPaused: '둘러보기 일시중지됨',
+  tourStepOf: '{total}단계 중 {step}단계',
+  tourNew: '새 기능: {title}',
+  tourChecklistTitle: '시작하기',
+  tourChecklistProgress: '{total}개 중 {done}개 완료',
 
   // File upload
   dropText: '여기에 파일을 놓거나',

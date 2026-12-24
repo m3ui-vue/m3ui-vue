@@ -763,6 +763,9 @@ html.theme-transitioning *::after {
   .m3-pos-keypad:focus-visible,
   .m3-quiz__option:focus-visible,
   .m3-seat:focus-visible,
+  .m3-tour-beacon__dot:focus-visible,
+  .m3-tour-checklist__item:focus-visible,
+  .m3-tour-icon-button:focus-visible,
   .m3-vitals:focus-visible,
   .m3-window-btn:focus-visible
 ):not([data-m3-inset-ring='off']) {

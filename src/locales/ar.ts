@@ -39,6 +39,16 @@ export const arLocale: M3Locale = {
 
   // Stepper
   finish: 'إنهاء',
+  tourSkipStep: 'تخطّي الخطوة',
+  tourNotNow: 'ليس الآن',
+  tourResume: 'متابعة',
+  tourMinimize: 'تصغير',
+  tourGotIt: 'فهمت',
+  tourPaused: 'الجولة متوقفة مؤقتًا',
+  tourStepOf: 'الخطوة {step} من {total}',
+  tourNew: 'جديد: {title}',
+  tourChecklistTitle: 'الخطوات الأولى',
+  tourChecklistProgress: 'اكتمل {done} من {total}',
 
   // File upload
   dropText: 'أفلت الملفات هنا أو',

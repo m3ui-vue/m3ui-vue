@@ -35,6 +35,16 @@ export const zhLocale: M3Locale = {
 
   // Tour
   finish: '完成',
+  tourSkipStep: '跳过此步',
+  tourNotNow: '以后再说',
+  tourResume: '继续',
+  tourMinimize: '最小化',
+  tourGotIt: '知道了',
+  tourPaused: '导览已暂停',
+  tourStepOf: '第 {step} 步，共 {total} 步',
+  tourNew: '新功能：{title}',
+  tourChecklistTitle: '快速入门',
+  tourChecklistProgress: '已完成 {done}/{total}',
 
   // File upload
   dropText: '将文件拖放到此处或',

@@ -35,6 +35,16 @@ export const jaLocale: M3Locale = {
 
   // Tour
   finish: '完了',
+  tourSkipStep: 'この手順をスキップ',
+  tourNotNow: '後で',
+  tourResume: '再開',
+  tourMinimize: '最小化',
+  tourGotIt: '了解',
+  tourPaused: 'ツアーを一時停止中',
+  tourStepOf: 'ステップ {step} / {total}',
+  tourNew: '新機能: {title}',
+  tourChecklistTitle: 'はじめに',
+  tourChecklistProgress: '{total} 件中 {done} 件完了',
 
   // File upload
   dropText: 'ここにファイルをドロップ、または',

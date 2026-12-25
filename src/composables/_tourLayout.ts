@@ -3,8 +3,10 @@
  * card goes, and whether a target has to be scrolled to.
  */
 
+import { clipBounds, visibleBounds, type Bounds } from './_clipping'
+
+export type { Bounds }
 export interface Box { left: number; top: number; width: number; height: number }
-export interface Bounds { left: number; top: number; right: number; bottom: number }
 export type TourSide = 'top' | 'bottom' | 'left' | 'right'
 
 const GAP = 12
@@ -77,19 +79,16 @@ export function placeDocked(card: { width: number; height: number }, b: Bounds, 
   return { x, y: covers(bottom) > covers(top) ? top : bottom }
 }
 
+/** `box` cut to `to` (see `clipBounds`) */
+export function clipBox(box: Box, to: Bounds): Box {
+  const c = clipBounds({ left: box.left, top: box.top, right: box.left + box.width, bottom: box.top + box.height }, to)
+  return { left: c.left, top: c.top, width: c.right - c.left, height: c.bottom - c.top }
+}
+
 /** Whether the element is (nearly) all in view: inside the window and every scroll container around it */
 export function inView(el: Element, b: Bounds): boolean {
   const r = el.getBoundingClientRect()
-  let { left, top, right, bottom } = b
-  for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
-    const cs = getComputedStyle(p)
-    if (!/auto|scroll|hidden|clip/.test(`${cs.overflowX} ${cs.overflowY}`)) continue
-    const c = p.getBoundingClientRect()
-    left = Math.max(left, c.left)
-    top = Math.max(top, c.top)
-    right = Math.min(right, c.right)
-    bottom = Math.min(bottom, c.bottom)
-  }
+  const { left, top, right, bottom } = visibleBounds(el, b)
   // Bigger than what shows it: enough that its start is there
   const fitsX = r.width > right - left ? r.left < right && r.right > left : r.left >= left - 1 && r.right <= right + 1
   const fitsY = r.height > bottom - top ? r.top >= top - 1 && r.top < bottom - 40 : r.top >= top - 1 && r.bottom <= bottom + 1

@@ -140,13 +140,14 @@ import { useFocusTrap } from '../composables/_useFocusTrap'
 import { useModalLayer } from '../composables/_useModalLayer'
 import { safeBounds } from '../composables/_popupPosition'
 import { isRtl, logicalKey } from '../composables/_rtl'
-import { sampleAt, sampleSpring } from '../composables/_springAnimation'
+import { sampleAt, sampleSpring, samplesDuration } from '../composables/_springAnimation'
 import { DEFAULT_SPATIAL } from '../composables/_useSpring'
 import { shouldReduceMotion } from '../composables/motion'
 import { announce } from '../composables/useAnnounce'
 import { devWarn } from '../composables/_devWarn'
 import { useTourRouter } from '../composables/_tourRouter'
-import { inView, pickSide, placeAlone, placeBeside, placeDocked, scrimClip, type Box, type Bounds, type TourSide } from '../composables/_tourLayout'
+import { visibleBounds, visibleHeight } from '../composables/_clipping'
+import { clipBox, inView, pickSide, placeAlone, placeBeside, placeDocked, scrimClip, type Box, type Bounds, type TourSide } from '../composables/_tourLayout'
 
 defineOptions({ inheritAttrs: false })
 
@@ -623,6 +624,8 @@ function glide() {
       samples = shouldReduceMotion() ? [0] : sampleSpring(1, 0, 0, DEFAULT_SPATIAL, 0.002)
     },
     at: (i: number) => (from[i] ?? 0) * sampleAt(samples, performance.now() - start),
+    /** Still on its way from somewhere else */
+    moving: () => from.some((v) => v !== 0) && performance.now() - start < samplesDuration(samples),
   }
 }
 const holeGlide = glide()
@@ -651,6 +654,14 @@ function boxOf(el: Element, st: TourStep): Box {
   }
   return box
 }
+/** The target's box, cut to the part its scroll containers and the window leave in sight, and whether any is */
+function shownBox(el: Element, st: TourStep): { box: Box; seen: boolean } {
+  const area = visibleBounds(el, { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight })
+  const r = el.getBoundingClientRect()
+  const box = clipBox(boxOf(el, st), area)
+  const seen = r.left < area.right && r.right > area.left && r.top < area.bottom && r.bottom > area.top
+  return { box, seen: seen && box.width > 0 && box.height > 0 }
+}
 /** Where the card can be: clear of the system bars, and of the on-screen keyboard */
 function bounds(): Bounds {
   const b = { ...safeBounds() }
@@ -660,7 +671,11 @@ function bounds(): Bounds {
 }
 function scrollToTarget(el: Element) {
   if (props.interactive && props.mode !== 'tutorial') return
-  if (!inView(el, bounds())) el.scrollIntoView({ behavior: shouldReduceMotion() ? 'auto' : 'smooth', block: 'center', inline: 'nearest' })
+  const b = bounds()
+  if (inView(el, b)) return
+  // Taller than what shows it: centered, its start would be out of sight
+  const block = el.getBoundingClientRect().height > visibleHeight(el, b) ? 'start' : 'center'
+  el.scrollIntoView({ behavior: shouldReduceMotion() ? 'auto' : 'smooth', block, inline: 'nearest' })
 }
 
 function draw() {
@@ -676,31 +691,37 @@ function draw() {
     if (found && found !== main) {
       scrollToTarget(found)
       main = found
-      const box = boxOf(found, st)
-      corners = radiusOf(found, box, st, st.padding ?? 4)
+      corners = radiusOf(found, boxOf(found, st), st, st.padding ?? 4)
+      const { box, seen } = shownBox(found, st)
       holeGlide.begin(
         lastHole
           ? [lastHole.left - box.left, lastHole.top - box.top, lastHole.width - box.width, lastHole.height - box.height]
-          : [-16, -16, 32, 32],
+          : seen ? [-16, -16, 32, 32] : [0, 0, 0, 0],
       )
       lastSide = ''
     } else if (!found) main = null
   }
 
   // The hole and the ring
-  const box = main ? boxOf(main, st) : null
-  const hole = box && {
+  // Scrolled out of sight, there's none: `box` is then flat, on the edge the target went out through, and the card
+  // stays there. On the way from another step it still glides to that edge, where the target is coming in from
+  const target = main ? shownBox(main, st) : null
+  const box = target?.box ?? null
+  let hole: Box | null = box && (target!.seen || (lastHole && holeGlide.moving())) ? {
     left: box.left + holeGlide.at(0),
     top: box.top + holeGlide.at(1),
     width: Math.max(0, box.width + holeGlide.at(2)),
     height: Math.max(0, box.height + holeGlide.at(3)),
-  }
+  } : null
+  if (hole && (hole.width < 1 || hole.height < 1)) hole = null
   lastHole = hole
   if (scrimEl.value) {
     const holes = hole ? [{ box: hole, radius: corners }] : []
     for (const t of targets.slice(1)) {
       const el = find(t)
-      if (el) holes.push({ box: boxOf(el, st), radius: radiusOf(el, boxOf(el, st), st, st.padding ?? 4) })
+      if (!el) continue
+      const { box: other, seen } = shownBox(el, st)
+      if (seen) holes.push({ box: other, radius: radiusOf(el, boxOf(el, st), st, st.padding ?? 4) })
     }
     scrimEl.value.style.clipPath = scrimClip(holes, window.innerWidth, window.innerHeight)
   }
@@ -712,7 +733,8 @@ function draw() {
       s.top = `${hole.top}px`
       s.width = `${hole.width}px`
       s.height = `${hole.height}px`
-      s.borderRadius = `${corners}px`
+      // As in the scrim's hole: at most a pill, whatever is left of the target
+      s.borderRadius = `${Math.min(corners, hole.width / 2, hole.height / 2)}px`
     }
   }
 
@@ -737,7 +759,8 @@ function draw() {
     side = pickSide(box, size, b, preferred ?? 'bottom')
     const placed = placeBeside(box, size, b, side as TourSide)
     at = placed
-    arrow = placed.arrow
+    // Nothing to point at while the target is out of sight
+    arrow = target!.seen ? placed.arrow : null
   } else at = placeAlone(size, b, preferred)
 
   if (side !== lastSide) {

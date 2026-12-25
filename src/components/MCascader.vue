@@ -854,106 +854,106 @@ defineExpose({
 
     <template #after>
       <MFieldMessage v-if="errorMessage || hint" :id="messageId" :error="errorMessage" :hint="hint" />
+      <!-- Inside the root, not beside it: one root node, so directives and v-show on the component work -->
+      <MPortal>
+        <!-- Docked dropdown -->
+        <Transition v-bind="SELECT_PANEL_TRANSITION">
+          <div
+            v-if="open && listMode === 'docked'"
+            :id="listId"
+            ref="dropdownEl"
+            class="fixed z-500 flex flex-col overflow-hidden shadow-elevation-2"
+            :class="expressiveMenu ? SELECT_PANEL_EXPRESSIVE : SELECT_PANEL_STANDARD"
+            :style="dropPos"
+          >
+            <div v-if="searchable" class="shrink-0 px-3 pt-2" :class="searching || !singleLevel ? 'pb-2' : ''">
+              <div class="flex items-center gap-2 rounded-full bg-surface-container-high px-3 py-1.5">
+                <MIcon name="search" :size="16" class="shrink-0 text-on-surface-variant" />
+                <input
+                  ref="searchInput"
+                  v-model="query"
+                  type="text"
+                  role="combobox"
+                  aria-expanded="true"
+                  aria-haspopup="listbox"
+                  aria-autocomplete="list"
+                  :aria-controls="listId"
+                  :aria-activedescendant="nav.activeId.value"
+                  :aria-label="searchPlaceholder ?? locale.search"
+                  :placeholder="searchPlaceholder ?? locale.search"
+                  class="w-full bg-transparent text-body-medium text-on-surface outline-none placeholder:text-on-surface-variant"
+                  @keydown="onListKeydown"
+                />
+              </div>
+            </div>
+
+            <!-- mousedown kept from moving the focus off the field (or the search box): the keyboard goes on from there -->
+            <div v-if="searching" ref="resultsEl" class="relative max-h-72 overflow-y-auto overscroll-contain" @mousedown.prevent>
+              <Results />
+            </div>
+            <div
+              v-else-if="singleLevel"
+              ref="navBox"
+              class="relative max-h-80 overflow-x-hidden overflow-y-auto overscroll-contain"
+              :style="{ touchAction: depth ? 'pan-y' : undefined }"
+              @pointerdown="onNavPointerDown"
+              @mousedown.prevent
+            >
+              <Levels />
+            </div>
+            <div v-else ref="columnsScroller" class="overflow-x-auto overscroll-contain" @mousedown.prevent>
+              <div ref="columnsRow" class="flex w-max">
+                <!-- relative: an option's offsetTop (scrolling the active one into view) is measured from its column -->
+                <div
+                  v-for="(_, level) in columns"
+                  :key="level === 0 ? 'root' : activePath[level - 1]"
+                  class="relative max-h-80 min-w-40 max-w-70 overflow-y-auto overscroll-contain"
+                  :class="level > 0 ? 'border-s border-outline-variant' : ''"
+                >
+                  <Column :level="level" />
+                </div>
+              </div>
+            </div>
+            <slot v-if="isEmpty" name="no-results">
+              <p class="px-4 py-3 text-center text-body-small text-on-surface-variant">{{ noResultsText ?? locale.noResults }}</p>
+            </slot>
+          </div>
+        </Transition>
+
+        <!-- Modal: one level at a time -->
+        <MSelectModal
+          :open="modalOpen && listMode === 'modal'"
+          :title="label || placeholder"
+          :layer="layer"
+          :close-label="locale.close"
+          :search="searchable ? query : undefined"
+          :search-placeholder="searchPlaceholder ?? locale.search"
+          @update:search="query = $event"
+          @close="close"
+        >
+          <template #default="{ titleId }">
+            <!-- A group holding the level's listbox: the focus stays here while the levels slide in and out -->
+            <div
+              :id="listId"
+              ref="navBox"
+              role="group"
+              tabindex="0"
+              :aria-labelledby="titleId"
+              :aria-activedescendant="nav.activeId.value"
+              class="relative flex-1 overflow-x-hidden overflow-y-auto outline-none"
+              :style="{ touchAction: depth && !searching ? 'pan-y' : undefined }"
+              @pointerdown="onNavPointerDown"
+              @keydown="onListKeydown"
+            >
+              <Results v-if="searching" />
+              <Levels v-else />
+            </div>
+            <p v-if="isEmpty" class="px-6 py-4 text-center text-body-medium text-on-surface-variant">
+              {{ noResultsText ?? locale.noResults }}
+            </p>
+          </template>
+        </MSelectModal>
+      </MPortal>
     </template>
   </MFieldShell>
-
-  <MPortal>
-    <!-- Docked dropdown -->
-    <Transition v-bind="SELECT_PANEL_TRANSITION">
-      <div
-        v-if="open && listMode === 'docked'"
-        :id="listId"
-        ref="dropdownEl"
-        class="fixed z-500 flex flex-col overflow-hidden shadow-elevation-2"
-        :class="expressiveMenu ? SELECT_PANEL_EXPRESSIVE : SELECT_PANEL_STANDARD"
-        :style="dropPos"
-      >
-        <div v-if="searchable" class="shrink-0 px-3 pt-2" :class="searching || !singleLevel ? 'pb-2' : ''">
-          <div class="flex items-center gap-2 rounded-full bg-surface-container-high px-3 py-1.5">
-            <MIcon name="search" :size="16" class="shrink-0 text-on-surface-variant" />
-            <input
-              ref="searchInput"
-              v-model="query"
-              type="text"
-              role="combobox"
-              aria-expanded="true"
-              aria-haspopup="listbox"
-              aria-autocomplete="list"
-              :aria-controls="listId"
-              :aria-activedescendant="nav.activeId.value"
-              :aria-label="searchPlaceholder ?? locale.search"
-              :placeholder="searchPlaceholder ?? locale.search"
-              class="w-full bg-transparent text-body-medium text-on-surface outline-none placeholder:text-on-surface-variant"
-              @keydown="onListKeydown"
-            />
-          </div>
-        </div>
-
-        <!-- mousedown kept from moving the focus off the field (or the search box): the keyboard goes on from there -->
-        <div v-if="searching" ref="resultsEl" class="relative max-h-72 overflow-y-auto overscroll-contain" @mousedown.prevent>
-          <Results />
-        </div>
-        <div
-          v-else-if="singleLevel"
-          ref="navBox"
-          class="relative max-h-80 overflow-x-hidden overflow-y-auto overscroll-contain"
-          :style="{ touchAction: depth ? 'pan-y' : undefined }"
-          @pointerdown="onNavPointerDown"
-          @mousedown.prevent
-        >
-          <Levels />
-        </div>
-        <div v-else ref="columnsScroller" class="overflow-x-auto overscroll-contain" @mousedown.prevent>
-          <div ref="columnsRow" class="flex w-max">
-            <!-- relative: an option's offsetTop (scrolling the active one into view) is measured from its column -->
-            <div
-              v-for="(_, level) in columns"
-              :key="level === 0 ? 'root' : activePath[level - 1]"
-              class="relative max-h-80 min-w-40 max-w-70 overflow-y-auto overscroll-contain"
-              :class="level > 0 ? 'border-s border-outline-variant' : ''"
-            >
-              <Column :level="level" />
-            </div>
-          </div>
-        </div>
-        <slot v-if="isEmpty" name="no-results">
-          <p class="px-4 py-3 text-center text-body-small text-on-surface-variant">{{ noResultsText ?? locale.noResults }}</p>
-        </slot>
-      </div>
-    </Transition>
-
-    <!-- Modal: one level at a time -->
-    <MSelectModal
-      :open="modalOpen && listMode === 'modal'"
-      :title="label || placeholder"
-      :layer="layer"
-      :close-label="locale.close"
-      :search="searchable ? query : undefined"
-      :search-placeholder="searchPlaceholder ?? locale.search"
-      @update:search="query = $event"
-      @close="close"
-    >
-      <template #default="{ titleId }">
-        <!-- A group holding the level's listbox: the focus stays here while the levels slide in and out -->
-        <div
-          :id="listId"
-          ref="navBox"
-          role="group"
-          tabindex="0"
-          :aria-labelledby="titleId"
-          :aria-activedescendant="nav.activeId.value"
-          class="relative flex-1 overflow-x-hidden overflow-y-auto outline-none"
-          :style="{ touchAction: depth && !searching ? 'pan-y' : undefined }"
-          @pointerdown="onNavPointerDown"
-          @keydown="onListKeydown"
-        >
-          <Results v-if="searching" />
-          <Levels v-else />
-        </div>
-        <p v-if="isEmpty" class="px-6 py-4 text-center text-body-medium text-on-surface-variant">
-          {{ noResultsText ?? locale.noResults }}
-        </p>
-      </template>
-    </MSelectModal>
-  </MPortal>
 </template>

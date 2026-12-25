@@ -301,46 +301,47 @@ defineExpose({
         <MIconButton v-else-if="text" icon="close" :label="t.clearSearch" size="sm" :disabled="isDisabled" @click="clear" />
       </template>
     </MTextField>
-  </div>
 
-  <MPortal>
-    <div
-      v-if="visible"
-      :id="listId"
-      ref="listEl"
-      role="listbox"
-      :aria-label="label ?? t.mapAddress"
-      class="fixed z-500 max-h-72 overflow-auto rounded-xs bg-surface-container py-1 shadow-elevation-2"
-      :style="listPos"
-    >
-      <div v-if="loading" class="flex items-center gap-3 px-4 py-3 text-body-medium text-on-surface-variant" role="status">
-        <MSpinner :size="20" />{{ t.mapSearching }}
-      </div>
-      <div v-else-if="showHint" class="flex items-center gap-3 px-4 py-3 text-body-medium text-on-surface-variant">
-        <MIcon name="keyboard_return" :size="20" />{{ t.mapPressEnterToSearch }}
-      </div>
-      <div v-else-if="!results.length" class="flex items-center gap-3 px-4 py-3 text-body-medium text-on-surface-variant" role="status">
-        <MIcon name="search_off" :size="20" />{{ t.mapNoPlaces }}
-      </div>
-      <template v-else>
-        <div
-          v-for="(r, i) in results"
-          :id="optionId(i)"
-          :key="i"
-          role="option"
-          :aria-selected="i === active"
-          class="flex cursor-pointer items-center gap-3 px-4 py-2 text-on-surface hover:bg-on-surface/8"
-          :class="i === active ? 'bg-on-surface/12' : ''"
-          @mousedown.prevent="pick(r)"
-          @mousemove="active = i"
-        >
-          <MIcon :name="placeIcon(r.type)" :size="20" class="shrink-0 text-on-surface-variant" />
-          <span class="flex min-w-0 flex-col">
-            <span class="truncate text-body-large">{{ parts(r.label)[0] }}</span>
-            <span v-if="parts(r.label)[1]" class="truncate text-body-small text-on-surface-variant">{{ parts(r.label)[1] }}</span>
-          </span>
+    <!-- Inside the root, not beside it: one root node, so directives and v-show on the component work -->
+    <MPortal>
+      <div
+        v-if="visible"
+        :id="listId"
+        ref="listEl"
+        role="listbox"
+        :aria-label="label ?? t.mapAddress"
+        class="fixed z-500 max-h-72 overflow-auto rounded-xs bg-surface-container py-1 shadow-elevation-2"
+        :style="listPos"
+      >
+        <div v-if="loading" class="flex items-center gap-3 px-4 py-3 text-body-medium text-on-surface-variant" role="status">
+          <MSpinner :size="20" />{{ t.mapSearching }}
         </div>
-      </template>
-    </div>
-  </MPortal>
+        <div v-else-if="showHint" class="flex items-center gap-3 px-4 py-3 text-body-medium text-on-surface-variant">
+          <MIcon name="keyboard_return" :size="20" />{{ t.mapPressEnterToSearch }}
+        </div>
+        <div v-else-if="!results.length" class="flex items-center gap-3 px-4 py-3 text-body-medium text-on-surface-variant" role="status">
+          <MIcon name="search_off" :size="20" />{{ t.mapNoPlaces }}
+        </div>
+        <template v-else>
+          <div
+            v-for="(r, i) in results"
+            :id="optionId(i)"
+            :key="i"
+            role="option"
+            :aria-selected="i === active"
+            class="flex cursor-pointer items-center gap-3 px-4 py-2 text-on-surface hover:bg-on-surface/8"
+            :class="i === active ? 'bg-on-surface/12' : ''"
+            @mousedown.prevent="pick(r)"
+            @mousemove="active = i"
+          >
+            <MIcon :name="placeIcon(r.type)" :size="20" class="shrink-0 text-on-surface-variant" />
+            <span class="flex min-w-0 flex-col">
+              <span class="truncate text-body-large">{{ parts(r.label)[0] }}</span>
+              <span v-if="parts(r.label)[1]" class="truncate text-body-small text-on-surface-variant">{{ parts(r.label)[1] }}</span>
+            </span>
+          </div>
+        </template>
+      </div>
+    </MPortal>
+  </div>
 </template>

@@ -642,88 +642,88 @@ defineExpose({
 
     <template #after>
       <MFieldMessage v-if="errorMessage || hint" :id="messageId" :error="errorMessage" :hint="hint" />
+      <!-- Inside the root, not beside it: one root node, so directives and v-show on the component work -->
+      <MPortal>
+        <!-- Docked dropdown -->
+        <Transition v-bind="SELECT_PANEL_TRANSITION">
+          <div
+            v-if="open && listMode === 'docked'"
+            ref="dropdownEl"
+            class="fixed z-500 max-h-80 overflow-auto shadow-elevation-2"
+            :class="[expressiveMenu ? SELECT_PANEL_EXPRESSIVE : SELECT_PANEL_STANDARD, searchable ? 'scroll-pt-14' : '']"
+            :style="dropPos"
+          >
+            <div v-if="searchable" class="sticky top-0 z-10 px-3 py-2" :class="expressiveMenu ? 'bg-surface-container-low' : 'bg-surface-container'">
+              <div class="flex items-center gap-2 rounded-full bg-surface-container-high px-3 py-1.5">
+                <MIcon name="search" :size="16" class="shrink-0 text-on-surface-variant" />
+                <input
+                  ref="searchInput"
+                  v-model="query"
+                  type="text"
+                  role="combobox"
+                  aria-expanded="true"
+                  aria-haspopup="tree"
+                  aria-autocomplete="list"
+                  :aria-controls="listId"
+                  :aria-activedescendant="nav.activeId.value"
+                  :aria-label="searchPlaceholder ?? locale.search"
+                  :placeholder="searchPlaceholder ?? locale.search"
+                  class="w-full bg-transparent text-body-medium text-on-surface outline-none placeholder:text-on-surface-variant"
+                  @keydown="onTreeKeydown"
+                />
+              </div>
+            </div>
+
+            <!-- mousedown kept from moving the focus off the field (or the search box): the keyboard goes on from there -->
+            <div
+              :id="listId"
+              role="tree"
+              :aria-multiselectable="multiple || undefined"
+              :aria-labelledby="label ? labelId : undefined"
+              class="flex flex-col"
+              :class="expressiveMenu ? (searchable ? 'pb-2' : 'py-2') : 'py-1'"
+              @mousedown.prevent
+            >
+              <TreeLevel :items="items" :depth="0" :under-match="false" />
+            </div>
+            <slot v-if="!rows.length" name="no-results">
+              <p class="px-4 py-3 text-center text-body-small text-on-surface-variant">{{ noResultsText ?? locale.noResults }}</p>
+            </slot>
+          </div>
+        </Transition>
+
+        <!-- Modal -->
+        <MSelectModal
+          :open="modalOpen && listMode === 'modal'"
+          :title="label || placeholder"
+          :layer="layer"
+          :close-label="locale.close"
+          :search="searchable ? query : undefined"
+          :search-placeholder="searchPlaceholder ?? locale.search"
+          @update:search="query = $event"
+          @close="close"
+        >
+          <template #default="{ titleId }">
+            <!-- relative: the rows' offsetTop (scrolling the active one into view) is measured from this list -->
+            <div
+              :id="listId"
+              ref="modalTreeEl"
+              role="tree"
+              tabindex="0"
+              :aria-multiselectable="multiple || undefined"
+              :aria-labelledby="titleId"
+              :aria-activedescendant="nav.activeId.value"
+              class="relative flex flex-1 flex-col overflow-y-auto py-2 outline-none"
+              @keydown="onTreeKeydown"
+            >
+              <TreeLevel :items="items" :depth="0" :under-match="false" />
+            </div>
+            <p v-if="!rows.length" class="px-6 py-4 text-center text-body-medium text-on-surface-variant">
+              {{ noResultsText ?? locale.noResults }}
+            </p>
+          </template>
+        </MSelectModal>
+      </MPortal>
     </template>
   </MFieldShell>
-
-  <MPortal>
-    <!-- Docked dropdown -->
-    <Transition v-bind="SELECT_PANEL_TRANSITION">
-      <div
-        v-if="open && listMode === 'docked'"
-        ref="dropdownEl"
-        class="fixed z-500 max-h-80 overflow-auto shadow-elevation-2"
-        :class="[expressiveMenu ? SELECT_PANEL_EXPRESSIVE : SELECT_PANEL_STANDARD, searchable ? 'scroll-pt-14' : '']"
-        :style="dropPos"
-      >
-        <div v-if="searchable" class="sticky top-0 z-10 px-3 py-2" :class="expressiveMenu ? 'bg-surface-container-low' : 'bg-surface-container'">
-          <div class="flex items-center gap-2 rounded-full bg-surface-container-high px-3 py-1.5">
-            <MIcon name="search" :size="16" class="shrink-0 text-on-surface-variant" />
-            <input
-              ref="searchInput"
-              v-model="query"
-              type="text"
-              role="combobox"
-              aria-expanded="true"
-              aria-haspopup="tree"
-              aria-autocomplete="list"
-              :aria-controls="listId"
-              :aria-activedescendant="nav.activeId.value"
-              :aria-label="searchPlaceholder ?? locale.search"
-              :placeholder="searchPlaceholder ?? locale.search"
-              class="w-full bg-transparent text-body-medium text-on-surface outline-none placeholder:text-on-surface-variant"
-              @keydown="onTreeKeydown"
-            />
-          </div>
-        </div>
-
-        <!-- mousedown kept from moving the focus off the field (or the search box): the keyboard goes on from there -->
-        <div
-          :id="listId"
-          role="tree"
-          :aria-multiselectable="multiple || undefined"
-          :aria-labelledby="label ? labelId : undefined"
-          class="flex flex-col"
-          :class="expressiveMenu ? (searchable ? 'pb-2' : 'py-2') : 'py-1'"
-          @mousedown.prevent
-        >
-          <TreeLevel :items="items" :depth="0" :under-match="false" />
-        </div>
-        <slot v-if="!rows.length" name="no-results">
-          <p class="px-4 py-3 text-center text-body-small text-on-surface-variant">{{ noResultsText ?? locale.noResults }}</p>
-        </slot>
-      </div>
-    </Transition>
-
-    <!-- Modal -->
-    <MSelectModal
-      :open="modalOpen && listMode === 'modal'"
-      :title="label || placeholder"
-      :layer="layer"
-      :close-label="locale.close"
-      :search="searchable ? query : undefined"
-      :search-placeholder="searchPlaceholder ?? locale.search"
-      @update:search="query = $event"
-      @close="close"
-    >
-      <template #default="{ titleId }">
-        <!-- relative: the rows' offsetTop (scrolling the active one into view) is measured from this list -->
-        <div
-          :id="listId"
-          ref="modalTreeEl"
-          role="tree"
-          tabindex="0"
-          :aria-multiselectable="multiple || undefined"
-          :aria-labelledby="titleId"
-          :aria-activedescendant="nav.activeId.value"
-          class="relative flex flex-1 flex-col overflow-y-auto py-2 outline-none"
-          @keydown="onTreeKeydown"
-        >
-          <TreeLevel :items="items" :depth="0" :under-match="false" />
-        </div>
-        <p v-if="!rows.length" class="px-6 py-4 text-center text-body-medium text-on-surface-variant">
-          {{ noResultsText ?? locale.noResults }}
-        </p>
-      </template>
-    </MSelectModal>
-  </MPortal>
 </template>

@@ -355,45 +355,46 @@ defineExpose({
     >
       <template v-if="$slots.leading" #leading><slot name="leading" /></template>
     </MTextField>
-  </div>
 
-  <MPortal>
-    <div
-      v-if="open"
-      :id="listId"
-      ref="listEl"
-      role="listbox"
-      :aria-label="label"
-      class="fixed z-500 max-h-72 overflow-auto rounded-xs bg-surface-container py-1 shadow-elevation-2"
-      :style="listPos"
-    >
-      <div v-if="loading && !results.length" class="flex items-center gap-3 px-4 py-3 text-body-medium text-on-surface-variant" role="status">
-        <MSpinner :size="20" />{{ t.loading }}
-      </div>
-      <div v-else-if="!results.length" class="px-4 py-3 text-body-medium text-on-surface-variant" role="status">{{ t.noResults }}</div>
+    <!-- Inside the root, not beside it: one root node, so directives and v-show on the component work -->
+    <MPortal>
       <div
-        v-for="(item, i) in results"
-        :id="optionId(i)"
-        :key="String(item.id)"
-        role="option"
-        :aria-selected="i === active"
-        class="flex cursor-pointer items-center gap-3 px-3 py-2 text-on-surface hover:bg-on-surface/8"
-        :class="i === active ? 'bg-on-surface/12' : ''"
-        @mousedown.prevent="pick(item)"
-        @mousemove="active = i"
+        v-if="open"
+        :id="listId"
+        ref="listEl"
+        role="listbox"
+        :aria-label="label"
+        class="fixed z-500 max-h-72 overflow-auto rounded-xs bg-surface-container py-1 shadow-elevation-2"
+        :style="listPos"
       >
-        <slot name="item" :item="item" :source="query!.source" :active="i === active">
-          <img v-if="item.avatar" :src="item.avatar" alt="" class="size-8 shrink-0 rounded-full object-cover">
-          <span v-else-if="item.icon" class="grid size-8 shrink-0 place-items-center rounded-full bg-secondary-container text-on-secondary-container">
-            <MIcon :name="item.icon" :size="18" />
-          </span>
-          <MAvatar v-else :name="item.label" :size="32" class="shrink-0" />
-          <span class="flex min-w-0 flex-col">
-            <span class="truncate text-body-large">{{ item.label }}</span>
-            <span v-if="item.description" class="truncate text-body-small text-on-surface-variant">{{ item.description }}</span>
-          </span>
-        </slot>
+        <div v-if="loading && !results.length" class="flex items-center gap-3 px-4 py-3 text-body-medium text-on-surface-variant" role="status">
+          <MSpinner :size="20" />{{ t.loading }}
+        </div>
+        <div v-else-if="!results.length" class="px-4 py-3 text-body-medium text-on-surface-variant" role="status">{{ t.noResults }}</div>
+        <div
+          v-for="(item, i) in results"
+          :id="optionId(i)"
+          :key="String(item.id)"
+          role="option"
+          :aria-selected="i === active"
+          class="flex cursor-pointer items-center gap-3 px-3 py-2 text-on-surface hover:bg-on-surface/8"
+          :class="i === active ? 'bg-on-surface/12' : ''"
+          @mousedown.prevent="pick(item)"
+          @mousemove="active = i"
+        >
+          <slot name="item" :item="item" :source="query!.source" :active="i === active">
+            <img v-if="item.avatar" :src="item.avatar" alt="" class="size-8 shrink-0 rounded-full object-cover">
+            <span v-else-if="item.icon" class="grid size-8 shrink-0 place-items-center rounded-full bg-secondary-container text-on-secondary-container">
+              <MIcon :name="item.icon" :size="18" />
+            </span>
+            <MAvatar v-else :name="item.label" :size="32" class="shrink-0" />
+            <span class="flex min-w-0 flex-col">
+              <span class="truncate text-body-large">{{ item.label }}</span>
+              <span v-if="item.description" class="truncate text-body-small text-on-surface-variant">{{ item.description }}</span>
+            </span>
+          </slot>
+        </div>
       </div>
-    </div>
-  </MPortal>
+    </MPortal>
+  </div>
 </template>

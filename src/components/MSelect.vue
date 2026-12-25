@@ -203,107 +203,106 @@ watchUnique('MSelect', () => props.options, (o) => o.value)
 
     <template #after>
       <MFieldMessage v-if="errorMessage || hint" :id="messageId" :error="errorMessage" :hint="hint" />
+      <!-- Inside the root, not beside it: one root node, so directives and v-show on the component work -->
+      <MPortal>
+        <Transition v-bind="SELECT_PANEL_TRANSITION">
+          <div
+            v-if="open && listMode === 'docked'"
+            :id="listId"
+            ref="dropdownEl"
+            role="listbox"
+            :aria-labelledby="label ? labelId : undefined"
+            class="fixed z-500 max-h-60 overflow-auto shadow-elevation-2"
+            :class="expressiveMenu ? `${SELECT_PANEL_EXPRESSIVE} py-2` : `${SELECT_PANEL_STANDARD} py-1`"
+            :style="dropPos"
+          >
+            <component
+              :is="expressiveMenu ? MSelectOption : 'div'"
+              v-bind="expressiveMenu ? { on: eq(opt.value, modelValue), index: i, count: options.length, disabled: opt.disabled } : {}"
+              v-for="(opt, i) in options"
+              :id="optionId(i)"
+              :key="i"
+              role="option"
+              :aria-selected="eq(opt.value, modelValue)"
+              :aria-disabled="opt.disabled || undefined"
+              :class="[
+                // The keyboard's active option: the focus ring of a menu item (MMenuItem's focus-visible)
+                nav.fromKeyboard.value && nav.active.value === i ? 'outline-3 outline-solid outline-secondary -outline-offset-3' : '',
+                expressiveMenu
+                  ? ''
+                  : [
+                    'flex cursor-pointer items-center gap-3 px-4 py-3 text-body-large',
+                    opt.disabled ? 'cursor-not-allowed opacity-38 text-on-surface' : 'text-on-surface hover:bg-on-surface/8',
+                    eq(opt.value, modelValue) ? 'bg-secondary-container text-on-secondary-container font-medium' : '',
+                  ],
+              ]"
+              @click="select(opt)"
+              @pointermove="!opt.disabled && nav.active.value !== i && nav.setActive(i)"
+            >
+              <MIcon
+                v-if="!expressiveMenu && eq(opt.value, modelValue)"
+                name="check"
+                :size="18"
+                class="shrink-0 text-on-secondary-container"
+              />
+              <span v-else-if="!expressiveMenu" class="w-[18px] shrink-0" />
+              {{ opt.label }}
+            </component>
+            <p
+              v-if="!options.length"
+              class="px-4 py-3 text-center text-body-small text-on-surface-variant"
+            >
+              {{ resolvedNoResultsText }}
+            </p>
+          </div>
+        </Transition>
+
+        <!-- Modal -->
+        <MSelectModal
+          :open="modalOpen && listMode === 'modal'"
+          :title="label || placeholder"
+          :layer="layer"
+          :close-label="locale.close"
+          @close="closeModal"
+        >
+          <template #default="{ titleId }">
+            <!-- Options list -->
+            <div :id="listId" role="listbox" :aria-labelledby="titleId" class="flex-1 overflow-y-auto py-2">
+              <div
+                v-for="(opt, i) in options"
+                :id="optionId(i)"
+                :key="i"
+                role="option"
+                :aria-selected="eq(opt.value, modelValue)"
+                :aria-disabled="opt.disabled || undefined"
+                class="flex cursor-pointer items-center gap-4 px-6 py-3.5 text-body-large transition-colors"
+                :class="[
+                  opt.disabled
+                    ? 'cursor-not-allowed opacity-38 text-on-surface'
+                    : 'text-on-surface hover:bg-on-surface/8',
+                  eq(opt.value, modelValue) ? 'bg-secondary-container' : '',
+                ]"
+                @click="select(opt)"
+              >
+                <MIcon
+                  :name="eq(opt.value, modelValue) ? 'radio_button_checked' : 'radio_button_unchecked'"
+                  :size="20"
+                  :class="eq(opt.value, modelValue) ? 'text-on-secondary-container' : 'text-on-surface-variant'"
+                />
+                <span :class="eq(opt.value, modelValue) ? 'text-on-secondary-container font-medium' : ''">
+                  {{ opt.label }}
+                </span>
+              </div>
+              <p
+                v-if="!options.length"
+                class="px-6 py-4 text-center text-body-medium text-on-surface-variant"
+              >
+                {{ resolvedNoResultsText }}
+              </p>
+            </div>
+          </template>
+        </MSelectModal>
+      </MPortal>
     </template>
   </MFieldShell>
-
-  <!-- Docked dropdown -->
-  <MPortal>
-    <Transition v-bind="SELECT_PANEL_TRANSITION">
-      <div
-        v-if="open && listMode === 'docked'"
-        :id="listId"
-        ref="dropdownEl"
-        role="listbox"
-        :aria-labelledby="label ? labelId : undefined"
-        class="fixed z-500 max-h-60 overflow-auto shadow-elevation-2"
-        :class="expressiveMenu ? `${SELECT_PANEL_EXPRESSIVE} py-2` : `${SELECT_PANEL_STANDARD} py-1`"
-        :style="dropPos"
-      >
-        <component
-          :is="expressiveMenu ? MSelectOption : 'div'"
-          v-bind="expressiveMenu ? { on: eq(opt.value, modelValue), index: i, count: options.length, disabled: opt.disabled } : {}"
-          v-for="(opt, i) in options"
-          :id="optionId(i)"
-          :key="i"
-          role="option"
-          :aria-selected="eq(opt.value, modelValue)"
-          :aria-disabled="opt.disabled || undefined"
-          :class="[
-            // The keyboard's active option: the focus ring of a menu item (MMenuItem's focus-visible)
-            nav.fromKeyboard.value && nav.active.value === i ? 'outline-3 outline-solid outline-secondary -outline-offset-3' : '',
-            expressiveMenu
-              ? ''
-              : [
-                'flex cursor-pointer items-center gap-3 px-4 py-3 text-body-large',
-                opt.disabled ? 'cursor-not-allowed opacity-38 text-on-surface' : 'text-on-surface hover:bg-on-surface/8',
-                eq(opt.value, modelValue) ? 'bg-secondary-container text-on-secondary-container font-medium' : '',
-              ],
-          ]"
-          @click="select(opt)"
-          @pointermove="!opt.disabled && nav.active.value !== i && nav.setActive(i)"
-        >
-          <MIcon
-            v-if="!expressiveMenu && eq(opt.value, modelValue)"
-            name="check"
-            :size="18"
-            class="shrink-0 text-on-secondary-container"
-          />
-          <span v-else-if="!expressiveMenu" class="w-[18px] shrink-0" />
-          {{ opt.label }}
-        </component>
-        <p
-          v-if="!options.length"
-          class="px-4 py-3 text-center text-body-small text-on-surface-variant"
-        >
-          {{ resolvedNoResultsText }}
-        </p>
-      </div>
-    </Transition>
-
-    <!-- Modal -->
-    <MSelectModal
-      :open="modalOpen && listMode === 'modal'"
-      :title="label || placeholder"
-      :layer="layer"
-      :close-label="locale.close"
-      @close="closeModal"
-    >
-      <template #default="{ titleId }">
-        <!-- Options list -->
-        <div :id="listId" role="listbox" :aria-labelledby="titleId" class="flex-1 overflow-y-auto py-2">
-          <div
-            v-for="(opt, i) in options"
-            :id="optionId(i)"
-            :key="i"
-            role="option"
-            :aria-selected="eq(opt.value, modelValue)"
-            :aria-disabled="opt.disabled || undefined"
-            class="flex cursor-pointer items-center gap-4 px-6 py-3.5 text-body-large transition-colors"
-            :class="[
-              opt.disabled
-                ? 'cursor-not-allowed opacity-38 text-on-surface'
-                : 'text-on-surface hover:bg-on-surface/8',
-              eq(opt.value, modelValue) ? 'bg-secondary-container' : '',
-            ]"
-            @click="select(opt)"
-          >
-            <MIcon
-              :name="eq(opt.value, modelValue) ? 'radio_button_checked' : 'radio_button_unchecked'"
-              :size="20"
-              :class="eq(opt.value, modelValue) ? 'text-on-secondary-container' : 'text-on-surface-variant'"
-            />
-            <span :class="eq(opt.value, modelValue) ? 'text-on-secondary-container font-medium' : ''">
-              {{ opt.label }}
-            </span>
-          </div>
-          <p
-            v-if="!options.length"
-            class="px-6 py-4 text-center text-body-medium text-on-surface-variant"
-          >
-            {{ resolvedNoResultsText }}
-          </p>
-        </div>
-      </template>
-    </MSelectModal>
-  </MPortal>
 </template>

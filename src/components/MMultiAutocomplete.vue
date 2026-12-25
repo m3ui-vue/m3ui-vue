@@ -321,93 +321,92 @@ watchUnique('MMultiAutocomplete', () => props.options, (o) => o.value)
 
     <template #after>
       <MFieldMessage v-if="errorMessage || hint" :id="messageId" :error="errorMessage" :hint="hint" />
+      <!-- Inside the root, not beside it: one root node, so directives and v-show on the component work -->
+      <MPortal>
+        <Transition v-bind="SELECT_PANEL_TRANSITION">
+          <div
+            v-if="open && listMode === 'docked'"
+            ref="dropdownEl"
+            class="fixed z-500 max-h-60 overflow-auto shadow-elevation-2"
+            :class="expressiveMenu ? SELECT_PANEL_EXPRESSIVE : SELECT_PANEL_STANDARD"
+            :style="dropPos"
+          >
+            <div :id="`${id}-list`" role="group" :aria-label="label || undefined" class="flex flex-col" :class="expressiveMenu ? 'py-2' : 'py-1'">
+              <component
+                :is="expressiveMenu ? MSelectOption : 'label'"
+                v-bind="expressiveMenu ? { on: includes(modelValue, opt.value), index: i, count: filteredOptions.length, disabled: opt.disabled, highlighted: getEnabledIndex(opt) === highlightIndex } : {}"
+                v-for="(opt, i) in filteredOptions"
+                :key="i"
+                data-option
+                :class="expressiveMenu
+                  ? ''
+                  : [
+                    'flex cursor-pointer items-center gap-3 px-4 py-2 hover:bg-on-surface/8',
+                    opt.disabled ? 'cursor-not-allowed opacity-38' : '',
+                    getEnabledIndex(opt) === highlightIndex && !opt.disabled ? 'bg-on-surface/12' : '',
+                  ]"
+                @mousedown.prevent="!opt.disabled && toggle(opt.value)"
+              >
+                <!-- Expressive: a checked item (Compose's DropdownMenuItem(checked)) instead of a checkbox; the
+                     checkbox-less label still needs its toggle state for assistive tech -->
+                <template v-if="expressiveMenu">
+                  <input type="checkbox" class="sr-only" :checked="includes(modelValue, opt.value)" :disabled="opt.disabled" tabindex="-1" />
+                  {{ opt.label }}
+                </template>
+                <template v-else>
+                  <MCheckbox
+                    :model-value="includes(modelValue, opt.value)"
+                    :disabled="opt.disabled"
+                  />
+                  <span class="text-body-large text-on-surface">{{ opt.label }}</span>
+                </template>
+              </component>
+              <p
+                v-if="!filteredOptions.length"
+                class="px-4 py-3 text-center text-body-small text-on-surface-variant"
+              >
+                {{ resolvedNoResultsText }}
+              </p>
+            </div>
+          </div>
+        </Transition>
+
+        <!-- Modal -->
+        <MSelectModal
+          :open="modalOpen && listMode === 'modal'"
+          :title="label || placeholder"
+          :layer="layer"
+          :close-label="locale.close"
+          :search="modalSearch"
+          :search-placeholder="locale.search"
+          @update:search="updateModalSearch"
+          @close="closeDropdown"
+        >
+          <template #default>
+            <div class="flex-1 overflow-y-auto py-2">
+              <label
+                v-for="(opt, i) in modalFilteredOptions"
+                :key="i"
+                class="flex cursor-pointer items-center gap-4 px-6 py-3 transition-colors hover:bg-on-surface/8"
+                :class="opt.disabled ? 'cursor-not-allowed opacity-38' : ''"
+              >
+                <MCheckbox
+                  :model-value="includes(modelValue, opt.value)"
+                  :disabled="opt.disabled"
+                  @update:model-value="!opt.disabled && toggle(opt.value)"
+                />
+                <span class="text-body-large text-on-surface">{{ opt.label }}</span>
+              </label>
+              <p
+                v-if="!modalFilteredOptions.length"
+                class="px-6 py-4 text-center text-body-medium text-on-surface-variant"
+              >
+                {{ resolvedNoResultsText }}
+              </p>
+            </div>
+          </template>
+        </MSelectModal>
+      </MPortal>
     </template>
   </MFieldShell>
-
-  <!-- Docked dropdown -->
-  <MPortal>
-    <Transition v-bind="SELECT_PANEL_TRANSITION">
-      <div
-        v-if="open && listMode === 'docked'"
-        ref="dropdownEl"
-        class="fixed z-500 max-h-60 overflow-auto shadow-elevation-2"
-        :class="expressiveMenu ? SELECT_PANEL_EXPRESSIVE : SELECT_PANEL_STANDARD"
-        :style="dropPos"
-      >
-        <div :id="`${id}-list`" role="group" :aria-label="label || undefined" class="flex flex-col" :class="expressiveMenu ? 'py-2' : 'py-1'">
-          <component
-            :is="expressiveMenu ? MSelectOption : 'label'"
-            v-bind="expressiveMenu ? { on: includes(modelValue, opt.value), index: i, count: filteredOptions.length, disabled: opt.disabled, highlighted: getEnabledIndex(opt) === highlightIndex } : {}"
-            v-for="(opt, i) in filteredOptions"
-            :key="i"
-            data-option
-            :class="expressiveMenu
-              ? ''
-              : [
-                'flex cursor-pointer items-center gap-3 px-4 py-2 hover:bg-on-surface/8',
-                opt.disabled ? 'cursor-not-allowed opacity-38' : '',
-                getEnabledIndex(opt) === highlightIndex && !opt.disabled ? 'bg-on-surface/12' : '',
-              ]"
-            @mousedown.prevent="!opt.disabled && toggle(opt.value)"
-          >
-            <!-- Expressive: a checked item (Compose's DropdownMenuItem(checked)) instead of a checkbox; the
-                 checkbox-less label still needs its toggle state for assistive tech -->
-            <template v-if="expressiveMenu">
-              <input type="checkbox" class="sr-only" :checked="includes(modelValue, opt.value)" :disabled="opt.disabled" tabindex="-1" />
-              {{ opt.label }}
-            </template>
-            <template v-else>
-              <MCheckbox
-                :model-value="includes(modelValue, opt.value)"
-                :disabled="opt.disabled"
-              />
-              <span class="text-body-large text-on-surface">{{ opt.label }}</span>
-            </template>
-          </component>
-          <p
-            v-if="!filteredOptions.length"
-            class="px-4 py-3 text-center text-body-small text-on-surface-variant"
-          >
-            {{ resolvedNoResultsText }}
-          </p>
-        </div>
-      </div>
-    </Transition>
-
-    <!-- Modal -->
-    <MSelectModal
-      :open="modalOpen && listMode === 'modal'"
-      :title="label || placeholder"
-      :layer="layer"
-      :close-label="locale.close"
-      :search="modalSearch"
-      :search-placeholder="locale.search"
-      @update:search="updateModalSearch"
-      @close="closeDropdown"
-    >
-      <template #default>
-        <div class="flex-1 overflow-y-auto py-2">
-          <label
-            v-for="(opt, i) in modalFilteredOptions"
-            :key="i"
-            class="flex cursor-pointer items-center gap-4 px-6 py-3 transition-colors hover:bg-on-surface/8"
-            :class="opt.disabled ? 'cursor-not-allowed opacity-38' : ''"
-          >
-            <MCheckbox
-              :model-value="includes(modelValue, opt.value)"
-              :disabled="opt.disabled"
-              @update:model-value="!opt.disabled && toggle(opt.value)"
-            />
-            <span class="text-body-large text-on-surface">{{ opt.label }}</span>
-          </label>
-          <p
-            v-if="!modalFilteredOptions.length"
-            class="px-6 py-4 text-center text-body-medium text-on-surface-variant"
-          >
-            {{ resolvedNoResultsText }}
-          </p>
-        </div>
-      </template>
-    </MSelectModal>
-  </MPortal>
 </template>

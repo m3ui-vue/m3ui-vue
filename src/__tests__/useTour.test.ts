@@ -47,6 +47,18 @@ describe('useTour', () => {
     expect(events.map((e) => e.type)).toEqual(['start', 'step', 'step', 'finish'])
   })
 
+  it('hands its slots on to the tour, with their scope', async () => {
+    defineTour({ id: 'w', mode: 'tutorial', steps: [{ title: 'One', advanceOn: () => false, required: true }, { title: 'Two' }] })
+    put(MTourHost, { slots: { actions: (s: { waits: boolean }) => h('i', { class: 'mine' }, String(s.waits)) } })
+    await flushPromises()
+    useTour().start('w')
+    await flushPromises()
+    expect(document.body.querySelector('.mine')!.textContent).toBe('true')
+    useTour().next()
+    await flushPromises()
+    expect(document.body.querySelector('.mine')!.textContent).toBe('false')
+  })
+
   it('skipped is seen but not done; a new version is neither', async () => {
     defineTour({ id: 'w', steps, version: 1 })
     put(MTourHost)

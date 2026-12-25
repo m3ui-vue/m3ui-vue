@@ -78,6 +78,12 @@ export interface TourStep {
   choices?: TourChoice[]
   /** Moves on when the user does it, instead of with a Next button */
   advanceOn?: TourAdvance
+  /**
+   * With `advanceOn`: the user can't skip the step, as there's no "Skip step" button. The tour can still be closed or
+   * go back, and your own `next()` and `goTo()` work. Coming back to it, only a condition (a function) can tell it's
+   * already met and offer Next; an event has to happen again
+   */
+  required?: boolean
   /** More help, shown only when the step has been up for a while (`hintAfter`) */
   hint?: string
 
@@ -117,7 +123,8 @@ export type TourSkipReason = 'close' | 'scrim' | 'escape' | 'route' | 'missing' 
  * @slot media Replaces a step's image or video. Scope: `{ step, index }`
  * @slot indicator Replaces the "2 / 5" over the step. Scope: `{ index, count }`
  * @slot progress Replaces the progress dots. Scope: `{ index, count }`
- * @slot actions Replaces the buttons. Scope: `{ step, index, isFirst, isLast, busy, done, next, prev, close, choose }`
+ * @slot actions Replaces the buttons. Scope: `{ step, index, isFirst, isLast, busy, done, waits, next, prev, close, choose }`;
+ *   `waits`: the step has an `advanceOn` the user hasn't met yet, so there's no Next to offer
  * @slot paused Replaces the pill shown while paused. Scope: `{ step, index, count, resume, close }`
  * @event update:modelValue Emitted when the tour opens or closes (the X button, the scrim, Escape, a back button
  *   through `dismissTopSurface`, or finishing) — powers v-model
@@ -290,6 +297,9 @@ const isLast = computed(() => {
 })
 /** Waits for the user to do something: no Next button, no focus trap (they have to reach the target) */
 const waits = computed(() => step.value?.advanceOn !== undefined && !metBefore.value)
+/** ...and there's no skipping it */
+const held = computed(() => waits.value && !!step.value?.required)
+const hasFooter = computed(() => !isFirst.value || props.snoozable || (!step.value?.choices && (!held.value || slow.value)))
 const trapped = computed(() => cardOpen.value && !live.value && !waits.value)
 
 // ── Moving ──────────────────────────────────────────────────────────────────────────────────────
@@ -360,12 +370,22 @@ function later() {
   emit('later')
 }
 
+/** Going back to a step, by Previous or a jump, forgets what came after it: Previous there leads to what was before */
+function retrace(to: number, from: number, dir: Direction) {
+  const t = trail.value
+  const at = dir === 'forward' ? (t[t.length - 1] === to ? t.length - 1 : -1) : t.lastIndexOf(to)
+  if (at >= 0) trail.value = t.slice(0, at)
+  else if (dir === 'jump' && to < from) {
+    // Not gone through (passed over as already done, or before a reload): what's kept is what comes before it
+    const later = t.findIndex((i) => i > to)
+    if (later >= 0) trail.value = t.slice(0, later)
+  } else if (dir !== 'back' && !untracked) t.push(from)
+}
 watch(currentStep, (to, from) => {
   if (!props.modelValue) return
   const dir = heading ?? (to < from ? 'back' : 'forward')
   heading = null
-  if (trail.value[trail.value.length - 1] === to) trail.value.pop()
-  else if (dir !== 'back' && !untracked) trail.value.push(from)
+  retrace(to, from, dir)
   untracked = false
   moves.value++
   if (!isPaused.value) enter(to, dir)
@@ -441,6 +461,7 @@ function pass(index: number, dir: Direction) {
 function enter(index: number, dir: Direction | 'resume') {
   const st = props.steps[index]
   const token = ++run
+  noteFocus()
   direction = dir === 'resume' ? 'jump' : dir
   disarm()
   clearTimeout(slowTimer)
@@ -492,15 +513,14 @@ function arrive(index: number, dir: Direction | 'resume') {
   main = null
   hinting.value = false
   arm(st, index)
-  if (!first || live.value) announce([st.title, st.content].filter(Boolean).join('. '))
   if (props.mascot) {
     talking.value = true
     talkTimer = setTimeout(() => { talking.value = false }, 1200)
   }
   void nextTick(() => {
     if (shown.value !== index || !cardOpen.value) return
-    // The button that had focus may have gone with the last step
-    if (trapped.value && (!document.activeElement || document.activeElement === document.body)) focusFirst()
+    // On opening, a card that takes the focus is read by that
+    if (!refocus() && (!first || !trapped.value)) announce([st.title, st.content].filter(Boolean).join('. '))
     begin()
   })
 }
@@ -536,8 +556,15 @@ function arm(st: TourStep, index: number) {
     // Met before it came up: it has to stop being so first
     let armed = !metBefore.value
     const check = (now: boolean) => {
-      if (!now) armed = true
-      else if (armed) complete()
+      if (!now) {
+        armed = true
+        // Undone while its Next was offered: it can't be passed without doing it again
+        if (st.required && metBefore.value) {
+          noteFocus()
+          metBefore.value = false
+          void nextTick(refocus)
+        }
+      } else if (armed) complete()
     }
     const poll = setInterval(() => check(met(index)), 300)
     stops.push(() => clearInterval(poll), watch(() => met(index), check))
@@ -818,6 +845,27 @@ const { focusFirst } = useFocusTrap(() => cardEl.value, () => trapped.value, {
   restoreFocus: false,
   initialFocus: () => cardEl.value?.querySelector<HTMLElement>('[data-tour-primary]'),
 })
+/** Focus was in the card when the step began to change: the button that had it may go with it */
+let hadFocus = false
+function noteFocus() {
+  hadFocus ||= !!cardEl.value?.contains(document.activeElement)
+}
+/** Brings back a focus lost with its button. Returns whether it went to the card itself, which has it read */
+function refocus(): boolean {
+  const had = hadFocus
+  hadFocus = false
+  const card = cardEl.value
+  if (!card || (document.activeElement && document.activeElement !== document.body)) return false
+  if (trapped.value) focusFirst()
+  else if (had) {
+    // Without a main button, not to the first one there is: that's the X
+    const primary = card.querySelector<HTMLElement>('[data-tour-primary]')
+    if (!primary) card.setAttribute('tabindex', '-1')
+    ;(primary ?? card).focus({ preventScroll: true })
+    return !primary
+  }
+  return false
+}
 let opener: HTMLElement | null = null
 
 function open() {
@@ -845,6 +893,7 @@ function shut() {
   clearTimeout(slowTimer)
   busy.value = slow.value = done.value = false
   onTop.value = false
+  hadFocus = false
   end()
 }
 function close() {
@@ -949,7 +998,7 @@ defineExpose({
         :aria-describedby="step!.content && !$slots.content ? contentId : undefined"
         :aria-modal="trapped || undefined"
         v-bind="$attrs"
-        class="m3-tour-card fixed left-0 top-0 max-w-[calc(100vw-1rem)] rounded-xl bg-surface-container-high shadow-elevation-3"
+        class="m3-tour-card fixed left-0 top-0 max-w-[calc(100vw-1rem)] rounded-xl bg-surface-container-high shadow-elevation-3 outline-none"
         :style="{ zIndex: layer }"
         @keydown="onKeydown"
       >
@@ -1051,6 +1100,7 @@ defineExpose({
             :is-last="isLast"
             :busy="busy"
             :done="done"
+            :waits="waits"
             :next="() => goNext()"
             :prev="goPrev"
             :close="() => leave('close')"
@@ -1069,15 +1119,16 @@ defineExpose({
                 {{ c.label }}
               </MButton>
             </div>
-            <div class="flex items-center justify-between gap-2" :class="step!.choices ? 'mt-2' : 'mt-4'">
+            <div v-if="hasFooter" class="flex items-center justify-between gap-2" :class="step!.choices ? 'mt-2' : 'mt-4'">
               <MButton v-if="isFirst && snoozable" variant="text" @click="later">{{ locale.tourNotNow }}</MButton>
               <MButton v-else-if="!isFirst" variant="text" :disabled="busy || done" @click="goPrev">
                 {{ prevLabel ?? locale.previous }}
               </MButton>
               <span v-else />
               <template v-if="!step!.choices">
-                <MButton v-if="waits" variant="text" :disabled="done" :loading="slow" @click="goNext()">{{ locale.tourSkipStep }}</MButton>
-                <MButton v-else :loading="slow" data-tour-primary="" @click="goNext()">
+                <MButton v-if="waits && !held" variant="text" :disabled="done" :loading="slow" @click="goNext()">{{ locale.tourSkipStep }}</MButton>
+                <!-- A required step has none while it waits, only the spinner once it's done and the next one takes long -->
+                <MButton v-else-if="!held || slow" :loading="slow" data-tour-primary="" @click="goNext()">
                   {{ isLast ? (finishLabel ?? locale.finish) : (nextLabel ?? locale.next) }}
                 </MButton>
               </template>

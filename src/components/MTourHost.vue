@@ -11,7 +11,8 @@
  * @slot media Replaces a step's image or video. Scope: `{ step, index }`
  * @slot indicator Replaces the "2 / 5" over the step. Scope: `{ index, count }`
  * @slot progress Replaces the progress dots. Scope: `{ index, count }`
- * @slot actions Replaces the buttons. Scope: `{ step, index, isFirst, isLast, busy, done, next, prev, close, choose }`
+ * @slot actions Replaces the buttons. Scope: `{ step, index, isFirst, isLast, busy, done, waits, next, prev, close, choose }`;
+ *   `waits`: the step has an `advanceOn` the user hasn't met yet, so there's no Next to offer
  * @slot paused Replaces the pill shown while paused. Scope: `{ step, index, count, resume, close }`
  */
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -29,6 +30,9 @@ const props = withDefaults(defineProps<{
   /** Start the tours defined with `auto` on their own. Turn it off while the app shouldn't be interrupted (a kiosk, a sale in progress) */
   autoStart?: boolean
 }>(), { autoStart: true })
+
+// Handed on by name to MTour: typed from it, or neither the editor nor the API reference would know them
+defineSlots<InstanceType<typeof MTour>['$slots']>()
 
 const { active, index, paused } = __tourState
 const router = useTourRouter()

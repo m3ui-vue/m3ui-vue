@@ -275,6 +275,117 @@ describe('MTour', () => {
     expect(button('Next')).toBeTruthy()
   })
 
+  it('required: no skipping it while it waits, but next() and doing it move on', async () => {
+    const state = reactive({ open: false, saved: false })
+    open([
+      { title: 'Open', advanceOn: () => state.open, required: true },
+      { title: 'Save', advanceOn: () => state.saved, required: true },
+      { title: 'End' },
+    ], { mode: 'tutorial' })
+    await nextTick()
+    // Nothing left in the footer, so no footer
+    expect(button('Skip step')).toBeUndefined()
+    expect(button('Next')).toBeUndefined()
+    expect(tooltip()!.querySelector('.justify-between.mt-4')).toBeNull()
+    expect(tooltip()!.querySelector('[aria-label="Close"]')).toBeTruthy()
+    state.open = true
+    await wait(600)
+    expect(text()).toContain('Save')
+    expect(button('Skip step')).toBeUndefined()
+    // Back to one already met
+    button('Previous')!.click()
+    await nextTick()
+    expect(text()).toContain('Open')
+    expect(button('Next')).toBeTruthy()
+    // Undone there: it waits again
+    state.open = false
+    await nextTick()
+    await nextTick()
+    expect(button('Next')).toBeUndefined()
+    const vm = wrapper!.vm as unknown as { next(): void }
+    vm.next()
+    await nextTick()
+    await nextTick()
+    expect(text()).toContain('Save')
+    vm.next()
+    await nextTick()
+    await nextTick()
+    expect(text()).toContain('End')
+  })
+
+  it('required: focus lost with the button goes to the card, not to its X', async () => {
+    open([{ title: 'One' }, { title: 'Do it', advanceOn: () => false, required: true }], { mode: 'tutorial' })
+    await nextTick()
+    button('Next')!.focus()
+    button('Next')!.click()
+    await nextTick()
+    await nextTick()
+    await nextTick()
+    expect(text()).toContain('Do it')
+    expect(document.activeElement).toBe(tooltip())
+  })
+
+  it('jumping back forgets the steps after it', async () => {
+    open([{ id: 'a', title: 'One' }, { title: 'Two' }, { id: 'c', title: 'Three' }, { title: 'Four' }], {})
+    const vm = wrapper!.vm as unknown as { goTo(s: string | number): void }
+    const go = async (s: string | number) => { vm.goTo(s); await nextTick(); await nextTick() }
+    const press = async (b: string) => { button(b)!.click(); await nextTick(); await nextTick() }
+    await nextTick()
+    await press('Next')
+    await press('Next')
+    await press('Next')
+    await go('c')
+    expect(text()).toContain('Three')
+    await press('Previous')
+    expect(text()).toContain('Two')
+    await press('Next')
+    await go('a')
+    expect(text()).toContain('One')
+    expect(button('Previous')).toBeUndefined()
+    // Forward it still leaves a trace
+    await go(3)
+    await press('Previous')
+    expect(text()).toContain('One')
+  })
+
+  it('jumping back to a step that was never shown does not lead forward again', async () => {
+    const done = ref(true)
+    open([{ id: 'a', title: 'One', advanceOn: () => done.value }, { title: 'Two' }, { title: 'Three' }], { mode: 'tutorial' })
+    await nextTick()
+    await nextTick()
+    expect(text()).toContain('Two')
+    button('Next')!.click()
+    await nextTick()
+    await nextTick()
+    done.value = false
+    ;(wrapper!.vm as unknown as { goTo(s: string): void }).goTo('a')
+    await nextTick()
+    await nextTick()
+    expect(text()).toContain('One')
+    expect(button('Previous')).toBeUndefined()
+    expect(button('Skip step')).toBeTruthy()
+  })
+
+  it('tells the actions slot whether the step waits', async () => {
+    const ok = ref(false)
+    wrapper = mount(MTour, {
+      props: { modelValue: true, mode: 'tutorial', steps: [{ title: 'One', advanceOn: () => ok.value }, { title: 'Two' }] },
+      slots: { actions: (s: { waits: boolean; prev: () => void }) => h('button', { class: 'mine', onClick: s.prev }, String(s.waits)) },
+      attachTo: document.body,
+    })
+    await nextTick()
+    const mine = () => document.body.querySelector<HTMLElement>('.mine')!
+    expect(mine().textContent).toBe('true')
+    ok.value = true
+    await wait(600)
+    expect(mine().textContent).toBe('false')
+    // Back to it, already met
+    mine().click()
+    await nextTick()
+    expect(text()).toContain('One')
+    expect(mine().textContent).toBe('false')
+  })
+
   it('shows the hint only after a while', async () => {
     open([{ title: 'One', hint: 'Look up' }], { hintAfter: 60 })
     await nextTick()

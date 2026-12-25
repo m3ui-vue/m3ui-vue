@@ -5,6 +5,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.4.1] - 2026-12-24
+
+### Fixed
+- MTour: the ring and the hole in the scrim are cut to the part of the target its scroll containers leave in sight, instead of running over a dialog's actions and beyond. Out of sight altogether, they go away and the card waits by the edge the target left through; a target taller than its container is scrolled to its start
+- MSelect, MMultiSelect, MAutocomplete, MMultiAutocomplete (so MCountrySelect and MTimezoneSelect too), MTreeSelect, MCascader, MAddressField and MMentionField have a single root node: `v-tour-step` and other directives, and `v-show`, work on them. For components with several (MFab, MMenu, MRating, MSearchBar…), name the target with `data-tour="name"`
+
 ## [2.4.0] - 2026-12-24
 
 ### Added

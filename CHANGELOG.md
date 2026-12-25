@@ -5,6 +5,19 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.4.2] - 2026-12-24
+
+### Added
+- MTour: `required` in a step with `advanceOn` takes its "Skip step" button away, for the ones the rest depends on. The tour can still be closed, minimized or go back, and `next()` / `goTo()` from the app work. Coming back to one whose condition is already met offers Next, unless it's undone there
+- MTour and MTourHost: the `actions` slot gets `waits`, true while the step waits for the user to do what its `advanceOn` asks
+
+### Changed
+- **MTour: jumping back with `goTo()` forgets the steps after that one, so Previous there leads to what came before it (or isn't shown on the first step) instead of to the step the jump was made from**
+
+### Fixed
+- MTour: a focus lost with the card's button when a step with `advanceOn` comes up goes to the card, instead of being dropped; a first step with `advanceOn` in `mode="tour"` is read by screen readers; a card left without buttons has no empty space under it
+- MTourHost: its slots are typed, and listed in the API reference
+
 ## [2.4.1] - 2026-12-24
 
 ### Fixed

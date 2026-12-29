@@ -109,6 +109,7 @@ const props: Record<string, Record<string, unknown>> = {
   MFilterBuilder: { fields: [{ key: 'name', label: 'Name' }, { key: 'n', label: 'N', type: 'number' }], modelValue: { id: 'g', combinator: 'and', rules: [{ id: 'r', field: 'n', operator: 'between', value: [1, 2] }] } },
   MCurveEditor: { mode: 'points', modelValue: [{ x: 0, y: 0 }, { x: 1, y: 1 }], showCss: true, preview: true },
   MGradientEditor: { modelValue: { type: 'conic', stops: [{ color: '#ff0000', position: 0 }, { color: '#0000ff', position: 100 }] } },
+  MWaveform: { peaks: [0.1, 0.8, 0.4], duration: 3, zoom: 2, trimmable: true, regions: [{ id: 'a', start: 1, end: 2, label: 'A' }], markers: [{ time: 1, label: 'M' }] },
 }
 
 // Overlays rendered open, where the open/scroll-lock code runs

@@ -683,3 +683,7 @@ export type { HierarchyNode, HierarchyEntry } from './composables/chartHierarchy
 export type { ChartNumberFormat } from './composables/_colorScale'
 export { default as MHeatmap } from './components/MHeatmap.vue'
 export type { HeatmapPoint, HeatmapMatrix, HeatmapMatrixCell } from './components/MHeatmap.vue'
+export { default as MWaveform } from './components/MWaveform.vue'
+export type { WaveformRegion, WaveformMarker, WaveformRange, WaveformInfo } from './components/MWaveform.vue'
+export { computePeaks } from './composables/waveform'
+export type { WaveformPeaks, WaveformPeaksInput } from './composables/waveform'

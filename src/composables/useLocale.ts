@@ -2232,6 +2232,22 @@ export interface M3Locale {
   heatmapAverage: string
   /** MHeatmap: a cell for screen readers and the tooltip ({y} row, {x} column, {value}) */
   heatmapCell: string
+  /** MWaveform: accessible name */
+  waveformLabel: string
+  waveformLoading: string
+  waveformError: string
+  waveformRetry: string
+  /** MWaveform: a region without a label */
+  waveformRegion: string
+  /** MWaveform: a region's or the trim's times */
+  waveformRange: string
+  /** MWaveform: a region's edges ({name}: its label) */
+  waveformStart: string
+  waveformEnd: string
+  waveformTrimStart: string
+  waveformTrimEnd: string
+  /** MWaveform: read after the times of a region that repeats */
+  waveformLoop: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -4027,6 +4043,17 @@ export const defaultLocale: M3Locale = {
   heatmapTotal: 'Total',
   heatmapAverage: 'Average',
   heatmapCell: '{y}, {x}: {value}',
+  waveformLabel: 'Audio waveform',
+  waveformLoading: 'Loading audio',
+  waveformError: 'The audio couldn\'t be loaded',
+  waveformRetry: 'Try again',
+  waveformRegion: 'Region',
+  waveformRange: '{start} to {end}',
+  waveformStart: 'Start of {name}',
+  waveformEnd: 'End of {name}',
+  waveformTrimStart: 'Trim start',
+  waveformTrimEnd: 'Trim end',
+  waveformLoop: 'loops',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

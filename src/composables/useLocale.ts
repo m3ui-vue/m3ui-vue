@@ -2184,6 +2184,28 @@ export interface M3Locale {
   textClampMore: string
   /** MTextClamp: cuts the text again */
   textClampLess: string
+  /** MEqualizer: the accessible name without a title */
+  equalizerLabel: string
+  equalizerPreset: string
+  equalizerCustom: string
+  equalizerReset: string
+  equalizerPreamp: string
+  /** MEqualizer: the text under the preamp slider, short */
+  equalizerPreampShort: string
+  /** MEqualizer: how the keys work, for screen readers */
+  equalizerHint: string
+  /** MEqualizer: the built-in presets */
+  equalizerFlat: string
+  equalizerBassBoost: string
+  equalizerTrebleBoost: string
+  equalizerVocal: string
+  equalizerRock: string
+  equalizerPop: string
+  equalizerJazz: string
+  equalizerClassical: string
+  equalizerElectronic: string
+  equalizerAcoustic: string
+  equalizerSpoken: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -3948,6 +3970,24 @@ export const defaultLocale: M3Locale = {
   inlineEditSaveFailed: 'Couldn\'t save. Try again.',
   textClampMore: 'Show more',
   textClampLess: 'Show less',
+  equalizerLabel: 'Equalizer',
+  equalizerPreset: 'Preset',
+  equalizerCustom: 'Custom',
+  equalizerReset: 'Reset to 0 dB',
+  equalizerPreamp: 'Preamp',
+  equalizerPreampShort: 'Pre',
+  equalizerHint: 'Left and Right move between bands, Up and Down change the gain, Delete sets it to 0 dB',
+  equalizerFlat: 'Flat',
+  equalizerBassBoost: 'Bass boost',
+  equalizerTrebleBoost: 'Treble boost',
+  equalizerVocal: 'Vocal',
+  equalizerRock: 'Rock',
+  equalizerPop: 'Pop',
+  equalizerJazz: 'Jazz',
+  equalizerClassical: 'Classical',
+  equalizerElectronic: 'Electronic',
+  equalizerAcoustic: 'Acoustic',
+  equalizerSpoken: 'Spoken word',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

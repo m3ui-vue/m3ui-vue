@@ -2098,6 +2098,29 @@ export interface M3Locale {
   activityRingsLabel: string
   /** MActivityRings: a ring's value ({value}, {goal}, {percent}) */
   activityRingsValue: string
+  /** MTransformBox: its accessible name without a `label` */
+  transformBoxLabel: string
+  /** MTransformBox: what kind of thing it is, for screen readers (aria-roledescription) */
+  transformBoxRole: string
+  /** MTransformBox: how to start editing it, read with its name */
+  transformBoxActivate: string
+  /** MTransformBox: its keys, read with its name while active */
+  transformBoxHelp: string
+  /** MTransformBox: the rotation handle */
+  transformBoxRotate: string
+  /** MTransformBox: announced after a move ({x}, {y}) */
+  transformBoxPosition: string
+  /** MTransformBox: announced after a rotation ({deg}) */
+  transformBoxAngle: string
+  /** MTransformBox and MImageAnnotator: the eight resize handles */
+  transformBoxTop: string
+  transformBoxRight: string
+  transformBoxBottom: string
+  transformBoxLeft: string
+  transformBoxTopLeft: string
+  transformBoxTopRight: string
+  transformBoxBottomRight: string
+  transformBoxBottomLeft: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -3815,6 +3838,21 @@ export const defaultLocale: M3Locale = {
   funnelPrevious: 'Previous period',
   activityRingsLabel: 'Progress rings',
   activityRingsValue: '{value} of {goal}, {percent}',
+  transformBoxLabel: 'Movable box',
+  transformBoxRole: 'transform box',
+  transformBoxActivate: 'Press Enter to edit',
+  transformBoxHelp: 'Arrow keys move, Control and arrows resize, brackets rotate, Escape finishes',
+  transformBoxRotate: 'Rotation',
+  transformBoxPosition: 'Position {x}, {y}',
+  transformBoxAngle: 'Rotated {deg} degrees',
+  transformBoxTop: 'Resize top side',
+  transformBoxRight: 'Resize right side',
+  transformBoxBottom: 'Resize bottom side',
+  transformBoxLeft: 'Resize left side',
+  transformBoxTopLeft: 'Resize top left corner',
+  transformBoxTopRight: 'Resize top right corner',
+  transformBoxBottomRight: 'Resize bottom right corner',
+  transformBoxBottomLeft: 'Resize bottom left corner',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

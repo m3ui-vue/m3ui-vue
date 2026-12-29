@@ -632,3 +632,7 @@ export type {
   SearchQuery, SearchQueryField, SearchQueryFieldType, SearchQueryFilter, SearchQueryTerm, SearchQueryValue, SearchQueryOption,
   SearchQueryOperator, SearchQueryError, SearchQueryInput, MatchSearchQueryOptions,
 } from './composables/searchQuery'
+export { default as MTextAnnotator } from './components/MTextAnnotator.vue'
+export type { AnnotationLabel } from './components/MTextAnnotator.vue'
+export { reanchorAnnotations, snapTextRange, annotationsToCodePoints, annotationsFromCodePoints } from './composables/textAnnotations'
+export type { TextAnnotation } from './composables/textAnnotations'

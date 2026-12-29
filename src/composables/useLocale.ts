@@ -1993,6 +1993,19 @@ export interface M3Locale {
   queryFieldNoExclude: string
   queryFieldEdit: string
   queryFieldRemove: string
+  // MTextAnnotator
+  textAnnotatorText: string
+  textAnnotatorLabels: string
+  textAnnotatorHelp: string
+  textAnnotatorPick: string
+  textAnnotatorNote: string
+  textAnnotatorDelete: string
+  textAnnotatorSuggested: string
+  textAnnotatorAccept: string
+  textAnnotatorReject: string
+  textAnnotatorAdded: string
+  textAnnotatorRemoved: string
+  textAnnotatorOverlap: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -3629,6 +3642,19 @@ export const defaultLocale: M3Locale = {
   queryFieldNoExclude: '{field} can’t be excluded',
   queryFieldEdit: 'Edit filter {filter}',
   queryFieldRemove: 'Remove filter {filter}',
+  // MTextAnnotator
+  textAnnotatorText: 'Text to annotate',
+  textAnnotatorLabels: 'Labels',
+  textAnnotatorHelp: 'Arrow keys move the caret and Shift selects. With text selected, a label’s key annotates it. Alt with the up and down arrows goes from one annotation to another; Enter opens it, Delete removes it.',
+  textAnnotatorPick: 'Label the selection',
+  textAnnotatorNote: 'Note',
+  textAnnotatorDelete: 'Delete annotation',
+  textAnnotatorSuggested: 'Suggested',
+  textAnnotatorAccept: 'Accept',
+  textAnnotatorReject: 'Reject',
+  textAnnotatorAdded: 'Annotated as {label}: {text}',
+  textAnnotatorRemoved: 'Annotation deleted: {text}',
+  textAnnotatorOverlap: 'It overlaps another annotation',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

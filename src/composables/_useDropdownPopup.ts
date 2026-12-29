@@ -26,7 +26,7 @@ export const DROPDOWN_TRANSITION = {
  * - closing on a mousedown outside the field and the popup, and on Escape or a back button (_useEscapeStack.ts).
  *
  * Bind `style` on the popup element. Call `place()` again when the popup's content changes size while open (a
- * filtered list).
+ * filtered list), `follow()` when the anchor itself moved without a scroll or resize.
  */
 export function useDropdownPopup(options: {
   /** Whether the popup is open */
@@ -96,7 +96,7 @@ export function useDropdownPopup(options: {
     panel.style.top = `${top}px`
   }
 
-  // Following the field: re-measure it and place the popup again
+  /** Following the field: re-measures it and places the popup again (it moved, or it's another one now) */
   function follow() {
     const anchor = options.anchor.value
     if (!anchor) return
@@ -141,5 +141,5 @@ export function useDropdownPopup(options: {
 
   onBeforeUnmount(() => listen(false))
 
-  return { style, place }
+  return { style, place, follow }
 }

@@ -110,6 +110,7 @@ const props: Record<string, Record<string, unknown>> = {
   MCurveEditor: { mode: 'points', modelValue: [{ x: 0, y: 0 }, { x: 1, y: 1 }], showCss: true, preview: true },
   MGradientEditor: { modelValue: { type: 'conic', stops: [{ color: '#ff0000', position: 0 }, { color: '#0000ff', position: 100 }] } },
   MWaveform: { peaks: [0.1, 0.8, 0.4], duration: 3, zoom: 2, trimmable: true, regions: [{ id: 'a', start: 1, end: 2, label: 'A' }], markers: [{ time: 1, label: 'M' }] },
+  MKeyframeTimeline: { tracks: [{ id: 'g', label: 'G', children: [{ id: 't', label: 'T', keyframes: [{ id: 'a', time: 0, value: 0, easing: 'ease' }, { id: 'b', time: 1, value: 1 }] }] }, { id: 'c', label: 'C', clips: [{ id: 'd', start: 0, duration: 2, label: 'D' }] }], fps: 24, loop: true, playing: true },
 }
 
 // Overlays rendered open, where the open/scroll-lock code runs

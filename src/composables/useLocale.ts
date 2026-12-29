@@ -2248,6 +2248,49 @@ export interface M3Locale {
   waveformTrimEnd: string
   /** MWaveform: read after the times of a region that repeats */
   waveformLoop: string
+  /** MKeyframeTimeline: accessible name */
+  keyframesLabel: string
+  keyframesPlayhead: string
+  keyframesPlay: string
+  keyframesPause: string
+  keyframesToStart: string
+  keyframesToEnd: string
+  keyframesPrevious: string
+  keyframesNext: string
+  keyframesLoop: string
+  /** MKeyframeTimeline: the toggle for snapping to frames and keys */
+  keyframesSnap: string
+  keyframesAdd: string
+  keyframesDelete: string
+  keyframesEasing: string
+  keyframesFit: string
+  keyframesExpand: string
+  keyframesCollapse: string
+  keyframesLock: string
+  keyframesUnlock: string
+  keyframesMute: string
+  keyframesUnmute: string
+  keyframesHide: string
+  keyframesShow: string
+  /** MKeyframeTimeline: a keyframe, read out */
+  keyframesKey: string
+  keyframesKeyValue: string
+  keyframesClip: string
+  keyframesLoopStart: string
+  keyframesLoopEnd: string
+  /** MKeyframeTimeline: the easing menu */
+  keyframesLinear: string
+  keyframesEase: string
+  keyframesEaseIn: string
+  keyframesEaseOut: string
+  keyframesEaseInOut: string
+  /** MKeyframeTimeline: the easing that keeps the value until the next key */
+  keyframesHold: string
+  keyframesCustom: string
+  /** MKeyframeTimeline: announced after moving keys with the keyboard */
+  keyframesMoved: string
+  keyframesDeleted: string
+  keyframesEmpty: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -4054,6 +4097,43 @@ export const defaultLocale: M3Locale = {
   waveformTrimStart: 'Trim start',
   waveformTrimEnd: 'Trim end',
   waveformLoop: 'loops',
+  keyframesLabel: 'Animation timeline',
+  keyframesPlayhead: 'Playhead',
+  keyframesPlay: 'Play',
+  keyframesPause: 'Pause',
+  keyframesToStart: 'Go to the start',
+  keyframesToEnd: 'Go to the end',
+  keyframesPrevious: 'Previous keyframe',
+  keyframesNext: 'Next keyframe',
+  keyframesLoop: 'Loop',
+  keyframesSnap: 'Snapping',
+  keyframesAdd: 'Add keyframe',
+  keyframesDelete: 'Delete selection',
+  keyframesEasing: 'Easing',
+  keyframesFit: 'Fit to width',
+  keyframesExpand: 'Expand {name}',
+  keyframesCollapse: 'Collapse {name}',
+  keyframesLock: 'Lock {name}',
+  keyframesUnlock: 'Unlock {name}',
+  keyframesMute: 'Mute {name}',
+  keyframesUnmute: 'Unmute {name}',
+  keyframesHide: 'Hide {name}',
+  keyframesShow: 'Show {name}',
+  keyframesKey: '{track}, keyframe at {time}',
+  keyframesKeyValue: '{track}, keyframe at {time}, value {value}',
+  keyframesClip: '{name}, clip from {start} to {end}',
+  keyframesLoopStart: 'Start of the loop',
+  keyframesLoopEnd: 'End of the loop',
+  keyframesLinear: 'Linear',
+  keyframesEase: 'Ease',
+  keyframesEaseIn: 'Ease in',
+  keyframesEaseOut: 'Ease out',
+  keyframesEaseInOut: 'Ease in and out',
+  keyframesHold: 'Hold',
+  keyframesCustom: 'Custom',
+  keyframesMoved: 'Moved to {time}',
+  keyframesDeleted: '{count, plural, one {# item deleted} other {# items deleted}}',
+  keyframesEmpty: 'No tracks',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

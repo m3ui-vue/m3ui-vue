@@ -1790,4 +1790,10 @@ export const zhLocale: M3Locale = {
   equalizerElectronic: '电子',
   equalizerAcoustic: '原声',
   equalizerSpoken: '语音',
+  treemapLabel: '矩形树图',
+  treemapAll: '全部',
+  treemapOther: '其他',
+  treemapRest: '未列明',
+  treemapItem: '{label}：{value}，占{parent}的{share}',
+  treemapView: '{label}，{value}：{count} 项',
 }

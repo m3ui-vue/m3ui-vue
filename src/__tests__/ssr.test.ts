@@ -62,6 +62,7 @@ const props: Record<string, Record<string, unknown>> = {
   MVitalsChart: { series: [{ key: 'hr', label: 'HR', data: [{ time: 0, value: 70 }] }] },
   MCalendarHeatmap: { data: { '2026-11-20': 3 }, end: '2026-11-21' },
   MMeterGroup: { items: [{ label: 'A', value: 1 }], max: 4 },
+  MTreemap: { data: [{ label: 'A', children: [{ label: 'B', value: 2, metric: 1 }] }, { label: 'C', value: 1 }], colorBy: 'metric' },
   MBudgetBar: { budget: 100, segments: [{ label: 'A', value: 80 }, { label: 'B', value: 40 }] },
   MTransactionList: { transactions: [{ id: 1, date: '2026-11-20', amount: -5, title: 'Coffee' }, { id: 2, date: '2026-11-19T10:00:00', amount: 50, title: 'Refund' }] },
   MCardWallet: { cards: [{ id: 1, number: '4242424242424242', expiry: '04/29' }, { id: 2, brand: 'amex', last4: '0005' }] },

@@ -1790,4 +1790,10 @@ export const ptLocale: M3Locale = {
   equalizerElectronic: 'Eletrônica',
   equalizerAcoustic: 'Acústica',
   equalizerSpoken: 'Voz falada',
+  treemapLabel: 'Mapa de árvore',
+  treemapAll: 'Tudo',
+  treemapOther: 'Outros',
+  treemapRest: 'Não detalhado',
+  treemapItem: '{label}: {value}, {share} de {parent}',
+  treemapView: '{label}, {value}: {count, plural, one {# item} other {# itens}}',
 }

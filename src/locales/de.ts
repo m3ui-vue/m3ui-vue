@@ -1790,4 +1790,10 @@ export const deLocale: M3Locale = {
   equalizerElectronic: 'Elektronisch',
   equalizerAcoustic: 'Akustisch',
   equalizerSpoken: 'Sprache',
+  treemapLabel: 'Kacheldiagramm',
+  treemapAll: 'Alle',
+  treemapOther: 'Sonstige',
+  treemapRest: 'Nicht aufgeschlüsselt',
+  treemapItem: '{label}: {value}, {share} von {parent}',
+  treemapView: '{label}, {value}: {count, plural, one {# Element} other {# Elemente}}',
 }

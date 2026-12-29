@@ -1795,4 +1795,10 @@ export const arLocale: M3Locale = {
   equalizerElectronic: 'إلكتروني',
   equalizerAcoustic: 'أكوستيك',
   equalizerSpoken: 'كلام',
+  treemapLabel: 'خريطة شجرية',
+  treemapAll: 'الكل',
+  treemapOther: 'أخرى',
+  treemapRest: 'غير مفصّل',
+  treemapItem: '{label}: {value}، {share} من {parent}',
+  treemapView: '{label}، {value}: {count, plural, zero {لا عناصر} one {عنصر واحد} two {عنصران} few {# عناصر} many {# عنصرًا} other {# عنصر}}',
 }

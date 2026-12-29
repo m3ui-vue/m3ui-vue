@@ -1790,4 +1790,10 @@ export const jaLocale: M3Locale = {
   equalizerElectronic: 'エレクトロニック',
   equalizerAcoustic: 'アコースティック',
   equalizerSpoken: '話し声',
+  treemapLabel: 'ツリーマップ',
+  treemapAll: 'すべて',
+  treemapOther: 'その他',
+  treemapRest: '内訳なし',
+  treemapItem: '{label}: {value}、{parent}の{share}',
+  treemapView: '{label}、{value}: {count}件',
 }

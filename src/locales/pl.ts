@@ -1781,4 +1781,10 @@ export const plLocale: M3Locale = {
   equalizerElectronic: 'Elektroniczna',
   equalizerAcoustic: 'Akustyczna',
   equalizerSpoken: 'Mowa',
+  treemapLabel: 'Mapa drzewa',
+  treemapAll: 'Wszystko',
+  treemapOther: 'Inne',
+  treemapRest: 'Nieujęte',
+  treemapItem: '{label}: {value}, {share} z {parent}',
+  treemapView: '{label}, {value}: {count, plural, one {# element} few {# elementy} many {# elementów} other {# elementu}}',
 }

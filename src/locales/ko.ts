@@ -1790,4 +1790,10 @@ export const koLocale: M3Locale = {
   equalizerElectronic: '일렉트로닉',
   equalizerAcoustic: '어쿠스틱',
   equalizerSpoken: '음성',
+  treemapLabel: '트리맵',
+  treemapAll: '전체',
+  treemapOther: '기타',
+  treemapRest: '세부 내역 없음',
+  treemapItem: '{label}: {value}, {parent}의 {share}',
+  treemapView: '{label}, {value}: {count}개 항목',
 }

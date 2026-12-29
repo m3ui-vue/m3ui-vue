@@ -2206,6 +2206,17 @@ export interface M3Locale {
   equalizerElectronic: string
   equalizerAcoustic: string
   equalizerSpoken: string
+  /** MTreemap: accessible name when no `label` is given */
+  treemapLabel: string
+  treemapAll: string
+  /** MTreemap / MSunburst: the small nodes grouped together */
+  treemapOther: string
+  /** MTreemap / MSunburst: the part of a parent's value its children don't add up to */
+  treemapRest: string
+  /** MTreemap / MSunburst: a node for screen readers ({label}, {value}, {share} a percentage, {parent}) */
+  treemapItem: string
+  /** MTreemap / MSunburst: announced after zooming ({label}, {value}, {count} children) */
+  treemapView: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -3988,6 +3999,12 @@ export const defaultLocale: M3Locale = {
   equalizerElectronic: 'Electronic',
   equalizerAcoustic: 'Acoustic',
   equalizerSpoken: 'Spoken word',
+  treemapLabel: 'Treemap',
+  treemapAll: 'All',
+  treemapOther: 'Other',
+  treemapRest: 'Unlisted',
+  treemapItem: '{label}: {value}, {share} of {parent}',
+  treemapView: '{label}, {value}: {count, plural, one {# item} other {# items}}',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

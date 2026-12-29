@@ -1790,4 +1790,10 @@ export const frLocale: M3Locale = {
   equalizerElectronic: 'Électronique',
   equalizerAcoustic: 'Acoustique',
   equalizerSpoken: 'Voix parlée',
+  treemapLabel: 'Carte proportionnelle',
+  treemapAll: 'Tout',
+  treemapOther: 'Autres',
+  treemapRest: 'Non détaillé',
+  treemapItem: '{label} : {value}, {share} de {parent}',
+  treemapView: '{label}, {value} : {count, plural, one {# élément} other {# éléments}}',
 }

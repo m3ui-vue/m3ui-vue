@@ -2045,6 +2045,31 @@ export interface M3Locale {
   curveEditorRaise: string
   curveEditorLower: string
   curveEditorInvert: string
+  /** MGradientEditor: its accessible name */
+  gradientEditorLabel: string
+  /** MGradientEditor: a stop's name; `{n}` */
+  gradientEditorStop: string
+  /** MGradientEditor: where a stop is, for screen readers; `{color}`, `{position}` (a percent) */
+  gradientEditorStopValue: string
+  gradientEditorColor: string
+  gradientEditorPosition: string
+  gradientEditorType: string
+  gradientEditorLinear: string
+  gradientEditorRadial: string
+  gradientEditorConic: string
+  gradientEditorAngle: string
+  gradientEditorCenter: string
+  gradientEditorShape: string
+  gradientEditorEllipse: string
+  gradientEditorCircle: string
+  gradientEditorReverse: string
+  gradientEditorDistribute: string
+  gradientEditorAddStop: string
+  gradientEditorRemoveStop: string
+  gradientEditorPresets: string
+  /** MGradientEditor: a preset without a label; `{n}` */
+  gradientEditorPreset: string
+  gradientEditorInvalidCss: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -3727,6 +3752,27 @@ export const defaultLocale: M3Locale = {
   curveEditorRaise: 'Raise',
   curveEditorLower: 'Lower',
   curveEditorInvert: 'Invert',
+  gradientEditorLabel: 'Gradient editor',
+  gradientEditorStop: 'Color stop {n}',
+  gradientEditorStopValue: '{color} at {position}',
+  gradientEditorColor: 'Color',
+  gradientEditorPosition: 'Position',
+  gradientEditorType: 'Gradient type',
+  gradientEditorLinear: 'Linear',
+  gradientEditorRadial: 'Radial',
+  gradientEditorConic: 'Conic',
+  gradientEditorAngle: 'Angle',
+  gradientEditorCenter: 'Center',
+  gradientEditorShape: 'Shape',
+  gradientEditorEllipse: 'Ellipse',
+  gradientEditorCircle: 'Circle',
+  gradientEditorReverse: 'Reverse',
+  gradientEditorDistribute: 'Distribute evenly',
+  gradientEditorAddStop: 'Add color stop',
+  gradientEditorRemoveStop: 'Remove color stop',
+  gradientEditorPresets: 'Presets',
+  gradientEditorPreset: 'Gradient {n}',
+  gradientEditorInvalidCss: 'Not a CSS gradient this editor can read',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

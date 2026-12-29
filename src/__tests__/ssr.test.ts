@@ -98,6 +98,7 @@ const props: Record<string, Record<string, unknown>> = {
   MTextAnnotator: { text: 'Ana lives here', labels: [{ id: 'per', label: 'Person' }], modelValue: [{ id: 'a', start: 0, end: 3, label: 'per' }], selected: 'a', variant: 'tag' },
   MFilterBuilder: { fields: [{ key: 'name', label: 'Name' }, { key: 'n', label: 'N', type: 'number' }], modelValue: { id: 'g', combinator: 'and', rules: [{ id: 'r', field: 'n', operator: 'between', value: [1, 2] }] } },
   MCurveEditor: { mode: 'points', modelValue: [{ x: 0, y: 0 }, { x: 1, y: 1 }], showCss: true, preview: true },
+  MGradientEditor: { modelValue: { type: 'conic', stops: [{ color: '#ff0000', position: 0 }, { color: '#0000ff', position: 100 }] } },
 }
 
 // Overlays rendered open, where the open/scroll-lock code runs

@@ -2006,6 +2006,45 @@ export interface M3Locale {
   textAnnotatorAdded: string
   textAnnotatorRemoved: string
   textAnnotatorOverlap: string
+  /** MCurveEditor: its accessible name */
+  curveEditorLabel: string
+  /** MCurveEditor: a bezier handle's name; `{n}` */
+  curveEditorHandle: string
+  /** MCurveEditor: a point's name; `{n}` */
+  curveEditorPoint: string
+  /** MCurveEditor: a curve through points' axes */
+  curveEditorInput: string
+  curveEditorOutput: string
+  curveEditorAddPoint: string
+  curveEditorRemovePoint: string
+  curveEditorDamping: string
+  curveEditorStiffness: string
+  /** MCurveEditor: what a spring does; `{ms}`, `{overshoot}` (a percent) */
+  curveEditorSpringInfo: string
+  curveEditorPlay: string
+  curveEditorStop: string
+  curveEditorInvalidCss: string
+  curveEditorPresets: string
+  /** MCurveEditor: the built-in presets */
+  curveEditorLinear: string
+  curveEditorStandard: string
+  curveEditorStandardDecelerate: string
+  curveEditorStandardAccelerate: string
+  curveEditorEmphasizedDecelerate: string
+  curveEditorEmphasizedAccelerate: string
+  curveEditorOvershoot: string
+  curveEditorFastSpatial: string
+  curveEditorDefaultSpatial: string
+  curveEditorSlowSpatial: string
+  curveEditorExpressiveFast: string
+  curveEditorExpressiveDefault: string
+  curveEditorExpressiveSlow: string
+  curveEditorFastEffects: string
+  curveEditorDefaultEffects: string
+  curveEditorSCurve: string
+  curveEditorRaise: string
+  curveEditorLower: string
+  curveEditorInvert: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -3655,6 +3694,39 @@ export const defaultLocale: M3Locale = {
   textAnnotatorAdded: 'Annotated as {label}: {text}',
   textAnnotatorRemoved: 'Annotation deleted: {text}',
   textAnnotatorOverlap: 'It overlaps another annotation',
+  curveEditorLabel: 'Curve editor',
+  curveEditorHandle: 'Handle {n}',
+  curveEditorPoint: 'Point {n}',
+  curveEditorInput: 'Input',
+  curveEditorOutput: 'Output',
+  curveEditorAddPoint: 'Add point',
+  curveEditorRemovePoint: 'Remove point',
+  curveEditorDamping: 'Damping ratio',
+  curveEditorStiffness: 'Stiffness',
+  curveEditorSpringInfo: 'Settles in {ms} ms, {overshoot} overshoot',
+  curveEditorPlay: 'Play preview',
+  curveEditorStop: 'Stop preview',
+  curveEditorInvalidCss: 'Not a cubic-bezier() or an easing keyword',
+  curveEditorPresets: 'Presets',
+  curveEditorLinear: 'Linear',
+  curveEditorStandard: 'Standard',
+  curveEditorStandardDecelerate: 'Standard decelerate',
+  curveEditorStandardAccelerate: 'Standard accelerate',
+  curveEditorEmphasizedDecelerate: 'Emphasized decelerate',
+  curveEditorEmphasizedAccelerate: 'Emphasized accelerate',
+  curveEditorOvershoot: 'Overshoot',
+  curveEditorFastSpatial: 'Fast spatial',
+  curveEditorDefaultSpatial: 'Default spatial',
+  curveEditorSlowSpatial: 'Slow spatial',
+  curveEditorExpressiveFast: 'Expressive fast',
+  curveEditorExpressiveDefault: 'Expressive default',
+  curveEditorExpressiveSlow: 'Expressive slow',
+  curveEditorFastEffects: 'Fast effects',
+  curveEditorDefaultEffects: 'Default effects',
+  curveEditorSCurve: 'S-curve',
+  curveEditorRaise: 'Raise',
+  curveEditorLower: 'Lower',
+  curveEditorInvert: 'Invert',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

@@ -97,6 +97,7 @@ const props: Record<string, Record<string, unknown>> = {
   MQueryField: { fields: [{ key: 'status', options: ['open'] }], modelValue: 'status:open nope:x a', chips: true },
   MTextAnnotator: { text: 'Ana lives here', labels: [{ id: 'per', label: 'Person' }], modelValue: [{ id: 'a', start: 0, end: 3, label: 'per' }], selected: 'a', variant: 'tag' },
   MFilterBuilder: { fields: [{ key: 'name', label: 'Name' }, { key: 'n', label: 'N', type: 'number' }], modelValue: { id: 'g', combinator: 'and', rules: [{ id: 'r', field: 'n', operator: 'between', value: [1, 2] }] } },
+  MCurveEditor: { mode: 'points', modelValue: [{ x: 0, y: 0 }, { x: 1, y: 1 }], showCss: true, preview: true },
 }
 
 // Overlays rendered open, where the open/scroll-lock code runs

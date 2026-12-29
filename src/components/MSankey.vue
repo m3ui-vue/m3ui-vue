@@ -74,6 +74,9 @@ const props = withDefaults(
     highlight?: 'path' | 'direct' | 'none'
     /** Names next to the nodes (the ones with no room are left to the tooltip) */
     labels?: boolean
+    /** Room for the last column's labels, in px, when horizontal. By default what the names take, up to a third of the
+     *  width: set it when the `label` slot draws more than the name */
+    labelWidth?: number
     /** Values under the names, where there's room */
     showValues?: boolean
     /** Intl.NumberFormat options for the values, or a function */
@@ -148,6 +151,7 @@ const longest = computed(() => {
 const labelRoom = computed(() => {
   if (!props.labels) return 0
   if (vertical.value) return (props.showValues ? 2 : 1) * LINE + 4
+  if (props.labelWidth !== undefined) return Math.min(W.value * 0.6, Math.max(0, props.labelWidth) + LABEL_GAP)
   return Math.min(W.value * 0.34, Math.max(48, longest.value + 4) + LABEL_GAP)
 })
 const layout = computed(() =>
@@ -568,7 +572,7 @@ defineExpose({
       >
         <slot name="label" :node="d.n.node" :value="d.n.value" :formatted="fmt(d.n.value)">
           <div class="truncate leading-4">{{ nameOf(d.n.node) }}</div>
-          <div v-if="d.values" class="truncate text-label-small leading-4 tabular-nums text-on-surface-variant">{{ fmt(d.n.value) }}</div>
+          <div v-if="d.values" class="truncate text-label-small leading-4 tabular-nums text-on-surface-variant"><bdi>{{ fmt(d.n.value) }}</bdi></div>
         </slot>
       </div>
 
@@ -576,13 +580,13 @@ defineExpose({
         <slot name="tooltip" :node="activeNode?.node" :link="activeLink?.link" :value="(activeNode ?? activeLink)!.value" :formatted="fmt((activeNode ?? activeLink)!.value)">
           <template v-if="activeNode">
             <div class="font-medium">{{ nameOf(activeNode.node) }}</div>
-            <div class="tabular-nums">{{ fmt(activeNode.value) }}</div>
+            <div class="tabular-nums"><bdi>{{ fmt(activeNode.value) }}</bdi></div>
             <div v-for="line in inOut(activeNode)" :key="line" class="tabular-nums">{{ line }}</div>
           </template>
           <template v-else-if="activeLink">
             <div class="font-medium">{{ nameOf(activeLink.source.node) }} → {{ nameOf(activeLink.target.node) }}</div>
             <div v-if="activeLink.link.label">{{ activeLink.link.label }}</div>
-            <div class="tabular-nums">{{ fmt(activeLink.value) }} · {{ percentText(activeLink.value / activeLink.source.value, lang) }}</div>
+            <div class="tabular-nums"><bdi>{{ fmt(activeLink.value) }}</bdi> · {{ percentText(activeLink.value / activeLink.source.value, lang) }}</div>
           </template>
         </slot>
       </MChartTip>

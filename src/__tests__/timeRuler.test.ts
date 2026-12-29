@@ -55,7 +55,8 @@ describe('ruler', () => {
     expect(ticks.at(-1)!.time).toBe(12)
     expect(ticks.filter((x) => x.major).map((x) => x.label)).toEqual(['0:00', '0:05', '0:10'])
     expect(timeTicks({ from: 0, to: 0, duration: 0, pxPerSecond: 0 }).length).toBeLessThanOrEqual(1)
-    expect(timeTicks({ from: 0, to: 2, duration: 2, pxPerSecond: 80, fps: 24, unit: 'frames' }).filter((x) => x.major).map((x) => x.label)).toEqual(['0', '24', '48'])
+    // The one at the very end has no room for its label
+    expect(timeTicks({ from: 0, to: 2, duration: 2, pxPerSecond: 80, fps: 24, unit: 'frames' }).filter((x) => x.major).map((x) => x.label)).toEqual(['0', '24', ''])
     expect(timeTicks({ from: 0, to: 1, duration: 1, pxPerSecond: 100, format: (s) => `${s}s` })[0]!.label).toBe('0s')
   })
 

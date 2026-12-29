@@ -279,7 +279,7 @@ defineExpose({
           <div v-if="c.group && c.header" class="flex items-center gap-2 px-2 text-label-medium" :style="{ width: `${c.w}px`, height: `${c.header}px` }">
             <slot name="header" :entry="toEntry(c.item)" :width="c.w">
               <span class="min-w-0 flex-1 truncate">{{ c.item.label }}</span>
-              <span v-if="c.headerValue" class="shrink-0 text-on-surface-variant tabular-nums">{{ c.value }}</span>
+              <span v-if="c.headerValue" class="shrink-0 text-on-surface-variant tabular-nums"><bdi>{{ c.value }}</bdi></span>
             </slot>
           </div>
           <div v-else-if="!c.group" class="relative px-1.5 py-1" :style="{ width: `${c.w}px`, height: `${c.h}px` }">
@@ -289,7 +289,7 @@ defineExpose({
                   data-tile-label
                   :class="[TYPE[c.text.type], labels === 'truncate' && c.text.lines === 1 ? 'truncate' : 'break-words']"
                 >{{ c.item.label }}</div>
-                <div v-if="c.text.value" class="text-body-small tabular-nums">{{ c.value }}</div>
+                <div v-if="c.text.value" class="text-body-small tabular-nums"><bdi>{{ c.value }}</bdi></div>
                 <MIcon v-if="active && drillable && c.item.children.length && c.w >= 88 && c.h >= 72" name="zoom_in" :size="16" class="absolute end-1.5 bottom-1.5" />
               </template>
             </slot>
@@ -303,7 +303,7 @@ defineExpose({
       <MChartTip v-if="tip" :x="tip.x" :y="tip.y" :width="W">
         <slot name="tooltip" :entry="toEntry(tip.item)">
           <div class="font-medium">{{ tip.item.label }}</div>
-          <div class="tabular-nums">{{ chart.details(tip.item) }}</div>
+          <div class="tabular-nums"><bdi>{{ chart.details(tip.item) }}</bdi></div>
         </slot>
       </MChartTip>
     </div>

@@ -390,7 +390,7 @@ defineExpose({
               <span class="truncate" dir="auto">{{ d.s.stage.label }}</span>
             </div>
             <div class="max-w-full truncate text-body-small tabular-nums text-on-surface-variant">
-              {{ fmt(d.s.value) }}<template v-if="d.s.index && (conversion === 'both' || conversion === 'first')"> · {{ pct(d.s.fromFirst) }}</template>
+              <bdi>{{ fmt(d.s.value) }}</bdi><template v-if="d.s.index && (conversion === 'both' || conversion === 'first')"> · {{ pct(d.s.fromFirst) }}</template>
             </div>
           </slot>
         </div>
@@ -399,7 +399,7 @@ defineExpose({
       <div
         v-for="c in chips"
         :key="c.s.key"
-        class="pointer-events-none absolute -translate-y-1/2 -translate-x-1/2 m3-rtl:translate-x-1/2"
+        class="pointer-events-none absolute w-max -translate-y-1/2 -translate-x-1/2 m3-rtl:translate-x-1/2"
         :style="c.style"
         aria-hidden="true"
         data-funnel-conversion
@@ -428,9 +428,9 @@ defineExpose({
           :drop-off="active.s.dropOff"
         >
           <div class="font-medium">{{ active.s.stage.label }}</div>
-          <div v-if="active.g" class="tabular-nums">{{ active.g.segment.label }}: {{ fmt(active.g.value) }} · {{ pct(active.g.share) }}</div>
+          <div v-if="active.g" class="tabular-nums">{{ active.g.segment.label }}: <bdi>{{ fmt(active.g.value) }}</bdi> · {{ pct(active.g.share) }}</div>
           <template v-else>
-            <div class="tabular-nums">{{ fmt(active.s.value) }}</div>
+            <div class="tabular-nums"><bdi>{{ fmt(active.s.value) }}</bdi></div>
             <div v-for="line in details(active.s)" :key="line" class="tabular-nums">{{ line }}</div>
           </template>
         </slot>

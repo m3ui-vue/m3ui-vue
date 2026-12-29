@@ -2,7 +2,7 @@
 // springs and any easing function as CSS `linear()`, and curves through points (tone curves, automation) with their
 // value at any x. No Vue here.
 import type { SpringSpec } from './motion'
-import { sampleSpring, samplesDuration } from './_springAnimation'
+import { sampleSpring } from './_springAnimation'
 
 /** A cubic-bezier easing's control points, `[x1, y1, x2, y2]`: both x in 0–1, y free (outside 0–1 it overshoots) */
 export type BezierPoints = [number, number, number, number]
@@ -110,8 +110,9 @@ export function springCurve(spring: SpringSpec): SpringCurve {
     dampingRatio: clamp(Number.isFinite(spring.dampingRatio) ? spring.dampingRatio : 1, 0.05, 2),
     stiffness: clamp(Number.isFinite(spring.stiffness) ? spring.stiffness : 700, 1, 10000),
   }
-  const values = sampleSpring(0, 1, 0, spec, 0.001)
-  return { values, duration: samplesDuration(values), overshoot: Math.max(0, Math.max(...values) - 1) }
+  // Finer than a frame: this one is drawn, and at 60Hz a stiff spring shows its corners
+  const values = sampleSpring(0, 1, 0, spec, 0.001, { sampleMs: 4 })
+  return { values, duration: (values.length - 1) * 4, overshoot: Math.max(0, Math.max(...values) - 1) }
 }
 
 /**

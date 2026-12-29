@@ -562,7 +562,7 @@ defineExpose({
       </svg>
       <div v-if="$slots.center || centered" class="m3-knob-center" aria-hidden="true">
         <slot name="center" :value="value" :formatted="formatted" :fraction="fraction" :dragging="isDragging">
-          <span class="tabular-nums" :style="{ fontSize: `${valueFont.toFixed(1)}px` }">{{ formatted }}</span>
+          <span class="tabular-nums" :style="{ fontSize: `${valueFont.toFixed(1)}px` }"><bdi>{{ formatted }}</bdi></span>
         </slot>
       </div>
       <!-- The focus ring, hugging the knob rather than its labels -->
@@ -574,9 +574,9 @@ defineExpose({
     <div v-if="label || $slots.label || valueDisplay === 'drag'" class="m3-knob-label" :class="D < 72 ? 'text-label-medium' : 'text-label-large'">
       <!-- Hidden, not gone, while the value takes its place: it still names the knob -->
       <span :id="labelId" :class="{ invisible: showInLabel }"><slot name="label">{{ label }}</slot></span>
-      <span v-if="showInLabel" class="m3-knob-label-value tabular-nums" aria-hidden="true">{{ formatted }}</span>
+      <span v-if="showInLabel" class="m3-knob-label-value tabular-nums" aria-hidden="true"><bdi>{{ formatted }}</bdi></span>
     </div>
-    <span v-if="below" class="m3-knob-below text-body-small tabular-nums" aria-hidden="true">{{ formatted }}</span>
+    <span v-if="below" class="m3-knob-below text-body-small tabular-nums" aria-hidden="true"><bdi>{{ formatted }}</bdi></span>
   </div>
 </template>
 
@@ -652,7 +652,8 @@ defineExpose({
   stroke-linecap: round;
 }
 .m3-knob-tick-on { stroke: var(--m3-knob-color); }
-.m3-knob-tick-label { fill: var(--color-on-surface-variant); }
+/* The anchor is physical (the dial doesn't mirror); each label still reads in its own direction */
+.m3-knob-tick-label { fill: var(--color-on-surface-variant); direction: ltr; unicode-bidi: plaintext; }
 .m3-knob-tick-label-on { fill: var(--m3-knob-color); }
 .m3-knob-disabled .m3-knob-tick { stroke: color-mix(in srgb, var(--color-on-surface) 12%, transparent); }
 .m3-knob-disabled .m3-knob-tick-label { fill: color-mix(in srgb, var(--color-on-surface) 38%, transparent); }

@@ -36,7 +36,7 @@ const activeStep = computed(() => (mark.value === null ? -1 : Math.round(mark.va
         />
         <!-- The value where the next step starts, centered under the border -->
         <div class="relative mt-1 h-4">
-          <span v-if="i < scale.steps.length - 1" class="absolute end-0 translate-x-1/2 whitespace-nowrap m3-rtl:-translate-x-1/2">{{ format(s.to) }}</span>
+          <span v-if="i < scale.steps.length - 1" class="absolute end-0 translate-x-1/2 whitespace-nowrap m3-rtl:-translate-x-1/2"><bdi>{{ format(s.to) }}</bdi></span>
         </div>
       </div>
     </div>
@@ -51,9 +51,9 @@ const activeStep = computed(() => (mark.value === null ? -1 : Math.round(mark.va
         />
       </div>
       <div class="mt-1 flex justify-between gap-3">
-        <span>{{ format(scale.min) }}</span>
-        <span v-if="diverging">{{ format(scale.mid) }}</span>
-        <span>{{ format(scale.max) }}</span>
+        <span><bdi>{{ format(scale.min) }}</bdi></span>
+        <span v-if="diverging"><bdi>{{ format(scale.mid) }}</bdi></span>
+        <span><bdi>{{ format(scale.max) }}</bdi></span>
       </div>
     </div>
     <span v-if="missing" class="flex items-center gap-2 pb-px">

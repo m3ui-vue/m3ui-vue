@@ -310,7 +310,9 @@ function setHover(r: number, c: number, el: Element) {
     emit('hover', cellAt(r, c))
   }
   const a = el.getBoundingClientRect()
-  const b = frame.value!.getBoundingClientRect()
+  // Hovered on its way out (a page transition): nothing to place the tooltip in
+  const b = frame.value?.getBoundingClientRect()
+  if (!b) return
   tip.value = { x: a.left - b.left + a.width / 2, y: a.top - b.top }
 }
 function clearHover() {
@@ -393,7 +395,7 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="root" class="m3-matrix text-on-surface" :style="{ '--m3-matrix-bg': resolvedFieldBg }">
+  <div ref="root" class="m3-heat-matrix text-on-surface" :style="{ '--m3-heat-matrix-bg': resolvedFieldBg }">
     <!-- Hidden rather than left out: its width is followed from the start, for data that arrives later -->
     <div v-show="rowCount" ref="frame" class="relative flex min-h-0 flex-col">
       <div
@@ -412,8 +414,8 @@ defineExpose({
       >
         <div role="presentation" class="relative flex flex-col" :class="shape === 'square' && 'w-max'" :style="{ minWidth: `${size.width}px`, padding: `${PAD}px`, gap: `${gap}px` }">
           <!-- Column labels -->
-          <div v-if="axes" role="row" class="m3-matrix-head sticky top-0 z-[3] flex text-label-medium text-on-surface-variant" :style="{ gap: `${gap}px`, height: `${xAxis.height}px` }">
-            <div role="columnheader" class="m3-matrix-head sticky start-0 z-[1] shrink-0" :style="{ width: `${size.head}px` }" />
+          <div v-if="axes" role="row" class="m3-heat-matrix-head sticky top-0 z-[3] flex text-label-medium text-on-surface-variant" :style="{ gap: `${gap}px`, height: `${xAxis.height}px` }">
+            <div role="columnheader" class="m3-heat-matrix-head sticky start-0 z-[1] shrink-0" :style="{ width: `${size.head}px` }" />
             <div
               v-for="(text, c) in xTexts"
               :key="c"
@@ -429,9 +431,9 @@ defineExpose({
                   class="shrink-0 rounded-xs whitespace-nowrap"
                   :class="[
                     xAxis.upright && 'max-h-28 rotate-180 truncate [writing-mode:vertical-rl]',
-                    highlight && hovered?.c === c && 'm3-matrix-mark',
+                    highlight && hovered?.c === c && 'm3-heat-matrix-mark',
                   ]"
-                >{{ text }}</span>
+                ><bdi>{{ text }}</bdi></span>
               </slot>
             </div>
             <div v-if="rowTotals" role="columnheader" class="flex shrink-0 items-end justify-end pb-0.5 whitespace-nowrap" :style="{ width: `${size.end}px` }">{{ totalName }}</div>
@@ -451,11 +453,11 @@ defineExpose({
               v-if="axes"
               role="rowheader"
               :aria-label="yTexts[r]"
-              class="m3-matrix-head sticky start-0 z-[2] flex shrink-0 items-center text-label-medium text-on-surface-variant"
+              class="m3-heat-matrix-head sticky start-0 z-[2] flex shrink-0 items-center text-label-medium text-on-surface-variant"
               :style="{ width: `${size.head}px` }"
             >
               <slot name="row" :value="grid.ys[r]!" :index="r" :text="yTexts[r]!">
-                <span v-if="r % yEvery === 0" class="truncate rounded-xs" :class="highlight && hovered?.r === r && 'm3-matrix-mark'">{{ yTexts[r] }}</span>
+                <span v-if="r % yEvery === 0" class="truncate rounded-xs" :class="highlight && hovered?.r === r && 'm3-heat-matrix-mark'">{{ yTexts[r] }}</span>
               </slot>
             </div>
             <div
@@ -466,24 +468,24 @@ defineExpose({
               :aria-label="row.labels[c]"
               :aria-selected="interactive && selected.r === r ? selected.c === c : undefined"
               :tabindex="interactive ? (tabStop.r === r && tabStop.c === c ? 0 : -1) : undefined"
-              class="m3-matrix-cell flex min-w-0 focus-visible:relative focus-visible:z-[1] focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-secondary items-center justify-center overflow-hidden text-label-medium tabular-nums"
+              class="m3-heat-matrix-cell flex min-w-0 focus-visible:relative focus-visible:z-[1] focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-secondary items-center justify-center overflow-hidden text-label-medium tabular-nums"
               :class="[
                 fills[r]![c] === null ? 'm3-chart-missing' : (inked || (selected.r === r && selected.c === c)) && 'm3-chart-ink',
                 interactive && 'cursor-pointer',
-                selected.r === r && selected.c === c && 'm3-matrix-selected',
+                selected.r === r && selected.c === c && 'm3-heat-matrix-selected',
               ]"
               :style="{ ...cellStyle, '--m3-fill': fills[r]![c] ?? undefined, borderRadius: `${size.radius}px` }"
             >
-              <slot name="cell" :cell="cellAt(r, c)"><template v-if="values && row.values[c] !== null">{{ text }}</template></slot>
+              <slot name="cell" :cell="cellAt(r, c)"><template v-if="values && row.values[c] !== null"><bdi>{{ text }}</bdi></template></slot>
             </div>
-            <div v-if="rowTotals" :role="interactive ? 'gridcell' : 'cell'" class="flex shrink-0 items-center justify-end text-label-medium tabular-nums" :style="{ width: `${size.end}px` }">{{ totals!.rows[r] }}</div>
+            <div v-if="rowTotals" :role="interactive ? 'gridcell' : 'cell'" class="flex shrink-0 items-center justify-end text-label-medium tabular-nums" :style="{ width: `${size.end}px` }"><bdi>{{ totals!.rows[r] }}</bdi></div>
           </div>
 
           <!-- Column totals -->
           <div v-if="colTotals" role="row" class="flex h-6 text-label-medium tabular-nums" :style="{ gap: `${gap}px` }">
-            <div v-if="axes" role="rowheader" class="m3-matrix-head sticky start-0 z-[2] flex shrink-0 items-center text-on-surface-variant" :style="{ width: `${size.head}px` }">{{ totalName }}</div>
-            <div v-for="(text, c) in totals!.columns" :key="c" :role="interactive ? 'gridcell' : 'cell'" class="flex min-w-0 items-center justify-center" :style="cellStyle">{{ text }}</div>
-            <div v-if="rowTotals" :role="interactive ? 'gridcell' : 'cell'" class="flex shrink-0 items-center justify-end font-bold" :style="{ width: `${size.end}px` }">{{ totals!.all }}</div>
+            <div v-if="axes" role="rowheader" class="m3-heat-matrix-head sticky start-0 z-[2] flex shrink-0 items-center text-on-surface-variant" :style="{ width: `${size.head}px` }">{{ totalName }}</div>
+            <div v-for="(text, c) in totals!.columns" :key="c" :role="interactive ? 'gridcell' : 'cell'" class="flex min-w-0 items-center justify-center" :style="cellStyle"><bdi>{{ text }}</bdi></div>
+            <div v-if="rowTotals" :role="interactive ? 'gridcell' : 'cell'" class="flex shrink-0 items-center justify-end font-bold" :style="{ width: `${size.end}px` }"><bdi>{{ totals!.all }}</bdi></div>
           </div>
 
           <!-- The hovered row and column, drawn over the cells so none of them has to change -->
@@ -491,7 +493,7 @@ defineExpose({
             <div
               aria-hidden="true"
               data-band="row"
-              class="m3-matrix-band"
+              class="m3-heat-matrix-band"
               :style="{
                 insetInlineStart: `${PAD + (size.head ? size.head + gap : 0)}px`,
                 width: `${colCount * (size.w + gap) - gap}px`,
@@ -502,7 +504,7 @@ defineExpose({
             <div
               aria-hidden="true"
               data-band="column"
-              class="m3-matrix-band"
+              class="m3-heat-matrix-band"
               :style="{
                 insetInlineStart: `${PAD + (size.head ? size.head + gap : 0) + hovered.c * (size.w + gap)}px`,
                 width: `${size.w}px`,
@@ -516,7 +518,7 @@ defineExpose({
 
       <MChartTip v-if="tooltip && hovered && tip" :x="tip.x" :y="tip.y" :width="W">
         <slot name="tooltip" :cell="cellAt(hovered.r, hovered.c)">
-          <span class="tabular-nums">{{ rows[hovered.r]!.labels[hovered.c] }}</span>
+          <span class="tabular-nums"><bdi>{{ rows[hovered.r]!.labels[hovered.c] }}</bdi></span>
         </slot>
       </MChartTip>
     </div>
@@ -539,7 +541,7 @@ defineExpose({
 <style>
 /* Defaults in the base layer so a size class on the component wins (see MShape). */
 @layer base {
-  .m3-matrix {
+  .m3-heat-matrix {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
@@ -547,21 +549,21 @@ defineExpose({
   }
 }
 /* The headers that stay while the cells scroll under them */
-.m3-matrix-head {
-  background-color: var(--m3-matrix-bg, var(--color-surface));
+.m3-heat-matrix-head {
+  background-color: var(--m3-heat-matrix-bg, var(--color-surface));
 }
-.m3-matrix-cell:not(.m3-chart-missing) {
+.m3-heat-matrix-cell:not(.m3-chart-missing) {
   background-color: var(--m3-fill);
 }
-.m3-matrix-selected {
+.m3-heat-matrix-selected {
   box-shadow: inset 0 0 0 2px currentColor;
 }
-.m3-matrix-mark {
+.m3-heat-matrix-mark {
   color: var(--color-on-surface);
   background-color: var(--color-secondary-container);
   box-shadow: 0 0 0 3px var(--color-secondary-container);
 }
-.m3-matrix-band {
+.m3-heat-matrix-band {
   position: absolute;
   z-index: 1;
   pointer-events: none;

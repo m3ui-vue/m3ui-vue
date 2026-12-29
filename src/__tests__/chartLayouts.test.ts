@@ -206,5 +206,5 @@ describe('useKeyedSprings', () => {
 })
 
 it('measures text roughly', () => {
-  expect(textWidth('abcd', 12)).toBe(28)
+  expect(textWidth('abcd', 12)).toBe(30)
 })

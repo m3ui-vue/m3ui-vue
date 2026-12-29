@@ -87,7 +87,7 @@ describe('MHeatmap', () => {
     make()
     await cell(0, 2).trigger('pointermove', { pointerType: 'mouse' })
     expect(w!.findAll('[data-band]')).toHaveLength(2)
-    expect(w!.findAll('.m3-matrix-mark').map((x) => x.text())).toEqual(['Wed', 'AM'])
+    expect(w!.findAll('.m3-heat-matrix-mark').map((x) => x.text())).toEqual(['Wed', 'AM'])
     expect(w!.get('[data-chart-tip]').text()).toBe('AM, Wed: 3')
     expect(w!.find('[data-scale-mark]').exists()).toBe(true)
     await w!.get('[role=grid]').trigger('pointerleave')

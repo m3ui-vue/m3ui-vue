@@ -352,7 +352,7 @@ defineExpose({
         >
           <slot name="center" :entry="toEntry(shown)" :current="toEntry(current)" :zoomed="zoomed" :back="() => back()">
             <span class="line-clamp-2 max-w-full text-label-medium break-words text-on-surface-variant">{{ shown.label }}</span>
-            <span class="max-w-full truncate tabular-nums" :class="centerSize >= 110 ? 'text-title-large' : 'text-title-small'">{{ chart.fmtValue(shown.value) }}</span>
+            <span class="max-w-full truncate tabular-nums" :class="centerSize >= 110 ? 'text-title-large' : 'text-title-small'"><bdi>{{ chart.fmtValue(shown.value) }}</bdi></span>
             <span v-if="shown !== current && centerSize >= 80" class="text-label-small text-on-surface-variant tabular-nums">{{ chart.fmtShare(shown.value / current.value) }}</span>
           </slot>
         </component>
@@ -364,7 +364,7 @@ defineExpose({
       <MChartTip v-if="tip" :x="tip.x" :y="tip.y" :width="W">
         <slot name="tooltip" :entry="toEntry(tip.item)">
           <div class="font-medium">{{ tipPath(tip.item) }}</div>
-          <div class="tabular-nums">{{ chart.details(tip.item) }}</div>
+          <div class="tabular-nums"><bdi>{{ chart.details(tip.item) }}</bdi></div>
         </slot>
       </MChartTip>
     </div>

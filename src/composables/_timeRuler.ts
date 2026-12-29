@@ -3,7 +3,7 @@
 
 export interface TimeTick {
   time: number
-  /** Only labeled ticks have text */
+  /** Only major ticks have text, and not when it wouldn't fit before the end */
   label: string
   major: boolean
 }
@@ -67,6 +67,9 @@ export function rulerSteps(pxPerSecond: number, gap: number, unit: TimeUnitForma
 
 const decimalsOf = (step: number) => (step >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(step) - 1e-9)))
 
+/** Width of a character of the labels (label-small, monospace), in px */
+const LABEL_CHAR = 7
+
 /** The ticks from `from` to `to` (both cut to 0 – `duration`) */
 export function timeTicks(o: {
   from: number
@@ -96,7 +99,10 @@ export function timeTicks(o: {
   for (let i = Math.ceil(from / minor - 1e-6); i * minor <= to + 1e-9 && out.length < 2000; i++) {
     const time = roundTime(i * minor)
     const isMajor = i % per === 0
-    out.push({ time, major: isMajor, label: isMajor ? label(time) : '' })
+    const text = isMajor ? label(time) : ''
+    // The label is drawn after its tick: near the end there's no room for it, and half a time reads as another one
+    const fits = (o.duration - time) * o.pxPerSecond >= text.length * LABEL_CHAR
+    out.push({ time, major: isMajor, label: fits ? text : '' })
   }
   return out
 }

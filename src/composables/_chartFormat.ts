@@ -18,9 +18,11 @@ export function percentText(fraction: number, lang: string): string {
 /** East Asian characters: a full em wide */
 export const WIDE = /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uff60]/
 
+const BROAD = /[mwMW@%]/
+
 /** About how wide a text is at `size` px, for reserving room before anything is measured (CJK glyphs are square) */
 export function textWidth(text: string, size = 12): number {
   let em = 0
-  for (const ch of text) em += WIDE.test(ch) ? 1 : 0.58
+  for (const ch of text) em += WIDE.test(ch) ? 1 : BROAD.test(ch) ? 0.92 : 0.62
   return Math.ceil(em * size)
 }

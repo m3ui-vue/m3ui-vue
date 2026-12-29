@@ -290,7 +290,7 @@ defineExpose({
       <MChartTip v-if="tip && active" :x="tip.x" :y="tip.y" :width="px">
         <slot name="tooltip" v-bind="scope(active)" :formatted="valueText(active)">
           <div class="font-medium">{{ active.ring.label }}</div>
-          <div class="tabular-nums">{{ valueText(active) }}</div>
+          <div class="tabular-nums"><bdi>{{ valueText(active) }}</bdi></div>
         </slot>
       </MChartTip>
     </div>
@@ -304,7 +304,7 @@ defineExpose({
           </span>
           <span class="min-w-0">
             <span class="block truncate text-label-large text-on-surface">{{ r.ring.label }}</span>
-            <span class="block truncate text-body-small tabular-nums text-on-surface-variant">{{ fmt(valueOf(r.ring)) }} / {{ amount(r.ring.goal ?? 100, r.ring) }}</span>
+            <span class="block truncate text-body-small tabular-nums text-on-surface-variant"><bdi>{{ fmt(valueOf(r.ring)) }}</bdi> / <bdi>{{ amount(r.ring.goal ?? 100, r.ring) }}</bdi></span>
           </span>
         </slot>
       </li>

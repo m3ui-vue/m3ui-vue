@@ -1798,4 +1798,9 @@ export const koLocale: M3Locale = {
   treemapView: '{label}, {value}: {count}개 항목',
   sunburstLabel: '선버스트 차트',
   sunburstBack: '{label}(으)로 돌아가기',
+  heatmapLabel: '히트맵',
+  heatmapNoData: '데이터 없음',
+  heatmapTotal: '합계',
+  heatmapAverage: '평균',
+  heatmapCell: '{y}, {x}: {value}',
 }

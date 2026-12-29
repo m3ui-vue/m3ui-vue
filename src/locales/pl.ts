@@ -1789,4 +1789,9 @@ export const plLocale: M3Locale = {
   treemapView: '{label}, {value}: {count, plural, one {# element} few {# elementy} many {# elementów} other {# elementu}}',
   sunburstLabel: 'Wykres pierścieniowy hierarchiczny',
   sunburstBack: 'Wróć do: {label}',
+  heatmapLabel: 'Mapa cieplna',
+  heatmapNoData: 'Brak danych',
+  heatmapTotal: 'Suma',
+  heatmapAverage: 'Średnia',
+  heatmapCell: '{y}, {x}: {value}',
 }

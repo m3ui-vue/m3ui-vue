@@ -1798,4 +1798,9 @@ export const zhLocale: M3Locale = {
   treemapView: '{label}，{value}：{count} 项',
   sunburstLabel: '旭日图',
   sunburstBack: '返回{label}',
+  heatmapLabel: '热力图',
+  heatmapNoData: '无数据',
+  heatmapTotal: '总计',
+  heatmapAverage: '平均',
+  heatmapCell: '{y}，{x}：{value}',
 }

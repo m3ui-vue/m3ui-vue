@@ -2222,6 +2222,16 @@ export interface M3Locale {
   sunburstLabel: string
   /** MSunburst: the button in the middle ({label}, the level it goes back to) */
   sunburstBack: string
+  /** MHeatmap: accessible name when no `label` is given */
+  heatmapLabel: string
+  /** MHeatmap: a cell without a value */
+  heatmapNoData: string
+  /** MHeatmap: header of the row and column totals */
+  heatmapTotal: string
+  /** MHeatmap: header of the row and column averages */
+  heatmapAverage: string
+  /** MHeatmap: a cell for screen readers and the tooltip ({y} row, {x} column, {value}) */
+  heatmapCell: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -4012,6 +4022,11 @@ export const defaultLocale: M3Locale = {
   treemapView: '{label}, {value}: {count, plural, one {# item} other {# items}}',
   sunburstLabel: 'Sunburst chart',
   sunburstBack: 'Back to {label}',
+  heatmapLabel: 'Heatmap',
+  heatmapNoData: 'No data',
+  heatmapTotal: 'Total',
+  heatmapAverage: 'Average',
+  heatmapCell: '{y}, {x}: {value}',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

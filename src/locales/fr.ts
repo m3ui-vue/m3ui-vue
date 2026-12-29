@@ -1798,4 +1798,9 @@ export const frLocale: M3Locale = {
   treemapView: '{label}, {value} : {count, plural, one {# élément} other {# éléments}}',
   sunburstLabel: 'Graphique en rayons de soleil',
   sunburstBack: 'Retour à {label}',
+  heatmapLabel: 'Carte de chaleur',
+  heatmapNoData: 'Aucune donnée',
+  heatmapTotal: 'Total',
+  heatmapAverage: 'Moyenne',
+  heatmapCell: '{y}, {x} : {value}',
 }

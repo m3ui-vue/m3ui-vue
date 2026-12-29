@@ -1798,4 +1798,9 @@ export const jaLocale: M3Locale = {
   treemapView: '{label}、{value}: {count}件',
   sunburstLabel: 'サンバースト図',
   sunburstBack: '{label}に戻る',
+  heatmapLabel: 'ヒートマップ',
+  heatmapNoData: 'データなし',
+  heatmapTotal: '合計',
+  heatmapAverage: '平均',
+  heatmapCell: '{y}、{x}: {value}',
 }

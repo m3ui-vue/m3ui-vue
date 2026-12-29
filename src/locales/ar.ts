@@ -1803,4 +1803,9 @@ export const arLocale: M3Locale = {
   treemapView: '{label}، {value}: {count, plural, zero {لا عناصر} one {عنصر واحد} two {عنصران} few {# عناصر} many {# عنصرًا} other {# عنصر}}',
   sunburstLabel: 'مخطط شعاعي',
   sunburstBack: 'العودة إلى {label}',
+  heatmapLabel: 'خريطة حرارية',
+  heatmapNoData: 'لا توجد بيانات',
+  heatmapTotal: 'المجموع',
+  heatmapAverage: 'المتوسط',
+  heatmapCell: '{y}، {x}: {value}',
 }

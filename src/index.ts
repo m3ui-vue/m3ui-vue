@@ -646,3 +646,5 @@ export { gradientToCss, parseGradient, gradientColorAt, reverseGradient, distrib
 export type { Gradient, GradientStop, GradientType } from './composables/gradients'
 export { default as MSankey } from './components/MSankey.vue'
 export type { SankeyNode, SankeyLink, SankeyAlign, SankeySelection } from './components/MSankey.vue'
+export { default as MFunnel } from './components/MFunnel.vue'
+export type { FunnelStage, FunnelSegment, FunnelShape } from './components/MFunnel.vue'

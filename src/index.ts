@@ -678,5 +678,6 @@ export type { EqualizerAnalyser, EqualizerState } from './components/MEqualizer.
 export { createEqualizerNode, createEqualizerBands, equalizerResponse, equalizerQ, presetGains, EQUALIZER_FREQUENCIES, EQUALIZER_PRESETS } from './composables/equalizer'
 export type { EqualizerBand, EqualizerPreset, EqualizerNode, EqualizerNodeOptions } from './composables/equalizer'
 export { default as MTreemap } from './components/MTreemap.vue'
+export { default as MSunburst } from './components/MSunburst.vue'
 export type { HierarchyNode, HierarchyEntry } from './composables/chartHierarchy'
 export type { ChartNumberFormat } from './composables/_colorScale'

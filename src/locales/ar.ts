@@ -1801,4 +1801,6 @@ export const arLocale: M3Locale = {
   treemapRest: 'غير مفصّل',
   treemapItem: '{label}: {value}، {share} من {parent}',
   treemapView: '{label}، {value}: {count, plural, zero {لا عناصر} one {عنصر واحد} two {عنصران} few {# عناصر} many {# عنصرًا} other {# عنصر}}',
+  sunburstLabel: 'مخطط شعاعي',
+  sunburstBack: 'العودة إلى {label}',
 }

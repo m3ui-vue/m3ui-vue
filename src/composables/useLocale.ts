@@ -2208,6 +2208,7 @@ export interface M3Locale {
   equalizerSpoken: string
   /** MTreemap: accessible name when no `label` is given */
   treemapLabel: string
+  /** MTreemap / MSunburst: the whole, when the data has no root node with a name */
   treemapAll: string
   /** MTreemap / MSunburst: the small nodes grouped together */
   treemapOther: string
@@ -2217,6 +2218,10 @@ export interface M3Locale {
   treemapItem: string
   /** MTreemap / MSunburst: announced after zooming ({label}, {value}, {count} children) */
   treemapView: string
+  /** MSunburst: accessible name when no `label` is given */
+  sunburstLabel: string
+  /** MSunburst: the button in the middle ({label}, the level it goes back to) */
+  sunburstBack: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -4005,6 +4010,8 @@ export const defaultLocale: M3Locale = {
   treemapRest: 'Unlisted',
   treemapItem: '{label}: {value}, {share} of {parent}',
   treemapView: '{label}, {value}: {count, plural, one {# item} other {# items}}',
+  sunburstLabel: 'Sunburst chart',
+  sunburstBack: 'Back to {label}',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

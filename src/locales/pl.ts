@@ -1787,4 +1787,6 @@ export const plLocale: M3Locale = {
   treemapRest: 'Nieujęte',
   treemapItem: '{label}: {value}, {share} z {parent}',
   treemapView: '{label}, {value}: {count, plural, one {# element} few {# elementy} many {# elementów} other {# elementu}}',
+  sunburstLabel: 'Wykres pierścieniowy hierarchiczny',
+  sunburstBack: 'Wróć do: {label}',
 }

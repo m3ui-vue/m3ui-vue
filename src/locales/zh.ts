@@ -1796,4 +1796,6 @@ export const zhLocale: M3Locale = {
   treemapRest: '未列明',
   treemapItem: '{label}：{value}，占{parent}的{share}',
   treemapView: '{label}，{value}：{count} 项',
+  sunburstLabel: '旭日图',
+  sunburstBack: '返回{label}',
 }

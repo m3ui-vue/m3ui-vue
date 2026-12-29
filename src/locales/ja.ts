@@ -1796,4 +1796,6 @@ export const jaLocale: M3Locale = {
   treemapRest: '内訳なし',
   treemapItem: '{label}: {value}、{parent}の{share}',
   treemapView: '{label}、{value}: {count}件',
+  sunburstLabel: 'サンバースト図',
+  sunburstBack: '{label}に戻る',
 }

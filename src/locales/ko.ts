@@ -1796,4 +1796,6 @@ export const koLocale: M3Locale = {
   treemapRest: '세부 내역 없음',
   treemapItem: '{label}: {value}, {parent}의 {share}',
   treemapView: '{label}, {value}: {count}개 항목',
+  sunburstLabel: '선버스트 차트',
+  sunburstBack: '{label}(으)로 돌아가기',
 }

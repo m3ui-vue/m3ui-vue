@@ -1796,4 +1796,6 @@ export const frLocale: M3Locale = {
   treemapRest: 'Non détaillé',
   treemapItem: '{label} : {value}, {share} de {parent}',
   treemapView: '{label}, {value} : {count, plural, one {# élément} other {# éléments}}',
+  sunburstLabel: 'Graphique en rayons de soleil',
+  sunburstBack: 'Retour à {label}',
 }

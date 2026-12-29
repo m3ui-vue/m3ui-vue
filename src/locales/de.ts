@@ -1796,4 +1796,6 @@ export const deLocale: M3Locale = {
   treemapRest: 'Nicht aufgeschlüsselt',
   treemapItem: '{label}: {value}, {share} von {parent}',
   treemapView: '{label}, {value}: {count, plural, one {# Element} other {# Elemente}}',
+  sunburstLabel: 'Sunburst-Diagramm',
+  sunburstBack: 'Zurück zu {label}',
 }

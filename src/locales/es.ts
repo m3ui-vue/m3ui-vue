@@ -1796,4 +1796,6 @@ export const esLocale: M3Locale = {
   treemapRest: 'Sin detallar',
   treemapItem: '{label}: {value}, {share} de {parent}',
   treemapView: '{label}, {value}: {count, plural, one {# elemento} other {# elementos}}',
+  sunburstLabel: 'Gráfico de anillos',
+  sunburstBack: 'Volver a {label}',
 }

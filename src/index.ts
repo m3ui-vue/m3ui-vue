@@ -625,3 +625,10 @@ export type { VTableColumn } from './components/MVirtualTable.vue'
 export type { BreadcrumbItem } from './components/MBreadcrumbs.vue'
 export type { TextVariant } from './components/MText.vue'
 export type { ListItemLeading, ListItemTrailing } from './components/MListItem.vue'
+export { default as MQueryField } from './components/MQueryField.vue'
+export type { QuerySuggestion, SavedQuery } from './components/MQueryField.vue'
+export { parseSearchQuery, stringifySearchQuery, matchSearchQuery, filterBySearchQuery, searchQueryToFilter, searchQueryToFilterFields, queryDateRange, SEARCH_QUERY_OPERATORS } from './composables/searchQuery'
+export type {
+  SearchQuery, SearchQueryField, SearchQueryFieldType, SearchQueryFilter, SearchQueryTerm, SearchQueryValue, SearchQueryOption,
+  SearchQueryOperator, SearchQueryError, SearchQueryInput, MatchSearchQueryOptions,
+} from './composables/searchQuery'

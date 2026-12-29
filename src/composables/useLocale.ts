@@ -1972,6 +1972,27 @@ export interface M3Locale {
   fileExplorerDelete: string
   fileExplorerListView: string
   fileExplorerGridView: string
+  // MQueryField
+  queryFieldFilters: string
+  queryFieldValues: string
+  queryFieldOperators: string
+  queryFieldRecent: string
+  queryFieldSaved: string
+  queryFieldClearRecent: string
+  queryFieldOnOrAfter: string
+  queryFieldOnOrBefore: string
+  queryFieldYes: string
+  queryFieldNo: string
+  queryFieldYesterday: string
+  queryFieldLastDays: string
+  queryFieldUnknown: string
+  queryFieldBadValue: string
+  queryFieldBadOperator: string
+  queryFieldNoValue: string
+  queryFieldOneValue: string
+  queryFieldNoExclude: string
+  queryFieldEdit: string
+  queryFieldRemove: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -3587,6 +3608,27 @@ export const defaultLocale: M3Locale = {
   fileExplorerDelete: 'Delete',
   fileExplorerListView: 'List view',
   fileExplorerGridView: 'Grid view',
+  // MQueryField
+  queryFieldFilters: 'Filters',
+  queryFieldValues: 'Values',
+  queryFieldOperators: 'Conditions',
+  queryFieldRecent: 'Recent searches',
+  queryFieldSaved: 'Saved searches',
+  queryFieldClearRecent: 'Clear recent searches',
+  queryFieldOnOrAfter: 'is on or after',
+  queryFieldOnOrBefore: 'is on or before',
+  queryFieldYes: 'Yes',
+  queryFieldNo: 'No',
+  queryFieldYesterday: 'Yesterday',
+  queryFieldLastDays: 'Last {n} days',
+  queryFieldUnknown: 'There is no filter called “{field}”',
+  queryFieldBadValue: '{field}: “{value}” isn’t a valid value',
+  queryFieldBadOperator: '{field} can’t be compared with “{operator}”',
+  queryFieldNoValue: '{field}: the value is missing',
+  queryFieldOneValue: '{field} takes only one value',
+  queryFieldNoExclude: '{field} can’t be excluded',
+  queryFieldEdit: 'Edit filter {filter}',
+  queryFieldRemove: 'Remove filter {filter}',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

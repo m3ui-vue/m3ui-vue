@@ -94,6 +94,7 @@ const props: Record<string, Record<string, unknown>> = {
   MAchievementCard: { title: 'Wolfbane', progress: 3, target: 10, rarity: 'epic', points: 25 },
   MCharacterStats: { stats: [{ id: 'a', label: 'A', value: 3, bonus: 1 }, { id: 'b', label: 'B', value: 5 }, { id: 'c', label: 'C', value: 7 }], display: 'both', name: 'Wren', level: 3, xp: 20, equipment: [{ slot: 'Weapon', name: 'Bow', rarity: 'rare' }] },
   MEquipmentPanel: { slots: [{ id: 'head', label: 'Head', side: 'start' }, { id: 'main', label: 'Main', side: 'bottom' }], modelValue: { head: { id: 'h', name: 'Helm', rarity: 'rare' } } },
+  MQueryField: { fields: [{ key: 'status', options: ['open'] }], modelValue: 'status:open nope:x a', chips: true },
   MFilterBuilder: { fields: [{ key: 'name', label: 'Name' }, { key: 'n', label: 'N', type: 'number' }], modelValue: { id: 'g', combinator: 'and', rules: [{ id: 'r', field: 'n', operator: 'between', value: [1, 2] }] } },
 }
 

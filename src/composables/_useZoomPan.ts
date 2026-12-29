@@ -379,6 +379,19 @@ export function useZoomPan(o: ZoomPanOptions) {
     lastTap = { t: 0, x: 0, y: 0 }
   }
 
+  /**
+   * Takes in a finger `canStart` had refused, so the next one makes a pinch with it: a drawing stroke, or a dragged
+   * shape, that turns out to be the first finger of two
+   */
+  function adoptTouch(p: { pointerId: number; clientX: number; clientY: number }) {
+    if (!enabled() || pointers.size) return
+    stop()
+    pointers.set(p.pointerId, { x: p.clientX, y: p.clientY, type: 'touch' })
+    rebasePan(p.pointerId)
+    mode = 'pending'
+    addWindowListeners()
+  }
+
   /** Stops any animation or fling where it is */
   function stop() {
     anim = null
@@ -738,6 +751,7 @@ export function useZoomPan(o: ZoomPanOptions) {
     /** Space is held down (outside text fields) */
     get spaceHeld() { return spaceHeld },
     releasePointer,
+    adoptTouch,
     setViewport,
     zoomTo,
     zoomBy,

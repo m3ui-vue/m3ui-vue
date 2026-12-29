@@ -100,6 +100,7 @@ const props: Record<string, Record<string, unknown>> = {
   MQueryField: { fields: [{ key: 'status', options: ['open'] }], modelValue: 'status:open nope:x a', chips: true },
   MTextAnnotator: { text: 'Ana lives here', labels: [{ id: 'per', label: 'Person' }], modelValue: [{ id: 'a', start: 0, end: 3, label: 'per' }], selected: 'a', variant: 'tag' },
   MTransformBox: { modelValue: { x: 10, y: 10, width: 100, height: 80, rotation: 30 }, active: true, bounds: 'parent' },
+  MImageAnnotator: { src: 'a.jpg', imageWidth: 800, imageHeight: 600, list: true, rotatable: true, selected: 'b', labels: [{ id: 'l', name: 'L' }], modelValue: [{ id: 'b', type: 'box', label: 'l', x: 0.1, y: 0.1, width: 0.5, height: 0.5, rotation: 20 }, { id: 'p', type: 'polygon', points: [[0, 0], [1, 0], [1, 1]] }, { id: 'q', type: 'point', x: 0.5, y: 0.5 }] },
   MFilterBuilder: { fields: [{ key: 'name', label: 'Name' }, { key: 'n', label: 'N', type: 'number' }], modelValue: { id: 'g', combinator: 'and', rules: [{ id: 'r', field: 'n', operator: 'between', value: [1, 2] }] } },
   MCurveEditor: { mode: 'points', modelValue: [{ x: 0, y: 0 }, { x: 1, y: 1 }], showCss: true, preview: true },
   MGradientEditor: { modelValue: { type: 'conic', stops: [{ color: '#ff0000', position: 0 }, { color: '#0000ff', position: 100 }] } },

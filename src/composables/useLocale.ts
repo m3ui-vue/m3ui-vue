@@ -2121,6 +2121,50 @@ export interface M3Locale {
   transformBoxTopRight: string
   transformBoxBottomRight: string
   transformBoxBottomLeft: string
+  /** MImageAnnotator: its accessible name without a `label` */
+  imageAnnotatorLabel: string
+  /** MImageAnnotator: how it is used from the keyboard, read with its name */
+  imageAnnotatorHelp: string
+  /** MImageAnnotator: the toolbar */
+  imageAnnotatorTools: string
+  /** MImageAnnotator: the group of labels (classes) */
+  imageAnnotatorLabels: string
+  /** MImageAnnotator: the annotations, as a list */
+  imageAnnotatorList: string
+  /** MImageAnnotator: the list without annotations */
+  imageAnnotatorEmpty: string
+  /** MImageAnnotator: the tool that selects and edits */
+  imageAnnotatorSelect: string
+  /** MImageAnnotator: the tool that pans */
+  imageAnnotatorPan: string
+  /** MImageAnnotator: a box, and the tool that draws it */
+  imageAnnotatorBox: string
+  /** MImageAnnotator: a polygon, and its tool */
+  imageAnnotatorPolygon: string
+  /** MImageAnnotator: a single point, and its tool */
+  imageAnnotatorPoint: string
+  /** MImageAnnotator: a hand-drawn line, and its tool */
+  imageAnnotatorFreehand: string
+  /** MImageAnnotator: deletes the annotation */
+  imageAnnotatorDelete: string
+  /** MImageAnnotator: hides an annotation */
+  imageAnnotatorHide: string
+  /** MImageAnnotator: shows a hidden one */
+  imageAnnotatorShow: string
+  /** MImageAnnotator: a polygon's corner ({n}) */
+  imageAnnotatorCorner: string
+  /** MImageAnnotator: adds a corner after corner {n} */
+  imageAnnotatorAddCorner: string
+  /** MImageAnnotator: announced while drawing a polygon ({count}) */
+  imageAnnotatorCorners: string
+  /** MImageAnnotator: announced after drawing one ({name}) */
+  imageAnnotatorCreated: string
+  /** MImageAnnotator: announced after deleting one ({name}) */
+  imageAnnotatorDeleted: string
+  /** MImageAnnotator: closes the polygon being drawn */
+  imageAnnotatorFinish: string
+  /** MImageAnnotator: the image didn't load */
+  imageAnnotatorError: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -3853,6 +3897,28 @@ export const defaultLocale: M3Locale = {
   transformBoxTopRight: 'Resize top right corner',
   transformBoxBottomRight: 'Resize bottom right corner',
   transformBoxBottomLeft: 'Resize bottom left corner',
+  imageAnnotatorLabel: 'Image annotator',
+  imageAnnotatorHelp: 'Pick a tool with B, P, K or F, move the crosshair with the arrow keys and press Enter to mark. Tab goes through the annotations',
+  imageAnnotatorTools: 'Annotation tools',
+  imageAnnotatorLabels: 'Labels',
+  imageAnnotatorList: 'Annotations',
+  imageAnnotatorEmpty: 'No annotations yet',
+  imageAnnotatorSelect: 'Select',
+  imageAnnotatorPan: 'Pan',
+  imageAnnotatorBox: 'Box',
+  imageAnnotatorPolygon: 'Polygon',
+  imageAnnotatorPoint: 'Point',
+  imageAnnotatorFreehand: 'Freehand',
+  imageAnnotatorDelete: 'Delete',
+  imageAnnotatorHide: 'Hide',
+  imageAnnotatorShow: 'Show',
+  imageAnnotatorCorner: 'Corner {n}',
+  imageAnnotatorAddCorner: 'Add a corner after corner {n}',
+  imageAnnotatorCorners: '{count, plural, one {# corner} other {# corners}}',
+  imageAnnotatorCreated: '{name} added',
+  imageAnnotatorDeleted: '{name} deleted',
+  imageAnnotatorFinish: 'Finish',
+  imageAnnotatorError: 'The image couldn\'t be loaded',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

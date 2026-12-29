@@ -653,3 +653,12 @@ export type { ActivityRing } from './components/MActivityRings.vue'
 export { default as MTransformBox } from './components/MTransformBox.vue'
 export type { TransformBoxValue, TransformHandle, TransformRect, TransformAction, TransformEvent } from './components/MTransformBox.vue'
 export { boxBounds, boxCorners } from './composables/transformGeometry'
+export { default as MImageAnnotator } from './components/MImageAnnotator.vue'
+export type {
+  ImageAnnotation, ImageAnnotationLabel, ImageAnnotationTool, ImageAnnotationType, ImageBoxAnnotation, ImagePolygonAnnotation, ImagePointAnnotation,
+  ImageFreehandAnnotation,
+} from './components/MImageAnnotator.vue'
+export {
+  annotationToPixels, annotationFromPixels, annotationBounds, annotationArea, annotationsToYolo, annotationsFromYolo, annotationsToCoco, annotationsFromCoco,
+} from './composables/imageAnnotations'
+export type { ImageAnnotationInput, ImageSize as AnnotationImageSize, YoloExportOptions, CocoDataset, CocoImage } from './composables/imageAnnotations'

@@ -73,6 +73,7 @@ describe('inset focus ring (Compose InsetFocusRingThemeConfiguration)', () => {
       '.m3-complex-hit:focus-visible', '.m3-geo-hit:focus-visible', '.m3-graph-node:focus-visible .m3-graph-disc',
       '.m3-automaton-edge:focus-visible .m3-automaton-line', '.m3-automaton-node:focus-visible .m3-automaton-ring',
       '.m3-chart-mark:focus-visible .m3-chart-focus', '.m3-chart-mark:focus-visible .m3-chart-ring:not([stroke])', '.m3-chart-mark:focus-visible .m3-chart-ring[stroke]',
+      '.m3-image-annotator-shape:focus-visible .m3-image-annotator-halo',
     ]
     const missing: string[] = []
     for (const f of readdirSync(dir).filter((n) => n.endsWith('.vue'))) {

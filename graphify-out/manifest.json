@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1798160639.5509048,
-    "seen": 1798161311.825581,
-    "ast_hash": "aafe717f637c5b2509f14c324508484f",
+    "mtime": 1798512615.6804137,
+    "seen": 1798512628.179921,
+    "ast_hash": "7ce5269b4f8c8220148051d363b61665",
     "semantic_hash": ""
   },
   "scripts/generate-api.mjs": {
@@ -48,9 +48,9 @@
     "semantic_hash": ""
   },
   "src/__tests__/MAnimatedNumber.test.ts": {
-    "mtime": 1797104631.5817518,
-    "seen": 1797116884.0083272,
-    "ast_hash": "b204a9c3dae146a1a35a18889f0cfd4a",
+    "mtime": 1798511175.3858254,
+    "seen": 1798511339.1783962,
+    "ast_hash": "a2f7c82bb9ed2c9dd572bf4f478c173f",
     "semantic_hash": ""
   },
   "src/__tests__/MAppBarWithSearch.test.ts": {
@@ -798,9 +798,9 @@
     "semantic_hash": ""
   },
   "src/components/MAnimatedNumber.vue": {
-    "mtime": 1797356225.5590065,
-    "seen": 1797356229.9695518,
-    "ast_hash": "260f925c69625bd37c006585022ad458",
+    "mtime": 1798511189.8055499,
+    "seen": 1798511339.1789358,
+    "ast_hash": "5e9c6ae047a81d69746bf1798b70e6be",
     "semantic_hash": ""
   },
   "src/components/MAppBar.vue": {
@@ -1068,9 +1068,9 @@
     "semantic_hash": "3fda41922b35a72994f303faa1018ab7"
   },
   "src/components/MEmojiButton.vue": {
-    "mtime": 1797118165.2103443,
-    "seen": 1797118230.2338197,
-    "ast_hash": "fbbaab4599a83d2b7d668e524db7d413",
+    "mtime": 1798496996.2475023,
+    "seen": 1798497145.9942837,
+    "ast_hash": "2d9a6e2e8fea4d14ae8b9e54e4df47eb",
     "semantic_hash": ""
   },
   "src/components/MEmojiSelector.vue": {
@@ -1716,9 +1716,9 @@
     "semantic_hash": ""
   },
   "src/components/MTerminal.vue": {
-    "mtime": 1797123239.838414,
-    "seen": 1797123255.9225206,
-    "ast_hash": "624fee7d088e750f7e3bfe4f574fc824",
+    "mtime": 1798496996.2483292,
+    "seen": 1798497145.9945269,
+    "ast_hash": "bd87af0fb18dcfd275ab565580b12073",
     "semantic_hash": ""
   },
   "src/components/MText.vue": {
@@ -2094,9 +2094,9 @@
     "semantic_hash": ""
   },
   "src/composables/useLocale.ts": {
-    "mtime": 1798086535.3146176,
-    "seen": 1798158067.2808492,
-    "ast_hash": "d696ba44ae4ef7f85e2bbd2988e4fa96",
+    "mtime": 1798496965.9817765,
+    "seen": 1798497145.9948246,
+    "ast_hash": "6ad3945f84844dc2b50abf335848ee64",
     "semantic_hash": ""
   },
   "src/composables/useMap.ts": {
@@ -2304,21 +2304,21 @@
     "semantic_hash": ""
   },
   "src/locales/de.ts": {
-    "mtime": 1798086535.315119,
-    "seen": 1798158067.280915,
-    "ast_hash": "a02cd9fe675892f050e0aa9feec09828",
+    "mtime": 1798512061.1604335,
+    "seen": 1798512428.4818547,
+    "ast_hash": "c9dbfe8ac63c4d08f97cc4f56bfe8f66",
     "semantic_hash": ""
   },
   "src/locales/es.ts": {
-    "mtime": 1798086535.315532,
-    "seen": 1798158067.2809157,
-    "ast_hash": "7b9008520d410b72f3ed25a61cdc011d",
+    "mtime": 1798508034.30588,
+    "seen": 1798511339.179574,
+    "ast_hash": "01b235e107ad71f394ecd67d99afca86",
     "semantic_hash": ""
   },
   "src/locales/fr.ts": {
-    "mtime": 1798086535.315754,
-    "seen": 1798158067.2809165,
-    "ast_hash": "95c6af01053a1d1b05e9916fe6dd673b",
+    "mtime": 1798496965.978609,
+    "seen": 1798497145.9948924,
+    "ast_hash": "001014fabd2bb0aa3dcece9c2338541b",
     "semantic_hash": ""
   },
   "src/locales/index.ts": {
@@ -2328,27 +2328,27 @@
     "semantic_hash": ""
   },
   "src/locales/ja.ts": {
-    "mtime": 1798086535.3160093,
-    "seen": 1798158067.2809181,
-    "ast_hash": "78ef8d436463ba729eb5ceb75e8ed198",
+    "mtime": 1798496965.9798434,
+    "seen": 1798497145.994894,
+    "ast_hash": "1a4450f68e76f76e14d675fa0d1a2277",
     "semantic_hash": ""
   },
   "src/locales/ko.ts": {
-    "mtime": 1798086535.3160093,
-    "seen": 1798158067.280919,
-    "ast_hash": "8e80e63d096d0e9abe75c418cf28a6ff",
+    "mtime": 1798496965.9807146,
+    "seen": 1798497145.9948955,
+    "ast_hash": "55e772dbb71ca24f529da108301cb229",
     "semantic_hash": ""
   },
   "src/locales/pt.ts": {
-    "mtime": 1798086535.3160093,
-    "seen": 1798158067.2809205,
-    "ast_hash": "4adc7233b6ec95493fbaac5b27ffb592",
+    "mtime": 1798496965.9790154,
+    "seen": 1798497145.9948971,
+    "ast_hash": "f5b57a78077c16bcd1175f20788b9896",
     "semantic_hash": ""
   },
   "src/locales/zh.ts": {
-    "mtime": 1798086535.3169124,
-    "seen": 1798158067.2809217,
-    "ast_hash": "7e05e69f9820b5d37aaa2d5a84b19a7f",
+    "mtime": 1798496965.9802594,
+    "seen": 1798497145.9948978,
+    "ast_hash": "3e899b82c2e1c3b62ff902af993ec2e0",
     "semantic_hash": ""
   },
   "src/map.ts": {
@@ -2412,9 +2412,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1798158504.3001397,
-    "seen": 1798158518.8005998,
-    "ast_hash": "d7d2fd8ce7c3246718f6cefaa8ac09af",
+    "mtime": 1798512615.853142,
+    "seen": 1798512628.1811104,
+    "ast_hash": "27240a0c958ffa76f1314b94b9cffc38",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -2424,9 +2424,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797101017.58684,
-    "seen": 1797101039.4658725,
-    "ast_hash": "ba3019950d7907e5c804706062494c99",
+    "mtime": 1798511018.0946145,
+    "seen": 1798511339.1796079,
+    "ast_hash": "0ce60371ede5397ff979fc187c16d310",
     "semantic_hash": ""
   },
   "scripts/licenses/apache-2.0.txt": {
@@ -3072,9 +3072,9 @@
     "semantic_hash": ""
   },
   "src/__tests__/MCountdown.test.ts": {
-    "mtime": 1795104279.808074,
-    "seen": 1795104387.7013671,
-    "ast_hash": "41c523294427126bc410e79c1fc2681d",
+    "mtime": 1798511213.7361488,
+    "seen": 1798511339.1784563,
+    "ast_hash": "79747a0357c417e2433fe1206b32aa63",
     "semantic_hash": ""
   },
   "src/__tests__/clearToNull.test.ts": {
@@ -3084,9 +3084,9 @@
     "semantic_hash": ""
   },
   "src/components/MCountdown.vue": {
-    "mtime": 1795981609.385092,
-    "seen": 1795982883.299833,
-    "ast_hash": "8f41587cc776485cf3fac61feca94e46",
+    "mtime": 1798511202.4251,
+    "seen": 1798511339.179002,
+    "ast_hash": "eba2ad30530fec62780493121bce2199",
     "semantic_hash": ""
   },
   "src/components/_MMonthYearButton.vue": {
@@ -3390,9 +3390,9 @@
     "semantic_hash": ""
   },
   "src/components/MDashboardGrid.vue": {
-    "mtime": 1797023522.1932464,
-    "seen": 1797023536.0500002,
-    "ast_hash": "25f16b9011dcf4260cd94bf472ce07e0",
+    "mtime": 1798496996.2475023,
+    "seen": 1798497145.9942617,
+    "ast_hash": "ed12e08e0496679d082004d7e8f08b4e",
     "semantic_hash": ""
   },
   "src/__tests__/MDiffViewer.test.ts": {
@@ -3534,9 +3534,9 @@
     "semantic_hash": ""
   },
   "src/components/MFormBuilder.vue": {
-    "mtime": 1796496067.4338515,
-    "seen": 1796496173.2053068,
-    "ast_hash": "eb7d388cbe4c4ad78c8dd4fd2e1cde94",
+    "mtime": 1798496996.2479897,
+    "seen": 1798497145.994309,
+    "ast_hash": "47e75a7d4289a6ce791666b4b9de6af0",
     "semantic_hash": ""
   },
   "src/components/MFormRenderer.vue": {
@@ -3588,9 +3588,9 @@
     "semantic_hash": ""
   },
   "src/locales/ar.ts": {
-    "mtime": 1798086535.315119,
-    "seen": 1798158067.280914,
-    "ast_hash": "8b1296fb0972f47c074e659675ac92f1",
+    "mtime": 1798496965.9812472,
+    "seen": 1798497145.99489,
+    "ast_hash": "4ce67f05e4b1385801d6753d7f36b8ac",
     "semantic_hash": ""
   },
   "src/composables/_menuGroups.ts": {
@@ -3834,9 +3834,9 @@
     "semantic_hash": ""
   },
   "src/locales/pl.ts": {
-    "mtime": 1798086535.3160093,
-    "seen": 1798158067.2809198,
-    "ast_hash": "e0a19553a7307c4c5401b5d8f1ab8bfc",
+    "mtime": 1798512165.3021526,
+    "seen": 1798512428.4818604,
+    "ast_hash": "9ca536cc95b4b40e03f7ff99f0f89de3",
     "semantic_hash": ""
   },
   "src/__tests__/countLabels.test.ts": {
@@ -3960,9 +3960,9 @@
     "semantic_hash": ""
   },
   "src/__tests__/localeStrings.test.ts": {
-    "mtime": 1796494405.6198957,
-    "seen": 1796494751.5111272,
-    "ast_hash": "10355099309df3708cb91724a4cad38d",
+    "mtime": 1798496992.5810304,
+    "seen": 1798497145.994023,
+    "ast_hash": "abafbd82cd24632a2719f48ab9bc4998",
     "semantic_hash": ""
   },
   "src/__tests__/MDataTable.test.ts": {
@@ -5706,9 +5706,9 @@
     "semantic_hash": ""
   },
   "src/components/MInfiniteCanvas.vue": {
-    "mtime": 1797023422.534541,
-    "seen": 1797023440.5280704,
-    "ast_hash": "cafc1bbb8934d2eca68f98554d9e1065",
+    "mtime": 1798496996.2481825,
+    "seen": 1798497145.9943283,
+    "ast_hash": "085f3d8691af07869e106aabc8e29547",
     "semantic_hash": ""
   },
   "src/components/_MInfiniteCanvasMinimap.vue": {

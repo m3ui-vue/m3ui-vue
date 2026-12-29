@@ -87,13 +87,20 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number): (t:
   return (t: number) => {
     if (t <= 0) return 0
     if (t >= 1) return 1
-    // Solve x(u) = t for the curve parameter u (Newton), then return y(u)
+    // Solve x(u) = t for the curve parameter u: Newton, kept inside a bracket that halves whenever a step would leave
+    // it (x(u) only grows). Newton alone flies off where the curve is nearly flat in x (x1 at 0, or x1 = 1 and x2 = 0)
+    let lo = 0
+    let hi = 1
     let u = t
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 40; i++) {
       const x = 3 * u * (1 - u) ** 2 * x1 + 3 * u ** 2 * (1 - u) * x2 + u ** 3 - t
+      if (Math.abs(x) < 1e-9) break
+      if (x > 0) hi = u
+      else lo = u
       const dx = 3 * (1 - u) ** 2 * x1 + 6 * u * (1 - u) * (x2 - x1) + 3 * u ** 2 * (1 - x2)
-      if (Math.abs(dx) < 1e-6) break
-      u -= x / dx
+      const next = u - x / dx
+      // The first steps are Newton's; past those it's a hard spot, so halve
+      u = i < 8 && next > lo && next < hi ? next : (lo + hi) / 2
     }
     return 3 * u * (1 - u) ** 2 * y1 + 3 * u ** 2 * (1 - u) * y2 + u ** 3
   }

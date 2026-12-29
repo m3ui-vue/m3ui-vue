@@ -5,6 +5,17 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.4.3] - 2026-12-28
+
+### Changed
+- **`esLocale` addresses the user as "tú" throughout (it mixed in "vos"), and `deLocale` as "du" (it mixed in "Sie")**
+- `plLocale`: MCronField's day ranges read "poniedziałek–piątek"
+
+### Fixed
+- MAnimatedNumber: on a right-to-left page the digits ran backwards (351 as 153). A number reads left to right there too, with its signs and separators, and only the parts around it follow the page. Also in what it draws for: MPrice, MStatCard, MHeroStat, MCountdown, MLeaderboard, MHealthBar
+- MCountdown: the inline variant without labels (02:10:30) keeps its order on a right-to-left page
+- Built-in text that was always in English comes from the locale: MTerminal's default title (`terminalTitle`), the options a new field starts with in MFormBuilder (`formBuilderOption`), MEmojiButton's accessible name (`emojiName`), and what screen readers call an MDashboardGrid tile (`dashboardDraggable`) and MInfiniteCanvas (`infiniteCanvasRole`)
+
 ## [2.4.2] - 2026-12-24
 
 ### Added

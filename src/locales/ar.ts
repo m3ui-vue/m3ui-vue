@@ -1769,4 +1769,10 @@ export const arLocale: M3Locale = {
   imageAnnotatorError: 'تعذّر تحميل الصورة',
   durationFieldInvalid: 'أدخل مدة، مثل 1 س 30 د',
   durationFieldOptions: 'خيارات سريعة',
+  inlineEditEdit: 'تعديل',
+  inlineEditEditLabel: 'تعديل {label}',
+  inlineEditPlaceholder: 'إضافة نص',
+  inlineEditSave: 'حفظ',
+  inlineEditSaving: 'جارٍ الحفظ',
+  inlineEditSaveFailed: 'تعذّر الحفظ. حاول مرة أخرى.',
 }

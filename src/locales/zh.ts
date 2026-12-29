@@ -1764,4 +1764,10 @@ export const zhLocale: M3Locale = {
   imageAnnotatorError: '无法加载图像',
   durationFieldInvalid: '请输入时长，例如 1小时30分钟',
   durationFieldOptions: '快捷选项',
+  inlineEditEdit: '编辑',
+  inlineEditEditLabel: '编辑{label}',
+  inlineEditPlaceholder: '添加文本',
+  inlineEditSave: '保存',
+  inlineEditSaving: '正在保存',
+  inlineEditSaveFailed: '保存失败，请重试。',
 }

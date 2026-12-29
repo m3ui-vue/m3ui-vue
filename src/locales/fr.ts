@@ -1764,4 +1764,10 @@ export const frLocale: M3Locale = {
   imageAnnotatorError: 'Impossible de charger l\'image',
   durationFieldInvalid: 'Saisissez une durée, comme 1h 30min',
   durationFieldOptions: 'Options rapides',
+  inlineEditEdit: 'Modifier',
+  inlineEditEditLabel: 'Modifier {label}',
+  inlineEditPlaceholder: 'Ajouter du texte',
+  inlineEditSave: 'Enregistrer',
+  inlineEditSaving: 'Enregistrement',
+  inlineEditSaveFailed: 'Échec de l\'enregistrement. Réessayez.',
 }

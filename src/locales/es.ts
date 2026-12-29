@@ -1764,4 +1764,10 @@ export const esLocale: M3Locale = {
   imageAnnotatorError: 'No se pudo cargar la imagen',
   durationFieldInvalid: 'Escribe una duración, como 1h 30min',
   durationFieldOptions: 'Opciones rápidas',
+  inlineEditEdit: 'Editar',
+  inlineEditEditLabel: 'Editar {label}',
+  inlineEditPlaceholder: 'Añadir texto',
+  inlineEditSave: 'Guardar',
+  inlineEditSaving: 'Guardando',
+  inlineEditSaveFailed: 'No se pudo guardar. Inténtalo de nuevo.',
 }

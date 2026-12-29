@@ -2169,6 +2169,17 @@ export interface M3Locale {
   durationFieldInvalid: string
   /** MDurationField: the accessible name of the quick options */
   durationFieldOptions: string
+  /** MInlineEdit: the edit button and what a screen reader hears after the text */
+  inlineEditEdit: string
+  /** MInlineEdit: the same, with its `label` ({label}) */
+  inlineEditEditLabel: string
+  /** MInlineEdit: shown when there is no text */
+  inlineEditPlaceholder: string
+  inlineEditSave: string
+  /** MInlineEdit: announced while an async save runs */
+  inlineEditSaving: string
+  /** MInlineEdit: the save failed without a message of its own */
+  inlineEditSaveFailed: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -3925,6 +3936,12 @@ export const defaultLocale: M3Locale = {
   imageAnnotatorError: 'The image couldn\'t be loaded',
   durationFieldInvalid: 'Enter a duration, like 1h 30m',
   durationFieldOptions: 'Quick options',
+  inlineEditEdit: 'Edit',
+  inlineEditEditLabel: 'Edit {label}',
+  inlineEditPlaceholder: 'Add text',
+  inlineEditSave: 'Save',
+  inlineEditSaving: 'Saving',
+  inlineEditSaveFailed: 'Couldn\'t save. Try again.',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

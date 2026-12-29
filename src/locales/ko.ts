@@ -1764,4 +1764,10 @@ export const koLocale: M3Locale = {
   imageAnnotatorError: '이미지를 불러올 수 없습니다',
   durationFieldInvalid: '1시간 30분처럼 시간 길이를 입력하세요',
   durationFieldOptions: '빠른 선택',
+  inlineEditEdit: '편집',
+  inlineEditEditLabel: '{label} 편집',
+  inlineEditPlaceholder: '텍스트 추가',
+  inlineEditSave: '저장',
+  inlineEditSaving: '저장 중',
+  inlineEditSaveFailed: '저장하지 못했습니다. 다시 시도하세요.',
 }

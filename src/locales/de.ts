@@ -1764,4 +1764,10 @@ export const deLocale: M3Locale = {
   imageAnnotatorError: 'Das Bild konnte nicht geladen werden',
   durationFieldInvalid: 'Gib eine Dauer ein, z. B. 1h 30min',
   durationFieldOptions: 'Schnellauswahl',
+  inlineEditEdit: 'Bearbeiten',
+  inlineEditEditLabel: '{label} bearbeiten',
+  inlineEditPlaceholder: 'Text hinzufügen',
+  inlineEditSave: 'Speichern',
+  inlineEditSaving: 'Wird gespeichert',
+  inlineEditSaveFailed: 'Speichern fehlgeschlagen. Versuch es noch einmal.',
 }

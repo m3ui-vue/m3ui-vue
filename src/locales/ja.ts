@@ -1764,4 +1764,10 @@ export const jaLocale: M3Locale = {
   imageAnnotatorError: '画像を読み込めませんでした',
   durationFieldInvalid: '1h 30m のように時間の長さを入力してください',
   durationFieldOptions: 'クイック選択',
+  inlineEditEdit: '編集',
+  inlineEditEditLabel: '{label}を編集',
+  inlineEditPlaceholder: 'テキストを追加',
+  inlineEditSave: '保存',
+  inlineEditSaving: '保存中',
+  inlineEditSaveFailed: '保存できませんでした。もう一度お試しください。',
 }

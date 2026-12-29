@@ -1755,4 +1755,10 @@ export const plLocale: M3Locale = {
   imageAnnotatorError: 'Nie udało się wczytać obrazu',
   durationFieldInvalid: 'Wpisz czas trwania, np. 1h 30min',
   durationFieldOptions: 'Szybki wybór',
+  inlineEditEdit: 'Edytuj',
+  inlineEditEditLabel: 'Edytuj: {label}',
+  inlineEditPlaceholder: 'Dodaj tekst',
+  inlineEditSave: 'Zapisz',
+  inlineEditSaving: 'Zapisywanie',
+  inlineEditSaveFailed: 'Nie udało się zapisać. Spróbuj ponownie.',
 }

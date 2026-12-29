@@ -1762,4 +1762,6 @@ export const frLocale: M3Locale = {
   imageAnnotatorDeleted: 'Suppression : {name}',
   imageAnnotatorFinish: 'Terminer',
   imageAnnotatorError: 'Impossible de charger l\'image',
+  durationFieldInvalid: 'Saisissez une durée, comme 1h 30min',
+  durationFieldOptions: 'Options rapides',
 }

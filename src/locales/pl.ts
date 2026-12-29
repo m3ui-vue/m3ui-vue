@@ -1753,4 +1753,6 @@ export const plLocale: M3Locale = {
   imageAnnotatorDeleted: 'Usunięto: {name}',
   imageAnnotatorFinish: 'Zakończ',
   imageAnnotatorError: 'Nie udało się wczytać obrazu',
+  durationFieldInvalid: 'Wpisz czas trwania, np. 1h 30min',
+  durationFieldOptions: 'Szybki wybór',
 }

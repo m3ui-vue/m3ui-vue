@@ -44,6 +44,7 @@ export interface M3ComponentDefaults {
   MTextField?: TonalDefaults
   MNumberField?: TonalDefaults & { localized?: boolean }
   MMaskField?: TonalDefaults
+  MDurationField?: TonalDefaults
   MPhoneInput?: TonalDefaults
   MPinInput?: TonalDefaults
   MTagInput?: TonalDefaults
@@ -102,7 +103,7 @@ export type M3DefaultsComponent = keyof M3ComponentDefaults
 /** Which components each group reaches. */
 export const DEFAULT_GROUPS: Record<keyof M3GroupDefaults, readonly M3DefaultsComponent[]> = {
   fields: [
-    'MTextField', 'MNumberField', 'MMaskField', 'MPhoneInput', 'MPinInput', 'MTagInput',
+    'MTextField', 'MNumberField', 'MMaskField', 'MDurationField', 'MPhoneInput', 'MPinInput', 'MTagInput',
     'MDatePicker', 'MDateRangePicker', 'MTimePicker', 'MColorPicker',
     'MSelect', 'MMultiSelect', 'MAutocomplete', 'MMultiAutocomplete', 'MCascader', 'MTreeSelect',
     'MFormRenderer', 'MPropertyGrid', 'MFloorPlanInspector',

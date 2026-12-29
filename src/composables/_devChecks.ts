@@ -54,6 +54,7 @@ const CONFIGURABLE = {
   MTextField: ['tonal'],
   MNumberField: ['tonal', 'localized'],
   MMaskField: ['tonal'],
+  MDurationField: ['tonal'],
   MPhoneInput: ['tonal'],
   MPinInput: ['tonal'],
   MTagInput: ['tonal'],

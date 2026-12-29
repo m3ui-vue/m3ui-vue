@@ -2165,6 +2165,10 @@ export interface M3Locale {
   imageAnnotatorFinish: string
   /** MImageAnnotator: the image didn't load */
   imageAnnotatorError: string
+  /** MDurationField: the text isn't a duration */
+  durationFieldInvalid: string
+  /** MDurationField: the accessible name of the quick options */
+  durationFieldOptions: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -3919,6 +3923,8 @@ export const defaultLocale: M3Locale = {
   imageAnnotatorDeleted: '{name} deleted',
   imageAnnotatorFinish: 'Finish',
   imageAnnotatorError: 'The image couldn\'t be loaded',
+  durationFieldInvalid: 'Enter a duration, like 1h 30m',
+  durationFieldOptions: 'Quick options',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

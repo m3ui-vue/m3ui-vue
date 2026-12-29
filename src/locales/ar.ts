@@ -1767,4 +1767,6 @@ export const arLocale: M3Locale = {
   imageAnnotatorDeleted: 'تم حذف {name}',
   imageAnnotatorFinish: 'إنهاء',
   imageAnnotatorError: 'تعذّر تحميل الصورة',
+  durationFieldInvalid: 'أدخل مدة، مثل 1 س 30 د',
+  durationFieldOptions: 'خيارات سريعة',
 }

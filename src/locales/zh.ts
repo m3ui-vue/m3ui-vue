@@ -1762,4 +1762,6 @@ export const zhLocale: M3Locale = {
   imageAnnotatorDeleted: '已删除 {name}',
   imageAnnotatorFinish: '完成',
   imageAnnotatorError: '无法加载图像',
+  durationFieldInvalid: '请输入时长，例如 1小时30分钟',
+  durationFieldOptions: '快捷选项',
 }

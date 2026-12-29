@@ -1762,4 +1762,6 @@ export const jaLocale: M3Locale = {
   imageAnnotatorDeleted: '{name} を削除しました',
   imageAnnotatorFinish: '完了',
   imageAnnotatorError: '画像を読み込めませんでした',
+  durationFieldInvalid: '1h 30m のように時間の長さを入力してください',
+  durationFieldOptions: 'クイック選択',
 }

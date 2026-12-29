@@ -1762,4 +1762,6 @@ export const koLocale: M3Locale = {
   imageAnnotatorDeleted: '{name} 삭제됨',
   imageAnnotatorFinish: '완료',
   imageAnnotatorError: '이미지를 불러올 수 없습니다',
+  durationFieldInvalid: '1시간 30분처럼 시간 길이를 입력하세요',
+  durationFieldOptions: '빠른 선택',
 }

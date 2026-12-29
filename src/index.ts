@@ -662,3 +662,7 @@ export {
   annotationToPixels, annotationFromPixels, annotationBounds, annotationArea, annotationsToYolo, annotationsFromYolo, annotationsToCoco, annotationsFromCoco,
 } from './composables/imageAnnotations'
 export type { ImageAnnotationInput, ImageSize as AnnotationImageSize, YoloExportOptions, CocoDataset, CocoImage } from './composables/imageAnnotations'
+export { default as MDurationField } from './components/MDurationField.vue'
+export type { DurationOption } from './components/MDurationField.vue'
+export { parseDuration, formatDuration } from './composables/duration'
+export type { DurationUnit, DurationColon, DurationStyle, ParseDurationOptions, FormatDurationOptions } from './composables/duration'

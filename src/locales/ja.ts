@@ -1770,4 +1770,6 @@ export const jaLocale: M3Locale = {
   inlineEditSave: '保存',
   inlineEditSaving: '保存中',
   inlineEditSaveFailed: '保存できませんでした。もう一度お試しください。',
+  textClampMore: 'もっと見る',
+  textClampLess: '表示を減らす',
 }

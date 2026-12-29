@@ -2180,6 +2180,10 @@ export interface M3Locale {
   inlineEditSaving: string
   /** MInlineEdit: the save failed without a message of its own */
   inlineEditSaveFailed: string
+  /** MTextClamp: shows the rest of the text */
+  textClampMore: string
+  /** MTextClamp: cuts the text again */
+  textClampLess: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -3942,6 +3946,8 @@ export const defaultLocale: M3Locale = {
   inlineEditSave: 'Save',
   inlineEditSaving: 'Saving',
   inlineEditSaveFailed: 'Couldn\'t save. Try again.',
+  textClampMore: 'Show more',
+  textClampLess: 'Show less',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

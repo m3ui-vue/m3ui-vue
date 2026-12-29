@@ -1770,4 +1770,6 @@ export const frLocale: M3Locale = {
   inlineEditSave: 'Enregistrer',
   inlineEditSaving: 'Enregistrement',
   inlineEditSaveFailed: 'Échec de l\'enregistrement. Réessayez.',
+  textClampMore: 'Afficher plus',
+  textClampLess: 'Afficher moins',
 }

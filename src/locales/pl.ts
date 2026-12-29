@@ -1761,4 +1761,6 @@ export const plLocale: M3Locale = {
   inlineEditSave: 'Zapisz',
   inlineEditSaving: 'Zapisywanie',
   inlineEditSaveFailed: 'Nie udało się zapisać. Spróbuj ponownie.',
+  textClampMore: 'Pokaż więcej',
+  textClampLess: 'Pokaż mniej',
 }

@@ -1770,4 +1770,6 @@ export const zhLocale: M3Locale = {
   inlineEditSave: '保存',
   inlineEditSaving: '正在保存',
   inlineEditSaveFailed: '保存失败，请重试。',
+  textClampMore: '展开',
+  textClampLess: '收起',
 }

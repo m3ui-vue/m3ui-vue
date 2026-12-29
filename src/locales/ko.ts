@@ -1770,4 +1770,6 @@ export const koLocale: M3Locale = {
   inlineEditSave: '저장',
   inlineEditSaving: '저장 중',
   inlineEditSaveFailed: '저장하지 못했습니다. 다시 시도하세요.',
+  textClampMore: '더보기',
+  textClampLess: '간략히',
 }

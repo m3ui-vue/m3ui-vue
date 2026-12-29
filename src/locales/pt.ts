@@ -1770,4 +1770,6 @@ export const ptLocale: M3Locale = {
   inlineEditSave: 'Salvar',
   inlineEditSaving: 'Salvando',
   inlineEditSaveFailed: 'Não foi possível salvar. Tente novamente.',
+  textClampMore: 'Mostrar mais',
+  textClampLess: 'Mostrar menos',
 }

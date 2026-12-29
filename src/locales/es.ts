@@ -1770,4 +1770,6 @@ export const esLocale: M3Locale = {
   inlineEditSave: 'Guardar',
   inlineEditSaving: 'Guardando',
   inlineEditSaveFailed: 'No se pudo guardar. Inténtalo de nuevo.',
+  textClampMore: 'Mostrar más',
+  textClampLess: 'Mostrar menos',
 }

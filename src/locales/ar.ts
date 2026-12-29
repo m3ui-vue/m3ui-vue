@@ -1775,4 +1775,6 @@ export const arLocale: M3Locale = {
   inlineEditSave: 'حفظ',
   inlineEditSaving: 'جارٍ الحفظ',
   inlineEditSaveFailed: 'تعذّر الحفظ. حاول مرة أخرى.',
+  textClampMore: 'عرض المزيد',
+  textClampLess: 'عرض أقل',
 }

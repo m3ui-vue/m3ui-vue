@@ -1770,4 +1770,6 @@ export const deLocale: M3Locale = {
   inlineEditSave: 'Speichern',
   inlineEditSaving: 'Wird gespeichert',
   inlineEditSaveFailed: 'Speichern fehlgeschlagen. Versuch es noch einmal.',
+  textClampMore: 'Mehr anzeigen',
+  textClampLess: 'Weniger anzeigen',
 }

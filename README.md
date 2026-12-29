@@ -527,7 +527,7 @@ MChatComposer, MChatThread, MModelSelector, MTokenMeter, MToolCall, MAgentCard, 
 
 ### 2.3.0 — Gaming and creativity
 
-MSkillTree, MEquipmentPanel, MAchievementCard, MLeaderboard, MQuestTracker, MGamepadMapper, MVirtualGamepad, MCharacterStats, MDialogueBox, MChessboard, MEqualizer, MLayerEditor.
+MSkillTree, MEquipmentPanel, MAchievementCard, MLeaderboard, MQuestTracker, MGamepadMapper, MVirtualGamepad, MCharacterStats, MDialogueBox, MChessboard, MLayerEditor.
 
 ### 2.4.0 — Science and education
 
@@ -539,7 +539,7 @@ MProductGallery, MPriceDisplay, MShoppingCart, MOrderTracker, MStockIndicator, M
 
 ### 2.6.0 — Health and wellness (provisional)
 
-MSleepChart, MActivityRings, MWorkoutBuilder, MNutritionLabel, MMacroChart, MHealthTimeline. These are UI components, not medical devices.
+MSleepChart, MWorkoutBuilder, MNutritionLabel, MMacroChart, MHealthTimeline. These are UI components, not medical devices.
 
 ### Later
 

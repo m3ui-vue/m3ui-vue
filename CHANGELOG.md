@@ -5,6 +5,33 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.5.0] - 2026-12-29
+
+### Added
+- **20 new components.** Not M3 components: pluses built from its tokens, springs and color roles, all with keyboard, screen reader and right-to-left support
+- Creative tools:
+  - MCurveEditor: easings as `cubic-bezier()`, springs (damping and stiffness) and curves through points, with presets and a preview. Helpers for CSS `linear()` and sampling: `springToLinear`, `easingToLinear`, `sampleCurve`, `curveValueAt`…
+  - MGradientEditor: linear, radial and conic gradients, as an object or a CSS string (`parseGradient`, `gradientToCss`, `gradientColorAt`)
+  - MKeyframeTimeline: keyframes and clips on tracks, with easings, snapping, a loop range and zoom (`trackValueAt`, `clipsAt`)
+  - MTransformBox: a box to move, resize and rotate any content, with guides, a grid and two fingers on touch
+- Audio:
+  - MWaveform: an audio waveform with regions, markers, trimming and zoom (`computePeaks`)
+  - MEqualizer: a graphic equalizer with presets and a live spectrum; `createEqualizerNode` applies it to Web Audio
+  - MKnob: a rotary knob, by drag, wheel or keyboard; endless too
+- Charts in plain SVG, with no dependency: MSankey, MFunnel, MTreemap, MSunburst, MHeatmap and MActivityRings
+- Annotation:
+  - MImageAnnotator: boxes, polygons, points and freehand lines on an image, to and from YOLO and COCO
+  - MTextAnnotator: labels on ranges of a text, overlapping ones and suggestions to review included
+- Fields and text:
+  - MQueryField: a search field with a small query language (`status:open -label:docs`), suggestions and chips. `parseSearchQuery` and `filterBySearchQuery` apply it, `searchQueryToFilter` hands it to MFilterBuilder
+  - MDurationField: a length of time typed any way (`1h30`, `90 min`, `1:30`), with `parseDuration` and `formatDuration`
+  - MInlineEdit: text that turns into an editor in place, with async saving
+  - MTextClamp: text cut to some lines, with "Show more" only when it's needed
+  - MWatermark: a text or an image repeated over its content or the whole page
+
+### Fixed
+- `cubicBezier()` could return huge values where a curve is nearly flat in x
+
 ## [2.4.3] - 2026-12-28
 
 ### Changed

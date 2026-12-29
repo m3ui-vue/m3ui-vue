@@ -669,3 +669,4 @@ export type { DurationUnit, DurationColon, DurationStyle, ParseDurationOptions, 
 export { default as MInlineEdit } from './components/MInlineEdit.vue'
 export type { InlineEditSlot, InlineEditSaveResult } from './components/MInlineEdit.vue'
 export { default as MTextClamp } from './components/MTextClamp.vue'
+export { default as MWatermark } from './components/MWatermark.vue'

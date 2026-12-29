@@ -331,7 +331,7 @@ const stackOrder = computed(() => [...items.value].sort((a, b) => a.y - b.y || a
         ]"
         :style="{ touchAction: canEdit && !item.static ? 'pan-y' : undefined }"
         :tabindex="canEdit && !item.static ? 0 : undefined"
-        :aria-roledescription="canEdit && !item.static ? 'draggable' : undefined"
+        :aria-roledescription="canEdit && !item.static ? t.dashboardDraggable : undefined"
         :aria-label="item.label"
         @pointerdown="onPointerDown($event, item, 'move')"
         @keydown="onKeydown($event, item)"

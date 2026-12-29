@@ -101,7 +101,7 @@ function add(type: FormFieldType) {
   else {
     field.label = label
     field.name = uniqueName(slug(label))
-    if (type === 'select' || type === 'radio' || type === 'autocomplete') field.options = ['Option 1', 'Option 2', 'Option 3']
+    if (type === 'select' || type === 'radio' || type === 'autocomplete') field.options = [1, 2, 3].map((n) => locale.formBuilderOption.replace('{n}', String(n)))
     if (type === 'slider') Object.assign(field, { min: 0, max: 100, step: 1 })
     if (type === 'rating') field.max = 5
   }

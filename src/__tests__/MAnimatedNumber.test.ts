@@ -22,6 +22,31 @@ describe('MAnimatedNumber', () => {
     expect(wrapper.findAll('.m3-anum-cell').map((c) => c.text().length === 1 ? c.text() : 'digit')).toContain(',')
   })
 
+  it('keeps a number reading left to right on a right-to-left page, with the other parts running right to left', () => {
+    // What each cell's `order` comes to with --m3-dir at -1, then the cells as laid out from the left
+    const fromLeft = (w: VueWrapper, dir: 1 | -1) => {
+      const digits = shown(w)
+      const cells = w.findAll('.m3-anum-cell').map((c) => {
+        const order = (c.element as HTMLElement).style.order
+        const m = /calc\((-?[\d.]+) \+ var\(--m3-dir, 1\) \* (-?[\d.]+)\)/.exec(order)
+        return { order: m ? Number(m[1]) + dir * Number(m[2]) : Number(order), text: c.classes('m3-anum-digit') ? String(digits.shift()) : c.element.textContent! }
+      }).sort((a, b) => a.order - b.order).map((c) => c.text)
+      return (dir === 1 ? cells : cells.reverse()).join('')
+    }
+    wrapper = mount(MAnimatedNumber, { props: { value: -1351, locale: 'en' } })
+    expect(fromLeft(wrapper, 1)).toBe('-1,351')
+    expect(fromLeft(wrapper, -1)).toBe('-1,351')
+    wrapper.unmount()
+    wrapper = mount(MAnimatedNumber, { props: { value: 3725, type: 'duration' } })
+    expect(fromLeft(wrapper, -1)).toBe('1:02:05')
+    wrapper.unmount()
+    // "1234,50 €": as in text, the sign goes to the number's left
+    const format = { style: 'currency', currency: 'EUR' } as const
+    wrapper = mount(MAnimatedNumber, { props: { value: 1234.5, locale: 'es', format } })
+    expect(fromLeft(wrapper, 1).replace(/\s/, ' ')).toBe('1234,50 €')
+    expect(fromLeft(wrapper, -1).replace(/\s/, ' ')).toBe('€ 1234,50')
+  })
+
   it('formats with Intl options and the given locale', () => {
     const format = { style: 'currency', currency: 'EUR' } as const
     wrapper = mount(MAnimatedNumber, { props: { value: 1234.5, locale: 'es', format } })

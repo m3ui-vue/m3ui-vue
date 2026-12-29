@@ -589,7 +589,7 @@ defineExpose({ fit, zoomTo, setZoom, zoomIn, zoomOut, reset, panTo, panBy, setVi
     ref="root"
     class="m3-infinite-canvas"
     role="group"
-    aria-roledescription="canvas"
+    :aria-roledescription="locale.infiniteCanvasRole"
     :aria-label="label ?? locale.infiniteCanvasLabel"
     :aria-keyshortcuts="disabled || !keyboard ? undefined : '+ - 0 ArrowLeft ArrowRight ArrowUp ArrowDown Delete Control+A'"
     :tabindex="disabled ? undefined : 0"

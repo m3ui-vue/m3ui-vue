@@ -180,7 +180,8 @@ defineExpose({ parts })
         <span v-if="labels" class="text-label-medium text-on-surface-variant">{{ unitLabel(u, parts[u], 'long') }}</span>
       </div>
     </div>
-    <span v-else class="inline-flex items-baseline gap-1.5 tabular-nums text-on-surface" :class="sizeClass" aria-hidden="true">
+    <!-- 02:10:30 reads left to right in every language, as clocks do; with labels each unit is a word of the text -->
+    <span v-else class="inline-flex items-baseline gap-1.5 tabular-nums text-on-surface" :class="sizeClass" :dir="labels ? undefined : 'ltr'" aria-hidden="true">
       <span v-for="(u, i) in visible" :key="u" class="inline-flex items-baseline">
         <MAnimatedNumber :value="parts[u]" :format="digitFormat(i)" :animate="animate" />
         <span v-if="labels" class="text-on-surface-variant">{{ unitLabel(u, parts[u], 'narrow') }}</span>

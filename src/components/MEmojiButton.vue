@@ -7,6 +7,7 @@
  */
 import { ref, watch } from 'vue'
 import { allEmojis, emojiCategories, randomEmoji } from '../data/emojis'
+import { useLocale } from '../composables/useLocale'
 
 const props = withDefaults(
   defineProps<{
@@ -14,7 +15,7 @@ const props = withDefaults(
     emoji?: string
     /** Emoji font size in pixels (the button itself is size + 12px) */
     size?: number
-    /** Accessible label — defaults to 'Emoji {emoji}' */
+    /** Accessible label. Defaults to the locale's `emojiName`, 'Emoji 😀' */
     label?: string
     /** Cycle to a random emoji on hover (Discord-style) */
     randomOnHover?: boolean
@@ -30,6 +31,7 @@ const emit = defineEmits<{
   click: [emoji: string]
 }>()
 
+const locale = useLocale()
 const displayed = ref(props.emoji)
 // A new emoji from the parent replaces whatever hover last cycled to
 watch(() => props.emoji, (e) => { displayed.value = e })
@@ -62,7 +64,7 @@ function onClick() {
     class="inline-flex cursor-pointer items-center justify-center rounded-full transition-transform duration-100 hover:scale-110 active:scale-95"
     :class="disabled ? 'cursor-not-allowed opacity-38' : ''"
     :style="{ width: `${size + 12}px`, height: `${size + 12}px`, fontSize: `${size}px` }"
-    :aria-label="label ?? `Emoji ${emoji}`"
+    :aria-label="label ?? locale.emojiName.replace('{emoji}', emoji)"
     :disabled="disabled"
     @mouseenter="onEnter"
     @mouseleave="onLeave"

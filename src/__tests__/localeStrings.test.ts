@@ -1,8 +1,14 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { __setAppLocale } from '../composables/useLocale'
 import { mount } from '@vue/test-utils'
 import { createM3UI } from '../plugin'
-import { esLocale } from '../locales'
+import { esLocale, jaLocale } from '../locales'
+import MTerminal from '../components/MTerminal.vue'
+import MEmojiButton from '../components/MEmojiButton.vue'
+import MDashboardGrid from '../components/MDashboardGrid.vue'
+import MInfiniteCanvas from '../components/MInfiniteCanvas.vue'
+import MFormBuilder from '../components/MFormBuilder.vue'
 import MStepper from '../components/MStepper.vue'
 import MVirtualTable from '../components/MVirtualTable.vue'
 import MBar from '../components/MBar.vue'
@@ -62,5 +68,32 @@ describe('built-in text follows the locale', () => {
     expect(book).toMatch(/1,000\s?%/)
     const mortgage = mount(MMortgageCalculator, { props: { modelValue: { price: 300000, down: 45000, rate: 5, years: 30 } }, ...es }).text()
     expect(mortgage).toMatch(/15,0\s?%/)
+  })
+
+  it('MTerminal, MEmojiButton, MDashboardGrid and MInfiniteCanvas name themselves in the app language', async () => {
+    const items = [{ id: 'a', x: 0, y: 0, w: 1, h: 1, label: 'A' }]
+    const role = (c: any, props: any, opts = {}) => mount(c, { props, ...opts }).find('[aria-roledescription]').attributes('aria-roledescription')
+    expect(mount(MTerminal, { ...es }).text()).toContain('Terminal')
+    expect(mount(MTerminal, { props: { title: 'zsh' }, ...es }).text()).toContain('zsh')
+    expect(mount(MTerminal, { global: { plugins: [createM3UI({ locale: jaLocale })] } }).text()).toContain('ターミナル')
+    __setAppLocale(null)
+    expect(mount(MEmojiButton, { props: { emoji: '🎉' } }).attributes('aria-label')).toBe('Emoji 🎉')
+    expect(mount(MEmojiButton, { props: { emoji: '🎉' }, global: { plugins: [createM3UI({ locale: jaLocale })] } }).attributes('aria-label')).toBe('絵文字 🎉')
+    // Wide enough for the grid: a narrow one stacks its tiles, which can't be dragged
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200)
+    const grid = mount(MDashboardGrid, { props: { modelValue: items }, attachTo: document.body, ...es })
+    await nextTick()
+    expect(grid.find('[aria-roledescription]').attributes('aria-roledescription')).toBe('arrastrable')
+    grid.unmount()
+    width.mockRestore()
+    expect(role(MInfiniteCanvas, { items: [] }, es)).toBe('lienzo')
+  })
+
+  it('MFormBuilder starts a select with options in the app language', async () => {
+    const w = mount(MFormBuilder, { props: { modelValue: { fields: [] } }, ...es })
+    const add = w.findAll('button').find((b) => b.text().includes(esLocale.formFieldSelect!))
+    await add!.trigger('click')
+    const last = w.emitted('update:modelValue')!.at(-1)![0] as { fields: { options?: string[] }[] }
+    expect(last.fields[0]!.options).toEqual(['Opción 1', 'Opción 2', 'Opción 3'])
   })
 })

@@ -8,6 +8,7 @@
  */
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import MIcon from './MIcon.vue'
+import { useLocale } from '../composables/useLocale'
 import { globalDefault } from '../composables/_useDefaults'
 import { editorSurfaceClasses, isExpressiveEditor, type EditorVariant } from '../composables/_editorSurface'
 
@@ -17,7 +18,7 @@ const props = withDefaults(
     lines?: string[]
     /** Disable input */
     readonly?: boolean
-    /** Title bar text */
+    /** Title bar text. Defaults to the locale's `terminalTitle`, 'Terminal' */
     title?: string
     /** Minimum height */
     minHeight?: string
@@ -32,7 +33,6 @@ const props = withDefaults(
   {
     lines: () => [],
     readonly: false,
-    title: 'Terminal',
     minHeight: '300px',
     variant: () => globalDefault('MTerminal', 'variant', 'standard'),
   },
@@ -43,6 +43,7 @@ const emit = defineEmits<{
   line: [string]
 }>()
 
+const locale = useLocale()
 const containerRef = ref<HTMLElement | null>(null)
 let terminal: any = null
 let fitAddon: any = null
@@ -178,7 +179,7 @@ defineExpose({
       <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-container text-on-primary-container" data-terminal-badge>
         <MIcon name="terminal" :size="18" />
       </span>
-      <span class="min-w-0 flex-1 truncate text-title-small text-on-surface">{{ title }}</span>
+      <span class="min-w-0 flex-1 truncate text-title-small text-on-surface">{{ title ?? locale.terminalTitle }}</span>
       <div class="flex items-center gap-1.5" aria-hidden="true">
         <div class="h-3 w-3 rounded-full bg-error" />
         <div class="h-3 w-3 rounded-full bg-tertiary" />
@@ -188,7 +189,7 @@ defineExpose({
     <!-- Title bar -->
     <div v-else class="flex items-center gap-2 border-b border-outline-variant bg-surface-container px-4 py-2">
       <MIcon name="terminal" :size="18" class="text-on-surface-variant" />
-      <span class="flex-1 text-label-medium text-on-surface-variant">{{ title }}</span>
+      <span class="flex-1 text-label-medium text-on-surface-variant">{{ title ?? locale.terminalTitle }}</span>
       <div class="flex gap-1.5">
         <div class="h-3 w-3 rounded-full bg-error/60" />
         <div class="h-3 w-3 rounded-full bg-tertiary-container" />

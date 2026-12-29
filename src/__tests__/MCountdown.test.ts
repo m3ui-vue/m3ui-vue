@@ -58,6 +58,13 @@ describe('MCountdown', () => {
     expect(w.findAll('.rounded-md')).toHaveLength(2) // minutes + seconds
   })
 
+  it('reads 02:10:30 left to right on a right-to-left page, and leaves labelled units to the page', async () => {
+    const wrapper = mount(MCountdown, { props: { to: Date.now() + 3600_000, variant: 'inline', labels: false } })
+    expect(wrapper.find('.m3-countdown > span').attributes('dir')).toBe('ltr')
+    await wrapper.setProps({ labels: true })
+    expect(wrapper.find('.m3-countdown > span').attributes('dir')).toBeUndefined()
+  })
+
   it('names units in the given language, plural-aware', () => {
     const w = mount(MCountdown, { props: { to: T0 + 1 * D + 2 * H, units: ['days', 'hours'], locale: 'es', animate: false } })
     expect(w.text()).toContain('día')

@@ -179,6 +179,8 @@ export interface M3Locale {
   emojiCategoryObjects: string
   emojiCategorySymbols: string
   emojiCategoryFlags: string
+  /** MEmojiButton's accessible name without a `label`: `{emoji}` */
+  emojiName: string
 
   // Transfer list
   available: string
@@ -512,6 +514,8 @@ export interface M3Locale {
   codeFoldedCode: string
   /** MCodeEditor: announced when lines fold (followed by the line range) */
   codeFoldedLines: string
+  /** MTerminal's title without a `title` */
+  terminalTitle: string
   /** MCodeEditor: announced when lines unfold (followed by the line range) */
   codeUnfoldedLines: string
   /** MCodeEditor: joins the two line numbers of a folded range ("3 to 9") */
@@ -566,6 +570,8 @@ export interface M3Locale {
   formBuilderSubmitted: string
   /** MFormBuilder: the inspector with nothing selected */
   formBuilderSelectField: string
+  /** The options a new select or radio field starts with: `{n}` */
+  formBuilderOption: string
   /** MFormBuilder: field type */
   formFieldText: string
   /** MFormBuilder: field type */
@@ -934,6 +940,8 @@ export interface M3Locale {
   drawFill: string
   drawColor: string
   floorPlan: string
+  /** What a screen reader calls an MDashboardGrid tile that can be moved (its role description) */
+  dashboardDraggable: string
   floorSeats: string
   floorRotate: string
   floorTools: string
@@ -1667,6 +1675,8 @@ export interface M3Locale {
   zoomableLabel: string
   /** MInfiniteCanvas's default accessible name */
   infiniteCanvasLabel: string
+  /** What a screen reader calls MInfiniteCanvas (its role description) */
+  infiniteCanvasRole: string
   /** MInfiniteCanvas's minimap */
   infiniteCanvasMinimap: string
   zoomIn: string
@@ -2101,6 +2111,7 @@ export const defaultLocale: M3Locale = {
   emojiCategoryObjects: 'Objects',
   emojiCategorySymbols: 'Symbols',
   emojiCategoryFlags: 'Flags',
+  emojiName: 'Emoji {emoji}',
 
   available: 'Available',
   selected: 'Selected',
@@ -2371,6 +2382,7 @@ export const defaultLocale: M3Locale = {
   codeUnfoldLine: 'Unfold line',
   codeFoldedCode: 'Folded code',
   codeFoldedLines: 'Folded lines',
+  terminalTitle: 'Terminal',
   codeUnfoldedLines: 'Unfolded lines',
   codeLineRangeTo: 'to',
   paneResize: 'Pane expansion drag handle',
@@ -2403,6 +2415,7 @@ export const defaultLocale: M3Locale = {
   avatarGroupMore: '{count} more',
   formBuilderSubmitted: 'Submitted values',
   formBuilderSelectField: 'Select a field to edit it',
+  formBuilderOption: 'Option {n}',
   formFieldText: 'Text',
   formFieldEmail: 'Email',
   formFieldPassword: 'Password',
@@ -2720,6 +2733,7 @@ export const defaultLocale: M3Locale = {
   drawFill: 'Fill',
   drawColor: 'Color',
   floorPlan: 'Floor plan',
+  dashboardDraggable: 'draggable',
   floorSeats: '{n} seats',
   floorRotate: 'Rotate',
   floorTools: 'Floor plan tools',
@@ -3347,6 +3361,7 @@ export const defaultLocale: M3Locale = {
   resizeSize: '{width} by {height} pixels',
   zoomableLabel: 'Zoomable view',
   infiniteCanvasLabel: 'Infinite canvas',
+  infiniteCanvasRole: 'canvas',
   infiniteCanvasMinimap: 'Canvas overview',
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',

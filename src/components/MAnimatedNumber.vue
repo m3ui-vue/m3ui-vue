@@ -127,6 +127,37 @@ const cells = computed<Cell[]>(() => {
   return out
 })
 
+// Each cell is a flex item, so on a right-to-left page they'd run right to left, digits included (351 as 153). As in
+// plain text, only the parts do there ("د.إ. 1,234"): a number, with its signs and separators, still reads left to
+// right. `order` flips each such run back when --m3-dir is -1, which works in the server render too.
+const RTL_CHAR = /[\u0590-\u065F\u066D-\u06EF\u06FA-\u08FF\u200F\uFB1D-\uFDFF\uFE70-\uFEFC]/
+const orders = computed(() => {
+  const out: Record<string, string>[] = []
+  const list = cells.value
+  let start = 0
+  const close = (end: number) => {
+    for (let i = start; i < end; i++) {
+      const mirrored = start + end - 1 - i
+      out[i] = { order: mirrored === i ? String(i) : `calc(${(i + mirrored) / 2} + var(--m3-dir, 1) * ${(i - mirrored) / 2})` }
+    }
+    start = end
+  }
+  // After a Latin letter ("AR$ 1,234", "5 km") a space doesn't split the run
+  let latin = false
+  list.forEach((cell, i) => {
+    const rtl = RTL_CHAR.test(cell.char)
+    if (rtl || (!latin && /\s/.test(cell.char))) {
+      close(i)
+      latin = false
+      // On its own: it takes its place among the runs
+      out[i] = { order: String(i) }
+      start = i + 1
+    } else if (/\p{Script=Latin}/u.test(cell.char)) latin = true
+  })
+  close(list.length)
+  return out
+})
+
 // ── Rolling: one spring per digit column, stepped in a rAF loop and written to its strip's transform ─────────
 interface Column { pos: number; vel: number; target: number; base: number; el?: HTMLElement; rolling?: boolean }
 const columns = new Map<string, Column>()
@@ -249,9 +280,9 @@ onUnmounted(() => {
   <span class="m3-animated-number">
     <span class="m3-anum-sr">{{ text }}</span>
     <TransitionGroup name="m3-anum" tag="span" class="m3-anum-cells" aria-hidden="true">
-      <span v-for="cell in cells" :key="cell.key" class="m3-anum-cell" :class="cell.digit !== undefined && 'm3-anum-digit'">
+      <span v-for="(cell, i) in cells" :key="cell.key" class="m3-anum-cell" :style="orders[i]" :class="cell.digit !== undefined && 'm3-anum-digit'">
         <span v-if="cell.digit !== undefined" :ref="setStrip(cell.key)" class="m3-anum-strip" :style="initialStyle(cell)">
-          <span v-for="(d, i) in strip(cell.base)" :key="i">{{ d }}</span>
+          <span v-for="(d, n) in strip(cell.base)" :key="n">{{ d }}</span>
         </span>
         <template v-else>{{ cell.char }}</template>
       </span>

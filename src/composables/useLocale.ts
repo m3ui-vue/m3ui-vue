@@ -2070,6 +2070,34 @@ export interface M3Locale {
   /** MGradientEditor: a preset without a label; `{n}` */
   gradientEditorPreset: string
   gradientEditorInvalidCss: string
+  /** MSankey: the diagram's accessible name ({nodes}, {links}: how many) */
+  sankeyLabel: string
+  /** MSankey: what enters a node ({value}) */
+  sankeyIn: string
+  /** MSankey: what leaves a node ({value}) */
+  sankeyOut: string
+  /** MSankey: a link, for screen readers ({source}, {target}, {value}) */
+  sankeyLink: string
+  /** MSankey: how to move a node with the keyboard */
+  sankeyMoveHint: string
+  /** MFunnel: the chart's accessible name ({n} stages) */
+  funnelLabel: string
+  /** MFunnel: conversion from the stage before ({percent}) */
+  funnelFromPrevious: string
+  /** MFunnel: conversion from the first stage ({percent}) */
+  funnelFromFirst: string
+  /** MFunnel: how many were lost since the stage before ({value}) */
+  funnelDropOff: string
+  /** MFunnel: how many were gained since the stage before ({value}) */
+  funnelGain: string
+  /** MFunnel: legend, the period shown */
+  funnelCurrent: string
+  /** MFunnel: legend, the period it's compared with */
+  funnelPrevious: string
+  /** MActivityRings: the rings' accessible name */
+  activityRingsLabel: string
+  /** MActivityRings: a ring's value ({value}, {goal}, {percent}) */
+  activityRingsValue: string
 }
 
 export const defaultLocale: M3Locale = {
@@ -3773,6 +3801,20 @@ export const defaultLocale: M3Locale = {
   gradientEditorPresets: 'Presets',
   gradientEditorPreset: 'Gradient {n}',
   gradientEditorInvalidCss: 'Not a CSS gradient this editor can read',
+  sankeyLabel: 'Flow diagram. Nodes: {nodes}, links: {links}',
+  sankeyIn: 'In: {value}',
+  sankeyOut: 'Out: {value}',
+  sankeyLink: '{source} to {target}: {value}',
+  sankeyMoveHint: 'Shift and the arrow keys move it',
+  funnelLabel: 'Funnel. Stages: {n}',
+  funnelFromPrevious: '{percent} of the previous stage',
+  funnelFromFirst: '{percent} of the first stage',
+  funnelDropOff: 'Drop-off: {value}',
+  funnelGain: 'Gain: {value}',
+  funnelCurrent: 'This period',
+  funnelPrevious: 'Previous period',
+  activityRingsLabel: 'Progress rings',
+  activityRingsValue: '{value} of {goal}, {percent}',
 }
 
 export const M3_LOCALE_KEY: InjectionKey<MaybeRef<Partial<M3Locale>>> = Symbol('m3-locale')

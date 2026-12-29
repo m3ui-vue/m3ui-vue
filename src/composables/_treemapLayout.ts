@@ -1,5 +1,6 @@
 // MTreemap's geometry: the squarified layout (Bruls, Huizing & van Wijk), nested groups with a header, the zoom
 // between two views and the nearest tile in a direction.
+import { textWidth, WIDE } from './_chartFormat'
 import type { HierarchyItem } from './chartHierarchy'
 
 export interface Box { x: number; y: number; w: number; h: number }
@@ -136,15 +137,6 @@ export function nearestTile<T>(tiles: readonly TreemapTile<T>[], from: TreemapTi
     }
   }
   return best
-}
-
-const WIDE = /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uff60]/
-
-/** About how wide `text` is at `size` px, medium weight; East Asian characters take a full em */
-export function textWidth(text: string, size: number): number {
-  let ems = 0
-  for (const c of text) ems += WIDE.test(c) ? 1 : 0.58
-  return Math.ceil(ems * size)
 }
 
 /** Lines `text` takes wrapped at `width`, or 0 when a word doesn't fit in it */

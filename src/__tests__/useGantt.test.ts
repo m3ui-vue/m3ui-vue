@@ -171,7 +171,8 @@ describe('useGantt', () => {
     await vi.waitFor(() => expect(ctx.pxPerDay.value).toBeCloseTo(20, 1), { timeout: 3000 })
     expect(ctx.scale.value).toBe('week')
     expect(w.emitted('update:scale')!.at(-1)).toEqual(['week'])
-    const px = ctx.pxPerDay.value
+    // The scale's own number, not the spring's: it may still be settling here
+    const px = 20
     ctx.zoomIn()
     await vi.waitFor(() => expect(ctx.pxPerDay.value).toBeCloseTo(px * 1.6, 1), { timeout: 3000 })
     ctx.zoomOut()

@@ -27,9 +27,10 @@ import MChartTip from './_MChartTip.vue'
 import MScaleLegend from './_MScaleLegend.vue'
 import { useContentBox } from '../composables/_useContentBox'
 import { useHierarchyChart, useZoomMarks } from '../composables/_useHierarchyChart'
-import { fitTile, mapBox, nearestTile, textWidth, treemapLayout, type Box, type TreemapTile } from '../composables/_treemapLayout'
+import { textWidth } from '../composables/_chartFormat'
+import { fitTile, mapBox, nearestTile, treemapLayout, type Box, type TreemapTile } from '../composables/_treemapLayout'
 import { toEntry, type HierarchyEntry, type HierarchyNode } from '../composables/chartHierarchy'
-import type { ChartNumberFormat } from '../composables/_colorScale'
+import type { ChartNumberFormat } from '../composables/_chartFormat'
 
 const props = withDefaults(
   defineProps<{

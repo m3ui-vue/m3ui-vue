@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildHierarchy } from '../composables/chartHierarchy'
-import { fitTile, mapBox, nearestTile, squarify, textWidth, treemapLayout, wrapLines } from '../composables/_treemapLayout'
+import { textWidth } from '../composables/_chartFormat'
+import { fitTile, mapBox, nearestTile, squarify, treemapLayout, wrapLines } from '../composables/_treemapLayout'
 import { arcLabelFit, labelCurve, ringRadii, sectorPath, sunburstLayout, zoomIntoArc, zoomOutOfArc } from '../composables/_sunburstLayout'
 import { colorScale, valueRange } from '../composables/_colorScale'
 import { heatmapGrid, heatmapTotals } from '../composables/_heatmapGrid'

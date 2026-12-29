@@ -45,7 +45,7 @@ import { useChartMarks } from '../composables/_useChartMarks'
 import { SERIES_ROLES, seriesColor, seriesStyle } from '../composables/_chartSeries'
 import { colorOf } from '../composables/_colorRole'
 import { trackColorFor } from '../composables/_gauge'
-import { chartFormatter, percentText, type ChartFormat } from '../composables/_chartFormat'
+import { chartFormatter, percentText, type ChartNumberFormat } from '../composables/_chartFormat'
 import { logicalKey } from '../composables/_rtl'
 import { ringArcs, ringBand, ringSizes } from '../composables/_activityRings'
 import MChartTip from './_MChartTip.vue'
@@ -70,7 +70,7 @@ const props = withDefaults(
     /** The percentage in the middle: of the ring being pointed at, the selected one or the first */
     showValue?: boolean
     /** Intl.NumberFormat options for the values, or a function */
-    format?: ChartFormat
+    format?: ChartNumberFormat
     /** BCP-47 language for the numbers; defaults to the app's locale */
     locale?: string
     /** Tooltips and keyboard focus */

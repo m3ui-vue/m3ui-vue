@@ -38,7 +38,7 @@ import { useChartMarks } from '../composables/_useChartMarks'
 import { useDragPress } from '../composables/_useDragPress'
 import { SERIES_ROLES, seriesColor } from '../composables/_chartSeries'
 import { colorOf } from '../composables/_colorRole'
-import { chartFormatter, percentText, textWidth, type ChartFormat } from '../composables/_chartFormat'
+import { chartFormatter, percentText, textWidth, type ChartNumberFormat } from '../composables/_chartFormat'
 import {
   loopPath, ribbonPath, sankeyConnected, sankeyLayout, spreadLabels,
   type SankeyAlign, type SankeyLayoutLink, type SankeyLayoutNode, type SankeyLink, type SankeyNode,
@@ -77,7 +77,7 @@ const props = withDefaults(
     /** Values under the names, where there's room */
     showValues?: boolean
     /** Intl.NumberFormat options for the values, or a function */
-    format?: ChartFormat
+    format?: ChartNumberFormat
     /** BCP-47 language for the numbers; defaults to the app's locale */
     locale?: string
     /** Tooltips, highlight and keyboard focus; without it, it's a picture with a text list for screen readers */

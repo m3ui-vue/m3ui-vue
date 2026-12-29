@@ -29,7 +29,7 @@ import {
   type SunburstArc, type SunburstRings,
 } from '../composables/_sunburstLayout'
 import { hierarchyHeight, toEntry, type HierarchyEntry, type HierarchyItem, type HierarchyNode } from '../composables/chartHierarchy'
-import type { ChartNumberFormat } from '../composables/_colorScale'
+import type { ChartNumberFormat } from '../composables/_chartFormat'
 
 const props = withDefaults(
   defineProps<{

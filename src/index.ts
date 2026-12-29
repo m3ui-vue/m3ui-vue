@@ -680,7 +680,7 @@ export type { EqualizerBand, EqualizerPreset, EqualizerNode, EqualizerNodeOption
 export { default as MTreemap } from './components/MTreemap.vue'
 export { default as MSunburst } from './components/MSunburst.vue'
 export type { HierarchyNode, HierarchyEntry } from './composables/chartHierarchy'
-export type { ChartNumberFormat } from './composables/_colorScale'
+export type { ChartNumberFormat } from './composables/_chartFormat'
 export { default as MHeatmap } from './components/MHeatmap.vue'
 export type { HeatmapPoint, HeatmapMatrix, HeatmapMatrixCell } from './components/MHeatmap.vue'
 export { default as MWaveform } from './components/MWaveform.vue'

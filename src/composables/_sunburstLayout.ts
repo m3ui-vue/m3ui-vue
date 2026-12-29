@@ -1,7 +1,7 @@
 // MSunburst's geometry: angles (radians, clockwise from 12 o'clock) and rings, the arc shapes, the zoom between two
 // views and where a label fits. The page's direction doesn't change it, like any other chart.
 import type { HierarchyItem } from './chartHierarchy'
-import { textWidth } from './_treemapLayout'
+import { textWidth } from './_chartFormat'
 
 const TAU = Math.PI * 2
 

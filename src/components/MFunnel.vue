@@ -31,7 +31,7 @@ import { useSpringMap } from '../composables/_useSpringMap'
 import { useChartMarks } from '../composables/_useChartMarks'
 import { seriesColor } from '../composables/_chartSeries'
 import { colorOf } from '../composables/_colorRole'
-import { chartFormatter, percentText, type ChartFormat } from '../composables/_chartFormat'
+import { chartFormatter, percentText, type ChartNumberFormat } from '../composables/_chartFormat'
 import { isRtl, logicalKey } from '../composables/_rtl'
 import {
   funnelBands, funnelData, funnelPath, funnelSeries, funnelStacks, funnelWidths,
@@ -72,7 +72,7 @@ const props = withDefaults(
     /** Name of the period compared with; "Previous period" in the app's language */
     previousLabel?: string
     /** Intl.NumberFormat options for the values, or a function */
-    format?: ChartFormat
+    format?: ChartNumberFormat
     /** BCP-47 language for the numbers; defaults to the app's locale */
     locale?: string
     /** Tooltips and keyboard focus; without it, it's a picture with a text list for screen readers */

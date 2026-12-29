@@ -97,5 +97,3 @@ export function colorScale(values: Iterable<number | null | undefined>, o: Color
   return { min, max, mid, position, at, steps }
 }
 
-/** How the charts take a number format: Intl options, or a function for anything else (bytes, durations) */
-export type ChartNumberFormat = Intl.NumberFormatOptions | ((value: number) => string)

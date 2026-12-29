@@ -1,5 +1,6 @@
 // Keyframe tracks as plain data, and the value they have at a time. No DOM, so an exporter or a worker can run the
 // same animation MKeyframeTimeline edits.
+import { cubicBezier } from './motion'
 import { parseColor } from './useThemeTokens'
 
 export type KeyframeId = string | number
@@ -74,26 +75,6 @@ export interface TimelineTrack {
   easing?: KeyframeEasing
   /** Anything of yours */
   data?: unknown
-}
-
-/**
- * A cubic-bezier as a function. By halving, not motion.ts' eight Newton steps: those are for M3's own curves, and
- * jump back and forth on the steep ones a curve editor lets anyone draw (`[0.9, 0, 0.1, 1]`)
- */
-function cubicBezier(x1: number, y1: number, x2: number, y2: number): (p: number) => number {
-  const at = (u: number, a: number, b: number) => 3 * u * (1 - u) ** 2 * a + 3 * u ** 2 * (1 - u) * b + u ** 3
-  return (p) => {
-    if (p <= 0) return 0
-    if (p >= 1) return 1
-    let lo = 0
-    let hi = 1
-    for (let i = 0; i < 24; i++) {
-      const mid = (lo + hi) / 2
-      if (at(mid, x1, x2) < p) lo = mid
-      else hi = mid
-    }
-    return at((lo + hi) / 2, y1, y2)
-  }
 }
 
 const NAMED: Record<string, (p: number) => number> = {

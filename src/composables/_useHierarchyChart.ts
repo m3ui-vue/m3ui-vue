@@ -5,7 +5,8 @@ import { formatMessage, useLocale } from './useLocale'
 import { intlNumber } from './_intl'
 import { colorOf, contentRoleFor } from './_colorRole'
 import { seriesColor } from './_chartSeries'
-import { colorScale, type ChartNumberFormat } from './_colorScale'
+import type { ChartNumberFormat } from './_chartFormat'
+import { colorScale } from './_colorScale'
 import { useKeyedSprings } from './_useKeyedSprings'
 import {
   buildHierarchy, hierarchyPath, toEntry, zoomPivot, type HierarchyEntry, type HierarchyItem, type HierarchyNode,

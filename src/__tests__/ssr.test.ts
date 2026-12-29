@@ -137,7 +137,8 @@ describe('SSR', () => {
       }
     }
     expect(failed).toEqual([])
-  })
+    // The whole library in one test: past the default 5s on a busy machine
+  }, 30_000)
 
   it.each(open)('renders %s open', async (name) => {
     const html = await render((lib as Record<string, Component>)[name]!, { modelValue: true, open: true, items, title: 't', message: 'm' })

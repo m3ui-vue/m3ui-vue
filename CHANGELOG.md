@@ -5,6 +5,30 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.6.0] - 2026-12-31
+
+### Added
+- MFlow, all of it optional:
+  - `routing="avoid"`: `smoothstep` and `step` edges go around nodes and groups, `routingMargin` away, and again as you drag them. `getAvoidingRoute()` does it for one edge on its own
+  - Edges with the same `bundle` share a trunk and open up near their targets
+  - `emphasis` on an edge: `quiet` fades its line, arrow and label and stops its animation; `strong` draws it thicker and over the rest
+  - `animated: 'dots'`: dots travel along the edge, with `flowSpeed` (negative: backwards) and `flowDensity`. Still with reduced motion
+  - `node-pointerenter`, `node-pointerleave`, `edge-pointerenter` and `edge-pointerleave` events, quiet while something is dragged or the view moves
+  - `levels`: the nodes' slots get `level` (`far`, `mid` or `near`) from the zoom, and MFlowNode shows less from farther away at the same size
+  - `padding` in `fitView`, `setCenter` and `fitOptions` takes pixels (`'24px'`) and a value per side, to leave room for a panel
+- MFlowNode: `status` and `statusLabel`, a status dot on the icon; `expressive`, the icon on a shape that morphs, corners that grow when selected and expressive handles
+- MFlowHandle: `expressive`, a bar along the side that grows under the pointer and turns into a shape while a connection leaves from it or would land on it
+- MShapeIcon: an icon on one of M3's expressive shapes, which morphs on hover and while selected. Not an M3 component
+- MStatStrip and MStatStripItem: a few numbers in one low, connected strip that rearranges by its own width, with `loading` and pieces that are buttons or links. Not an M3 component
+
+### Changed
+- **`createM3UI({ expressive: true })` also turns on `expressive` in MFlowNode and MFlowHandle**
+- **MFlow's fit button and the `!` key use the `padding` of `fitOptions`**
+- MShape: going back to the previous shape in the middle of a morph runs it backwards from where it is, instead of jumping
+
+### Fixed
+- MFlow: `fitView` with a `padding` of 0.5 or more broke the view. It's per side, and opposite sides now take up to 90% together
+
 ## [2.5.0] - 2026-12-29
 
 ### Added

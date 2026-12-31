@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import MFlow from '../components/MFlow.vue'
 import MFlowHandle from '../components/MFlowHandle.vue'
+import { createM3UI } from '../plugin'
 import type { FlowNode } from '../composables/useFlow'
 
 beforeEach(() => {
@@ -77,5 +78,36 @@ describe('MFlowHandle', () => {
     const w = mount(MFlowHandle)
     expect(w.classes()).toContain('m3-flow-handle')
     expect(w.attributes('data-flow-connectable')).toBe('false')
+  })
+
+  it('expressive: off by default, on by prop, app-wide or from an expressive node', async () => {
+    const bar = '.m3-flow-handle-bar'
+    expect(mount(MFlowHandle).find(bar).exists()).toBe(false)
+    expect(mount(MFlowHandle, { props: { expressive: true } }).find(bar).exists()).toBe(true)
+    expect(mount(MFlowHandle, { global: { plugins: [createM3UI({ expressive: true })] } }).find(bar).exists()).toBe(true)
+    const w = mount(MFlow, { props: { nodes: [{ id: 'a', position: { x: 0, y: 0 }, data: { label: 'A' } }], edges: [], animate: false }, global: { plugins: [createM3UI({ defaults: { MFlowNode: { expressive: true } } })] }, attachTo: document.body })
+    await flushPromises()
+    expect(w.findAll(bar)).toHaveLength(2)
+  })
+
+  it('expressive: a bar along its side that turns into a shape while a connection leaves from it', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduced-motion'), media: q, addEventListener() {}, removeEventListener() {} }))
+    const w = await flowWith('<MFlowHandle expressive /><MFlowHandle id="b" position="bottom" expressive />')
+    const [right, bottom] = handles(w)
+    const bar = (h: typeof right) => (h!.find('.m3-flow-handle-bar').element as HTMLElement).style
+    const shape = (h: typeof right) => (h!.find('.m3-flow-handle-shape').element as HTMLElement).style.transform
+    expect([bar(right).width, bar(right).height]).toEqual(['6px', '14px'])
+    expect([bar(bottom).width, bar(bottom).height]).toEqual(['14px', '6px'])
+    expect(shape(right)).toBe('scale(0)')
+    // The measured box is the plain dot's, whatever is drawn in it
+    expect(right!.classes()).toContain('size-2.5')
+    right!.element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: 180, clientY: 30 }))
+    await flushPromises()
+    expect(shape(right)).toBe('scale(1)')
+    expect(shape(bottom)).toBe('scale(0)')
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, clientX: 180, clientY: 30 }))
+    await flushPromises()
+    expect(shape(right)).toBe('scale(0)')
+    vi.unstubAllGlobals()
   })
 })

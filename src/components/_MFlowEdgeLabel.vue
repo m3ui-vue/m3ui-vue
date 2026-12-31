@@ -34,6 +34,7 @@ const TONES = {
     class="m3-flow-edge-label absolute top-0 left-0 cursor-pointer"
     :style="{ transform: `translate(${geo.labelX}px, ${geo.labelY}px) translate(-50%, -50%)` }"
     :data-flow-edge="edge.id"
+    :data-emphasis="edge.emphasis === 'quiet' && !selected ? 'quiet' : edge.emphasis === 'strong' ? 'strong' : undefined"
   >
     <div class="flex items-center gap-1">
       <SlotOutlet v-if="render" :fn="render" :scope="{ edge, selected }" />

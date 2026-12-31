@@ -6,7 +6,7 @@
  * @slot default More buttons at the end
  */
 import { computed } from 'vue'
-import { useFlow } from '../composables/useFlow'
+import { useFlow, type FlowInternals } from '../composables/useFlow'
 import { panelPositionClass, type FlowPanelPosition } from '../composables/_flowPanel'
 import { useLocale } from '../composables/useLocale'
 import MIconButton from './MIconButton.vue'
@@ -32,6 +32,7 @@ const props = withDefaults(defineProps<{
 })
 
 const flow = useFlow()
+const fitAll = () => (flow as FlowInternals).fitAll()
 const locale = useLocale()
 const vertical = computed(() => props.orientation === 'vertical')
 const deletable = computed(() => {
@@ -55,7 +56,7 @@ const canDelete = computed(() => props.delete && !flow.locked.value && (deletabl
       <MIconButton icon="add" :label="locale.flowZoomIn" :disabled="flow.viewport.value.zoom >= flow.maxZoom.value - 0.001" @click="flow.zoomIn()" />
       <MIconButton icon="remove" :label="locale.flowZoomOut" :disabled="flow.viewport.value.zoom <= flow.minZoom.value + 0.001" @click="flow.zoomOut()" />
     </template>
-    <MIconButton v-if="fit" icon="fit_screen" :label="locale.flowFitView" @click="flow.fitView()" />
+    <MIconButton v-if="fit" icon="fit_screen" :label="locale.flowFitView" @click="fitAll" />
     <template v-if="history">
       <MIconButton icon="undo" :label="locale.flowUndo" :disabled="!flow.canUndo.value" @click="flow.undo()" />
       <MIconButton icon="redo" :label="locale.flowRedo" :disabled="!flow.canRedo.value" @click="flow.redo()" />

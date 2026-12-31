@@ -15,12 +15,11 @@
 import { computed, useId } from 'vue'
 import { useLocale } from '../composables/useLocale'
 import { formatStatValue, trendDirection, TREND_ICON } from '../composables/_statValue'
+import { ROLE_FILLED, ROLE_TONAL, type RoleColor } from '../composables/_roleColors'
 import MIcon from './MIcon.vue'
 import MAnimatedNumber from './MAnimatedNumber.vue'
 import MSparkline from './MSparkline.vue'
 import MShape, { type ShapeName } from './MShape.vue'
-
-type HeroColor = 'primary' | 'secondary' | 'tertiary' | 'error' | 'success' | 'warning' | 'info'
 
 const props = withDefaults(
   defineProps<{
@@ -46,7 +45,7 @@ const props = withDefaults(
     /** BCP-47 language for the value and the trend; defaults to the app's locale */
     locale?: string
     /** The color role: the container is its tonal container (or the role itself with `variant="filled"`) */
-    color?: HeroColor
+    color?: RoleColor
     /** `tonal`: the role's container color; `filled`: the role color itself, for the one card that must stand out */
     variant?: 'tonal' | 'filled'
     /** Small (a dashboard row), medium, large (a screen's headline) */
@@ -74,47 +73,9 @@ const t = useLocale()
 const lang = computed(() => props.locale ?? t.lang)
 const titleId = `m3-hero-stat-${useId()}`
 
-// Literal classes per role, so Tailwind sees each one
-const TONAL: Record<HeroColor, string> = {
-  primary: 'bg-primary-container text-on-primary-container',
-  secondary: 'bg-secondary-container text-on-secondary-container',
-  tertiary: 'bg-tertiary-container text-on-tertiary-container',
-  error: 'bg-error-container text-on-error-container',
-  success: 'bg-success-container text-on-success-container',
-  warning: 'bg-warning-container text-on-warning-container',
-  info: 'bg-info-container text-on-info-container',
-}
-const FILLED: Record<HeroColor, string> = {
-  primary: 'bg-primary text-on-primary',
-  secondary: 'bg-secondary text-on-secondary',
-  tertiary: 'bg-tertiary text-on-tertiary',
-  error: 'bg-error text-on-error',
-  success: 'bg-success text-on-success',
-  warning: 'bg-warning text-on-warning',
-  info: 'bg-info text-on-info',
-}
-const ICON_TONAL: Record<HeroColor, string> = {
-  primary: 'bg-primary text-on-primary',
-  secondary: 'bg-secondary text-on-secondary',
-  tertiary: 'bg-tertiary text-on-tertiary',
-  error: 'bg-error text-on-error',
-  success: 'bg-success text-on-success',
-  warning: 'bg-warning text-on-warning',
-  info: 'bg-info text-on-info',
-}
-const ICON_FILLED: Record<HeroColor, string> = {
-  primary: 'bg-primary-container text-on-primary-container',
-  secondary: 'bg-secondary-container text-on-secondary-container',
-  tertiary: 'bg-tertiary-container text-on-tertiary-container',
-  error: 'bg-error-container text-on-error-container',
-  success: 'bg-success-container text-on-success-container',
-  warning: 'bg-warning-container text-on-warning-container',
-  info: 'bg-info-container text-on-info-container',
-}
-
 const filled = computed(() => props.variant === 'filled')
-const surface = computed(() => (filled.value ? FILLED : TONAL)[props.color])
-const iconSurface = computed(() => (filled.value ? ICON_FILLED : ICON_TONAL)[props.color])
+const surface = computed(() => (filled.value ? ROLE_FILLED : ROLE_TONAL)[props.color])
+const iconSurface = computed(() => (filled.value ? ROLE_TONAL : ROLE_FILLED)[props.color])
 /** The shapes and the sparkline: the role itself on its container, the on-role over the role */
 const accent = computed(() => (filled.value ? `on-${props.color}` : props.color))
 const shapeFill = computed(() => `var(--color-${accent.value})`)

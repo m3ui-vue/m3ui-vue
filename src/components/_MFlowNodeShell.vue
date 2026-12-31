@@ -6,7 +6,7 @@ import { computed, inject, onBeforeUnmount, onMounted, provide, ref, type Slot }
 import { FLOW_KEY, FLOW_NODE_KEY, type FlowNode } from '../composables/useFlow'
 import { SlotOutlet } from '../composables/_flowSlot'
 import { useLocale } from '../composables/useLocale'
-import MFlowNode from './MFlowNode.vue'
+import MFlowNode, { type FlowNodeStatus } from './MFlowNode.vue'
 import MFlowHandle from './MFlowHandle.vue'
 import type { FlowCircleData } from '../composables/useFlow'
 
@@ -23,7 +23,7 @@ const dragging = computed(() => flow.isLifted(id))
 provide(FLOW_NODE_KEY, { id, node, selected, dragging })
 
 const isGroup = computed(() => props.node.type === 'group')
-const data = computed(() => (props.node.data ?? {}) as { label?: string; subtitle?: string; icon?: string })
+const data = computed(() => (props.node.data ?? {}) as { label?: string; subtitle?: string; icon?: string; status?: FlowNodeStatus; statusLabel?: string })
 const pos = computed(() => flow.getAbsolutePosition(id))
 const box = computed(() => {
   // A group without a size follows its children; other nodes take a size only when given one
@@ -82,7 +82,7 @@ onBeforeUnmount(() => flow.registerNodeEl(id, null))
     :aria-label="data.label ?? id"
     @keydown="flow.onNodeKey($event, id)"
   >
-    <SlotOutlet v-if="render" :fn="render" :scope="{ node, data: node.data, selected, dragging }" />
+    <SlotOutlet v-if="render" :fn="render" :scope="{ node, data: node.data, selected, dragging, level: flow.level.value }" />
     <div
       v-else-if="isGroup"
       class="size-full rounded-lg border bg-surface-container-low/70 transition-colors"
@@ -107,6 +107,6 @@ onBeforeUnmount(() => flow.registerNodeEl(id, null))
       <!-- Edges leave from the rim's handle; they arrive anywhere on the circle (drop a connection on it) -->
       <MFlowHandle type="source" position="right" />
     </div>
-    <MFlowNode v-else :label="data.label ?? id" :subtitle="data.subtitle" :icon="data.icon" :handles="handlesFor" />
+    <MFlowNode v-else :label="data.label ?? id" :subtitle="data.subtitle" :icon="data.icon" :status="data.status" :status-label="data.statusLabel" :handles="handlesFor" />
   </div>
 </template>

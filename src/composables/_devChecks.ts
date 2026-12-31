@@ -93,6 +93,8 @@ const CONFIGURABLE = {
   MRichTextEditor: ['variant'],
   MSpreadsheet: ['variant'],
   MMarkdown: ['variant'],
+  MFlowNode: ['expressive'],
+  MFlowHandle: ['expressive'],
   MExpansionPanel: ['variant'],
 } as const satisfies { [C in keyof M3ComponentDefaults]-?: readonly (keyof NonNullable<M3ComponentDefaults[C]>)[] }
 

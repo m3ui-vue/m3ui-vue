@@ -80,8 +80,25 @@ export interface FlowEdge<D = any> {
   label?: string
   /** The label chip's color (default a neutral chip) */
   labelTone?: 'primary' | 'secondary' | 'tertiary' | 'error' | 'neutral'
-  /** Dashes that flow from source to target (`'reverse'`: from target to source) */
-  animated?: boolean | 'reverse'
+  /**
+   * Dashes that flow from source to target (`'reverse'`: from target to source), or `'dots'`: round dots traveling
+   * along the line (`flowSpeed`, `flowDensity`), to show traffic
+   */
+  animated?: boolean | 'reverse' | 'dots'
+  /** How fast an animated edge flows, px per second (default 25 for dashes, 60 for dots). Negative runs it backwards */
+  flowSpeed?: number
+  /** With `animated: 'dots'`: how many dots every 100 px (default 2.5) */
+  flowDensity?: number
+  /**
+   * How much it stands out: `quiet` fades it, its arrow and its label, and stops its animation; `strong` makes it
+   * thicker and draws it over the others (not over an `#edge-<type>` slot's: those keep their order). Changes animate
+   */
+  emphasis?: 'quiet' | 'normal' | 'strong'
+  /**
+   * With MFlow's `routing="avoid"`: edges with the same `bundle` share one trunk and open up near their targets,
+   * instead of running side by side
+   */
+  bundle?: string
   /** The line's (and arrowhead's) color: an M3 role (`primary`, `tertiary`, `error`, `outline`…) or any CSS color. Changes animate */
   color?: string
   /** The line's width in px (default 2). Changes animate */
@@ -144,9 +161,23 @@ export interface FlowHandleBounds {
   connectable: boolean
 }
 
+/** A fraction of the view (`0.1`), or a CSS-like length: `'24px'`, `'10%'` */
+export type FlowPaddingValue = number | string
+/** Room on each side of the view: one value for the four, or a value for each */
+export type FlowPadding = FlowPaddingValue | { top?: FlowPaddingValue; right?: FlowPaddingValue; bottom?: FlowPaddingValue; left?: FlowPaddingValue }
+
+/** How much of a node to draw at a zoom: `far` (an icon and a status), `mid` (plus its name), `near` (everything) */
+export type FlowLevel = 'far' | 'mid' | 'near'
+/** The zooms the level changes at: below `far` (default 0.4) it's far, below `mid` (default 0.7) mid */
+export interface FlowLevels { far?: number; mid?: number }
+
 export interface FlowFitOptions {
-  /** Room around the nodes, a fraction of the view (default 0.1) */
-  padding?: number
+  /**
+   * Room around the nodes, on each side (0.1, the default, leaves a tenth of the view on the left and another on the
+   * right). A fraction, `'24px'`, or an object with a value per side, e.g. `{ right: '240px' }` for a panel over the
+   * canvas's right (sides left out keep 0.1). Two opposite sides never take more than 90% of the view together
+   */
+  padding?: FlowPadding
   /** Only these nodes */
   nodes?: string[]
   maxZoom?: number
@@ -163,6 +194,8 @@ export interface FlowContext {
   edges: ComputedRef<FlowEdge[]>
   viewport: Readonly<Ref<FlowViewport>>
   selection: ComputedRef<FlowSelection>
+  /** The level of detail for the zoom (MFlow's `levels`); always `near` without it */
+  level: ComputedRef<FlowLevel>
   minZoom: ComputedRef<number>
   maxZoom: ComputedRef<number>
   /** Canvas size in px */
@@ -190,8 +223,11 @@ export interface FlowContext {
   flowToScreen(p: FlowXY): { x: number; y: number }
   setViewport(v: Partial<FlowViewport>, opts?: { animate?: boolean }): void
   fitView(opts?: FlowFitOptions): void
-  /** Centers the view on a flow point, at `zoom` or the current zoom */
-  setCenter(x: number, y: number, opts?: { zoom?: number; animate?: boolean }): void
+  /**
+   * Centers the view on a flow point, at `zoom` or the current zoom. With `padding` (as in `fitView`, sides left out
+   * are 0) it's centered in what's left of the view
+   */
+  setCenter(x: number, y: number, opts?: { zoom?: number; animate?: boolean; padding?: FlowPadding }): void
   zoomIn(): void
   zoomOut(): void
   zoomTo(zoom: number, opts?: { animate?: boolean }): void
@@ -226,11 +262,15 @@ export interface FlowContext {
 
 // Internal: what nodes and handles inside MFlow reach
 export interface FlowInternals extends FlowContext {
+  /** What the fit button and the `!` key do: everything in view, with the padding of MFlow's `fitOptions` */
+  fitAll(): void
   registerHandle(nodeId: string, el: HTMLElement, info: () => Omit<FlowHandleBounds, 'x' | 'y'>): () => void
   measureNode(nodeId: string): void
   startConnection(e: PointerEvent, nodeId: string, handleId: string | null, type: 'source' | 'target'): void
   /** The handle a connection being dragged would snap to (`nodeId:handleId:type`), and whether it's valid */
   connectionTarget: Readonly<Ref<{ key: string; valid: boolean } | null>>
+  /** The handle a connection being dragged leaves from (`nodeId:handleId:type`) */
+  connectionSource: ComputedRef<string | null>
   connecting: Readonly<Ref<boolean>>
   /** The edge a dragged node would splice into if dropped now */
   insertEdge: Readonly<Ref<string | null>>

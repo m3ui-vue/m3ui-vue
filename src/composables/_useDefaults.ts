@@ -83,6 +83,8 @@ export interface M3ComponentDefaults {
   MRichTextEditor?: EditorDefaults
   MSpreadsheet?: EditorDefaults
   MMarkdown?: EditorDefaults
+  MFlowNode?: { expressive?: boolean }
+  MFlowHandle?: { expressive?: boolean }
   MExpansionPanel?: { variant?: 'outlined' | 'filled' | 'elevated' | 'expressive' }
 }
 
@@ -141,6 +143,8 @@ export const EXPRESSIVE_DEFAULTS: M3Defaults = {
   MSpreadsheet: { variant: 'expressive' },
   MMarkdown: { variant: 'expressive' },
   MExpansionPanel: { variant: 'expressive' },
+  MFlowNode: { expressive: true },
+  MFlowHandle: { expressive: true },
 }
 
 export interface M3DefaultsContext {

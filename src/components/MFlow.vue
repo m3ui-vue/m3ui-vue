@@ -38,7 +38,7 @@ const emptySelection = (): FlowSelection => ({ nodes: [], edges: [] })
  * and its edges.
  *
  * @slot default Drawn over the canvas: MFlowControls, MFlowMinimap, panels of yours. Props: `{ flow }`
- * @slot node-<type> A node of that type. Props: `{ node, data, selected, dragging }`
+ * @slot node-<type> A node of that type. Props: `{ node, data, selected, dragging, level }` (`level`: `far`, `mid` or `near`, see `levels`)
  * @slot edge-<type> An edge of that type, SVG inside a `<g>`. Props: `{ edge, path, labelX, labelY, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, targetAngle, targetInset, selected, highlighted }` (`highlighted`: a dragged node would splice into it)
  * @slot edge-label An edge's label, instead of the default chip. Props: `{ edge, selected }`
  * @slot empty Shown while there are no nodes
@@ -57,6 +57,10 @@ const emptySelection = (): FlowSelection => ({ nodes: [], edges: [] })
  * @event insert A lone node was dropped onto an edge and spliced in: `{ node, edge, connections }` (with `autoConnect`
  *   the edge is replaced by the two connections, keeping its type and look)
  * @event node-click / node-dblclick / node-contextmenu `(node, event)`
+ * @event node-pointerenter / node-pointerleave `(node, event)`: the pointer is over a node (the innermost one: from
+ *   a group into its child the group's leave fires, and its enter again on the way back). Not while something is
+ *   dragged or the view moves: they catch up when it ends
+ * @event edge-pointerenter / edge-pointerleave `(edge, event)`, the same for edges, their label included
  * @event node-drag-start / node-drag `(nodes, event)`
  * @event node-drag-stop `{ nodes, intersecting, event }`: `intersecting` are the nodes under the dragged one
  * @event edge-click / edge-dblclick / edge-contextmenu `(edge, event)`
@@ -76,12 +80,17 @@ import {
   type FlowFitOptions,
   type FlowHandleBounds,
   type FlowInternals,
+  type FlowLevel,
+  type FlowLevels,
+  type FlowPadding,
   type FlowPosition,
   type FlowViewport,
   type FlowXY,
 } from '../composables/useFlow'
 import { layoutLayered, layoutTree, type FlowLayout, type FlowLayoutDirection, type FlowLayoutOptions } from '../composables/flowLayout'
 import { distanceToPoints, edgePathPoints, getRoutedPath, pointsToRoute, routePoints, smoothStepPoints, type FlowEdgePath, type FlowStepCenter } from '../composables/flowPaths'
+import { createEdgeRouter, type FlowRect, type RouteRequest } from '../composables/flowRouting'
+import { levelFor, resolvePadding } from '../composables/_flowView'
 import { DEFAULT_SPATIAL } from '../composables/_useSpring'
 import { OPPOSITE_SIDE, PORT_RADIUS, portCenter, portPath, resolveSide, sideToward } from '../composables/_ports'
 import { zoomAround } from '../composables/_useZoomPan'
@@ -92,6 +101,7 @@ import { useLocale, formatMessage } from '../composables/useLocale'
 import NodeShell from './_MFlowNodeShell.vue'
 import EdgeView from './_MFlowEdge.vue'
 import EdgeLabel from './_MFlowEdgeLabel.vue'
+import EdgeLine from './_MFlowEdgeLine.vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -114,7 +124,10 @@ const props = withDefaults(defineProps<{
   maxZoom?: number
   /** Fits the nodes in view once they're measured, and again after each automatic `layout` */
   fitView?: boolean
-  /** Options for the automatic fits `fitView` makes (on mount and when the layout changes), e.g. `{ minZoom: 0.7, align: 'start' }` */
+  /**
+   * Options for the automatic fits `fitView` makes (on mount and when the layout changes), e.g.
+   * `{ minZoom: 0.7, align: 'start' }`. The fit button and the `!` key take their `padding` from here too
+   */
   fitOptions?: FlowFitOptions
   /** What the plain wheel does (Ctrl + wheel always zooms) */
   wheel?: 'pan' | 'zoom'
@@ -139,6 +152,20 @@ const props = withDefaults(defineProps<{
    * a run). Edges with their own `route` stay put and the others keep off them. Default 0: off
    */
   edgeSpacing?: number
+  /**
+   * `'avoid'`: `smoothstep`/`step` edges go around nodes and groups (not the groups their ends are in), and again as
+   * nodes move; runs of different sources that would share a line sit `edgeSpacing` (default 10) apart. An edge with
+   * its own `route` keeps it. See also an edge's `bundle`
+   */
+  routing?: 'direct' | 'avoid'
+  /** With `routing="avoid"`: how far from the nodes edges run, px. In a narrower gap, as far as there's room */
+  routingMargin?: number
+  /**
+   * Less detail in the nodes as the view zooms out, so they stay readable: MFlowNode shows its icon and status big
+   * from far, and its name too from halfway, without changing size; `#node-<type>` slots get `level`. `true`, or the
+   * zooms it changes at: `{ far: 0.4, mid: 0.7 }`
+   */
+  levels?: boolean | FlowLevels
   /** Merged into edges made by connecting (`type`, `animated`, `markerEnd`…) */
   defaultEdgeOptions?: Partial<FlowEdge>
   /** Adds an edge to `edges` when a connection is made; off, only `connect` fires */
@@ -213,6 +240,9 @@ const props = withDefaults(defineProps<{
   edgesReconnectable: true,
   edgesReroutable: false,
   edgeSpacing: 0,
+  routing: 'direct',
+  routingMargin: 20,
+  levels: false,
   autoConnect: true,
   connectionRadius: 24,
   deleteKeys: () => ['Delete', 'Backspace'],
@@ -243,6 +273,10 @@ const emit = defineEmits<{
   'node-click': [FlowNode, MouseEvent]
   'node-dblclick': [FlowNode, MouseEvent]
   'node-contextmenu': [FlowNode, MouseEvent]
+  'node-pointerenter': [FlowNode, PointerEvent]
+  'node-pointerleave': [FlowNode, PointerEvent]
+  'edge-pointerenter': [FlowEdge, PointerEvent]
+  'edge-pointerleave': [FlowEdge, PointerEvent]
   'node-drag-start': [FlowNode[], PointerEvent]
   'node-drag': [FlowNode[], PointerEvent]
   'node-drag-stop': [{ nodes: FlowNode[]; intersecting: FlowNode[]; event: PointerEvent }]
@@ -677,7 +711,7 @@ const isOrthogonal = (e: FlowEdge) => !isCircleEdge(e) && (edgeRoute(e) === 'smo
 // The route an edge runs: the one being dragged, else its own (orthogonal edges only)
 function routeOf(e: FlowEdge) {
   if (rerouting.value?.id === e.id) return rerouting.value.route
-  if (!e.route) return undefined
+  if (!e.route) return autoRoutes.get(e.id)?.route
   // Both ends being dragged: the route comes along
   if (isLifted(e.source) && isLifted(e.target)) {
     const d = disp.get(e.source)
@@ -708,6 +742,8 @@ function edgeGeometry(e: FlowEdge): EdgeGeometry | null {
   const { s, t, ends } = at
   const route = isOrthogonal(e) ? routeOf(e) : undefined
   const path = route ? getRoutedPath({ ...ends, route, borderRadius: edgeRoute(e) === 'step' ? 0 : 8 }) : pathFor(edgeRoute(e), { ...ends, ...lanes.value.get(e.id) })
+  const label = route && !e.route ? autoRoutes.get(e.id)?.label : undefined
+  if (label) [path.labelX, path.labelY] = label
   return { ...ends, ...path, sourceInset: s.inset, targetInset: t.inset }
 }
 function edgeCorners(e: FlowEdge): [number, number][] | null {
@@ -741,7 +777,7 @@ function freeRun(ends: { sourceX: number; sourceY: number; sourcePosition: FlowP
 const lanes = computed(() => {
   const out = new Map<string, FlowStepCenter>()
   const gap = props.edgeSpacing
-  if (!gap) return out
+  if (!gap || props.routing === 'avoid') return out
   const placed: Run[] = []
   const free: (Run & { id: string; min: number; max: number })[] = []
   for (const e of visibleEdges.value) {
@@ -782,6 +818,36 @@ const lanes = computed(() => {
   }
   return out
 })
+
+// ── Going around nodes (routing="avoid") ──────────────────────────────────────────────────────────────────
+// All the step edges are routed together, over where things are drawn now; `autoRoutes` keeps each edge's result and
+// only changes for the edges whose route did, so the others don't redraw
+const autoRoutes = shallowReactive(new Map<string, { route: number[]; label?: [number, number] }>())
+const router = createEdgeRouter()
+const routed = computed(() => {
+  if (props.routing !== 'avoid') return null
+  const boxes = new Map<string, FlowRect>()
+  for (const n of visibleNodes.value) {
+    const s = getSize(n.id)
+    if (s.width && s.height) boxes.set(n.id, { ...getAbsolutePosition(n.id), ...s })
+  }
+  const requests: RouteRequest[] = []
+  for (const e of visibleEdges.value) {
+    if (!isOrthogonal(e) || e.source === e.target) continue
+    const at = edgeEnds(e)
+    if (!at) continue
+    const own = rerouting.value?.id === e.id || e.route ? routeOf(e) : undefined
+    requests.push({
+      id: e.id,
+      ends: at.ends,
+      source: `${e.source}\u0000${e.sourceHandle ?? ''}`,
+      bundle: e.bundle,
+      through: new Set([...ancestors(e.source), ...ancestors(e.target)]),
+      fixed: own && routePoints({ ...at.ends, route: own }),
+    })
+  }
+  return router.route(requests, boxes, Math.max(4, props.routingMargin), props.edgeSpacing || 10)
+})
 const isReroutable = (e: FlowEdge) => !locked.value && isOrthogonal(e) && (e.reroutable ?? props.edgesReroutable)
 
 // What's drawn: groups under the edges, other nodes over them; children over their parents
@@ -789,6 +855,8 @@ const visibleNodes = computed(() => nodesLocal.value.filter((n) => !isHidden(n.i
 const groupNodes = computed(() => visibleNodes.value.filter((n) => n.type === 'group').sort((a, b) => depthOf(a.id) - depthOf(b.id)))
 const plainNodes = computed(() => visibleNodes.value.filter((n) => n.type !== 'group'))
 const visibleEdges = computed(() => edgesLocal.value.filter((e) => !e.hidden && !isHidden(e.source) && !isHidden(e.target)))
+// Selected ones stay in place, under the grips and ends they show
+const strongEdges = computed(() => visibleEdges.value.filter((e) => e.emphasis === 'strong' && !selectedEdges.value.has(e.id) && !edgeRenderer(e)))
 const isLifted = (id: string) => dragging.value.has(id) || ancestors(id).some((a) => dragging.value.has(a))
 const zIndexOf = (id: string) => (isLifted(id) ? 1000 : 0) + depthOf(id) * 10 + (selectedNodes.value.has(id) ? 3 : 0)
 const nodeRenderer = (n: FlowNode) => slots[`node-${n.type ?? 'default'}`]
@@ -801,10 +869,13 @@ watch(() => props.viewport, (v) => {
   if (!v || (v.x === vp.value.x && v.y === vp.value.y && v.zoom === vp.value.zoom)) return
   vpAnim = null
   vp.value = { ...v }
+  holdHover()
 })
 const clampZoom = (z: number) => Math.min(props.maxZoom, Math.max(props.minZoom, z))
+const level = computed<FlowLevel>((was) => levelFor(vp.value.zoom, props.levels, was))
 function writeViewport(v: FlowViewport) {
   if (v.x === vp.value.x && v.y === vp.value.y && v.zoom === vp.value.zoom) return
+  holdHover()
   vp.value = v
   emit('update:viewport', v)
 }
@@ -863,9 +934,11 @@ const targetZoom = () => vpAnim?.z.t ?? vp.value.zoom
 const zoomIn = () => zoomAt(targetZoom() * 1.25, size.value.width / 2, size.value.height / 2, true)
 const zoomOut = () => zoomAt(targetZoom() / 1.25, size.value.width / 2, size.value.height / 2, true)
 const zoomTo = (z: number, opts: { animate?: boolean } = {}) => zoomAt(z, size.value.width / 2, size.value.height / 2, opts.animate ?? true)
-function setCenter(x: number, y: number, opts: { zoom?: number; animate?: boolean } = {}) {
+function setCenter(x: number, y: number, opts: { zoom?: number; animate?: boolean; padding?: FlowPadding } = {}) {
   const z = clampZoom(opts.zoom ?? targetZoom())
-  setViewport({ x: size.value.width / 2 - x * z, y: size.value.height / 2 - y * z, zoom: z }, { animate: opts.animate ?? true })
+  const { width, height } = size.value
+  const pad = resolvePadding(opts.padding, size.value, 0)
+  setViewport({ x: (pad.left + width - pad.right) / 2 - x * z, y: (pad.top + height - pad.bottom) / 2 - y * z, zoom: z }, { animate: opts.animate ?? true })
 }
 function boundsOf(ids: string[]) {
   let x1 = Infinity
@@ -894,16 +967,19 @@ function fitView(opts: FlowFitOptions = {}) {
   const b = boundsOf(ids)
   for (const [id, p] of saved) { const d = disp.get(id)!; d.x = p.x; d.y = p.y }
   if (!b || !size.value.width || !size.value.height) return
-  const pad = opts.padding ?? 0.1
-  const w = size.value.width * (1 - 2 * pad)
-  const h = size.value.height * (1 - 2 * pad)
+  const pad = resolvePadding(opts.padding, size.value, 0.1)
+  const w = size.value.width - pad.left - pad.right
+  const h = size.value.height - pad.top - pad.bottom
   const z = clampZoom(Math.min(opts.maxZoom ?? 1.5, Math.max(opts.minZoom ?? props.minZoom, Math.min(w / Math.max(1, b.width), h / Math.max(1, b.height)))))
   // Centered, unless it overflows and the start was asked for: then its top-left corner sits at the padding
   const start = opts.align === 'start'
-  const cx = start && b.width * z > w ? b.x - (size.value.width * pad) / z + size.value.width / 2 / z : b.x + b.width / 2
-  const cy = start && b.height * z > h ? b.y - (size.value.height * pad) / z + size.value.height / 2 / z : b.y + b.height / 2
-  setCenter(cx, cy, { zoom: z, animate: opts.animate ?? true })
+  setViewport({
+    x: start && b.width * z > w ? pad.left - b.x * z : pad.left + w / 2 - (b.x + b.width / 2) * z,
+    y: start && b.height * z > h ? pad.top - b.y * z : pad.top + h / 2 - (b.y + b.height / 2) * z,
+    zoom: z,
+  }, { animate: opts.animate ?? true })
 }
+const fitAll = () => fitView({ padding: props.fitOptions?.padding })
 
 // ── Editing API ───────────────────────────────────────────────────────────────────────────────────────────
 const asArray = <T,>(x: T | T[]) => (Array.isArray(x) ? x : [x])
@@ -1084,13 +1160,21 @@ let pinch: { dist: number; cx: number; cy: number; zoom: number; fx: number; fy:
 const pointer = { x: 0, y: 0, inside: false }
 
 const marquee = ref<{ x: number; y: number; width: number; height: number } | null>(null)
-const connection = shallowRef<{ from: { x: number; y: number; position: FlowPosition | 'auto' }; to: FlowXY; toPosition: FlowPosition | 'auto' | null; type: 'source' | 'target'; edgeType: string } | null>(null)
+const connection = shallowRef<{ from: { x: number; y: number; position: FlowPosition | 'auto' }; to: FlowXY; toPosition: FlowPosition | 'auto' | null; type: 'source' | 'target'; edgeType: string; key: string } | null>(null)
 const connectionTarget = ref<{ key: string; valid: boolean } | null>(null)
 const connecting = computed(() => !!connection.value)
 const guideLines = shallowRef<{ x?: number; y?: number; from: number; to: number }[]>([])
 const panning = ref(false)
 /** The route of the edge whose segment is being dragged, until it's dropped */
 const rerouting = shallowRef<{ id: string; route: number[] } | null>(null)
+watch(routed, (next) => {
+  for (const id of [...autoRoutes.keys()]) if (!next?.has(id)) autoRoutes.delete(id)
+  next?.forEach((r, id) => {
+    const old = autoRoutes.get(id)
+    if (old && String(old.route) === String(r.route) && String(old.label) === String(r.label)) return
+    autoRoutes.set(id, { route: r.route, label: r.label })
+  })
+}, { immediate: true })
 
 function addWindowListeners() {
   window.addEventListener('pointermove', onWindowMove)
@@ -1098,6 +1182,8 @@ function addWindowListeners() {
   window.addEventListener('pointercancel', onWindowCancel)
 }
 function removeWindowListeners() {
+  // Every gesture ends here
+  holdHover()
   window.removeEventListener('pointermove', onWindowMove)
   window.removeEventListener('pointerup', onWindowUp)
   window.removeEventListener('pointercancel', onWindowCancel)
@@ -1119,6 +1205,43 @@ function blockTouchScroll(target: EventTarget | null) {
 function unblockTouchScroll() {
   for (const t of touchBlocked) t.removeEventListener('touchmove', preventTouch as EventListener)
   touchBlocked = []
+}
+
+// ── What the pointer is over (node-pointerenter and company) ──────────────────────────────────────────────
+// One node or edge at a time, found from the canvas. While a gesture runs or the view moves things pass under the
+// pointer without it meaning them: nothing fires, and once it's over what's under the pointer is looked up again
+let hovered: { kind: 'node'; item: FlowNode } | { kind: 'edge'; item: FlowEdge } | null = null
+let lastPointer: PointerEvent | null = null
+let hoverHold: ReturnType<typeof setTimeout> | undefined
+function hoverOn(t: Element | null, e: PointerEvent) {
+  const el = t && root.value?.contains(t) && !onOverlay(t) ? t.closest<HTMLElement>('[data-flow-node], [data-flow-edge]') : null
+  const node = el?.dataset.flowNode !== undefined ? nodeById.value.get(el.dataset.flowNode) : undefined
+  const edge = el && !node ? edgeById.value.get(el.dataset.flowEdge!) : undefined
+  const next: typeof hovered = node ? { kind: 'node', item: node } : edge ? { kind: 'edge', item: edge } : null
+  const was = hovered
+  hovered = next
+  if (was?.kind === next?.kind && was?.item.id === next?.item.id) return
+  // Left as it is now, not as it was when the pointer came in
+  if (was?.kind === 'node') emit('node-pointerleave', nodeById.value.get(was.item.id) ?? was.item, e)
+  else if (was) emit('edge-pointerleave', edgeById.value.get(was.item.id) ?? was.item, e)
+  if (next?.kind === 'node') emit('node-pointerenter', next.item, e)
+  else if (next) emit('edge-pointerenter', next.item, e)
+}
+function onHover(e: PointerEvent) {
+  lastPointer = e
+  if (e.type === 'pointermove' || gesture || hoverHold !== undefined) return
+  hoverOn(e.type === 'pointerleave' ? null : (e.target as Element), e)
+}
+/** The view moved, or a gesture ended: look again once it's still */
+function holdHover() {
+  if (!lastPointer) return
+  clearTimeout(hoverHold)
+  hoverHold = setTimeout(() => {
+    hoverHold = undefined
+    if (gesture || !lastPointer) return
+    const inside = lastPointer.type !== 'pointerleave'
+    hoverOn(inside ? document.elementFromPoint?.(lastPointer.clientX, lastPointer.clientY) ?? null : null, lastPointer)
+  }, 100)
 }
 
 function onPointerDown(e: PointerEvent) {
@@ -1877,7 +2000,7 @@ function startConnection(e: PointerEvent, nodeId: string, handleId: string | nul
   const from = rawHandlePoint(nodeId, type, handleId)
   if (!from) return
   gesture = { kind: 'connect', id: e.pointerId, from: { nodeId, handleId, type }, tap: { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch', nodeId }, moved: false }
-  connection.value = { from, to: { x: from.x, y: from.y }, toPosition: null, type, edgeType: edgeRoute({ ...props.defaultEdgeOptions }) }
+  connection.value = { from, to: { x: from.x, y: from.y }, toPosition: null, type, edgeType: edgeRoute({ ...props.defaultEdgeOptions }), key: handleKey(nodeId, { id: handleId, type }) }
   pointer.x = e.clientX
   pointer.y = e.clientY
   emit('connect-start', { nodeId, handleId, type })
@@ -1891,7 +2014,7 @@ function startBranch(pan: { id: number; sx: number; sy: number }, edge: FlowEdge
   const { direction, segment, ...at } = pointOnEdge(edge, screenToFlow({ x: pan.sx, y: pan.sy }))
   const g: Gesture = { kind: 'connect', id: pan.id, from: { nodeId: edge.source, handleId, type: 'source' }, branch: { edge, at, direction, segment }, moved: true }
   gesture = g
-  connection.value = { from: { x: at.x, y: at.y, position: src.position }, to: at, toPosition: null, type: 'source', edgeType: edgeRoute(edge) }
+  connection.value = { from: { x: at.x, y: at.y, position: src.position }, to: at, toPosition: null, type: 'source', edgeType: edgeRoute(edge), key: handleKey(edge.source, { id: handleId, type: 'source' }) }
   emit('connect-start', { nodeId: edge.source, handleId, type: 'source' })
   moveConnection(g, e.clientX, e.clientY)
   kick()
@@ -1960,7 +2083,7 @@ function startReconnect(e: PointerEvent, edge: FlowEdge, end: 'source' | 'target
   if (!from) return
   gesture = { kind: 'connect', id: e.pointerId, from: fixed, reconnect: { edge, end }, moved: false }
   const to = screenToFlow({ x: e.clientX, y: e.clientY })
-  connection.value = { from, to, toPosition: null, type: fixed.type, edgeType: edgeRoute(edge) }
+  connection.value = { from, to, toPosition: null, type: fixed.type, edgeType: edgeRoute(edge), key: handleKey(fixed.nodeId, { id: fixed.handleId, type: fixed.type }) }
   pointer.x = e.clientX
   pointer.y = e.clientY
   addWindowListeners()
@@ -2106,7 +2229,7 @@ function onKeyDown(e: KeyboardEvent) {
   if (props.deleteKeys?.includes(e.key)) { e.preventDefault(); deleteSelection(); return }
   if (!mod && (e.key === '+' || e.key === '=')) { e.preventDefault(); zoomIn(); return }
   if (!mod && (e.key === '-' || e.key === '_')) { e.preventDefault(); zoomOut(); return }
-  if (e.key === '!' || (e.shiftKey && e.code === 'Digit1')) { e.preventDefault(); fitView(); return }
+  if (e.key === '!' || (e.shiftKey && e.code === 'Digit1')) { e.preventDefault(); fitAll(); return }
   const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
   const dir = arrows[e.key]
   if (dir && selLocal.value.nodes.length && canDrag.value) {
@@ -2149,6 +2272,7 @@ const context: FlowInternals = {
   nodes: computed(() => nodesLocal.value),
   edges: computed(() => edgesLocal.value),
   viewport: vp,
+  level,
   minZoom: computed(() => props.minZoom),
   maxZoom: computed(() => props.maxZoom),
   selection: computed(() => selLocal.value),
@@ -2163,6 +2287,7 @@ const context: FlowInternals = {
   flowToScreen,
   setViewport,
   fitView,
+  fitAll,
   setCenter,
   zoomIn,
   zoomOut,
@@ -2192,6 +2317,7 @@ const context: FlowInternals = {
   measureNode: queueMeasure,
   startConnection,
   connectionTarget,
+  connectionSource: computed(() => connection.value?.key ?? null),
   connecting,
   insertEdge,
   branching,
@@ -2243,6 +2369,7 @@ onBeforeUnmount(() => {
   ro?.disconnect()
   if (raf) cancelAnimationFrame(raf)
   clearTimeout(longPress)
+  clearTimeout(hoverHold)
   document.body.style.userSelect = ''
 })
 
@@ -2261,7 +2388,9 @@ defineExpose(context as FlowContext)
     :aria-roledescription="locale.flowRoleDescription"
     @pointerdown="onPointerDown"
     @pointerenter="pointer.inside = true"
-    @pointerleave="pointer.inside = false"
+    @pointerleave="pointer.inside = false, onHover($event)"
+    @pointerover="onHover"
+    @pointermove="onHover"
     @dblclick="onDblClick"
     @contextmenu="onContextMenu"
     @keydown="onKeyDown"
@@ -2284,6 +2413,10 @@ defineExpose(context as FlowContext)
       <NodeShell v-for="n in groupNodes" :key="n.id" :node="n" :render="nodeRenderer(n)" />
       <svg class="m3-flow-edges pointer-events-none absolute top-0 left-0 size-px overflow-visible" aria-hidden="false">
         <EdgeView v-for="e in visibleEdges" :key="e.id" :edge="e" :render="edgeRenderer(e)" />
+        <!-- Strong edges again over the rest: moving them last in the list would restart their transitions -->
+        <g v-if="strongEdges.length" class="m3-flow-edges-strong pointer-events-none" aria-hidden="true">
+          <EdgeLine v-for="e in strongEdges" :key="e.id" :edge="e" raised />
+        </g>
         <path
           v-if="connection"
           class="m3-flow-connection-line fill-none stroke-primary"
@@ -2292,7 +2425,7 @@ defineExpose(context as FlowContext)
           :stroke-dasharray="connectionTarget?.valid ? undefined : '6 4'"
         />
       </svg>
-      <div class="m3-flow-edge-labels absolute top-0 left-0">
+      <div class="m3-flow-edge-labels isolate absolute top-0 left-0">
         <template v-for="e in visibleEdges" :key="e.id">
           <EdgeLabel v-if="e.label || $slots['edge-label'] || selectedEdges.has(e.id)" :edge="e" :render="$slots['edge-label']" />
         </template>
@@ -2349,7 +2482,26 @@ defineExpose(context as FlowContext)
 }
 .m3-flow-edge-animated {
   stroke-dasharray: 6 4;
-  animation: m3-flow-dash 400ms linear infinite;
+  animation: m3-flow-dash var(--m3-flow-duration, 400ms) linear infinite;
+}
+/* Dots: dashes with next to no length and round caps (the dash array, the gap and its time come from the edge) */
+.m3-flow-edge-dots {
+  animation: m3-flow-dots var(--m3-flow-duration) linear infinite;
+}
+/* Room between the dots and their line */
+.m3-flow-edge-track {
+  stroke-opacity: 0.4;
+}
+.m3-flow-edge,
+.m3-flow-edge-label {
+  transition: opacity 250ms cubic-bezier(0.2, 0, 0, 1);
+}
+.m3-flow-edge[data-emphasis='quiet'],
+.m3-flow-edge-label[data-emphasis='quiet'] {
+  opacity: 0.28;
+}
+.m3-flow-edge-label[data-emphasis='strong'] {
+  z-index: 1;
 }
 .m3-flow-edge-reverse {
   animation-direction: reverse;
@@ -2361,12 +2513,16 @@ defineExpose(context as FlowContext)
   from { stroke-dashoffset: 10; }
   to { stroke-dashoffset: 0; }
 }
+@keyframes m3-flow-dots {
+  from { stroke-dashoffset: var(--m3-flow-gap); }
+  to { stroke-dashoffset: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .m3-flow-edge-animated { animation: none; }
-  .m3-flow-edge-line { transition: none; }
+  .m3-flow-edge-animated, .m3-flow-edge-dots { animation: none; }
+  .m3-flow-edge-line, .m3-flow-edge, .m3-flow-edge-label { transition: none; }
 }
 /* createM3UI({ reducedMotion: 'always' }) */
-:root[data-m3-motion='reduce'] .m3-flow-edge-animated { animation: none; }
-:root[data-m3-motion='reduce'] .m3-flow-edge-line { transition: none; }
+:root[data-m3-motion='reduce'] :is(.m3-flow-edge-animated, .m3-flow-edge-dots) { animation: none; }
+:root[data-m3-motion='reduce'] :is(.m3-flow-edge-line, .m3-flow-edge, .m3-flow-edge-label) { transition: none; }
 
 </style>

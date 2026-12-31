@@ -138,7 +138,7 @@ export function smoothStepPoints(p: FlowEdgePathParams & FlowStepCenter & { offs
 }
 
 /** Drops repeated and collinear points from an orthogonal polyline */
-function cleanPoints(pts: Pt[]): Pt[] {
+export function cleanPoints(pts: Pt[]): Pt[] {
   const out: Pt[] = []
   for (const q of pts) {
     const a = out[out.length - 1]

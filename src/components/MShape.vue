@@ -56,6 +56,7 @@ const SIZE = 100
 const pathD = ref(toSvgPath(getShape(valid(props.shape)), SIZE))
 
 let morph: AnimatedMorph | null = null
+let morphEnds: { from: ShapeName; to: ShapeName; speed: number } | null = null
 let settledShape = valid(props.shape)
 
 // MaterialShapes is itself an Expressive-only M3 feature (MaterialShapes.kt requires
@@ -75,7 +76,14 @@ function springFor(speed: number) {
 watch(() => props.shape, (name, prev) => {
   if (!prev || name === prev) return
   const next = valid(name)
+  // Back to where the current morph came from (or forth again): the same morph the other way, from the outline on screen
+  if (morph && morphEnds && props.animate && !shouldReduceMotion() && morphEnds.speed === props.speed && (next === morphEnds.from || next === morphEnds.to)) {
+    morph.progress = next === morphEnds.to ? 1 : 0
+    settledShape = next
+    return
+  }
   morph?.dispose()
+  morph = null
   if (!props.animate || shouldReduceMotion()) {
     pathD.value = toSvgPath(getShape(next), SIZE)
     settledShape = next
@@ -89,6 +97,7 @@ watch(() => props.shape, (name, prev) => {
     size: SIZE,
     onFrame: (frame) => { pathD.value = frame.pathD },
   })
+  morphEnds = { from: settledShape, to: next, speed: props.speed }
   // The constructor only emits the start shape at progress 0 — setting `progress` is what
   // actually kicks off the spring animation toward the end shape (see shape-morph's own
   // useMorph, which drives this the same way). Skipping this makes the shape jump straight

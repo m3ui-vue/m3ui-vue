@@ -108,7 +108,7 @@ export interface ScrollbarOptions {
    * Stretches of the content with their own colors: each part of the thumb and the track takes the color of the band
    * beside it, so it contrasts on a page of differently colored sections; more than one can show at once. Outside
    * them, the usual colors. A function is called with the element on mount, when the container or its content changes
-   * size, when the page's theme or palette changes (and once its transition ends) and whenever the options are set
+   * size, when the page's theme or palette changes (and once its transition ends) or an MScheme's colors do, and whenever the options are set
    * again, which is how to ask for another measure. Never while scrolling.
    */
   bands?: ScrollbarBands
@@ -394,6 +394,7 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
   // thumb and the track themselves: a custom property on the container would restyle everything inside it
   function measureBands() {
     if (destroyed) return
+    watchSchemes()
     for (const axis of ['v', 'h'] as Axis[]) {
       const p = parts[axis]
       if (!p) { banded[axis] = false; continue }
@@ -450,7 +451,9 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
   // and the browser could only clamp the offset back by the inset (2px) per draw: a slow, stuttering scroll back up
   // instead of an instant clamp (issue #3). Hide the layer while the offset is read, so it clamps to the content
   // alone at once. That costs a layout, so while scrolling only do it near an end; `remeasure` asks for it anywhere,
-  // when the content may have changed size (the layer would hold the old range).
+  // when the content may have changed size (the layer would hold the old range). It stays hidden for draw() to read the
+  // sizes: in a container that got narrower, the vertical track, still at its old place, would count as overflow and
+  // bring up a horizontal scrollbar with nothing to scroll.
   const END_SLACK = 64
   function clampOffset(remeasure: boolean) {
     if (layer.style.display === 'none') return
@@ -460,10 +463,6 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
     if (!nearEnd && !remeasure) return
     layer.style.display = 'none'
     void el.scrollTop // forces the layout that clamps the offset
-    const rangeX = Math.max(0, el.scrollWidth - el.clientWidth)
-    const rangeY = Math.max(0, el.scrollHeight - el.clientHeight)
-    sizeLayer(rangeX, rangeY)
-    layer.style.display = ''
   }
   function sizeLayer(rangeX: number, rangeY: number) {
     const s = layer.style
@@ -741,6 +740,18 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
     })
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-palette', 'data-contrast', 'data-theme'] })
   }
+  // An MScheme in the content (or around the element) takes some colors a moment after its props change, as it builds
+  // them from a seed: its attributes tell when they are in. Only those elements: watching every style in the content
+  // would measure on each frame of anything animated there
+  let schemeObserver: MutationObserver | undefined
+  function watchSchemes() {
+    schemeObserver?.disconnect()
+    if (typeof o.bands !== 'function' || typeof MutationObserver !== 'function') return
+    schemeObserver ??= new MutationObserver(() => { measureBands(); draw() })
+    const schemes = Array.from(el.getElementsByClassName('m3-scheme'))
+    for (let s = el.closest('.m3-scheme'); s; s = s.parentElement?.closest('.m3-scheme') ?? null) schemes.push(s)
+    for (const s of schemes) schemeObserver.observe(s, { attributes: true, attributeFilter: ['class', 'style', 'data-palette'] })
+  }
   function observeChildren() {
     if (!resizeObserver) return
     resizeObserver.disconnect()
@@ -812,6 +823,7 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
       stopDir()
       spring.stop()
       themeObserver?.disconnect()
+      schemeObserver?.disconnect()
       clearTimeout(themeTimer)
       clearTimeout(collapseTimers.v)
       clearTimeout(collapseTimers.h)

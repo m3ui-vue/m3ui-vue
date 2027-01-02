@@ -122,6 +122,23 @@ describe('scrollbar bands', () => {
     expect(bands).toHaveBeenCalledTimes(calls + 5)
   })
 
+  it('measures when an MScheme in the content gets its colors, but not on other styles there', async () => {
+    const bands = vi.fn(() => BANDS)
+    const { el } = setup({ bands })
+    const scheme = document.createElement('div')
+    scheme.className = 'm3-scheme'
+    const other = document.createElement('div')
+    el.append(scheme, other)
+    await tick()
+    const calls = bands.mock.calls.length
+    other.style.transform = 'translateX(1px)'
+    await tick()
+    expect(bands).toHaveBeenCalledTimes(calls)
+    scheme.style.setProperty('--color-primary', 'red')
+    await tick()
+    expect(bands).toHaveBeenCalledTimes(calls + 1)
+  })
+
   it('a hover changes the opacity, not the gradient, and a redraw keeps it', () => {
     const { el, track, thumb } = setup({ mode: 'interactive' })
     track.getBoundingClientRect = () => ({ left: 90, right: 98, top: 2, bottom: 198, width: 8, height: 196, x: 90, y: 2, toJSON() {} }) as DOMRect
@@ -151,5 +168,34 @@ describe('scrollbar bands', () => {
     ;(w.vm as unknown as { measureBands(): void }).measureBands()
     expect(scrollbarBands).toHaveBeenCalledTimes(calls + 1)
     w.unmount()
+  })
+})
+
+describe('a container that gets narrower', () => {
+  it("doesn't take the vertical track, still at its old place, for content to scroll to", async () => {
+    const el = document.createElement('div')
+    el.style.cssText = 'overflow-x: auto; overflow-y: auto'
+    document.body.append(el)
+    let width = 448
+    const layer = () => el.querySelector<HTMLElement>('.m3-scrollable-layer')
+    const trackEnd = () => {
+      const t = el.querySelector<HTMLElement>('.m3-scrollable-track')!
+      return parseFloat(t.style.transform.slice('translate('.length)) + parseFloat(t.style.width) + 2
+    }
+    const visible = () => !!layer() && layer()!.style.display !== 'none'
+    Object.defineProperties(el, {
+      clientWidth: { get: () => width },
+      clientHeight: { value: 200 },
+      scrollHeight: { value: 800 },
+      scrollWidth: { get: () => Math.max(width, visible() ? trackEnd() || 0 : 0) },
+    })
+    bar = createScrollbar(el, { fade: false })
+    const horizontal = el.querySelectorAll<HTMLElement>('.m3-scrollable-track')[1]!
+    expect(horizontal.style.display).toBe('none')
+    width = 400
+    el.append(document.createElement('p')) // content change: a full redraw, like the one on resize
+    await tick()
+    expect(horizontal.style.display).toBe('none')
+    expect(layer()!.style.width).toBe('0px')
   })
 })

@@ -1,6 +1,7 @@
 import { computed, inject, onMounted, onUnmounted, provide, useSlots, watch, type Ref, type VNode } from 'vue'
 import { menuItems } from './_menuKeys'
 import { renderMenuItems, type MenuItemData } from './_menuItemData'
+import { slotComputed } from './_slotComputed'
 import { splitMenuGroups } from './_menuGroups'
 import { useEscapeStack } from './_useEscapeStack'
 import { useMenuMotion } from './_useMenuMotion'
@@ -55,7 +56,7 @@ export function useMenuRoot(opts: {
   // The items: `items` rendered as MMenuItems, or the slot. The expressive variant splits them into groups at each
   // `<MMenuDivider gap />` / around each MMenuGroup, each its own rounded box; a plain divider stays in line
   const itemNodes = () => renderMenuItems(props.items ?? [], opts.onSelect)
-  const groups = computed(() => {
+  const groups = slotComputed(() => {
     if (props.variant !== 'expressive') return null
     if (props.items) return splitMenuGroups(itemNodes())
     return splitMenuGroups((slots.default?.(opts.slotProps?.() ?? {}) ?? []) as VNode[])

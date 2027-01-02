@@ -20,6 +20,7 @@ import MPortal from './_MPortal.vue'
 import { vRipple } from '../directives/vRipple'
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, useSlots, watch, type VNode, useId } from 'vue'
 import { splitMenuGroups, RenderNodes } from '../composables/_menuGroups'
+import { slotComputed } from '../composables/_slotComputed'
 import MIcon from './MIcon.vue'
 import MMenuGroupBox from './_MMenuGroupBox.vue'
 import { isRtl } from '../composables/_rtl'
@@ -171,7 +172,7 @@ const menuVariant = inject<{ value: 'standard' | 'expressive' } | null>('m-menu-
 const expressive = computed(() => menuVariant?.value === 'expressive')
 // MenuTokens (baseline) puts the panel on surface-container; the expressive StandardMenuTokens on surface-container-low
 const panelBg = computed(() => (vibrant.value ? 'bg-tertiary-container' : expressive.value ? 'bg-surface-container-low' : 'bg-surface-container'))
-const subGroups = computed(() => (expressive.value ? splitMenuGroups((slots.children?.() ?? []) as VNode[]) : null))
+const subGroups = slotComputed(() => (expressive.value ? splitMenuGroups((slots.children?.() ?? []) as VNode[]) : null))
 const subGrouped = computed(() => !!subGroups.value && subGroups.value.length > 1)
 const iconClass = computed(() => {
   if (selectable.value && onLook.value) return ''

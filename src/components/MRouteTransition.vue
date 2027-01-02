@@ -100,6 +100,12 @@ const scrolls = new Map<unknown, [number, number, number][]>()
 const keyOf = new WeakMap<Element, unknown>()
 const slots = useSlots()
 let shownKey: unknown
+// No view has been shown yet: the first one may come after mounting (the router still resolving its first route)
+let empty = true
+// Named dynamically so `<Transition>`'s slot isn't compiled as a stable one. It calls `view()`, not a `<slot />`, so
+// the compiler can't see that it depends on ours, and Vue would skip it when only the arguments of a parent's slot
+// changed (`Component` and `route` of `<RouterView v-slot>`): the URL changed and the view didn't
+const slotName = 'default'
 /** The view to show, remembering its key for the hooks (they only get the element) */
 function view(): VNode | undefined {
   const nodes = slots.default?.() ?? []
@@ -109,7 +115,10 @@ function view(): VNode | undefined {
 }
 onMounted(() => {
   const first = root.value?.firstElementChild
-  if (first) keyOf.set(first, shownKey)
+  if (first) {
+    keyOf.set(first, shownKey)
+    empty = false
+  }
 })
 const normalize = (played: unknown) =>
   (Array.isArray(played) ? played : [played]).filter((a): a is Animation => !!a && typeof (a as Animation).cancel === 'function')
@@ -198,7 +207,14 @@ function run(el: HTMLElement, which: 'enter' | 'leave', done: () => void) {
   Promise.all(anims.map((a) => a.finished)).then(finish, finish)
 }
 
-const onEnter = (el: Element, done: () => void) => run(el as HTMLElement, 'enter', done)
+function onEnter(el: Element, done: () => void) {
+  const first = empty
+  empty = false
+  if (first && !props.appear) {
+    keyOf.set(el, shownKey)
+    done()
+  } else run(el as HTMLElement, 'enter', done)
+}
 const onLeave = (el: Element, done: () => void) => run(el as HTMLElement, 'leave', done)
 // An enter cut short is followed by that view's leave in the same tick, which may reverse it: cancel only if not
 function onCancel(el: Element) {
@@ -219,7 +235,9 @@ function onCancel(el: Element) {
       @enter-cancelled="onCancel"
       @leave-cancelled="onCancel"
     >
-      <component :is="view()" />
+      <template #[slotName]>
+        <component :is="view()" />
+      </template>
     </Transition>
   </div>
 </template>

@@ -7,6 +7,7 @@
 // late and the whole scrollbar shakes on a fast scroll (issue #6). Only the thumb's place in its track is written.
 import { createSpring, fastOutSlowIn } from './_useSpring'
 import { isRtl, onDirChange } from './_rtl'
+import { THEME_TRANSITION_MS } from './_themeTransition'
 
 export type ScrollbarMode = 'indicator' | 'interactive' | 'expressive'
 export type ScrollbarDirection = 'vertical' | 'horizontal' | 'both' | 'auto'
@@ -25,6 +26,21 @@ export interface ScrollbarColors {
   draggedThumbColor?: string
   trackColor?: string
 }
+
+/** A stretch of the content with its own scrollbar colors (the `bands` option) */
+export interface ScrollbarBand {
+  /** Where it starts, in px from the start of the content along the scrollbar's axis (the right edge, horizontal in RTL) */
+  start: number
+  /** Where it ends; the next one starting at the same px leaves no gap */
+  end: number
+  /** Thumb color over it, any CSS color; M3's opacities per state go on top (70%, 80% hovered, 95% pressed or dragged) */
+  thumbColor: string
+  /** Track color over it, used as given (default: the scrollbar's own track) */
+  trackColor?: string
+}
+
+/** The bands, or a function that measures them on the scroll container */
+export type ScrollbarBands = ScrollbarBand[] | ((el: HTMLElement, axis: ScrollbarAxis) => ScrollbarBand[])
 
 /** The interactive thumb's interaction state, as Compose's InteractionSource collects it (hover, press, drag) */
 export interface ScrollbarThumbState {
@@ -89,6 +105,14 @@ export interface ScrollbarOptions {
    */
   colors?: ScrollbarColors | string
   /**
+   * Stretches of the content with their own colors: each part of the thumb and the track takes the color of the band
+   * beside it, so it contrasts on a page of differently colored sections; more than one can show at once. Outside
+   * them, the usual colors. A function is called with the element on mount, when the container or its content changes
+   * size, when the page's theme or palette changes (and once its transition ends) and whenever the options are set
+   * again, which is how to ask for another measure. Never while scrolling.
+   */
+  bands?: ScrollbarBands
+  /**
    * Drives each thumb's look from outside, as a hoisted `thumbInteractionSource` does in Compose: an axis given here
    * is drawn in this state instead of its own (to preview the states, or to mirror `onThumbInteraction` back). Only
    * the look: it doesn't wake the scrollbar from its fade (turn `fade` off to preview)
@@ -135,16 +159,40 @@ export function thumbGeometry(viewport: number, content: number, offset: number,
   return { track, length, offset: range > 0 ? (Math.min(Math.max(offset, 0), range) / range) * (track - length) : 0 }
 }
 
+/**
+ * A hard-stop gradient over the content's length, `base` outside the bands. Cuts snap to device pixels, and a band
+ * ending within a pixel of the next one's start ends exactly there, or a hairline of `base` would show between them
+ */
+export function bandGradient(bands: readonly ScrollbarBand[], side: string, base: string, color: (b: ScrollbarBand) => string, dpr = 1) {
+  const snap = (n: number) => Math.round(n * dpr) / dpr
+  const sorted = bands.filter((b) => b.end > b.start).sort((a, b) => a.start - b.start)
+  const stops: string[] = []
+  let at = 0
+  sorted.forEach((b, i) => {
+    const next = sorted[i + 1]
+    const start = Math.max(at, snap(b.start))
+    const end = snap(next && Math.abs(next.start - b.end) < 1 ? next.start : b.end)
+    if (end <= start) return
+    if (start > at) stops.push(`${base} ${at}px ${start}px`)
+    stops.push(`${color(b)} ${start}px ${end}px`)
+    at = end
+  })
+  stops.push(`${base} ${at}px 100%`)
+  return `linear-gradient(to ${side}, ${stops.join(', ')})`
+}
+
 const OVERFLOWS = ['auto', 'scroll', 'overlay']
 
 export interface ScrollbarController {
   update(options: ScrollbarOptions): void
   draw(): void
+  /** Calls the `bands` function again */
+  measureBands(): void
   destroy(): void
 }
 
 export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {}): ScrollbarController {
-  type Loose = 'thumbColor' | 'trackColor' | 'colors' | 'thumbState' | 'onThumbInteraction'
+  type Loose = 'thumbColor' | 'trackColor' | 'colors' | 'bands' | 'thumbState' | 'onThumbInteraction'
   let o: Required<Omit<ScrollbarOptions, Loose>> & Pick<ScrollbarOptions, Exclude<Loose, 'colors'>> & { colors?: ScrollbarColors }
   const parts: Partial<Record<Axis, Part>> = {}
   // `layer` is as big as the scroll range, the room its sticky `anchor` has to follow the offset
@@ -176,6 +224,8 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
   const wide: Record<Axis, boolean> = { v: false, h: false }
   const collapseTimers: Record<Axis, number> = { v: 0, h: 0 }
   let penHover = false
+  // The axes painted by bands now
+  const banded: Record<Axis, boolean> = { v: false, h: false }
 
   // ── Options ──
   function resolve(options: ScrollbarOptions) {
@@ -198,6 +248,7 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
       thumbColor: typeof options.colors === 'string' ? options.colors : options.thumbColor,
       trackColor: options.trackColor,
       colors: typeof options.colors === 'string' ? undefined : options.colors,
+      bands: options.bands,
       thumbState: options.thumbState,
       onThumbInteraction: options.onThumbInteraction,
     }
@@ -254,7 +305,7 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
       if (p.track.parentNode !== anchor) anchor.appendChild(p.track)
       p.track.classList.toggle('m3-scrollable-track-interactive', interactive())
       p.track.style.setProperty('--m3-scrollbar-thumb', o.thumbColor ?? '')
-      ;(p.rail ?? p.track).style.background = o.colors?.trackColor ?? o.trackColor ?? ''
+      if (!banded[axis]) (p.rail ?? p.track).style.background = trackColor()
     }
   }
 
@@ -284,7 +335,8 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
     const st = thumbState(axis)
     const key = st.dragged ? 'draggedThumbColor' : st.pressed ? 'pressedThumbColor' : st.hovered ? 'hoveredThumbColor' : 'thumbColor'
     const color = o.colors?.[key]
-    thumb.style.background = color ?? ''
+    if (banded[axis]) thumb.style.setProperty('--m3-thumb-base', color ?? `color-mix(in srgb, ${o.thumbColor ?? 'var(--color-outline)'} var(--m3-thumb-alpha, ${THUMB_ALPHA.idle}%), transparent)`)
+    else thumb.style.background = color ?? ''
     if (!interactive()) thumb.style.removeProperty('--m3-thumb-alpha')
     else {
       const a = st.dragged || st.pressed ? THUMB_ALPHA.pressed : st.hovered ? THUMB_ALPHA.hovered : THUMB_ALPHA.idle
@@ -333,6 +385,56 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
       scheduleFade()
       draw()
     }, o.collapseDelay)
+  }
+
+  // ── Bands ──
+  const trackColor = () => o.colors?.trackColor ?? o.trackColor ?? ''
+  const TRANSPARENT = 'transparent'
+  // Painted once per measure, as an image as long as the content that a scroll only moves (`placeBands`). On the
+  // thumb and the track themselves: a custom property on the container would restyle everything inside it
+  function measureBands() {
+    if (destroyed) return
+    for (const axis of ['v', 'h'] as Axis[]) {
+      const p = parts[axis]
+      if (!p) { banded[axis] = false; continue }
+      const bands = typeof o.bands === 'function' ? o.bands(el, AXIS_NAME[axis]) : o.bands
+      const rail = (p.rail ?? p.track).style
+      const thumb = p.thumb.style
+      const had = banded[axis]
+      banded[axis] = !!bands?.length
+      if (!bands?.length) {
+        if (had) {
+          // The shorthand resets the image, its size and its position too
+          rail.background = trackColor()
+          thumb.background = ''
+          thumb.removeProperty('--m3-thumb-base')
+        }
+        continue
+      }
+      const side = axis === 'v' ? 'bottom' : rtl ? 'left' : 'right'
+      const dpr = window.devicePixelRatio || 1
+      const base = trackColor() || (expressive() ? 'color-mix(in srgb, var(--color-on-surface) 10%, transparent)' : TRANSPARENT)
+      // A viewport longer than the content: what's past its end keeps the base color
+      const size = axis === 'v' ? `100% ${el.scrollHeight + el.clientHeight}px` : `${el.scrollWidth + el.clientWidth}px 100%`
+      const paint = (s: CSSStyleDeclaration, image: string) => {
+        s.background = 'none'
+        s.setProperty('background-image', image)
+        s.backgroundSize = size
+        s.backgroundRepeat = 'no-repeat'
+      }
+      paint(rail, bandGradient(bands, side, base, (b) => b.trackColor ?? base, dpr))
+      // The state's opacity comes in through its variable, so a hover or a press doesn't build the gradient again
+      paint(thumb, bandGradient(bands, side, 'var(--m3-thumb-base)', (b) => `color-mix(in srgb, ${b.thumbColor} var(--m3-thumb-alpha, ${THUMB_ALPHA.idle}%), transparent)`, dpr))
+    }
+  }
+  function placeBands(axis: Axis, p: Part, thumbOffset: number) {
+    const range = axis === 'v' ? el.scrollHeight - el.clientHeight : el.scrollWidth - el.clientWidth
+    const scrolled = Math.min(Math.max(axis === 'v' ? el.scrollTop : Math.abs(el.scrollLeft), 0), range)
+    // The content px at the start of each: both begin `mainAxisInset` into the visible area
+    const track = scrolled + o.mainAxisInset
+    const at = (px: number) => (axis === 'v' ? `0px ${-px}px` : `${rtl ? 'right' : 'left'} ${-px}px top 0px`)
+    ;(p.rail ?? p.track).style.backgroundPosition = at(track)
+    p.thumb.style.backgroundPosition = at(track + thumbOffset)
   }
 
   function geometry(axis: Axis) {
@@ -424,6 +526,7 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
         if (!own) p.thumb.style.height = ''
         p.thumb.style.transform = `translateX(${start}px)`
       }
+      if (banded[axis]) placeBands(axis, p, t.offset)
       paintThumb(axis, p.thumb)
     }
   }
@@ -616,8 +719,28 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
   // ── Lifecycle ──
   let restorePosition = false
   let hadClass = false
-  const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => draw(true)) : undefined
-  const mutationObserver = typeof MutationObserver === 'function' ? new MutationObserver(() => { observeChildren(); sync(); draw(true) }) : undefined
+  const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { measureBands(); draw(true) }) : undefined
+  const mutationObserver = typeof MutationObserver === 'function' ? new MutationObserver(() => { observeChildren(); sync(); measureBands(); draw(true) }) : undefined
+  // A theme, palette or contrast change is a class or an attribute of <html>, and so is the end of its transition
+  // (`theme-switching` goes away): colors a `bands` function read are old after the first, and final after the second.
+  // An app that flips the class itself has no end to see, and its colors may be easing: measure once more after it
+  let themeObserver: MutationObserver | undefined
+  let themeTimer = 0
+  function watchTheme() {
+    const want = typeof o.bands === 'function' && typeof MutationObserver === 'function'
+    if (want === !!themeObserver) return
+    themeObserver?.disconnect()
+    themeObserver = undefined
+    clearTimeout(themeTimer)
+    if (!want) return
+    const measure = () => { measureBands(); draw() }
+    themeObserver = new MutationObserver(() => {
+      measure()
+      clearTimeout(themeTimer)
+      themeTimer = window.setTimeout(measure, THEME_TRANSITION_MS + 100)
+    })
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-palette', 'data-contrast', 'data-theme'] })
+  }
   function observeChildren() {
     if (!resizeObserver) return
     resizeObserver.disconnect()
@@ -648,6 +771,8 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
       hovered = thumbHover = pressed = thumbPress = thumbDrag = null
     }
     sync()
+    watchTheme()
+    measureBands()
     if (expressive()) spring.snap()
     draw(true)
   }
@@ -668,6 +793,7 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
   const stopDir = onDirChange(() => {
     if (isRtl(el) === rtl) return
     rtl = !rtl
+    measureBands()
     if (expressive()) spring.draw()
     draw(true)
   })
@@ -677,10 +803,16 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
   return {
     update: apply,
     draw: () => draw(true),
+    measureBands() {
+      measureBands()
+      draw()
+    },
     destroy() {
       destroyed = true
       stopDir()
       spring.stop()
+      themeObserver?.disconnect()
+      clearTimeout(themeTimer)
       clearTimeout(collapseTimers.v)
       clearTimeout(collapseTimers.h)
       clearTimeout(fadeTimer)

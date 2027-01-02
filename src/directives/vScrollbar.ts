@@ -40,10 +40,11 @@ function apply(el: HTMLElement, value: ScrollbarValue) {
  * scrolls (`overflow-auto`); it follows the axes that element scrolls on, the page's direction (the vertical one
  * sits on the left in right-to-left), and its size as content changes. Wheel, touch and keyboard scrolling stay
  * the browser's. Options: `{ mode, direction, fade, thickness, expandedThickness, hoverArea, collapseDelay, thumbMinLength, thumbMaxLengthFraction, fadeDelay,
- * fadeDuration, mainAxisInset, crossAxisInset, thumbColor, trackColor, colors, thumbState, onThumbInteraction,
+ * fadeDuration, mainAxisInset, crossAxisInset, thumbColor, trackColor, colors, bands, thumbState, onThumbInteraction,
  * disabled }`: `thumbColor` is one color with M3's opacities per state, `colors` Compose's per-state
  * `InteractiveScrollbarColors`, `onThumbInteraction` / `thumbState` its `thumbInteractionSource` (observe the thumb's
- * hover, press and drag; drive its look). Not for elements that can't
+ * hover, press and drag; drive its look), `bands` gives stretches of the content their own
+ * scrollbar colors. Not for elements that can't
  * hold children (`<textarea>`). Registered globally as `v-scrollbar` by `createM3UI()`; import `vScrollbar` to use
  * it without the plugin.
  */

@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1798886318.0152612,
-    "seen": 1798886612.2762725,
-    "ast_hash": "3de3632ef5f265c6c587dd74add98395",
+    "mtime": 1798888875.2451935,
+    "seen": 1798889549.9467068,
+    "ast_hash": "984094dfaa00b9d049c8db4158fa8a2e",
     "semantic_hash": ""
   },
   "scripts/generate-api.mjs": {
@@ -1518,9 +1518,9 @@
     "semantic_hash": ""
   },
   "src/components/MScrollable.vue": {
-    "mtime": 1798888371.467561,
-    "seen": 1798888714.7471135,
-    "ast_hash": "250b4e14e0db65b6de302d9bdc565b3c",
+    "mtime": 1798889586.1849453,
+    "seen": 1798889906.1388862,
+    "ast_hash": "9a8806e35413adc56d010d0b51af65da",
     "semantic_hash": ""
   },
   "src/components/MSearchBar.vue": {
@@ -2298,9 +2298,9 @@
     "semantic_hash": "dda986e28d3b06e795360687082de8c5"
   },
   "src/index.ts": {
-    "mtime": 1798739921.9917045,
-    "seen": 1798740730.8024657,
-    "ast_hash": "08bc5ec0a16b237358e730c06d2230b8",
+    "mtime": 1798889634.3019679,
+    "seen": 1798889906.140089,
+    "ast_hash": "3bb1890e8f779c8cbf3826ace6d80265",
     "semantic_hash": ""
   },
   "src/locales/de.ts": {
@@ -2412,9 +2412,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1798741673.6491444,
-    "seen": 1798741692.1794596,
-    "ast_hash": "870e496febd3d01118d38998a51d5f33",
+    "mtime": 1798889532.9195664,
+    "seen": 1798889549.949136,
+    "ast_hash": "d5562f5b37571f7f0cbe5556cd45919e",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -5214,9 +5214,9 @@
     "semantic_hash": ""
   },
   "src/composables/_scrollbar.ts": {
-    "mtime": 1798888453.2280126,
-    "seen": 1798888714.747434,
-    "ast_hash": "e370a1f3c375f426e00cd7d326fcdbd2",
+    "mtime": 1798890001.7046225,
+    "seen": 1798890343.0362682,
+    "ast_hash": "7665bc4857f94b04113ea1618bc2d2f8",
     "semantic_hash": ""
   },
   "src/composables/_secureText.ts": {
@@ -5304,9 +5304,9 @@
     "semantic_hash": ""
   },
   "src/directives/vScrollbar.ts": {
-    "mtime": 1798888371.467737,
-    "seen": 1798888714.7476761,
-    "ast_hash": "cae7c48ae8411ecfd6fe1a3f17dc45aa",
+    "mtime": 1798889586.1850054,
+    "seen": 1798889906.1400614,
+    "ast_hash": "04df7695300095385b368f3f88d364b7",
     "semantic_hash": ""
   },
   "src/__tests__/scrollFieldFling.test.ts": {
@@ -8091,6 +8091,12 @@
     "mtime": 1798888371.473526,
     "seen": 1798888714.746601,
     "ast_hash": "8750871fed0da41cb495c073c5451b4f",
+    "semantic_hash": ""
+  },
+  "src/__tests__/scrollbarBands.test.ts": {
+    "mtime": 1798890001.7048075,
+    "seen": 1798890343.034529,
+    "ast_hash": "31054190a7072eb01e44b10658195e1a",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

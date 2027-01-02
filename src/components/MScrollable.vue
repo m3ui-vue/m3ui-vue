@@ -15,6 +15,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   createScrollbar,
+  type ScrollbarBands,
   type ScrollbarColors,
   type ScrollbarController,
   type ScrollbarMode,
@@ -47,6 +48,13 @@ const props = withDefaults(
      * the expressive one shows its track only while wide, on-surface at 10% by default
      */
     scrollbarColors?: string | ScrollbarColors
+    /**
+     * Stretches of the content with their own scrollbar colors, `{ start, end, thumbColor, trackColor? }` in px from
+     * the start of the content, or a function `(el, axis) => bands` that measures them: the thumb and the track take
+     * the color of what they are beside. The function runs on mount, when sizes or the page's theme change and when
+     * the prop does (`measureBands()` on the component asks for it), never while scrolling
+     */
+    scrollbarBands?: ScrollbarBands
     /**
      * The interactive thumb's state per axis, `{ vertical?: { hovered, pressed, dragged }, horizontal?: ... }`
      * (`v-model:thumb-state`, Compose's hoisted `thumbInteractionSource`). Bound, it also drives the thumb's look, so
@@ -93,6 +101,7 @@ const options = () => ({
   direction: props.direction,
   fade: props.scrollbarFade,
   colors: props.scrollbarColors,
+  bands: props.scrollbarBands,
   thumbState: props.thumbState,
   onThumbInteraction,
 })
@@ -106,9 +115,13 @@ function attach() {
 }
 onMounted(attach)
 onUnmounted(() => bar?.destroy())
-watch(() => [props.scrollbar, props.scrollbarFade, props.direction, props.scrollbarColors, props.thumbState], attach, {
+watch(() => [props.scrollbar, props.scrollbarFade, props.direction, props.scrollbarColors, props.scrollbarBands, props.thumbState], attach, {
   flush: 'post',
   deep: true,
+})
+defineExpose({
+  /** Calls the `scrollbarBands` function again, when its colors changed and no size did */
+  measureBands: () => bar?.measureBands(),
 })
 </script>
 

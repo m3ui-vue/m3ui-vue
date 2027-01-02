@@ -3,7 +3,8 @@
  * A constrained scroll area — vertical, horizontal, or both directions. Shows the browser's scrollbar, or M3's
  * own: `scrollbar="indicator"` is the thin visual-only one (Compose's `Modifier.nonInteractiveScrollbar`),
  * `scrollbar="interactive"` the 8dp one you can drag or click to jump (`Modifier.interactiveScrollbar`). Both
- * appear while scrolling and fade out after; hovering the interactive one keeps it visible.
+ * appear while scrolling and fade out after; hovering the interactive one keeps it visible. `scrollbar="expressive"`
+ * (our own, not M3) is thin while scrolling and widens with the mouse near it, to drag it.
  *
  * @slot default The scrolling content.
  * @event thumbInteraction Each interaction with the interactive scrollbar's thumb, as Compose emits them into its
@@ -16,6 +17,7 @@ import {
   createScrollbar,
   type ScrollbarColors,
   type ScrollbarController,
+  type ScrollbarMode,
   type ScrollbarThumbInteraction,
   type ScrollbarThumbStates,
 } from '../composables/_scrollbar'
@@ -31,16 +33,18 @@ const props = withDefaults(
     /**
      * `native`: the browser's scrollbar. `indicator`: M3's thin scrollbar, visual only (scroll with the wheel,
      * touch or keys). `interactive`: M3's 8dp scrollbar; drag its thumb, or press the track to jump there.
-     * `none`: no scrollbar at all.
+     * `expressive` (not M3): thin while scrolling; with the mouse near the edge it widens, shows its track and works
+     * like the interactive one. Touch never widens it. `none`: no scrollbar at all.
      */
-    scrollbar?: 'native' | 'indicator' | 'interactive' | 'none'
-    /** With `scrollbar="indicator"` or `"interactive"`: show it only while scrolling, fading out after (false keeps it visible) */
+    scrollbar?: 'native' | 'indicator' | 'interactive' | 'expressive' | 'none'
+    /** With any scrollbar but the native one: show it only while scrolling, fading out after (false keeps it visible) */
     scrollbarFade?: boolean
     /**
      * M3 scrollbar colors. A CSS color is the shorthand: the thumb in that color at M3's 70% (80% hovered, 95%
      * pressed or dragged). An object is Compose's `InteractiveScrollbarColors`, each color used as given:
      * `{ thumbColor, hoveredThumbColor, pressedThumbColor, draggedThumbColor, trackColor }`; any left out keeps
-     * its default (outline at those opacities, a transparent track). The indicator uses `thumbColor` and `trackColor`
+     * its default (outline at those opacities, a transparent track). The indicator uses `thumbColor` and `trackColor`;
+     * the expressive one shows its track only while wide, on-surface at 10% by default
      */
     scrollbarColors?: string | ScrollbarColors
     /**
@@ -85,7 +89,7 @@ function onThumbInteraction(interaction: ScrollbarThumbInteraction) {
   emit('update:thumbState', states)
 }
 const options = () => ({
-  mode: props.scrollbar as 'indicator' | 'interactive',
+  mode: props.scrollbar as ScrollbarMode,
   direction: props.direction,
   fade: props.scrollbarFade,
   colors: props.scrollbarColors,
@@ -93,7 +97,7 @@ const options = () => ({
   onThumbInteraction,
 })
 function attach() {
-  const own = props.scrollbar === 'indicator' || props.scrollbar === 'interactive'
+  const own = props.scrollbar !== 'native' && props.scrollbar !== 'none'
   if (!own) {
     bar?.destroy()
     bar = undefined
@@ -121,13 +125,41 @@ watch(() => [props.scrollbar, props.scrollbarFade, props.direction, props.scroll
 .m3-scrollable-hidden::-webkit-scrollbar {
   display: none;
 }
+/* The scroll range, and the point inside it that sticks to the visible area's top left: the browser holds the
+   scrollbar in place in the same frame it scrolls the content */
+.m3-scrollable-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  direction: ltr;
+  pointer-events: none;
+  z-index: 1;
+}
+.m3-scrollable-anchor {
+  position: sticky;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 0;
+  height: 0;
+}
 .m3-scrollable-track {
   position: absolute;
   top: 0;
   left: 0;
   pointer-events: none;
   opacity: 0;
-  z-index: 1;
+}
+.m3-scrollable-rail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  opacity: 0;
+  background: color-mix(in srgb, var(--color-on-surface) 10%, transparent);
 }
 .m3-scrollable-thumb {
   position: absolute;

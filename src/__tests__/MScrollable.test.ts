@@ -30,7 +30,16 @@ describe('MScrollable indicator', () => {
     // Track 196px (2px inset at each end) 4px wide at the end edge, thumb 196 × 200/800 = 49px at 300/600 × (196 − 49)
     expect(track.style.height).toBe('196px')
     expect(track.style.width).toBe('4px')
-    expect(track.style.transform).toBe('translate(96px, 302px)')
+    // Held on the visible area by a sticky anchor with the whole scroll range to travel, not moved by the offset:
+    // that lands a frame after the browser's own scroll, and the scrollbar shook (issue #6)
+    expect(track.style.transform).toBe('translate(96px, 2px)')
+    expect(track.parentElement!.className).toBe('m3-scrollable-anchor')
+    expect(track.parentElement!.parentElement!.style.height).toBe('600px')
+    el.scrollTop = 500
+    el.dispatchEvent(new Event('scroll'))
+    expect(track.style.transform).toBe('translate(96px, 2px)')
+    el.scrollTop = 300
+    el.dispatchEvent(new Event('scroll'))
     expect(track.style.opacity).toBe('1')
     expect(thumb.style.height).toBe('49px')
     expect(thumb.style.transform).toBe('translateY(73.5px)')
@@ -51,8 +60,10 @@ describe('MScrollable indicator', () => {
     let top = 0
     const trackBottom = () => {
       const t = track()
-      if (t.style.display === 'none' || !t.style.transform) return 0
-      return parseFloat(t.style.transform.split(',')[1]!) + parseFloat(t.style.height)
+      const layer = t.parentElement!.parentElement!
+      if (layer.style.display === 'none' || t.style.display === 'none' || !t.style.transform) return 0
+      // The sticky anchor follows the offset as far as its layer goes
+      return Math.min(top, parseFloat(layer.style.height)) + parseFloat(t.style.transform.split(',')[1]!) + parseFloat(t.style.height)
     }
     const scrollHeight = () => Math.max(content, trackBottom())
     Object.defineProperty(el, 'clientHeight', { value: 200, configurable: true })
@@ -70,7 +81,8 @@ describe('MScrollable indicator', () => {
     el.dispatchEvent(new Event('scroll'))
     expect(el.scrollTop).toBe(200)
     expect(track().style.display).toBe('')
-    expect(track().style.transform).toBe('translate(96px, 202px)')
+    expect(track().style.transform).toBe('translate(96px, 2px)')
+    expect(track().parentElement!.parentElement!.style.height).toBe('200px')
   })
 
   it('draws nothing when the content fits', async () => {

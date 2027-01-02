@@ -43,10 +43,9 @@ export function schemeSpring(name: keyof ReturnType<typeof appSprings>, scheme: 
 const SUBSTEP = 0.004
 
 /**
- * Springs a set of numbers toward `target()`, calling `apply` once per frame. Jumps straight to the target when
- * `shouldReduceMotion()` is true. Returns `{ snap }` to jump without animating.
+ * `useSpring` without Vue (internal), for plain-DOM code: call `start()` when the target changes, `stop()` when done
  */
-export function useSpring(
+export function createSpring(
   target: () => number[],
   apply: (values: readonly number[]) => void,
   spec: SpringSpec = FAST_SPATIAL,
@@ -100,11 +99,24 @@ export function useSpring(
     apply(current)
   }
 
-  watch(() => target().join(','), start)
-  onMounted(() => apply(current))
-  onUnmounted(() => cancelAnimationFrame(raf))
+  return { start, snap, stop: () => cancelAnimationFrame(raf), draw: () => apply(current) }
+}
 
-  return { snap }
+/**
+ * Springs a set of numbers toward `target()`, calling `apply` once per frame. Jumps straight to the target when
+ * `shouldReduceMotion()` is true. Returns `{ snap }` to jump without animating.
+ */
+export function useSpring(
+  target: () => number[],
+  apply: (values: readonly number[]) => void,
+  spec: SpringSpec = FAST_SPATIAL,
+) {
+  const spring = createSpring(target, apply, spec)
+  watch(() => target().join(','), spring.start)
+  onMounted(spring.draw)
+  onUnmounted(spring.stop)
+
+  return { snap: spring.snap }
 }
 
 /** Compose's FastOutSlowInEasing, cubic-bezier(0.4, 0, 0.2, 1) — the easing of a default tween() */

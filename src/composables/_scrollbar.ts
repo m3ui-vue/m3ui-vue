@@ -1,11 +1,14 @@
 // M3's own scrollbars on any scroll container: a port of Compose's `Modifier.nonInteractiveScrollbar` (Scrollbar.kt,
-// 'indicator') and `Modifier.interactiveScrollbar` (InteractiveScrollbar.kt, 'interactive'). Used by MScrollable and
-// v-scrollbar. Plain DOM, no Vue: the track and thumb are spans appended to the container, absolutely positioned and
-// moved back by the scroll offset (they live in the scrolled content), written imperatively once per change.
-import { fastOutSlowIn } from './_useSpring'
-import { isRtl } from './_rtl'
+// 'indicator') and `Modifier.interactiveScrollbar` (InteractiveScrollbar.kt, 'interactive'), plus one of our own,
+// 'expressive' (not M3): thin like the first, widening into the second under the mouse. Used by MScrollable and
+// v-scrollbar. Plain DOM, no Vue: the track and thumb are spans appended to the container, inside a zero-size
+// `position: sticky` anchor that keeps them on the visible area (they live in the scrolled content). Never move the
+// track by the scroll offset from JS instead: the browser scrolls off the main thread, so that write lands a frame
+// late and the whole scrollbar shakes on a fast scroll (issue #6). Only the thumb's place in its track is written.
+import { createSpring, fastOutSlowIn } from './_useSpring'
+import { isRtl, onDirChange } from './_rtl'
 
-export type ScrollbarMode = 'indicator' | 'interactive'
+export type ScrollbarMode = 'indicator' | 'interactive' | 'expressive'
 export type ScrollbarDirection = 'vertical' | 'horizontal' | 'both' | 'auto'
 export type ScrollbarAxis = 'vertical' | 'horizontal'
 
@@ -46,14 +49,24 @@ export interface ScrollbarThumbInteraction {
 }
 
 export interface ScrollbarOptions {
-  /** `indicator`: thin and visual only. `interactive`: drag the thumb, or press the track to jump. */
+  /**
+   * `indicator`: thin and visual only. `interactive`: drag the thumb, or press the track to jump. `expressive` (not
+   * an M3 scrollbar): thin while scrolling, and with the mouse near the edge it widens and shows its track, to drag
+   * and press like the interactive one; touch never widens it and scrolls the content through it.
+   */
   mode?: ScrollbarMode
   /** The axes that get a scrollbar; `auto` (default) follows the element's `overflow-x`/`overflow-y`. */
   direction?: ScrollbarDirection
   /** Show it only while scrolling (and, interactive, while the pointer is over it), fading out after. Default true. */
   fade?: boolean
-  /** Thickness in px (default 4 indicator, 8 interactive) */
+  /** Thickness in px (default 4 indicator and expressive, 8 interactive) */
   thickness?: number
+  /** `expressive`: thickness with the mouse on it or while dragging, px (default 10) */
+  expandedThickness?: number
+  /** `expressive`: how close to the edge the mouse wakes and widens it, px (default 16; at least the widened scrollbar) */
+  hoverArea?: number
+  /** `expressive`: ms after the mouse leaves before it gets thin again, and then fades (default 400) */
+  collapseDelay?: number
   /** Shortest the thumb gets, px (default 24) */
   thumbMinLength?: number
   /** Longest the thumb gets, as a fraction of the track (default 0.9) */
@@ -64,11 +77,11 @@ export interface ScrollbarOptions {
   fadeDuration?: number
   /** Gap at both ends of the track, px (default 2) */
   mainAxisInset?: number
-  /** Gap between the track and the container's edge, px (default 0 indicator, 2 interactive) */
+  /** Gap between the track and the container's edge, px (default 0 indicator, 2 interactive and expressive) */
   crossAxisInset?: number
   /** Thumb color, any CSS color (default `var(--color-outline)`; M3's opacities are applied on top) */
   thumbColor?: string
-  /** Track color, any CSS color (default transparent) */
+  /** Track color, any CSS color (default transparent; expressive, on-surface at 10%, shown only while wide) */
   trackColor?: string
   /**
    * Per-state thumb colors and the track color (Compose's `InteractiveScrollbarColors`); win over the two above. A
@@ -81,7 +94,7 @@ export interface ScrollbarOptions {
    * the look: it doesn't wake the scrollbar from its fade (turn `fade` off to preview)
    */
   thumbState?: ScrollbarThumbStates
-  /** Called on each thumb interaction of the interactive scrollbar (Compose's `thumbInteractionSource` emissions) */
+  /** Called on each thumb interaction of the interactive and expressive scrollbars (Compose's `thumbInteractionSource` emissions) */
   onThumbInteraction?: (interaction: ScrollbarThumbInteraction) => void
 }
 
@@ -89,6 +102,10 @@ export interface ScrollbarOptions {
 export const SCROLLBAR_DEFAULTS = {
   indicator: { thickness: 4, crossAxisInset: 0 },
   interactive: { thickness: 8, crossAxisInset: 2 },
+  expressive: { thickness: 4, crossAxisInset: 2 },
+  expandedThickness: 10,
+  hoverArea: 16,
+  collapseDelay: 400,
   thumbMinLength: 24,
   thumbMaxLengthFraction: 0.9,
   mainAxisInset: 2,
@@ -103,6 +120,8 @@ type Axis = 'v' | 'h'
 interface Part {
   track: HTMLSpanElement
   thumb: HTMLSpanElement
+  /** expressive: the visible track (`track` is the area that takes the pointer) */
+  rail?: HTMLSpanElement
 }
 
 /** Thumb geometry on one axis (Scrollbar.kt's draw()): null when nothing is drawn */
@@ -128,6 +147,15 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
   type Loose = 'thumbColor' | 'trackColor' | 'colors' | 'thumbState' | 'onThumbInteraction'
   let o: Required<Omit<ScrollbarOptions, Loose>> & Pick<ScrollbarOptions, Exclude<Loose, 'colors'>> & { colors?: ScrollbarColors }
   const parts: Partial<Record<Axis, Part>> = {}
+  // `layer` is as big as the scroll range, the room its sticky `anchor` has to follow the offset
+  const layer = document.createElement('span')
+  layer.className = 'm3-scrollable-layer'
+  layer.setAttribute('aria-hidden', 'true')
+  layer.dataset.m3Scrollbar = 'layer'
+  layer.style.display = 'none'
+  const anchor = document.createElement('span')
+  anchor.className = 'm3-scrollable-anchor'
+  layer.appendChild(anchor)
   let alpha = 1
   let fadeTimer = 0
   let fadeRaf = 0
@@ -142,7 +170,12 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
   let pressAt = 0
   let dragging = false
   let destroyed = false
-  const interactive = () => o.mode === 'interactive'
+  const interactive = () => o.mode !== 'indicator'
+  const expressive = () => o.mode === 'expressive'
+  // expressive: the axes drawn wide, each until `collapseDelay` after the mouse leaves it
+  const wide: Record<Axis, boolean> = { v: false, h: false }
+  const collapseTimers: Record<Axis, number> = { v: 0, h: 0 }
+  let penHover = false
 
   // ── Options ──
   function resolve(options: ScrollbarOptions) {
@@ -153,6 +186,9 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
       direction: options.direction ?? 'auto',
       fade: options.fade ?? true,
       thickness: options.thickness ?? d.thickness,
+      expandedThickness: options.expandedThickness ?? SCROLLBAR_DEFAULTS.expandedThickness,
+      hoverArea: options.hoverArea ?? SCROLLBAR_DEFAULTS.hoverArea,
+      collapseDelay: options.collapseDelay ?? SCROLLBAR_DEFAULTS.collapseDelay,
       thumbMinLength: options.thumbMinLength ?? SCROLLBAR_DEFAULTS.thumbMinLength,
       thumbMaxLengthFraction: Math.min(Math.max(options.thumbMaxLengthFraction ?? SCROLLBAR_DEFAULTS.thumbMaxLengthFraction, 0), 1),
       fadeDelay: options.fadeDelay ?? SCROLLBAR_DEFAULTS.fadeDelay,
@@ -187,12 +223,18 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
     track.dataset.m3Scrollbar = axis === 'v' ? 'vertical' : 'horizontal'
     const thumb = document.createElement('span')
     thumb.className = 'm3-scrollable-thumb'
+    let rail: HTMLSpanElement | undefined
+    if (expressive()) {
+      rail = document.createElement('span')
+      rail.className = 'm3-scrollable-rail'
+      track.appendChild(rail)
+    }
     track.appendChild(thumb)
     track.addEventListener('pointerdown', (e) => onDown(axis, e))
     track.addEventListener('pointermove', (e) => onMove(axis, e))
     track.addEventListener('pointerup', onUp)
     track.addEventListener('pointercancel', onUp)
-    return { track, thumb }
+    return { track, thumb, rail }
   }
 
   function sync() {
@@ -204,20 +246,23 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
         delete parts[axis]
       }
     }
+    // A text/v-html change of the element's content wipes it: put it back (last, so it paints over the content)
+    if (layer.parentNode !== el) el.appendChild(layer)
     for (const axis of ['v', 'h'] as Axis[]) {
       const p = parts[axis]
       if (!p) continue
-      // A text/v-html change of the element's content wipes it: put it back (last, so it paints over the content)
-      if (p.track.parentNode !== el) el.appendChild(p.track)
+      if (p.track.parentNode !== anchor) anchor.appendChild(p.track)
       p.track.classList.toggle('m3-scrollable-track-interactive', interactive())
       p.track.style.setProperty('--m3-scrollbar-thumb', o.thumbColor ?? '')
-      p.track.style.background = o.colors?.trackColor ?? o.trackColor ?? ''
+      ;(p.rail ?? p.track).style.background = o.colors?.trackColor ?? o.trackColor ?? ''
     }
   }
 
   // Interactive: the track takes the pointer only while it's visible or hovered, so a touch on a faded-out
   // scrollbar reaches the content (and scrolls it) as in Compose, where a hidden scrollbar ignores touches
-  function takesPointer() {
+  function takesPointer(axis: Axis) {
+    // expressive: only while wide, which takes a mouse; thin, everything goes through to the content
+    if (expressive()) return wide[axis]
     return interactive() && (alpha > 0 || hovered !== null || pressed !== null)
   }
 
@@ -247,6 +292,49 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
     }
   }
 
+  // ── Expressive: thin ↔ wide ──
+  // The track is the area that takes the pointer: as thick as the widened scrollbar, up to the container's edge (a
+  // mouse pushed against it still hits). The rail and thumb inside grow inward from `crossAxisInset`, on a spring of
+  // their own: a scroll never writes their thickness
+  const hitThickness = () => o.crossAxisInset + Math.max(o.expandedThickness, o.thickness)
+  const spring = createSpring(
+    () => (['v', 'h'] as Axis[]).map((a) => (!o ? 0 : wide[a] ? o.expandedThickness : o.thickness)),
+    (sizes) => {
+      if (!expressive()) return
+      ;(['v', 'h'] as Axis[]).forEach((axis, i) => {
+        const p = parts[axis]
+        if (!p?.rail) return
+        const size = Math.max(0, sizes[i]!)
+        const grown = o.expandedThickness - o.thickness
+        const shown = grown > 0 ? (size - o.thickness) / grown : Number(wide[axis])
+        // The outer edge stays put: bottom, or the end side (left in RTL)
+        const start = axis === 'v' && rtl ? o.crossAxisInset : hitThickness() - o.crossAxisInset - size
+        p.rail.style.opacity = String(Math.min(1, Math.max(0, shown)))
+        for (const s of [p.rail.style, p.thumb.style]) {
+          if (axis === 'v') { s.width = `${size}px`; s.left = `${start}px` }
+          else { s.height = `${size}px`; s.top = `${start}px` }
+        }
+      })
+    },
+  )
+  function widen(axis: Axis) {
+    clearTimeout(collapseTimers[axis])
+    collapseTimers[axis] = 0
+    if (wide[axis]) return
+    wide[axis] = true
+    spring.start()
+  }
+  function scheduleCollapse(axis: Axis) {
+    if (!wide[axis] || collapseTimers[axis]) return
+    collapseTimers[axis] = window.setTimeout(() => {
+      collapseTimers[axis] = 0
+      wide[axis] = false
+      spring.start()
+      scheduleFade()
+      draw()
+    }, o.collapseDelay)
+  }
+
   function geometry(axis: Axis) {
     const { scrollTop, scrollHeight, clientHeight, clientWidth, scrollWidth } = el
     return axis === 'v'
@@ -255,60 +343,85 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
       : thumbGeometry(clientWidth, scrollWidth, Math.abs(el.scrollLeft), o.thumbMinLength, o.thumbMaxLengthFraction, o.mainAxisInset)
   }
 
-  // The tracks live in the scrolled content at the current offset, so they reach (nearly) to the end of the visible
-  // area, and their extent counts as scrollable overflow. When the content shrinks under an offset near its end,
-  // they kept the old extent and the browser could only clamp the offset back by the inset (2px) per draw: a slow,
-  // stuttering scroll back up instead of an instant clamp (issue #3). Near an end, hide them while the offset is
-  // read, so it clamps to the content alone at once; elsewhere they can't hold the extent, so skip the extra layout.
+  // The layer spans the scroll range and the tracks reach (nearly) to the end of the visible area, so their extent
+  // counts as scrollable overflow. When the content shrinks under an offset near its end, they kept the old extent
+  // and the browser could only clamp the offset back by the inset (2px) per draw: a slow, stuttering scroll back up
+  // instead of an instant clamp (issue #3). Hide the layer while the offset is read, so it clamps to the content
+  // alone at once. That costs a layout, so while scrolling only do it near an end; `remeasure` asks for it anywhere,
+  // when the content may have changed size (the layer would hold the old range).
   const END_SLACK = 64
-  function clampOffset() {
-    const shown = (['v', 'h'] as Axis[]).flatMap((a) => (parts[a] && parts[a]!.track.style.display !== 'none' ? [parts[a]!.track] : []))
-    if (!shown.length) return
+  function clampOffset(remeasure: boolean) {
+    if (layer.style.display === 'none') return
     const nearEnd =
       el.scrollHeight - el.clientHeight - el.scrollTop <= END_SLACK ||
       el.scrollWidth - el.clientWidth - Math.abs(el.scrollLeft) <= END_SLACK
-    if (!nearEnd) return
-    for (const t of shown) t.style.display = 'none'
+    if (!nearEnd && !remeasure) return
+    layer.style.display = 'none'
     void el.scrollTop // forces the layout that clamps the offset
-    for (const t of shown) t.style.display = ''
+    const rangeX = Math.max(0, el.scrollWidth - el.clientWidth)
+    const rangeY = Math.max(0, el.scrollHeight - el.clientHeight)
+    sizeLayer(rangeX, rangeY)
+    layer.style.display = ''
+  }
+  function sizeLayer(rangeX: number, rangeY: number) {
+    const s = layer.style
+    s.width = `${rangeX}px`
+    s.height = `${rangeY}px`
+    // RTL scrolls toward negative offsets: the range is at the left of the initial view
+    s.left = rtl ? `${-rangeX}px` : '0px'
   }
 
-  function draw() {
+  // Browsers stick to the scrollport minus the container's padding: cancel it, the track goes at the real edges
+  function stickToEdges() {
+    const cs = getComputedStyle(el)
+    anchor.style.top = `${-(parseFloat(cs.paddingTop) || 0)}px`
+    anchor.style.left = `${-(parseFloat(cs.paddingLeft) || 0)}px`
+  }
+
+  function draw(remeasure = false) {
     if (destroyed) return
+    if (remeasure) stickToEdges()
     // A :class binding on the element rewrites className: keep the native scrollbar hidden
     if (!el.classList.contains('m3-scrollable-hidden')) el.classList.add('m3-scrollable-hidden')
-    clampOffset()
-    const { scrollTop, clientHeight, clientWidth } = el
-    const thick = o.thickness
-    const cross = o.crossAxisInset
-    const pointer = takesPointer()
+    if (layer.parentNode !== el) el.appendChild(layer)
+    clampOffset(remeasure)
+    const { clientHeight, clientWidth } = el
+    const geo = { v: parts.v && geometry('v'), h: parts.h && geometry('h') }
+    if (geo.v || geo.h) {
+      sizeLayer(Math.max(0, el.scrollWidth - clientWidth), Math.max(0, el.scrollHeight - clientHeight))
+      layer.style.display = ''
+    } else layer.style.display = 'none'
+    const own = expressive()
+    const thick = own ? hitThickness() : o.thickness
+    const cross = own ? 0 : o.crossAxisInset
     for (const axis of ['v', 'h'] as Axis[]) {
       const p = parts[axis]
       if (!p) continue
-      if (p.track.parentNode !== el) el.appendChild(p.track)
-      const t = geometry(axis)
+      const t = geo[axis]
       const s = p.track.style
       s.display = t ? '' : 'none'
       if (!t) continue
+      const pointer = takesPointer(axis)
       s.opacity = String(alpha)
       s.pointerEvents = pointer ? 'auto' : 'none'
-      s.touchAction = pointer ? 'none' : 'auto'
+      // expressive: a finger scrolls through it even while the mouse has it wide
+      s.touchAction = pointer && (!own || penHover) ? 'none' : 'auto'
       if (axis === 'v') {
         // At the end edge (the left one in RTL)
-        const x = el.scrollLeft + (rtl ? cross : clientWidth - cross - thick)
+        const x = rtl ? cross : clientWidth - cross - thick
         s.width = `${thick}px`
         s.height = `${t.track}px`
-        s.transform = `translate(${x}px, ${scrollTop + o.mainAxisInset}px)`
+        s.transform = `translate(${x}px, ${o.mainAxisInset}px)`
         p.thumb.style.height = `${t.length}px`
-        p.thumb.style.width = ''
+        if (!own) p.thumb.style.width = ''
         p.thumb.style.transform = `translateY(${t.offset}px)`
       } else {
         s.width = `${t.track}px`
         s.height = `${thick}px`
-        s.transform = `translate(${el.scrollLeft + o.mainAxisInset}px, ${scrollTop + clientHeight - cross - thick}px)`
+        s.transform = `translate(${o.mainAxisInset}px, ${clientHeight - cross - thick}px)`
         const start = rtl ? t.track - t.offset - t.length : t.offset
         p.thumb.style.width = `${t.length}px`
-        p.thumb.style.height = ''
+        if (!own) p.thumb.style.height = ''
         p.thumb.style.transform = `translateX(${start}px)`
       }
       paintThumb(axis, p.thumb)
@@ -322,7 +435,8 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
     alpha = 1
   }
   function scheduleFade() {
-    if (!o.fade || hovered || pressed) return
+    // Wide, it gets thin first (scheduleCollapse calls this again)
+    if (!o.fade || hovered || pressed || wide.v || wide.h) return
     clearTimeout(fadeTimer)
     fadeTimer = window.setTimeout(fadeOut, o.fadeDelay)
   }
@@ -338,13 +452,18 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
     fadeRaf = requestAnimationFrame(step)
   }
 
+  let lastScroll = -Infinity
   function onScroll() {
+    // The first event of a scroll also catches size changes the observers can't see (a grandchild's overflow)
+    const now = performance.now()
+    const starts = now - lastScroll > 200
+    lastScroll = now
     if (o.fade) {
       show()
       scheduleFade()
     }
     if (hovered && !pressed && lastHover) hoverAt(lastHover.x, lastHover.y)
-    draw()
+    draw(starts)
   }
 
   // ── Interactive pointer handling (InteractiveScrollbarNode.onPointerEvent) ──
@@ -357,7 +476,16 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
     const p = parts[axis]
     if (!p || p.track.style.display === 'none') return false
     const r = p.track.getBoundingClientRect()
-    return x >= r.left && x < r.right && y >= r.top && y < r.bottom
+    let { left, top } = r
+    let right = r.right
+    if (expressive()) {
+      // The mouse wakes it from `hoverArea` in, past the track's own thickness
+      const more = Math.max(0, o.hoverArea / hitThickness() - 1)
+      if (axis === 'h') top -= r.height * more
+      else if (rtl) right += r.width * more
+      else left -= r.width * more
+    }
+    return x >= left && x < right && y >= top && y < r.bottom
   }
   function inThumb(axis: Axis, pos: number) {
     const t = geometry(axis)
@@ -375,7 +503,12 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
     const axis = (['v', 'h'] as Axis[]).find((a) => inTrack(a, x, y)) ?? null
     lastHover = axis ? { x, y } : null
     if (axis !== hovered) {
+      const left = hovered
       hovered = axis
+      if (expressive()) {
+        if (left) scheduleCollapse(left)
+        if (axis) widen(axis)
+      }
       if (axis) show()
       else scheduleFade()
     }
@@ -385,6 +518,7 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
   function onContainerMove(e: PointerEvent) {
     // Hover comes only from pointers that aren't pressed (no touch drags, no held mouse buttons)
     if (!interactive() || e.pointerType === 'touch' || e.buttons !== 0 || pressed) return
+    penHover = e.pointerType === 'pen'
     hoverAt(e.clientX, e.clientY)
   }
   function setThumbHover(axis: Axis | null) {
@@ -395,7 +529,9 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
     if (axis) emit(axis, 'hover-enter')
   }
   function onContainerLeave() {
-    if (!hovered && !thumbHover) return
+    // Dragging captures the pointer: the release decides
+    if ((!hovered && !thumbHover) || (expressive() && pressed)) return
+    if (hovered && expressive()) scheduleCollapse(hovered)
     hovered = null
     setThumbHover(null)
     lastHover = null
@@ -404,7 +540,7 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
   }
 
   function onDown(axis: Axis, e: PointerEvent) {
-    if (!interactive() || e.button !== 0) return
+    if (!interactive() || e.button !== 0 || (expressive() && e.pointerType === 'touch')) return
     // A faded-out scrollbar ignores touches (non-touch pointers wake it by hovering first)
     if (alpha === 0 && !hovered) return
     const t = geometry(axis)
@@ -468,6 +604,11 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
       hovered = null
       setThumbHover(null)
     }
+    // Released away from it: nothing else says the pointer left until it moves again
+    if (expressive()) {
+      if (cancelled) scheduleCollapse(axis)
+      else hoverAt(e.clientX, e.clientY)
+    }
     scheduleFade()
     draw()
   }
@@ -475,8 +616,8 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
   // ── Lifecycle ──
   let restorePosition = false
   let hadClass = false
-  const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => draw()) : undefined
-  const mutationObserver = typeof MutationObserver === 'function' ? new MutationObserver(() => { observeChildren(); sync(); draw() }) : undefined
+  const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => draw(true)) : undefined
+  const mutationObserver = typeof MutationObserver === 'function' ? new MutationObserver(() => { observeChildren(); sync(); draw(true) }) : undefined
   function observeChildren() {
     if (!resizeObserver) return
     resizeObserver.disconnect()
@@ -495,8 +636,20 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
       clearTimeout(fadeTimer)
       alpha = o.fade ? 0 : 1
     }
+    if (prev && prev.mode !== o.mode && (prev.mode === 'expressive' || expressive())) {
+      // The expressive scrollbar is built differently: start over
+      for (const axis of ['v', 'h'] as Axis[]) {
+        parts[axis]?.track.remove()
+        delete parts[axis]
+        clearTimeout(collapseTimers[axis])
+        collapseTimers[axis] = 0
+        wide[axis] = false
+      }
+      hovered = thumbHover = pressed = thumbPress = thumbDrag = null
+    }
     sync()
-    draw()
+    if (expressive()) spring.snap()
+    draw(true)
   }
 
   hadClass = el.classList.contains('m3-scrollable-hidden')
@@ -511,14 +664,25 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
   el.addEventListener('scroll', onScroll, { passive: true })
   el.addEventListener('pointermove', onContainerMove)
   el.addEventListener('pointerleave', onContainerLeave)
+  // The direction can flip live (the vertical track changes sides, the horizontal one its start)
+  const stopDir = onDirChange(() => {
+    if (isRtl(el) === rtl) return
+    rtl = !rtl
+    if (expressive()) spring.draw()
+    draw(true)
+  })
   observeChildren()
   mutationObserver?.observe(el, { childList: true })
 
   return {
     update: apply,
-    draw,
+    draw: () => draw(true),
     destroy() {
       destroyed = true
+      stopDir()
+      spring.stop()
+      clearTimeout(collapseTimers.v)
+      clearTimeout(collapseTimers.h)
       clearTimeout(fadeTimer)
       cancelAnimationFrame(fadeRaf)
       resizeObserver?.disconnect()
@@ -526,7 +690,7 @@ export function createScrollbar(el: HTMLElement, initial: ScrollbarOptions = {})
       el.removeEventListener('scroll', onScroll)
       el.removeEventListener('pointermove', onContainerMove)
       el.removeEventListener('pointerleave', onContainerLeave)
-      for (const axis of ['v', 'h'] as Axis[]) parts[axis]?.track.remove()
+      layer.remove()
       if (!hadClass) el.classList.remove('m3-scrollable-hidden')
       if (restorePosition) el.style.position = ''
     },

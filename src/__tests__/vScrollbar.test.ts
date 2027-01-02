@@ -46,12 +46,33 @@ describe('vScrollbar', () => {
     // NonInteractiveScrollbarDefaults: 4px thick, 2px main-axis inset, 24px min thumb
     expect(track.style.width).toBe('4px')
     expect(track.style.height).toBe('196px')
-    expect(track.style.transform).toBe('translate(96px, 302px)')
+    expect(track.style.transform).toBe('translate(96px, 2px)')
     const thumb = track.firstElementChild as HTMLElement
     expect(thumb.style.height).toBe('49px')
     expect(thumb.style.transform).toBe('translateY(73.5px)')
     // Visual only: never takes the pointer
     expect(track.style.pointerEvents).toBe('none')
+  })
+
+  it('sticks to the real edges of a padded container (sticky counts from inside the padding)', () => {
+    const { el } = setup({ fade: false }, 'overflow-y: auto; padding: 10px 6px')
+    const anchor = el.querySelector('.m3-scrollable-anchor') as HTMLElement
+    expect(anchor.style.top).toBe('-10px')
+    expect(anchor.style.left).toBe('-6px')
+  })
+
+  it('changes sides when the page direction flips live, both ways', async () => {
+    const { el } = setup({ fade: false })
+    size(el, { ch: 200, cw: 100, sh: 800 })
+    el.dispatchEvent(new Event('scroll'))
+    const [track] = tracks(el)
+    expect(track.style.transform).toBe('translate(96px, 2px)')
+    document.documentElement.setAttribute('dir', 'rtl')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(track.style.transform).toBe('translate(0px, 2px)')
+    document.documentElement.removeAttribute('dir')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(track.style.transform).toBe('translate(96px, 2px)')
   })
 
   it('follows the axes the element scrolls on', () => {
@@ -63,7 +84,7 @@ describe('vScrollbar', () => {
     const [track] = tracks(el)
     expect(track.style.width).toBe('196px')
     expect(track.style.height).toBe('4px')
-    expect(track.style.transform).toBe('translate(202px, 96px)')
+    expect(track.style.transform).toBe('translate(2px, 96px)')
     const thumb = track.firstElementChild as HTMLElement
     // Thumb 98px, all the way to the end: 196 − 98
     expect(thumb.style.width).toBe('98px')

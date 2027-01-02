@@ -66,6 +66,26 @@ export function useDocumentRtl(): Readonly<Ref<boolean>> {
   return ssrValue(readonly(docRtl) as Ref<boolean>, initial)
 }
 
+const dirListeners = new Set<() => void>()
+let dirObserver: MutationObserver | null = null
+
+/**
+ * Calls `listener` when any `dir` attribute in the page changes (`<html>` or a closer ancestor), for plain-DOM code
+ * that has to lay itself out again. One observer for everyone. Returns the function that stops it.
+ */
+export function onDirChange(listener: () => void): () => void {
+  if (typeof MutationObserver !== 'function') return () => {}
+  dirListeners.add(listener)
+  if (!dirObserver) {
+    dirObserver = new MutationObserver(() => dirListeners.forEach((l) => l()))
+    dirObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['dir'], subtree: true })
+  }
+  return () => {
+    dirListeners.delete(listener)
+    if (!dirListeners.size) { dirObserver?.disconnect(); dirObserver = null }
+  }
+}
+
 /**
  * The key as if the layout were left to right: ArrowLeft and ArrowRight swap when `el` lays out right to left,
  * so "ArrowRight" keeps meaning "next" in a row of items that flex has mirrored

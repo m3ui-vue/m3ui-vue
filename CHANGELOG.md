@@ -9,6 +9,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 - v-scrollbar and MScrollable: `expressive`, a scrollbar that is thin while scrolling and widens with the mouse near the edge, to drag its thumb or press its track. Touch never widens it. `expandedThickness`, `hoverArea` and `collapseDelay` in v-scrollbar. Not an M3 scrollbar
+- v-scrollbar `bands` and MScrollable `scrollbarBands`: stretches of the content with their own scrollbar colors, lined up with the page's sections, as a list or a function that measures them. It measures again on size and theme changes, or with `measureBands()` on MScrollable
 
 ### Fixed
 - MScrollable and v-scrollbar: the scrollbar shook on a fast scroll, on phones above all (#6)

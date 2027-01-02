@@ -5,6 +5,17 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.7.0] - Unreleased
+
+### Added
+- v-scrollbar and MScrollable: `expressive`, a scrollbar that is thin while scrolling and widens with the mouse near the edge, to drag its thumb or press its track. Touch never widens it. `expandedThickness`, `hoverArea` and `collapseDelay` in v-scrollbar. Not an M3 scrollbar
+
+### Fixed
+- MScrollable and v-scrollbar: the scrollbar shook on a fast scroll, on phones above all (#6)
+- MScrollable and v-scrollbar: the scrollbar stayed on its side when the page changed between left to right and right to left
+- MRouteTransition: inside `<RouterView v-slot>`, as documented, the view didn't change on navigation, and mounted before the router was ready it stayed blank
+- MMenu, MContextMenu and submenus, `expressive` with groups: content that came from a parent slot's arguments (a table row, say) stayed old
+
 ## [2.6.0] - 2026-12-31
 
 ### Added
